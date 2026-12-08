@@ -29,6 +29,7 @@ PHASES = [
     {"key": "reporting", "label": "Natijalarni tayyorlash", "index": 3},
     {"key": "complete", "label": "Yakunlandi", "index": 4},
 ]
+KnowledgeMatcher = Callable[[str, str, str], list[dict]]
 
 
 def _integer(value, name: str, minimum: int, maximum: int) -> int:
@@ -79,9 +80,94 @@ def _local_inventory() -> dict:
     return inventory
 
 
+def _inventory_proof(checks, check_id, method):
+    observations = [item for item in checks if item.get("id") == check_id]
+    if len(observations) != 1 or observations[0].get("outcome") != "observed":
+        return None
+    proof = observations[0].get("evidence")
+    if not isinstance(proof, dict) or proof.get("method") != method:
+        return None
+    details = proof.get("details")
+    if not isinstance(details, dict) or details.get("truncated") is not False:
+        return None
+    if method == "ssh_read_only" and not (
+        details.get("check") == check_id and type(details.get("exitCode")) is int and details["exitCode"] == 0
+        and details.get("outputAltered") is False and isinstance(details.get("output"), str)
+    ):
+        return None
+    return proof
+
+
+def _linux_os_version(output):
+    fields = {}
+    for line in output.splitlines():
+        key, separator, value = line.partition("=")
+        if not separator or key not in {"PRETTY_NAME", "NAME", "VERSION_ID"}:
+            continue
+        if key in fields:
+            return "", ""
+        value = value.strip()
+        if value.startswith(('"', "'")):
+            if len(value) < 2 or not value.endswith(value[0]):
+                return "", ""
+            value = value[1:-1]
+        fields[key] = value
+    return fields.get("PRETTY_NAME") or fields.get("NAME", ""), fields.get("VERSION_ID", "")
+
+
+def _installed_package_versions(output):
+    # Both package commands emit newline-delimited rows. A terminal fragment is not a version observation.
+    for line in output.split("\n")[:-1][:2000]:
+        fields = line.split("\t")
+        if len(fields) != 4:
+            continue
+        manager, product, qualifier, version = fields
+        if manager == "dpkg" and qualifier == "installed":
+            yield product, version, manager
+        elif manager == "rpm":
+            release_version, separator, release = version.strip().partition("-")
+            if not separator or not release_version or not release or "(none)" in (release_version, release):
+                continue
+            if qualifier in {"(none)", "0"}:
+                yield product, version, manager
+            elif len(qualifier) <= 10 and qualifier.isascii() and qualifier.isdecimal() and not qualifier.startswith("0"):
+                yield product, f"{qualifier}:{version.strip()}", manager
+
+
+def _knowledge_observations(checks):
+    products = {}
+
+    def add(product, version, kind, check_id, proof, package_manager=None):
+        if not all(isinstance(value, str) and value.strip().isprintable() and "\ufffd" not in value
+                   for value in (product, version)):
+            return
+        product, version = product.strip(), version.strip()
+        products.setdefault((product.casefold(), version, kind),
+                            (product, version, kind, check_id, proof.get("sha256"), package_manager))
+
+    packages = _inventory_proof(checks, "LIN-PACKAGES", "ssh_read_only")
+    if packages:
+        for product, version, package_manager in _installed_package_versions(packages["details"]["output"]):
+            add(product, version, "linux-package", "LIN-PACKAGES", packages, package_manager)
+
+    linux = _inventory_proof(checks, "LIN-OS", "ssh_read_only")
+    if linux:
+        product, version = _linux_os_version(linux["details"]["output"])
+        add(product, version, "operating-system", "LIN-OS", linux)
+
+    windows = _inventory_proof(checks, "WIN-OS", "winrm_https_cim")
+    if windows:
+        details = windows["details"]
+        rows = details.get("records")
+        if details.get("query") == "os" and isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
+            add(rows[0].get("Caption"), rows[0].get("Version"), "operating-system", "WIN-OS", windows)
+    return products.values()
+
+
 class _Run:
-    def __init__(self, plan: ScopePlan, request: dict, expiry: datetime):
+    def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
+        self.knowledge_matcher = knowledge_matcher
         self.resume_event = threading.Event()
         self.resume_event.set()
         self.stop_event = threading.Event()
@@ -130,18 +216,16 @@ class _Run:
 
 class AuditEngine:
     def __init__(self, on_snapshot: Callable[[dict], None] | None = None,
-                 credential_lookup: Callable[[str], dict] | None = None,
-                 knowledge_lookup: Callable | None = None):
+                 credential_lookup: Callable[[str], dict] | None = None):
         self._on_snapshot = on_snapshot
         self._credential_lookup = credential_lookup
-        self._knowledge_lookup = knowledge_lookup
         self._lock = threading.RLock()
         self._publish_lock = threading.Lock()
         self._runs: dict[str, _Run] = {}
         self._latest: str | None = None
         self._closed = False
 
-    def start(self, request: dict) -> dict:
+    def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None) -> dict:
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
@@ -176,7 +260,7 @@ class AuditEngine:
             normalized = {"scope": raw_scope, "ports": ports, "exclusions": exclusions,
                           "maxHosts": maximum, "timeoutMs": timeout, "concurrency": concurrency,
                           "collectorTimeoutMs": collector_timeout, "credentialIds": list(dict.fromkeys(credential_ids))}
-            run = _Run(plan, normalized, expiry)
+            run = _Run(plan, normalized, expiry, knowledge_matcher)
             audit_id = run.snapshot["auditId"]
             self._runs[audit_id] = run
             self._latest = audit_id
@@ -372,43 +456,47 @@ class AuditEngine:
         return device
 
     def _match_knowledge(self, run: _Run, device: dict):
-        """Exact inventory matches remain candidates, never confirmed CVEs."""
+        """Compare observed versions against the catalogue pinned for this audit."""
         device["advisories"] = []
-        inventory = device.get("inventory") or {}
-        products = {}
-        package_text = inventory.get("LIN-PACKAGES")
-        if isinstance(package_text, str):
-            for line in package_text.splitlines()[:2000]:
-                pieces = line.split("\t", 1)
-                if len(pieces) == 2 and all(pieces):
-                    products[(pieces[0], pieces[1])] = "LIN-PACKAGES"
-        if inventory.get("osName") and inventory.get("osVersion"):
-            products[(str(inventory["osName"]), str(inventory["osVersion"]))] = "WIN-OS" if inventory.get("os") else "LIN-OS"
-        if not products or not self._knowledge_lookup:
+        products = _knowledge_observations(device["checks"])
+        if not products:
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "not_checked",
-                reason="Tasdiqlangan mahsulot/versiya inventari yoki mos bilim bazasi mavjud emas."))
+                reason="Mahsulot va versiya bo‘yicha to‘liq inventar dalili mavjud emas."))
+            return
+        matcher = run.knowledge_matcher
+        if matcher is None:
+            device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "not_checked",
+                reason="Faol imzolangan oflayn bilim bazasi mavjud emas."))
+            return
+        if not self._gate(run):
             return
         queried = 0
+        candidate_ids = set()
         try:
-            for (product, version), check_id in products.items():
+            for product, version, kind, check_id, inventory_sha, package_manager in products:
                 if not self._gate(run):
                     return
                 queried += 1
-                matches = self._knowledge_lookup(product, version) or []
-                for advisory in matches:
-                    if not isinstance(advisory, dict):
+                for advisory in matcher(product, version, kind):
+                    advisory_id = advisory.get("id")
+                    candidate_id = stable_id(device["id"], kind, product.casefold(), version, advisory_id)
+                    if candidate_id in candidate_ids:
                         continue
-                    versions = advisory.get("versions") or ([advisory["version"]] if advisory.get("version") else [])
-                    if str(advisory.get("product", "")).strip().casefold() != product.strip().casefold() or version not in versions:
-                        continue
-                    proof = evidence("offline_exact_inventory_match", device["ip"],
-                        {"product": product, "version": version, "inventoryCheckId": check_id,
-                         "advisoryId": advisory.get("id"), "knowledgeSha256": advisory.get("knowledgeSha256"),
-                         "patchOrBackportValidated": False})
-                    candidate = {**copy.deepcopy(advisory), "advisoryId": advisory.get("id"),
-                        "id": stable_id(device["id"], product, version, advisory.get("id")),
+                    candidate_ids.add(candidate_id)
+                    details = {"product": product, "version": version, "inventoryCheckId": check_id,
+                               "evidenceKind": kind, "advisoryId": advisory_id, "matchBasis": advisory.get("matchBasis"),
+                               "knowledgeSequence": advisory.get("knowledgeSequence"), "knowledgeSha256": advisory.get("knowledgeSha256"),
+                               "dataSchemaVersion": advisory.get("dataSchemaVersion"), "patchOrBackportValidated": False}
+                    if inventory_sha:
+                        details["inventoryEvidenceSha256"] = inventory_sha
+                    if package_manager:
+                        details["packageManager"] = package_manager
+                    if advisory.get("matchedRange") is not None:
+                        details["matchedRange"] = copy.deepcopy(advisory["matchedRange"])
+                    proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
+                    candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
                         "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
-                        "observedVersion": version, "matchBasis": "exact_product_version", "matchStatus": "candidate",
+                        "observedVersion": version, "evidenceKind": kind, "matchStatus": "candidate",
                         "confidence": "tentative", "manualValidationRequired": True, "evidence": proof,
                         "source": "offline_knowledge", "demo": False,
                         "limitation": "Versiya mosligi patch/backport, aniq build yoki real ekspluatatsiya holatini isbotlamaydi."}
@@ -420,10 +508,10 @@ class AuditEngine:
                     break
             proof = evidence("offline_knowledge_lookup", device["ip"],
                 {"queriedProductVersions": queried, "candidateCount": len(device["advisories"]),
-                 "confirmedVulnerabilities": 0})
-            device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi",
-                "tentative" if device["advisories"] else "not_checked", proof,
-                "Mosliklar alohida tasdiqlanishi kerak; moslik yo‘qligi zaiflik mavjud emasligini bildirmaydi."))
+                 "confirmedVulnerabilities": 0}, source="offline_knowledge")
+            reason = ("Nomzodlar ishlab chiqaruvchi va patch dalili bilan tasdiqlanishi kerak." if device["advisories"] else
+                      "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "observed", proof, reason))
         except Exception:
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "error",
                 reason="Bilim bazasini tekshirishda xato; CVE holati tasdiqlanmadi."))
@@ -533,3 +621,4 @@ class AuditEngine:
         finally:
             # Drop this run's references to decrypted vault values.
             run.credentials.clear()
+            run.knowledge_matcher = None

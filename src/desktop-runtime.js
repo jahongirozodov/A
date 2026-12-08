@@ -470,6 +470,7 @@
     if (!value) return '<p class="runtime-muted">Holat ma’lumoti olinmadi.</p>';
     var claims = value.payload || value.claims || {};
     var fields = type === 'license' ? [['Holat', value.status || (value.valid ? 'Tasdiqlangan' : 'Litsenziya kiritilmagan')], ['Tashkilot', value.organization || claims.organization], ['Amal qilish muddati', value.expiresAt || claims.expiresAt || claims.expires], ['Paket', value.edition || claims.edition], ['Qurilmaga bog‘langan', value.deviceBound === true ? 'Ha' : value.deviceBound === false ? 'Yo‘q' : null], ['Tekshiruv', value.reason || value.message]] : [['Holat', value.status || (value.installed ? 'O‘rnatilgan' : 'Paket kiritilmagan')], ['Versiya / ketma-ketlik', value.version || value.sequence || value.metadata && value.metadata.version], ['Manba', value.source || value.publisher], ['Tavsiyalar', value.advisoryCount != null ? value.advisoryCount : value.ruleCount != null ? value.ruleCount : value.rulesCount], ['Imzo', value.signatureVerified === true ? 'Tasdiqlangan' : value.configured === false ? 'Ishonchli ochiq kalit sozlanmagan' : null], ['Yangilangan', value.importedAt ? date(value.importedAt) : value.createdAt ? date(value.createdAt) : value.updatedAt], ['Tekshiruv', value.reason || value.message]];
+    if (type === 'knowledge' && value.dataSchemaVersion) fields.push(['Ma’lumot sxemasi', value.dataSchemaVersion]);
     return '<dl class="runtime-kv">' + fields.filter(function (pair) { return pair[1] != null && pair[1] !== ''; }).map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(str(pair[1])) + '</dd></div>'; }).join('') + '</dl>';
   }
   function settingsKnowledge() {
@@ -677,6 +678,20 @@
   }
 
   function safeServiceUrl(value) { try { var url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch (_) { return null; } }
+  function deviceAdvisories(device) {
+    var matches = list(device.advisories).filter(function (item) {
+      return item && item.source === 'offline_knowledge' && item.matchStatus === 'candidate';
+    });
+    if (!matches.length) return '';
+    return '<h3>CVE nomzodlari</h3><p class="runtime-muted">Versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak.</p>' +
+      table(['Yozuv IDsi', 'Mahsulot', 'Kuzatilgan versiya', 'Moslik asosi'], matches.map(function (item) {
+        var range = item.matchedRange;
+        var basis = item.matchBasis === 'numeric_version_range' && range && range.minInclusive && range.maxExclusive
+          ? '≥ ' + range.minInclusive + ', < ' + range.maxExclusive : 'Aniq versiya';
+        var packageNote = item.knowledgeSequence == null ? '' : '<small class="runtime-cell-note">Paket ketma-ketligi ' + esc(item.knowledgeSequence) + '</small>';
+        return [esc(item.advisoryId || item.id), esc(item.observedProduct || item.product), esc(item.observedVersion), esc(basis) + packageNote];
+      }));
+  }
   function showDevice(device, auditId, trigger) {
     if (!device) { notify('Qurilma topilmadi. Ro‘yxatni yangilang.'); return; }
     var d = device;
@@ -715,6 +730,7 @@
         return [esc(c.title || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)];
       }), 'Bu qurilma uchun tekshiruv dalili qayd etilmagan.');
     }
+    results += deviceAdvisories(d);
     var html = '<div class="runtime-device-heading">' + glyph(({server: 'server', network: 'router', camera: 'camera', printer: 'printer'}[d.category]) || 'devices') + '<div><strong>' + esc(d.ip || '—') + '</strong><span>' + esc(d.type || 'Noma’lum') + '</span></div>' + deviceStatus(d) + '</div><dl class="runtime-kv">' + details.map(function (pair) {
       return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(pair[1]) + '</dd></div>';
     }).join('') + '</dl>' + (d.coverageReason ? banner(d.coverageReason) : '') + results + (list(d.findings).length ? '<h3>Topilmalar</h3><div class="runtime-device-findings">' + list(d.findings).map(function (finding) { var id = typeof finding === 'string' ? finding : finding.id; return button(esc(typeof finding === 'string' ? finding : finding.title || finding.id) + glyph('arrow'), 'finding', attr('id', id) + attr('audit-id', auditId || d.lastAuditId || ''), 'text-button'); }).join('') + '</div>' : '') + (list(d.history).length ? '<details class="runtime-details"><summary>Inventar kuzatuvlari</summary>' + evidence(d.history) + '</details>' : '') + '<div class="buttons">' + actions + '</div>';
@@ -905,7 +921,7 @@
     var formats = inventoryPage
       ? 'Windows qo‘shnilar keshi eksport qilingan CSV faylini tanlang. Nmap XML, boshqa CSV, JSON, XLSX va IP manzillari ro‘yxati (TXT) ham qabul qilinadi.'
       : 'Nmap XML, CSV, JSON, XLSX yoki IP manzillari ro‘yxati (TXT) faylini tanlang.';
-    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.json,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
+    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.arkupd,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
     if (!meta) return;
     setDialog(meta[0], '<p>' + esc(meta[2]) + '</p><form data-real-form="file-import" data-import-type="' + esc(type) + '">' + field('Fayl', 'importFile', '<input id="importFile" name="importFile" type="file" accept="' + meta[1] + '" required>') + (type === 'audit' ? field('Manba doirasi · ixtiyoriy', 'importScope', input('importScope', '', ' maxlength="4096" placeholder="Faylda doira bo‘lmasa kiriting"')) : '') + formError() + formButtons('Tekshirib import qilish') + '</form>');
   }

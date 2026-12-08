@@ -37,8 +37,8 @@ def clean_text(value: object, limit: int = 512) -> str:
     return "".join(c for c in str(value) if c.isprintable() or c in "\t").strip()[:limit]
 
 
-def evidence(method: str, target: str, details: dict) -> dict:
-    record = {"method": method, "source": "network", "target": target,
+def evidence(method: str, target: str, details: dict, *, source: str = "network") -> dict:
+    record = {"method": method, "source": source, "target": target,
               "observedAt": utc_now(), "details": details}
     record["sha256"] = hashlib.sha256(json.dumps(record, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return record

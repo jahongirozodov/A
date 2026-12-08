@@ -458,7 +458,12 @@ SSH_COMMANDS = (
     ("LIN-SERVICES", "Faol systemd xizmatlari", "systemctl list-units --type=service --state=running --no-pager --no-legend", 65536),
     ("LIN-TIME", "Vaqt sinxronizatsiyasi", "timedatectl show -p NTPSynchronized -p NTP --no-pager", 4096),
     ("LIN-SELINUX", "SELinux holati", "getenforce", 4096),
-    ("LIN-PACKAGES", "Paketlar inventari", "if command -v dpkg-query >/dev/null 2>&1; then dpkg-query -W -f='${binary:Package}\t${Version}\n'; elif command -v rpm >/dev/null 2>&1; then rpm -qa --queryformat '%{NAME}\t%{VERSION}-%{RELEASE}\n'; else exit 127; fi", 262144),
+    ("LIN-PACKAGES", "Paketlar inventari",
+     "if command -v dpkg-query >/dev/null 2>&1; then "
+     "LC_ALL=C dpkg-query -W -f='dpkg\\t${binary:Package}\\t${db:Status-Status}\\t${Version}\\n'; "
+     "elif command -v rpm >/dev/null 2>&1; then "
+     "LC_ALL=C rpm -qa --queryformat 'rpm\\t%{NAME}\\t%{EPOCH}\\t%{VERSION}-%{RELEASE}\\n'; "
+     "else exit 127; fi", 262144),
 )
 
 

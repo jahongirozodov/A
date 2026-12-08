@@ -6,13 +6,45 @@ Audit kompyuterida faqat tekshiruvchi ochiq kalit bo‘ladi. Paket/litsenziya im
 
 `python tools/offline_admin.py --help` va har bir subcommand `--help` aniq argumentlarni ko‘rsatadi. `keygen` private/public output pathni aniq talab qiladi, mavjud faylni bosmaydi, default private PEMni parol bilan shifrlaydi. `--unencrypted` faqat issuerning aniq qarori bilan ishlatiladi.
 
-## Knowledge paketi
+## Oflayn CVE paketi
 
-`.arkupd` ZIP: aniq UTF-8 `manifest.json`, uning raw 64-byte Ed25519 imzosi `manifest.sig`, `advisories.json`. Manifestda schema/dataSchema, monoton `sequence`, createdAt, min/maxAppVersion va fayl SHA-256 ro‘yxati. Builder inputi normalizatsiya qilingan advisory JSON ro‘yxatidir; NVD/MSRC internet feedlarini to‘liq avtomatik yuklash bu versiyada yo‘q.
+`.arkupd` arxivida UTF-8 `manifest.json`, manifestning 64 baytli Ed25519 imzosi `manifest.sig` va `advisories.json` bo‘ladi. Manifestda paket sxemasi, ma’lumot sxemasi, ketma-ket o‘sadigan `sequence`, `createdAt`, mos ilova versiyalari hamda `advisories.json` faylining SHA-256 xeshi imzolangan holda saqlanadi.
 
-Advisory: `id`, `product`, `versions` (aniq versiya satrlari), `severity`, `description`, `remediation`, `references`. Mahsulot+versiya mos kelishi candidate sifatida chiqadi; patch/backport/config dalilisiz confirmed CVE emas. Ishonchli manba va tarqatish huquqini issuer tasdiqlaydi.
+Emitent mahsulot, ta’sirlangan versiyalar, tuzatish va manbani tekshirib, yozuvlarni JSON ro‘yxatida tayyorlaydi. Nashr vositasi mahalliy faylni o‘qiydi. NVD yoki MSRC oqimlarini yuklash va CPE konfiguratsiyasi shartlarini talqin qilish ushbu jarayonga kirmaydi.
 
-Ochiq knowledge kalitini `trust/knowledge-public.pem`ga joylang va ilovani qayta ishga tushiring. Sozlamalar → Bilimlar bazasi orqali signed paketni import qiling. Mos kelmagan imzo/hash/schema/app version, path traversal, ZIP symlink va sequence rollback rad etiladi. Yangilash aktiv audit paytida bajarilmaydi.
+- `1.0` standart tanlov. Mavjud `id`, `product` va aniq `versions` ro‘yxati ishlaydi.
+- `1.1` yozuvida `CVE-` bilan boshlangan identifikator, `product` va `evidenceKind` talab etiladi. CVE identifikatorida to‘rt xonali yildan keyin 4–19 ta ASCII raqam keladi. Dalil turi `linux-package` yoki `operating-system` bo‘ladi. Kamida bitta aniq `versions` qiymati yoki bitta `affectedRanges` oralig‘i beriladi. Bir mahsulot va dalil turi uchun CVE yozuvi bitta bo‘ladi.
+- Oraliqdagi `minInclusive` qiymati kiradi, `maxExclusive` qiymati kirmaydi. Ikkala chegara ham `x.y.z` shaklida bo‘ladi. Har bo‘lak 1–6 ta ASCII raqamdan iborat. `0` qabul qilinadi, `01` kabi boshidagi nollar qabul qilinmaydi. Quyi chegara yuqori chegaradan kichik bo‘lishi kerak.
+- `excludedVersions` aniq versiya satrlarini o‘z ichiga oladi. Istisno aniq versiya va oraliq mosligini bekor qiladi. Distributiv suffiksi, epoch yoki boshqa qo‘shimchasi bo‘lgan kuzatilgan versiya faqat aniq satr orqali solishtiriladi. Har bir yozuvda ko‘pi bilan 64 ta oraliq, `versions` va `excludedVersions` ro‘yxatlarining har birida 10 000 tagacha 128 belgili satr beriladi.
+- Paket 32 MiB, ochilgan tarkib 64 MiB, bitta yozuv 64 KiB va yozuvlar ro‘yxati 100 000 ta bilan chegaralangan.
+
+Quyidagi sun’iy yozuvda `1.2.0` mos keladi, `1.2.5` istisno qilinadi, `1.3.0` esa oraliqdan tashqarida. Distributivning `1.3.4-2+fixture` versiyasi aniq ro‘yxatda keltirilgan.
+
+```json
+[
+  {
+    "id": "CVE-2026-99999",
+    "product": "fixture-tool",
+    "evidenceKind": "linux-package",
+    "versions": ["1.3.4-2+fixture"],
+    "affectedRanges": [{"minInclusive": "1.2.0", "maxExclusive": "1.3.0"}],
+    "excludedVersions": ["1.2.5"]
+  }
+]
+```
+
+Nashr qilinadigan paketga yangi `sequence` va 1.1 sxemasini qo‘llaydigan ilova versiyalarini bering. Maxfiy kalit emitent kompyuterida qoladi. Quyidagi buyruqlar mahalliy fayllardan foydalanadi.
+
+```powershell
+python tools/offline_admin.py build-update --private-key C:/issuer/private.pem --advisories C:/issuer/advisories.json --sequence 7 --data-schema-version 1.1 --created-at 2026-01-01T00:00:00Z --min-app-version 2.0.1 --max-app-version 2.0.1 --output C:/issuer/knowledge.arkupd
+python tools/offline_admin.py verify-update --public-key C:/issuer/public.pem --app-version 2.0.1 --input C:/issuer/knowledge.arkupd
+```
+
+Qayta yig‘ishda bir xil yozuvlar tartibi, manifest qiymatlari, imzolash kaliti va Python/zlib muhitidan foydalaning. `--created-at` berilmasa joriy vaqt qo‘llanadi. ZIP a’zolarining metama’lumoti belgilangan, shuning uchun yig‘ish vaqti arxiv baytlarini o‘zgartirmaydi. `verify-update` paketning SHA-256 xeshini va imzo holatini qaytaradi. O‘rnatilgan paketdan yangi ekanini audit kompyuteri import paytida tekshiradi.
+
+Tasdiqlangan ochiq kalitni `trust/knowledge-public.pem`ga joylang va ilovani qayta ishga tushiring. **Sozlamalar → Bilim va litsenziya → Paket yuklash** orqali imzolangan paketni import qiling. Ilova nomuvofiq imzo, xesh, sxema yoki versiyani, takroriy JSON maydonlarini, ZIP ichidagi yaroqsiz yo‘l va symlinkni hamda eski yoki takroriy ketma-ketlikni rad etadi. Yangilash faol audit paytida bajarilmaydi. Audit boshida tekshirilgan paket nusxasi yakungacha qo‘llanadi.
+
+Mahsulot, inventar turi va versiya mosligi auditor ko‘rib chiqadigan CVE nomzodini beradi. Natija qurilma oynasida va texnik hisobotda ko‘rinadi. Audit yozuvida paket SHA-256 xeshi va kuzatilgan inventar dalilining xeshi saqlanadi. Build, patch, backport va konfiguratsiya holati alohida dalil bilan tekshiriladi. Nomzod audit topilmasi, xavf balli yoki muvofiqlik natijasiga qo‘shilmaydi.
 
 ## Litsenziya
 

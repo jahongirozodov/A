@@ -109,6 +109,10 @@ def _context(snapshot, settings):
         limitations.append("NAMUNA MA’LUMOTLARI — real tarmoq auditi emas.")
     if snapshot.get("partial") or not snapshot.get("complete"):
         limitations.append("Bu qisman/yakunlanmagan audit. Tekshirilmagan qismlar xavfsiz deb baholanmaydi.")
+    candidates = [item for item in snapshot.get("advisories", []) if isinstance(item, dict) and
+                  item.get("source") == "offline_knowledge" and item.get("matchStatus") == "candidate"]
+    if kind == "technical" and candidates:
+        limitations.append("CVE nomzodining versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak.")
     limitations.extend([
         "Ochiq port yoki banner o‘zi zaiflik isboti emas; topilmaning dalili va tekshirish natijasini o‘qing.",
         "Muvofiqlik faqat bajarilgan nazoratlar bo‘yicha ko‘rsatiladi; tekshirilmagan yoki huquq yetishmagan holatlar pass emas.",
@@ -134,7 +138,7 @@ def _context(snapshot, settings):
     return {"snapshot": snapshot, "kind": kind, "title": REPORT_TYPES[kind],
             "organization": _plain(settings.get("organization") or "Tashkilot ko‘rsatilmagan"),
             "generatedAt": utcnow(), "sha256": digest, "reportDataSha256": report_data_digest,
-            "devices": devices, "findings": findings, "checks": checks,
+            "devices": devices, "findings": findings, "checks": checks, "candidates": candidates,
             "coverage": snapshot.get("coverage", {}), "limitations": limitations, "comparison": comparison,
             "baselineId": baseline.get("auditId") if isinstance(baseline, dict) else None,
             "severity": dict(Counter(str(f.get("severity") or "unknown") for f in findings))}
@@ -208,6 +212,18 @@ def _tables(ctx):
     selection = {"management": ["findings", "actions"], "technical": ["assets", "findings", "checks", "actions"],
                  "inventory": ["assets"], "compliance": ["requirements", "checks", "findings"], "comparison": ["comparison"], "action_plan": ["actions"]}[ctx["kind"]]
     selected = [result[key] for key in selection]
+    if ctx["kind"] == "technical" and ctx["candidates"]:
+        candidates = []
+        for item in ctx["candidates"]:
+            bounds = item.get("matchedRange")
+            basis = "Aniq versiya"
+            if item.get("matchBasis") == "numeric_version_range" and isinstance(bounds, dict):
+                lower, upper = bounds.get("minInclusive"), bounds.get("maxExclusive")
+                if lower and upper:
+                    basis = f"≥ {lower}, < {upper}"
+            candidates.append([item.get("ip"), item.get("advisoryId"), item.get("observedProduct"),
+                               item.get("observedVersion"), basis, item.get("knowledgeSequence")])
+        selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi", "Paket ketma-ketligi"], candidates))
     if ctx["kind"] == "management":
         # Executive export still retains every finding in JSON; narrative/table shows highest severity first.
         priorities = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "unknown": 5,

@@ -379,22 +379,115 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(result["coverage"]["pending"], 0)
             self.assertEqual(len(result["devices"]), 2)
 
-    def test_exact_knowledge_matches_remain_tentative_not_findings(self):
-        auth_result = {"checks": [network.check("LIN-PACKAGES", "Packages", "observed")],
-                       "findings": [], "inventory": {"LIN-PACKAGES": "sample-product\t1.2.3\nother-product\t9.9"}, "limitations": []}
-        def lookup(product, version):
-            return [{"id": "TEST-ADVISORY", "product": "sample-product", "versions": ["1.2.3"], "cvss": 9.8}] if (product, version) == ("sample-product", "1.2.3") else []
-        credential = {"kind": "ssh", "scope": "127.0.0.1", "password": "secret"}
-        with patch("backend.arkon.engine.collect_for_host", return_value=auth_result):
-            engine = self.engine(credential_lookup=lambda _id: credential, knowledge_lookup=lookup)
-            engine.start(authorized(credentialIds=["credential-one"]))
-            result = until(engine)
+    def run_knowledge_audit(self, checks, inventory, matcher):
+        address = "192.0.2.10"
+        auth_result = {"checks": checks, "findings": [], "inventory": inventory, "limitations": []}
+        credential = {"kind": "ssh", "scope": address, "password": "fixture-password"}
+        device = {"id": "fixture-device", "name": address, "ip": address, "services": [],
+                  "status": "limited", "responsive": True, "checks": [], "findings": [], "limitations": []}
+        with (patch("backend.arkon.engine.collect_for_host", return_value=auth_result),
+              patch("backend.arkon.engine.inspect_host", return_value=device),
+              patch("backend.arkon.engine._local_inventory", return_value={})):
+            engine = self.engine(credential_lookup=lambda _id: credential)
+            engine.start(authorized(scope=address, credentialIds=["credential-one"]), knowledge_matcher=matcher)
+            return until(engine)
+
+    def test_knowledge_preserves_range_candidate_provenance(self):
+        output = ("dpkg\tsample-product\tinstalled\t 1.2.3\ndpkg\tsample-product\tinstalled\t1.2.3\n"
+                  "dpkg\tother-product\tinstalled\t9.9\ndpkg\tbad\tinstalled\t1.2.3\textra\n")
+        observation = network.evidence("ssh_read_only", "192.0.2.10", {"check": "LIN-PACKAGES", "output": output,
+            "exitCode": 0, "truncated": False, "outputAltered": False})
+        package_check = network.check("LIN-PACKAGES", "Packages", "observed", observation)
+        context = {"id": "CVE-2026-9000", "product": "sample-product", "cvss": 9.8,
+                   "knowledgeSequence": 23, "knowledgeSha256": "a" * 64, "dataSchemaVersion": "1.1",
+                   "matchBasis": "numeric_version_range", "matchedRange": {"minInclusive": "1.2.0", "maxExclusive": "1.3.0"}}
+        matcher = MagicMock(side_effect=lambda name, version, kind: [context, context] if
+                            (name, version, kind) == ("sample-product", "1.2.3", "linux-package") else [])
+        result = self.run_knowledge_audit([package_check], {"LIN-PACKAGES": output}, matcher)
         self.assertEqual(len(result["advisories"]), 1)
-        self.assertEqual(result["advisories"][0]["matchStatus"], "candidate")
-        self.assertTrue(result["advisories"][0]["manualValidationRequired"])
+        candidate = result["advisories"][0]
+        self.assertEqual(candidate["matchStatus"], "candidate")
+        self.assertTrue(candidate["manualValidationRequired"])
+        self.assertEqual(candidate["matchBasis"], "numeric_version_range")
+        self.assertEqual(candidate["matchedRange"], context["matchedRange"])
+        self.assertEqual(candidate["knowledgeSequence"], 23)
+        self.assertEqual(candidate["knowledgeSha256"], "a" * 64)
+        self.assertEqual(candidate["dataSchemaVersion"], "1.1")
+        self.assertEqual(candidate["evidence"]["source"], "offline_knowledge")
+        self.assertEqual(candidate["evidence"]["details"]["packageManager"], "dpkg")
+        self.assertEqual(candidate["evidence"]["details"]["inventoryEvidenceSha256"], observation["sha256"])
         self.assertEqual(result["findings"], [])
+        self.assertEqual(result["devices"][0]["advisories"], [candidate])
+        self.assertEqual([call.args for call in matcher.call_args_list],
+                         [("sample-product", "1.2.3", "linux-package"), ("other-product", "9.9", "linux-package")])
         knowledge = [item for item in result["devices"][0]["checks"] if item["id"] == "KNOWLEDGE-MATCH"]
-        self.assertEqual(knowledge[0]["outcome"], "tentative")
+        self.assertEqual(knowledge[0]["outcome"], "observed")
+
+    def test_unreliable_package_proof_does_not_reach_knowledge_matcher(self):
+        output = "dpkg\tsample-product\tinstalled\t1.2.3\n"
+        for overrides in ({"truncated": True}, {"outputAltered": True}, {"exitCode": 1}, {"output": output.rstrip("\n")}):
+            with self.subTest(overrides=overrides):
+                observation = network.evidence("ssh_read_only", "192.0.2.10", {
+                    "check": "LIN-PACKAGES", "output": output, "exitCode": 0, "truncated": False, "outputAltered": False, **overrides})
+                package_check = network.check("LIN-PACKAGES", "Packages", "observed", observation)
+                matcher = MagicMock(return_value=[])
+                result = self.run_knowledge_audit([package_check], {"LIN-PACKAGES": output}, matcher)
+                matcher.assert_not_called()
+                self.assertEqual(result["advisories"], [])
+                self.assertEqual(result["devices"][0]["checks"][-1]["outcome"], "not_checked")
+
+    def test_knowledge_matches_only_installed_packages_with_complete_versions(self):
+        examples = [
+            ("dpkg\tfixture:amd64\tinstalled\t1:2.3.4-5\ndpkg\tconfig-only\tconfig-files\t2.3.4\n"
+             "dpkg\tunpacked\tunpacked\t2.3.4\nlegacy\t1.2.3\n",
+             [("fixture:amd64", "1:2.3.4-5", "linux-package")]),
+            ("rpm\tepoch-package\t3\t2.3.4-5\nrpm\tno-epoch\t(none)\t2.3.4-5\n"
+             "rpm\tzero-epoch\t0\t2.3.4-5\nrpm\tbad-epoch\tunknown\t2.3.4-5\n",
+             [("epoch-package", "3:2.3.4-5", "linux-package"), ("no-epoch", "2.3.4-5", "linux-package"),
+              ("zero-epoch", "2.3.4-5", "linux-package")]),
+        ]
+        for output, expected in examples:
+            with self.subTest(output=output):
+                observation = network.evidence("ssh_read_only", "192.0.2.10", {
+                    "check": "LIN-PACKAGES", "output": output, "exitCode": 0, "truncated": False, "outputAltered": False})
+                package_check = network.check("LIN-PACKAGES", "Packages", "observed", observation)
+                matcher = MagicMock(return_value=[])
+                result = self.run_knowledge_audit([package_check], {"LIN-PACKAGES": output}, matcher)
+                self.assertEqual([call.args for call in matcher.call_args_list], expected)
+                lookup = result["devices"][0]["checks"][-1]
+                self.assertEqual(lookup["outcome"], "observed")
+                self.assertEqual(lookup["evidence"]["details"]["candidateCount"], 0)
+
+    def test_os_knowledge_links_each_version_to_its_own_collector(self):
+        windows_proof = network.evidence("winrm_https_cim", "192.0.2.10", {
+            "query": "os", "truncated": False, "records": [{"Caption": "Fixture OS", "Version": "10.0.19045"}]})
+        linux_proof = network.evidence("ssh_read_only", "192.0.2.10", {
+            "check": "LIN-OS", "output": 'PRETTY_NAME="Fixture Linux"\nVERSION_ID="2.4.2"\n',
+            "exitCode": 0, "truncated": False, "outputAltered": False})
+        checks = [network.check("WIN-OS", "Operating System", "observed", windows_proof),
+                  network.check("LIN-OS", "Linux OS", "observed", linux_proof)]
+
+        def exact_match(name, version, kind):
+            return [{"id": "CVE-2026-9000", "product": name, "matchBasis": "exact_product_version"}]
+
+        matcher = MagicMock(side_effect=exact_match)
+        result = self.run_knowledge_audit(checks, {"osName": "Unbound inventory name", "osVersion": "1.0"}, matcher)
+        self.assertCountEqual([call.args for call in matcher.call_args_list], [
+            ("Fixture OS", "10.0.19045", "operating-system"), ("Fixture Linux", "2.4.2", "operating-system"),
+        ])
+        self.assertEqual({row["observedVersion"]: row["evidence"]["details"]["inventoryEvidenceSha256"]
+                          for row in result["advisories"]}, {"10.0.19045": windows_proof["sha256"],
+                                                           "2.4.2": linux_proof["sha256"]})
+        self.assertTrue(all(row["matchBasis"] == "exact_product_version" for row in result["advisories"]))
+
+    def test_knowledge_lookup_without_signed_catalogue_is_not_checked(self):
+        output = "dpkg\tfixture\tinstalled\t1.2.3\n"
+        observation = network.evidence("ssh_read_only", "192.0.2.10", {
+            "check": "LIN-PACKAGES", "output": output, "exitCode": 0, "truncated": False, "outputAltered": False})
+        package_check = network.check("LIN-PACKAGES", "Packages", "observed", observation)
+        result = self.run_knowledge_audit([package_check], {"LIN-PACKAGES": output}, None)
+        self.assertEqual(result["devices"][0]["checks"][-1]["outcome"], "not_checked")
+        self.assertEqual(result["advisories"], [])
 
 
 class CollectorTests(unittest.TestCase):

@@ -376,6 +376,23 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(report["reportDataSha256"], hashlib.sha256(canonical(report["snapshot"])).hexdigest())
         self.assertNotEqual(report["snapshotSha256"], report["reportDataSha256"])
 
+    def test_technical_export_lists_knowledge_candidates_once_separate_from_findings(self):
+        run = snapshot()
+        candidate = {"id": "candidate-id", "advisoryId": "CVE-2099-9001", "ip": run["devices"][0]["ip"],
+                     "source": "offline_knowledge", "matchStatus": "candidate", "observedProduct": "Sample <package>",
+                     "observedVersion": "1.2.4", "knowledgeSequence": 18, "matchBasis": "numeric_version_range",
+                     "matchedRange": {"minInclusive": "1.2.0", "maxExclusive": "1.3.0"}}
+        run["advisories"] = [candidate]
+        run["devices"][0]["advisories"] = [candidate]
+        technical = render_report(run, "html", {"reportType": "technical"})[0].decode("utf-8")
+        first, section = technical.split("<h2>CVE nomzodlari</h2>")
+        self.assertNotIn("CVE-2099-9001", first)
+        self.assertEqual(section.count("CVE-2099-9001"), 1)
+        self.assertIn("Sample &lt;package&gt;", section)
+        self.assertIn("≥ 1.2.0, &lt; 1.3.0", section)
+        action_plan = render_report(run, "html", {"reportType": "action_plan"})[0].decode("utf-8")
+        self.assertNotIn("CVE-2099-9001", action_plan)
+
     def test_pdf_supports_large_scope_and_compliance_catalog(self):
         run = snapshot(scope=", ".join("192.0.2." + str(n) for n in range(1, 255)))
         run["compliance"] = {"version": 1, "requirements": [{"id": "ORG-1", "title": "Test requirement", "status": "not_checked", "checkIds": ["TLS"], "observations": 0}]}
@@ -394,8 +411,10 @@ class SignedKnowledgeTests(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def bundle(self, sequence=1, tamper=False, signer=None, versions=None, overrides=None, symlink=False):
-        advisory = canonical([{"id": "CVE-2026-0001", "product": "TestServer", "versions": versions or ["1.2.3"], "severity": "high", "cvss": 8.0, "description": "Test record"}])
+    def bundle(self, sequence=1, tamper=False, signer=None, versions=None, overrides=None, symlink=False, records=None):
+        if records is None:
+            records = [{"id": "CVE-2026-0001", "product": "TestServer", "versions": versions or ["1.2.3"], "severity": "high", "cvss": 8.0, "description": "Test record"}]
+        advisory = records if isinstance(records, bytes) else canonical(records)
         manifest = canonical({"schemaVersion": "1.0", "dataSchemaVersion": "1.0", "minAppVersion": __version__, "maxAppVersion": __version__,
                               "sequence": sequence, "createdAt": "2026-01-01T00:00:00Z", "files": {"advisories.json": hashlib.sha256(advisory).hexdigest()}, **(overrides or {})})
         stream = io.BytesIO()
@@ -435,6 +454,49 @@ class SignedKnowledgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.install_bundle(self.bundle())
         self.assertEqual(store.match("TestServer", "1.2.3"), [])
+
+    def test_signed_ranges_are_scoped_and_pinned_to_the_loaded_package(self):
+        legacy = self.bundle()
+        self.store.install_bundle(legacy)
+        legacy_status, legacy_match = self.store.pin()
+        bounds = {"minInclusive": "1.9.0", "maxExclusive": "1.12.0"}
+        record = {"id": "CVE-2099-9001", "product": "TestServer", "evidenceKind": "linux-package",
+                  "versions": ["1.10.0"], "affectedRanges": [bounds], "excludedVersions": ["1.10.1"]}
+        blob = self.bundle(2, overrides={"dataSchemaVersion": "1.1"}, records=[record])
+        status = self.store.install_bundle(blob)
+        self.assertTrue(status["signatureVerified"])
+        self.assertEqual(status["dataSchemaVersion"], "1.1")
+        pinned, match = KnowledgeStore(self.directory.name, self.public).pin()
+        self.assertEqual(pinned, status)
+        lower, = match(" testserver ", "1.9.0", "linux-package")
+        self.assertEqual(lower["matchBasis"], "numeric_version_range")
+        self.assertEqual(lower["matchedRange"], bounds)
+        self.assertEqual(lower["dataSchemaVersion"], "1.1")
+        self.assertEqual(lower["knowledgeSha256"], hashlib.sha256(blob).hexdigest())
+        self.assertEqual(lower["knowledgeSequence"], 2)
+        self.assertEqual(len(match("TestServer", "1.10.0", "linux-package")), 1)
+        self.assertEqual(match("TestServer", "1.10.0", "linux-package")[0]["matchBasis"], "exact_product_version")
+        for version in ["1.8.9", "1.12.0", "1.10.1", "1.10.1-1"]:
+            self.assertEqual(match("TestServer", version, "linux-package"), [])
+        self.assertEqual(match("TestServer", "1.10.0", "operating-system"), [])
+        self.assertEqual(legacy_match("TestServer", "1.2.3", "operating-system")[0]["knowledgeSha256"], legacy_status["sha256"])
+        self.assertEqual(match("TestServer", "1.2.3", "linux-package"), [])
+
+    def test_invalid_extended_packages_preserve_the_installed_bundle(self):
+        initial = self.bundle()
+        status = self.store.install_bundle(initial)
+        record = {"id": "CVE-2099-9001", "product": "App", "evidenceKind": "linux-package", "versions": ["1.0.0"]}
+        schema = {"dataSchemaVersion": "1.1"}
+        ambiguous = b'[' + canonical(record)[:-1] + b',"excludedVersions":["1.0.0"],"excludedVersions":[]}]'
+        for candidate in [self.bundle(2, records=[record]),
+                          self.bundle(2, overrides=schema, records=[record, {**record, "product": " app "}]),
+                          self.bundle(2, overrides=schema, records=ambiguous),
+                          self.bundle(2, overrides=schema, records=[record], tamper=True),
+                          self.bundle(2, overrides=schema, records=[record], signer=Ed25519PrivateKey.generate()),
+                          self.bundle(1, overrides=schema, records=[record])]:
+            with self.assertRaises(ValueError):
+                self.store.install_bundle(candidate)
+            self.assertEqual(self.store.reload()["sha256"], status["sha256"])
 
     def test_package_compatibility_symlink_and_restore_validation(self):
         initial = self.bundle()

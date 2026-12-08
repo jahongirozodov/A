@@ -1,12 +1,12 @@
 """Offline Ed25519-verified knowledge and license envelopes.
 
-No vendor signing keys are distributed. Knowledge matching deliberately uses
-exact product/version pairs; a banner match remains a reviewable candidate and
-does not prove a vulnerable build or the absence of distribution backports.
+No vendor signing keys are distributed. A signed exact or numeric-range match
+is a reviewable candidate pending verification of the build and backports.
 """
 from __future__ import annotations
 
 import base64
+from copy import deepcopy
 from datetime import datetime, timezone, timedelta
 import hashlib
 import io
@@ -22,11 +22,26 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from .storage import canonical
 from . import __version__
+from .advisory_versions import compile_advisory
+from .storage import canonical
 
 MAX_BUNDLE = 32 * 1024 * 1024
 MAX_EXPANDED = 64 * 1024 * 1024
+LEGACY_DATA_SCHEMA = "1.0"
+CVE_DATA_SCHEMA = "1.1"
+
+
+def decode_knowledge_json(content):
+    def unique_fields(pairs):
+        values = {}
+        for key, value in pairs:
+            if key in values:
+                raise ValueError("Bilim paketi JSON maydoni takrorlangan.")
+            values[key] = value
+        return values
+
+    return json.loads(content, object_pairs_hook=unique_fields)
 
 
 def _version(value):
@@ -158,10 +173,11 @@ class KnowledgeStore:
                     raise ValueError("Manifest yoki imzo juda katta.")
                 manifest_bytes = archive.read("manifest.json")
                 self._key.verify(_signature(archive.read("manifest.sig")), manifest_bytes)
-                manifest = json.loads(manifest_bytes)
+                manifest = decode_knowledge_json(manifest_bytes)
                 if not isinstance(manifest, dict) or manifest.get("schemaVersion") != "1.0":
                     raise ValueError("Bilim paketi sxemasi qo‘llanmaydi.")
-                if manifest.get("dataSchemaVersion") != "1.0":
+                data_schema = manifest.get("dataSchemaVersion")
+                if data_schema not in (LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA):
                     raise ValueError("Advisory dataSchemaVersion qo‘llanmaydi.")
                 minimum, maximum = _version(manifest.get("minAppVersion")), _version(manifest.get("maxAppVersion"))
                 if minimum > maximum or not minimum <= _version(self.app_version) <= maximum:
@@ -177,32 +193,47 @@ class KnowledgeStore:
                 advisory_bytes = archive.read("advisories.json")
                 if hashlib.sha256(advisory_bytes).hexdigest() != files["advisories.json"]:
                     raise ValueError("Bilim fayli SHA-256 xeshi mos emas.")
-                advisories = json.loads(advisory_bytes)
+                advisories = decode_knowledge_json(advisory_bytes)
         except (zipfile.BadZipFile, InvalidSignature, json.JSONDecodeError, UnicodeError, KeyError, RuntimeError) as exc:
             raise ValueError("Bilim paketi imzosi yoki tarkibi tekshiruvdan o‘tmadi.") from exc
         if not isinstance(advisories, list) or len(advisories) > 100000:
             raise ValueError("Advisory ro‘yxati noto‘g‘ri yoki 100000 yozuvdan katta.")
         index = {}
+        ranges = {}
         identities = set()
         for record in advisories:
             if not isinstance(record, dict) or len(canonical(record)) > 65536:
                 raise ValueError("Advisory yozuvi noto‘g‘ri.")
             if not all(isinstance(record.get(field), str) and 0 < len(record[field]) <= 256 for field in ("id", "product")):
                 raise ValueError("Advisory id va product talab etiladi.")
-            versions = record.get("versions") or ([record["version"]] if record.get("version") else [])
-            if not isinstance(versions, list) or not versions or len(versions) > 10000 or any(not isinstance(item, str) or not item or len(item) > 128 or any(c in item for c in "*<>=~^") for item in versions):
-                raise ValueError("Faqat aniq versiyalar ro‘yxati qo‘llanadi; wildcard/oraliq mumkin emas.")
             if record.get("cvss") is not None and (type(record["cvss"]) not in (int, float) or not 0 <= record["cvss"] <= 10):
                 raise ValueError("CVSS 0–10 oralig‘ida bo‘lishi kerak.")
             if record.get("epss") is not None and (type(record["epss"]) not in (int, float) or not 0 <= record["epss"] <= 1):
                 raise ValueError("EPSS 0–1 oralig‘ida bo‘lishi kerak.")
+            if data_schema == CVE_DATA_SCHEMA:
+                rule = compile_advisory(record)
+                product_key = (rule.evidence_kind, rule.product)
+                identity = (record["id"], *product_key)
+                if identity in identities:
+                    raise ValueError("Bir mahsulot va inventar turi uchun CVE yozuvi takrorlangan.")
+                identities.add(identity)
+                for version in rule.versions - rule.excluded:
+                    index.setdefault((*product_key, version), []).append(record)
+                if rule.ranges:
+                    ranges.setdefault(product_key, []).append((record, rule))
+                continue
+            if {"evidenceKind", "affectedRanges", "excludedVersions"}.intersection(record):
+                raise ValueError("CVE oraliqlari, istisnolari va inventar turi uchun 1.1 sxemasi kerak.")
+            versions = record.get("versions") or ([record["version"]] if record.get("version") else [])
+            if not isinstance(versions, list) or not versions or len(versions) > 10000 or any(not isinstance(item, str) or not item or len(item) > 128 or any(c in item for c in "*<>=~^") for item in versions):
+                raise ValueError("Faqat aniq versiyalar ro‘yxati qo‘llanadi; wildcard/oraliq mumkin emas.")
             for version in versions:
                 identity = (record["id"], record["product"].strip().casefold(), version.strip())
                 if identity in identities:
                     raise ValueError("Takror advisory/product/version yozuvi bor.")
                 identities.add(identity)
-                index.setdefault((identity[1], identity[2]), []).append(record)
-        return {"manifest": manifest, "advisories": advisories, "index": index,
+                index.setdefault((None, identity[1], identity[2]), []).append(record)
+        return {"manifest": manifest, "advisories": advisories, "index": index, "ranges": ranges,
                 "sha256": hashlib.sha256(blob).hexdigest()}
 
     def _current(self):
@@ -220,19 +251,25 @@ class KnowledgeStore:
         return self._cached
 
     def status(self):
+        return self.pin()[0]
+
+    def pin(self):
+        """Return the verified status and matcher for the same signed package."""
         with self._lock:
             if self._key is None:
-                return {"configured": False, "installed": False, "sequence": None, "advisoryCount": 0,
-                        "message": "Ishonchli public key kiritilmagan; CVE bazasi faol emas."}
+                return ({"configured": False, "installed": False, "sequence": None, "advisoryCount": 0,
+                         "message": "Ishonchli public key kiritilmagan; CVE bazasi faol emas."}, None)
             current = self._current()
             if current is None:
-                return {"configured": True, "installed": False, "sequence": None, "advisoryCount": 0,
-                        "message": "Imzolangan offline bilim paketi o‘rnatilmagan."}
-            return {"configured": True, "installed": True, "sequence": current["manifest"]["sequence"],
-                    "createdAt": current["manifest"]["createdAt"], "advisoryCount": len(current["advisories"]),
-                    "sha256": current["sha256"], "signatureVerified": True,
-                    "minAppVersion": current["manifest"]["minAppVersion"], "maxAppVersion": current["manifest"]["maxAppVersion"],
-                    "dataSchemaVersion": current["manifest"]["dataSchemaVersion"]}
+                return ({"configured": True, "installed": False, "sequence": None, "advisoryCount": 0,
+                         "message": "Imzolangan offline bilim paketi o‘rnatilmagan."}, None)
+            manifest = current["manifest"]
+            status = {"configured": True, "installed": True, "sequence": manifest["sequence"],
+                      "createdAt": manifest["createdAt"], "advisoryCount": len(current["advisories"]),
+                      "sha256": current["sha256"], "signatureVerified": True,
+                      "minAppVersion": manifest["minAppVersion"], "maxAppVersion": manifest["maxAppVersion"],
+                      "dataSchemaVersion": manifest["dataSchemaVersion"]}
+            return status, lambda product, version, evidence_kind=None: self._match(current, product, version, evidence_kind)
 
     def install_bundle(self, blob, allow_rollback=False):
         with self._lock:
@@ -274,17 +311,30 @@ class KnowledgeStore:
         """Context manager for a multi-step restore; acquire in its worker thread."""
         return self._lock
 
-    def match(self, product, version):
+    def match(self, product, version, evidence_kind=None):
+        _, matcher = self.pin()
+        return matcher(product, version, evidence_kind) if matcher else []
+
+    @staticmethod
+    def _match(current, product, version, evidence_kind):
         if not isinstance(product, str) or not isinstance(version, str) or not product.strip() or not version.strip():
             return []
-        with self._lock:
-            if self._key is None:
-                return []
-            current = self._current()
-            if current is None:
-                return []
-            records = current["index"].get((product.strip().casefold(), version.strip()), [])
-            return [{**record, "knowledgeSequence": current["manifest"]["sequence"], "knowledgeSha256": current["sha256"],
-                     "matchBasis": "exact_product_version", "matchStatus": "candidate", "manualValidationRequired": True,
-                     "limitation": "Versiya mosligi build/backport holatini isbotlamaydi; dalil bilan tasdiqlash kerak."}
-                    for record in records]
+        schema = current["manifest"]["dataSchemaVersion"]
+        if schema == CVE_DATA_SCHEMA and evidence_kind not in ("linux-package", "operating-system"):
+            return []
+        kind = evidence_kind if schema == CVE_DATA_SCHEMA else None
+        product_key = (kind, product.strip().casefold())
+        observed_version = version.strip()
+        exact = current["index"].get((*product_key, observed_version), ())
+        seen = {record["id"] for record in exact}
+        matches = [(record, "exact_product_version", None) for record in exact]
+        for record, rule in current["ranges"].get(product_key, ()):
+            if record["id"] not in seen and (result := rule.match(observed_version)) is not None:
+                basis, bounds = result
+                matches.append((record, basis, bounds))
+        return [{**deepcopy(record), "knowledgeSequence": current["manifest"]["sequence"],
+                 "knowledgeSha256": current["sha256"], "dataSchemaVersion": schema,
+                 "matchBasis": basis, "matchedRange": bounds, "matchStatus": "candidate",
+                 "manualValidationRequired": True,
+                 "limitation": "Versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak."}
+                for record, basis, bounds in matches]

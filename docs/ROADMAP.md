@@ -33,6 +33,8 @@ UAC, Secure Boot, AppArmor va AD maxsus parol siyosati ta’riflari uchun oflayn
 
 5-bosqichning navbatdagi paketi modelga bog‘langan SNMPv3 orqali statik VLAN va LLDP/CDP jadvallarini, tekshirilgan HTTPS RESTCONF orqali IETF ACL dalilini o‘qiydi. Profil mosligini apparat modeli va dastur versiyasi bo‘yicha tasdiqlash ochiq. [Bevosita o‘qish rejasi](superpowers/plans/2026-12-08-direct-network-device-evidence.md) · [Hisob va model sozlamalari](LOCAL_API.md#vlan-acl-va-qoshni-jadvallarini-qurilmadan-oqish)
 
+6-bosqichning birinchi paketida imzolangan oflayn CVE bazasi aniq versiya, ikki chegarali raqamli oraliq va aniq istisno qoidalarini qabul qiladi. Audit bitta tekshirilgan paketga tayangan holda to‘liq inventar dalilini solishtiradi. Moslik qurilma oynasi va texnik hisobotda nomzod sifatida ko‘rinadi. Tashqi feedlar, to‘liq CPE va vendor backport qoidalari bo‘yicha ish ochiq. [6-bosqich rejasi](superpowers/plans/2026-12-08-signed-cve-knowledge.md) · [Nashr va import](OFFLINE_TRUST.md#oflayn-cve-paketi)
+
 ## Mahsulot bo‘yicha ochiq qarorlar
 
 - Python 3.14.10 paketining Windows mosligini isbotlash; TZdagi 3.12/3.13 dastlabki tanlovidan farqni yozib borish.

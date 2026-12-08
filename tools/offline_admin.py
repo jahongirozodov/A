@@ -16,6 +16,7 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
 import sys
 import tempfile
 from uuid import uuid4
@@ -24,7 +25,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from arkon import __version__
 from arkon.storage import canonical, utcnow
-from arkon.knowledge import KnowledgeStore, verify_license
+from arkon.knowledge import CVE_DATA_SCHEMA, LEGACY_DATA_SCHEMA, KnowledgeStore, decode_knowledge_json, verify_license
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -89,20 +90,23 @@ def _keygen(args):
 
 
 def _build_update(args):
-    key = _private(args)
-    advisories = json.loads(_read(args.advisories))
+    advisories = decode_knowledge_json(_read(args.advisories))
     if not isinstance(advisories, list):
         raise ValueError("Advisories fayli JSON ro‘yxat bo‘lishi kerak.")
     content = canonical(advisories)
-    manifest = {"schemaVersion": "1.0", "dataSchemaVersion": "1.0", "sequence": args.sequence,
+    manifest = {"schemaVersion": "1.0", "dataSchemaVersion": args.data_schema_version, "sequence": args.sequence,
                 "createdAt": args.created_at or utcnow(), "minAppVersion": args.min_app_version,
                 "maxAppVersion": args.max_app_version, "files": {"advisories.json": hashlib.sha256(content).hexdigest()}}
     signed_bytes = canonical(manifest)
+    key = _private(args)
+    members = (("manifest.json", signed_bytes), ("manifest.sig", key.sign(signed_bytes)), ("advisories.json", content))
     stream = io.BytesIO()
-    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("manifest.json", signed_bytes)
-        archive.writestr("manifest.sig", key.sign(signed_bytes))
-        archive.writestr("advisories.json", content)
+    with zipfile.ZipFile(stream, "w") as archive:
+        for name, payload in members:
+            entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            entry.create_system = 3
+            entry.external_attr = (stat.S_IFREG | 0o644) << 16
+            archive.writestr(entry, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
     blob = stream.getvalue()
     with tempfile.TemporaryDirectory(prefix="arkon-issuer-verify-") as temporary:
         status = KnowledgeStore(temporary, key.public_key(), app_version=args.min_app_version).install_bundle(blob)
@@ -152,14 +156,16 @@ def parser():
     keygen.add_argument("--unencrypted", action="store_true", help="Explicit opt-in to unencrypted private PEM (owner-only permissions).")
     keygen.add_argument("--password-env", help="Environment variable containing an encryption passphrase; otherwise prompt securely.")
     keygen.set_defaults(handler=_keygen)
-    update = sub.add_parser("build-update", help="Sign a bounded exact-version advisory bundle (.arkupd).")
+    update = sub.add_parser("build-update", help="Tekshirilgan advisory yozuvlaridan imzolangan .arkupd paketini tayyorlash.")
     update.add_argument("--private-key", required=True)
     update.add_argument("--password-env")
-    update.add_argument("--advisories", required=True)
+    update.add_argument("--advisories", required=True, help="Emitent tekshirgan advisory yozuvlarining JSON ro‘yxati.")
+    update.add_argument("--data-schema-version", choices=(LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA), default=LEGACY_DATA_SCHEMA,
+                        help="1.0 aniq versiyalar (standart), 1.1 aniq versiyalar va raqamli oraliqlar.")
     update.add_argument("--sequence", type=int, required=True)
     update.add_argument("--min-app-version", default=__version__)
     update.add_argument("--max-app-version", default=__version__)
-    update.add_argument("--created-at")
+    update.add_argument("--created-at", help="Paketni aynan takrorlash uchun UTC sanani belgilang.")
     update.add_argument("--output", required=True)
     update.set_defaults(handler=_build_update)
     license_parser = sub.add_parser("issue-license", help="Sign an explicitly requested offline license (.arklic).")
