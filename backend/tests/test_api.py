@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
 from arkon.api import create_app
 from arkon.analysis import check_metrics, compare_runs, risk_for, compliance_for, validate_compliance
+from arkon.network import check, evidence
 from arkon.storage import canonical
 from arkon.windows_neighbors import NeighborTableError
 
@@ -175,6 +176,64 @@ class ApiTest(unittest.TestCase):
         r = self.post('/api/audits', {'scope': '127.0.0.1', 'authorization': {'confirmed': False}})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.client.get('/api/audits').json()['items'], [])
+
+    def test_direct_equipment_checks_reach_audit_history_and_technical_report(self):
+        target = "127.0.0.1"
+        snmp_saved = self.post("/api/vault", {
+            "kind": "snmp", "scope": target, "username": "fixture",
+            "authKey": "audit-fixture-auth", "privKey": "audit-fixture-priv",
+            "equipmentProfile": "bridge-lldp-cdp", "expectedSysObjectId": "1.3.6.1.4.1.32473.2",
+        })
+        acl_saved = self.post("/api/vault", {
+            "kind": "restconf", "scope": target, "username": "fixture", "password": "audit-fixture-acl",
+            "expectedModel": "Fixture-M2",
+        })
+        self.assertEqual(snmp_saved.status_code, 200, snmp_saved.text)
+        self.assertEqual(acl_saved.status_code, 200, acl_saved.text)
+        self.assertTrue(self.client.get("/api/bootstrap").json()["capabilities"]["restconf"])
+        vlan = check("SNMP-VLANS", "Statik VLAN", "observed",
+                     evidence("snmpv3_authpriv_getnext", target, {"rows": [{"vlanId": 101, "name": "Test-VLAN"}]}))
+        acl = check("RESTCONF-ACLS", "RESTCONF ACL", "observed",
+                    evidence("restconf_https_get", target, {"acls": [{"name": "Test-ACL"}]}))
+        snmp_result = {"checks": [vlan], "findings": [], "inventory": {"snmpVlans": [{"vlanId": 101}]}, "limitations": []}
+        acl_result = {"checks": [acl], "findings": [], "inventory": {"restconfHardware": {"model": "Fixture-M2"}}, "limitations": []}
+        with (Listener((target, 0), Peer) as server,
+              patch("arkon.snmp.collect_snmp", return_value=snmp_result) as snmp,
+              patch("arkon.restconf_acl.collect_restconf", return_value=acl_result) as restconf):
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                expires = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+                response = self.post("/api/audits", {
+                    "scope": target, "ports": [server.server_address[1]], "concurrency": 1, "timeoutMs": 200,
+                    "credentialIds": [snmp_saved.json()["id"], acl_saved.json()["id"]],
+                    "authorization": {"confirmed": True, "expiresAt": expires},
+                })
+                self.assertEqual(response.status_code, 200, response.text)
+                audit_id = response.json()["auditId"]
+                ready = time.monotonic() + 8
+                while True:
+                    snapshot = self.client.get("/api/audits/" + audit_id).json()
+                    if snapshot["complete"] or time.monotonic() >= ready:
+                        break
+                    time.sleep(.05)
+            finally:
+                server.shutdown()
+        self.assertTrue(snapshot["complete"])
+        self.assertEqual(snmp.call_count, 1)
+        self.assertEqual(restconf.call_count, 1)
+        self.assertEqual(snmp.call_args.args[0], target)
+        self.assertEqual(restconf.call_args.args[0], target)
+        self.assertTrue(snapshot["snapshotIntegrity"]["sha256"])
+        self.assertIsNone(snapshot["checkMetrics"]["compliancePercent"])
+        self.assertEqual(snapshot["findings"], [])
+        self.assertEqual(snapshot["devices"][0]["inventory"]["snmpVlans"], [{"vlanId": 101}])
+        report = self.client.get(f"/api/audits/{audit_id}/report?format=html")
+        self.assertEqual(report.status_code, 200)
+        for evidence_text in ("SNMP-VLANS", "RESTCONF-ACLS", "Test-VLAN", "Test-ACL"):
+            self.assertIn(evidence_text, report.text)
+        self.assertNotIn("audit-fixture-", report.text)
+        self.assertNotIn("audit-fixture-", repr(snapshot))
 
     def test_imported_windows_neighbor_evidence_reaches_inventory_without_network(self):
         raw = (b'IPAddress,LinkLayerAddress,State,InterfaceIndex\r\n'

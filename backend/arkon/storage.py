@@ -28,6 +28,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
 from .inventory_identity import inventory_id, normalize_mac
+from .network_profiles import (SNMP_EQUIPMENT_PROFILES, certificate_name, expected_model, local_ca_path, model_oid,
+                               single_target_ip)
 
 PBKDF_ROUNDS = 600_000
 MAX_RECORD = 32 * 1024 * 1024
@@ -487,11 +489,45 @@ class Store:
         with self._lock, self._db:
             old = self._get("vault", ident) or {}
             value = {**old, **record, "id": ident}
-            if not isinstance(value.get("kind"), str) or value.get("kind") not in {"windows", "ssh", "ad", "snmp", "onvif"}:
-                raise ValueError("Credential turi windows, ssh, ad, snmp yoki onvif bo‘lishi kerak.")
-            if value["kind"] == "onvif":
+            kind = value.get("kind")
+            if not isinstance(kind, str) or kind not in {"windows", "ssh", "ad", "snmp", "onvif", "restconf"}:
+                raise ValueError("Hisob turi Windows, SSH, AD, SNMPv3, ONVIF yoki RESTCONF bo‘lishi kerak.")
+            if kind in {"onvif", "restconf"}:
                 value.setdefault("port", 443)
-            value["scope"] = _scope(value.get("scope") or value.get("scopes"))
+            scope = value.get("scope") or value.get("scopes")
+            profile = value.get("equipmentProfile")
+            if profile not in (None, ""):
+                if kind != "snmp" or not isinstance(profile, str) or profile not in SNMP_EQUIPMENT_PROFILES:
+                    raise ValueError("Qurilma profili qo‘llab-quvvatlanadigan SNMPv3 hisobiga tegishli bo‘lishi kerak.")
+                oid = model_oid(value.get("expectedSysObjectId"))
+                if oid is None:
+                    raise ValueError("SNMPv3 qurilma profili uchun raqamli sysObjectID kiriting.")
+                value["expectedSysObjectId"] = oid
+            elif "equipmentProfile" in record:
+                value.pop("expectedSysObjectId", None)
+            elif value.get("expectedSysObjectId") not in (None, ""):
+                raise ValueError("sysObjectID faqat SNMPv3 qurilma profili bilan saqlanadi.")
+            if kind == "restconf" or profile not in (None, ""):
+                address = single_target_ip(scope)
+                if address is None:
+                    raise ValueError("Bevosita qurilma o‘qishi uchun doira bitta raqamli IP manzil bo‘lishi kerak.")
+                value["scope"] = address
+            else:
+                value["scope"] = _scope(scope)
+            if kind == "restconf":
+                model = expected_model(value.get("expectedModel"))
+                username, password = value.get("username"), value.get("password")
+                has_username = isinstance(username, str) and username.strip() and ":" not in username
+                has_password = isinstance(password, str) and bool(password)
+                if model is None or not has_username or not has_password:
+                    raise ValueError("RESTCONF uchun model, foydalanuvchi nomi va parol kerak.")
+                value["expectedModel"] = model
+                for key, validate in (("expectedHostname", certificate_name), ("caCertPath", local_ca_path)):
+                    if value.get(key) not in (None, ""):
+                        normalized = validate(value[key])
+                        if normalized is None:
+                            raise ValueError("RESTCONF uchun sertifikat nomi yoki mahalliy CA fayl yo‘li yaroqsiz.")
+                        value[key] = normalized
             value.pop("scopes", None)
             if "domainAdmin" in value and type(value["domainAdmin"]) is not bool:
                 raise ValueError("domainAdmin true/false bo‘lishi kerak.")

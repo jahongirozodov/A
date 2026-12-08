@@ -229,7 +229,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                     "windows": os.name == "nt", "winrm": os.name == "nt",
                     "ssh": importlib.util.find_spec("paramiko") is not None,
                     "ldap": importlib.util.find_spec("ldap3") is not None,
-                    "snmp": importlib.util.find_spec("pysnmp") is not None, "onvif": True, "vendorApis": False, "demo": False,
+                    "snmp": importlib.util.find_spec("pysnmp") is not None, "onvif": True, "restconf": True,
+                    "vendorApis": False, "demo": False,
                     "licenseEnforced": enforce_license},
                 "sessionMinutes": context.store.get_settings().get("sessionMinutes", 30)}
 

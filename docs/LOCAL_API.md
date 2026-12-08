@@ -139,6 +139,22 @@ Natijalar audit tarixida, qurilma tafsilotlarida va texnik hisobotda **Qurilma k
 
 Qurilma va platforma konfiguratsiyasi uchun qayta importda asl dalil faylini tanlang. Ularning JSON hisobotlari va saqlangan natija obyektlari alohida ko‘rib chiqish uchun mo‘ljallangan. Topologiya eksporti kuzatilgan tarmoq dalilini talab qiladi.
 
+## VLAN, ACL va qo‘shni jadvallarini qurilmadan o‘qish
+
+**Sozlamalar → Hisoblar ombori → Hisob qo‘shish** oynasida protokolni tanlang. Bevosita qurilma profili uchun hisob doirasiga bitta raqamli IP manzil kiriting. Audit ochilganda hisobni tanlang. Hisob audit doirasi va istisnolaridan o‘tgan, unga mos manzil uchun ishlatiladi.
+
+| Profil | Qurilmada kerak bo‘ladigan imkoniyat | Modelni solishtirish va olinadigan dalil |
+| --- | --- | --- |
+| SNMPv3 `bridge-lldp` | `authPriv`, o‘qish uchun Q-BRIDGE-MIB va LLDP-MIB | `expectedSysObjectId` qurilmadagi `sysObjectID` bilan solishtiriladi. Statik VLAN yozuvlari va e’lon qilingan LLDP qo‘shnilari olinadi. |
+| SNMPv3 `bridge-lldp-cdp` | Oldingi profil jadvallari va CISCO-CDP-MIB o‘qish huquqi | Mos model OID bilan VLAN va LLDP qatorlariga CDP qo‘shnilari ham qo‘shiladi. |
+| RESTCONF HTTPS · ACL | Tekshiriladigan TLS sertifikati, o‘qish hisobi, IETF hardware va ACL YANG modullari | `expectedModel` qurilma korpusining model nomiga mos kelganda ACL nomi, turi, qoidalar harakati va taqdim etilgan interfeys biriktirishlari olinadi. |
+
+`POST /api/vault` uchun SNMP hisobi `kind: "snmp"`, `equipmentProfile` va `expectedSysObjectId` maydonlarini qabul qiladi. RESTCONF hisobi uchun `kind: "restconf"`, `expectedModel`, ixtiyoriy `expectedHostname` va mahalliy `caCertPath` ishlatiladi. RESTCONF porti sukut bo‘yicha 443. Matndagi TLS nomi sertifikatga tekshiriladi, ulanish hisobga biriktirilgan raqamli IPga yuboriladi.
+
+Natija auditdagi qurilma tafsilotlarida va texnik hisobotda dalil sifatida ko‘rinadi. VLAN qatorlari statik konfiguratsiya, LLDP/CDP qatorlari qurilma e’lon qilgan qo‘shnichilik, ACL qatorlari esa qurilmadagi sozlama darajasida talqin qilinadi. Model mos kelmasa, ushbu qo‘shimcha jadvallar yig‘ilmaydi. Jadvallardagi qo‘shni yozuvlari audit doirasini kengaytirmaydi.
+
+Protokol asoslari. [RFC 4363 — Q-BRIDGE-MIB](https://www.rfc-editor.org/rfc/rfc4363.html) · [IEEE LLDP-MIB](https://www.ieee802.org/1/files/public/MIBs/LLDP-MIB-200505060000Z.mib) · [Cisco MIB ma’lumotnomasi](https://www.cisco.com/c/ja_jp/td/docs/vauc/iptelep/ucmgr-callmgr-/ag/051/mgd-srvcs/cisco-mibs.html) · [RESTCONF](https://www.rfc-editor.org/rfc/rfc8040.html) · [IETF hardware modeli](https://www.rfc-editor.org/rfc/rfc8348.html) · [IETF ACL modeli](https://www.rfc-editor.org/rfc/rfc8519.html)
+
 ## Exclusive mutatsiyalar
 
 Restore, knowledge update va retention audit aktiv yoki workerlar hali tugayotgan bo‘lsa409 qaytaradi. Restore bilan bir vaqtda navbatga tushgan start eski session bilan davom eta olmaydi. Account role/password/disabled o‘zgarishi sessionlarni bekor qiladi; frontend qayta loginni ochadi.

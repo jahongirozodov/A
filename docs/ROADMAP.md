@@ -31,6 +31,8 @@ UAC, Secure Boot, AppArmor va AD maxsus parol siyosati ta’riflari uchun oflayn
 
 5-bosqichning birinchi paketida boshqaruv VLAN/ACL, printerda yakunlangan ishlarni saqlash, IoT bulut xizmati va NVR saqlash rejimi uchun oflayn dalillar qo‘shildi. To‘liq vendor va model matritsasi, VLAN/ACL siyosati, LLDP/CDP hamda NVR kanal, disk va amaldagi yozuv saqlanishi bo‘yicha qabul ochiq. [5-bosqich rejasi](superpowers/plans/2026-12-08-network-device-controls.md) · [Qurilma dalili formati](LOCAL_API.md#qurilma-konfiguratsiyasi-dalilini-import-qilish)
 
+5-bosqichning navbatdagi paketi modelga bog‘langan SNMPv3 orqali statik VLAN va LLDP/CDP jadvallarini, tekshirilgan HTTPS RESTCONF orqali IETF ACL dalilini o‘qiydi. Profil mosligini apparat modeli va dastur versiyasi bo‘yicha tasdiqlash ochiq. [Bevosita o‘qish rejasi](superpowers/plans/2026-12-08-direct-network-device-evidence.md) · [Hisob va model sozlamalari](LOCAL_API.md#vlan-acl-va-qoshni-jadvallarini-qurilmadan-oqish)
+
 ## Mahsulot bo‘yicha ochiq qarorlar
 
 - Python 3.14.10 paketining Windows mosligini isbotlash; TZdagi 3.12/3.13 dastlabki tanlovidan farqni yozib borish.

@@ -30,6 +30,8 @@
   var severityList = [['Kritik', 'critical'], ['Yuqori', 'high'], ['O‘rta', 'medium'], ['Past', 'low']];
   var reportTypes = [['management', 'Rahbariyat uchun'], ['technical', 'Texnik'], ['inventory', 'Inventar'], ['compliance', 'Muvofiqlik'], ['comparison', 'Taqqoslash'], ['action_plan', 'Chora-tadbirlar']];
   var reportFormats = [['pdf', 'PDF hujjat'], ['docx', 'Word · DOCX'], ['xlsx', 'Excel · XLSX'], ['html', 'Oflayn HTML'], ['csv', 'CSV jadval'], ['json', 'JSON ma’lumot'], ['svg', 'Topologiya · SVG'], ['png', 'Topologiya · PNG']];
+  var credentialKinds = {windows: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ad: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'Kamera / NVR · ONVIF HTTPS', restconf: 'RESTCONF HTTPS · ACL'};
+  var equipmentProfiles = {'': 'Tizim va interfeyslar', 'bridge-lldp': 'VLAN va LLDP', 'bridge-lldp-cdp': 'VLAN, LLDP va CDP'};
   var enc = encodeURIComponent;
   function el(id) { return document.getElementById(id); }
   function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
@@ -63,6 +65,10 @@
     return device.source === 'neighbor_cache' || format === 'windows_neighbor_csv' || format === 'windows_neighbor_cache';
   }
   function deviceStatus(device) { return isWindowsNeighbor(device) || offlineEvidenceLabel(device) ? status('not_checked', checkNames) : status(device.status, deviceNames); }
+  function credentialLabel(value) {
+    var protocol = credentialKinds[value.kind] || value.kind, profile = value.equipmentProfile;
+    return value.kind === 'snmp' && profile && equipmentProfiles[profile] ? protocol + ' · ' + equipmentProfiles[profile] : protocol;
+  }
   function date(value) {
     if (!value) return '—';
     var d = new Date(value); if (Number.isNaN(d.getTime())) return String(value);
@@ -106,8 +112,9 @@
   function evidence(value) { return '<pre class="runtime-evidence">' + esc(str(value, 'Dalil qayd etilmagan.')) + '</pre>'; }
   function checkEvidence(control) {
     var proof = control.evidence;
-    if (proof && ['offline_platform_configuration', 'offline_device_configuration'].includes(proof.method)) {
-      return '<div>' + esc(control.reason) + '</div><details class="runtime-details"><summary>Manba dalili</summary>' + evidence(proof) + '</details>';
+    var equipmentProof = ['SNMP-MODEL', 'SNMP-VLANS', 'SNMP-LLDP', 'SNMP-CDP', 'RESTCONF-HARDWARE', 'RESTCONF-ACLS'].includes(control.id);
+    if (proof && (equipmentProof || ['offline_platform_configuration', 'offline_device_configuration'].includes(proof.method))) {
+      return (control.reason ? '<div>' + esc(control.reason) + '</div>' : '') + '<details class="runtime-details"><summary>Manba dalili</summary>' + evidence(proof) + '</details>';
     }
     return '<div class="runtime-inline-evidence">' + esc(str(proof || control.reason, 'Dalil taqdim etilmagan')) + '</div>';
   }
@@ -440,7 +447,7 @@
       '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Sekin fon animatsiyasi<small>Kamaytirilgan harakat tizim sozlamasi ham hisobga olinadi.</small></span></label></div>' + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section><section class="panel"><h2>Ulanish imkoniyatlari</h2>' + capabilityMarkup() + '</section>';
   }
   function capabilityMarkup() {
-    var labels = {native: 'Desktop oynasi', network: 'TCP / HTTP / TLS kuzatuvi', encryptedStorage: 'Shifrlangan mahalliy baza', windows: 'Windows muhiti', winrm: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ldap: 'Active Directory · LDAPS', ldaps: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'ONVIF HTTPS', vendorApis: 'Qurilma API modullari', nmap: 'Nmap import', discovery: 'Tarmoq kuzatuvi'};
+    var labels = {native: 'Desktop oynasi', network: 'TCP / HTTP / TLS kuzatuvi', encryptedStorage: 'Shifrlangan mahalliy baza', windows: 'Windows muhiti', winrm: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ldap: 'Active Directory · LDAPS', ldaps: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'ONVIF HTTPS', restconf: credentialKinds.restconf, vendorApis: 'Qurilma API modullari', nmap: 'Nmap import', discovery: 'Tarmoq kuzatuvi'};
     var keys = Object.keys(S.capabilities).filter(function (key) { return !['csrf', 'paths', 'secrets', 'demo', 'licenseEnforced'].includes(key); });
     if (!keys.length) return '<p class="runtime-muted">Xizmat imkoniyatlari haqida ma’lumot qaytarmadi.</p>';
     return '<div class="runtime-capabilities">' + keys.map(function (key) {
@@ -453,7 +460,7 @@
   }
   function settingsVault() {
     if (!canWrite()) return '<section class="panel">' + empty('Hisoblar ombori', 'Ko‘ruvchi roli hisoblar omboriga kira olmaydi. Natijalar va hisobotlar boshqa bo‘limlarda ochiq.') + '</section>';
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || v.kind) + '</strong><small class="runtime-cell-note">' + esc(({windows: 'WinRM HTTPS', ssh: 'SSH', ad: 'LDAPS', snmp: 'SNMPv3', onvif: 'ONVIF HTTPS'}[v.kind]) || v.kind) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>', esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([v.hasPassword ? 'Parol saqlangan' : '', v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || v.kind), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || credentialLabel(v)) + '</strong><small class="runtime-cell-note">' + esc(credentialLabel(v)) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>', esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([v.hasPassword ? 'Parol saqlangan' : '', v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || credentialLabel(v)), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
   }
   function settingsUsers() {
     if (!isAdmin()) return '<section class="panel">' + empty('Foydalanuvchilar boshqaruvi', 'Bu bo‘lim administrator uchun. Sizning rolingiz: ' + (roleNames[S.user.role] || S.user.role)) + '</section>';
@@ -630,7 +637,7 @@
       field('Kutish vaqti (ms)', 'auditTimeout', input('auditTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" required')) +
       field('Parallel ulanishlar', 'auditConcurrency', input('auditConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required')) +
       field('Manzillar chegarasi', 'auditMaxHosts', input('auditMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required')) + '</div></details>' +
-      (S.vault.length ? '<details class="runtime-details"><summary>Saqlangan hisoblar · ixtiyoriy</summary><p>Faqat mos doiraga tegishli hisob ishlatiladi. Yangi hisob Sozlamalar bo‘limida qo‘shiladi.</p><div class="runtime-credential-choices">' + S.vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"><span>' + esc(v.name || v.kind) + '<small>' + esc(v.kind + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div></details>' : '<p class="runtime-muted">Hisob tanlanmagan. Hisobsiz tekshiruvlar bilan davom etiladi; ruxsat talab qiladigan natijalar alohida belgilanadi.</p>') +
+      (S.vault.length ? '<details class="runtime-details"><summary>Saqlangan hisoblar · ixtiyoriy</summary><p>Faqat mos doiraga tegishli hisob ishlatiladi. Yangi hisob Sozlamalar bo‘limida qo‘shiladi.</p><div class="runtime-credential-choices">' + S.vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"><span>' + esc(v.name || credentialLabel(v)) + '<small>' + esc(credentialLabel(v) + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div></details>' : '<p class="runtime-muted">Hisob tanlanmagan. Hisobsiz tekshiruvlar bilan davom etiladi; ruxsat talab qiladigan natijalar alohida belgilanadi.</p>') +
       field('Ruxsatning amal qilish muddati', 'authorizationExpiry', input('authorizationExpiry', localInputDate(), ' type="datetime-local" required'), 'Vaqt ushbu qurilmaning mahalliy vaqt mintaqasida kiritiladi.') +
       '<label class="runtime-check runtime-authorization"><input type="checkbox" name="authorizationConfirmed" required><span>Ko‘rsatilgan doiradagi qurilmalarni tekshirishga vakolatim borligini tasdiqlayman.</span></label>' + formError() + formButtons('Auditni boshlash') + '</form>', false, trigger);
   }
@@ -681,6 +688,9 @@
       ['Operatsion tizim', str(d.os, 'Aniqlanmagan')],
       ['Manba', sourceLabel(d)]
     ];
+    var hardware = d.inventory || {};
+    if (d.model || hardware.model) details.push(['Qurilma modeli', d.model || hardware.model]);
+    if (hardware.snmpSystem && hardware.snmpSystem.sysObjectID) details.push(['SNMP model OID', hardware.snmpSystem.sysObjectID]);
     if (d.identityBasis === 'ip_only' || d.identityBasis === 'ip_mac') details.push(['Yozuv asosi', identityNames[d.identityBasis]]);
     if (neighbor && neighbor.neighborState) details.push(['Kesh holati', neighbor.neighborState]);
     if (neighbor && neighbor.interfaceIndex != null) details.push(['Interfeys indeksi', neighbor.interfaceIndex]);
@@ -787,8 +797,8 @@
     if (!isAdmin()) throw new Error('Hisoblar omborini administrator boshqaradi.');
     setDialog('Hisob ma’lumotini qo‘shish', '<p>Hisob faqat belgilangan doirada ishlatiladi. Parol va kalit shifrlanadi; qayta ko‘rsatilmaydi va hisobotga chiqarilmaydi.</p><form data-real-form="credential" autocomplete="off"><div class="runtime-form-grid">' +
       field('Hisob nomi', 'credentialName', input('credentialName', '', ' required maxlength="120" autofocus placeholder="Masalan: Serverlarni o‘qish"')) +
-      field('Ulanish turi', 'credentialKind', select('credentialKind', [['windows', 'Windows · WinRM HTTPS'], ['ssh', 'Linux · SSH'], ['ad', 'Active Directory · LDAPS'], ['snmp', 'SNMPv3'], ['onvif', 'Kamera / NVR · ONVIF HTTPS']], 'windows', ' data-real-change="credential-kind"')) + '</div>' +
-      field('Hisob ishlatiladigan doira', 'credentialScope', textarea('credentialScope', '', ' required rows="2" maxlength="4096" placeholder="192.168.10.0/24 yoki aniq IP"'), 'Hisob boshqa manzillarga qo‘llanmaydi.') +
+      field('Ulanish turi', 'credentialKind', select('credentialKind', Object.entries(credentialKinds), 'windows', ' data-real-change="credential-kind"')) + '</div>' +
+      field('Hisob ishlatiladigan doira', 'credentialScope', textarea('credentialScope', '', ' required rows="2" maxlength="4096" aria-describedby="credentialScopeHint"'), 'Hisob boshqa manzillarga qo‘llanmaydi.') +
       field('Foydalanuvchi nomi', 'credentialUsername', input('credentialUsername', '', ' required maxlength="256" autocomplete="off" placeholder="DOMAIN\\user yoki username"')) +
       field('Parol', 'credentialPassword', input('credentialPassword', '', ' type="password" maxlength="2048" autocomplete="new-password"')) +
       '<div data-credential-fields="ssh" hidden>' + field('SSH known_hosts fayli', 'credentialKnownHosts', input('credentialKnownHosts', '', ' maxlength="2048" placeholder="C:\\Users\\auditor\\.ssh\\known_hosts"'), 'Mahalliy kompyuterdagi mavjud faylning to‘liq yo‘li. Noma’lum host kaliti avtomatik qabul qilinmaydi.') +
@@ -799,10 +809,17 @@
       field('AD qidiruv bazasi', 'credentialBaseDn', input('credentialBaseDn', '', ' maxlength="1024" placeholder="DC=example,DC=local"')) + '</div>' +
       field('CA sertifikat fayli · ixtiyoriy', 'credentialCaPath', input('credentialCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) +
       '<label class="runtime-check"><input type="checkbox" name="credentialDomainAdmin"><span>Domain Admin hisobi · ixtiyoriy<small>Faqat shu LDAPS/AD tekshiruvlariga tegishli; haqiqiy huquq natijada tekshiriladi.</small></span></label></div>' +
-      '<div data-credential-fields="snmp" hidden><div class="runtime-form-grid">' + field('SNMPv3 autentifikatsiya kaliti', 'credentialAuthKey', input('credentialAuthKey', '', ' type="password" minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 UTF-8 bayt.') + field('SNMPv3 shifrlash kaliti', 'credentialPrivKey', input('credentialPrivKey', '', ' type="password" minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 UTF-8 bayt; AES-128.') + field('Autentifikatsiya algoritmi', 'credentialAuthProtocol', select('credentialAuthProtocol', [['SHA256', 'SHA-256'], ['SHA384', 'SHA-384'], ['SHA512', 'SHA-512'], ['SHA224', 'SHA-224'], ['SHA1', 'SHA-1']], 'SHA256')) + field('SNMP konteksti · ixtiyoriy', 'credentialContext', input('credentialContext', '', ' maxlength="128"')) + '</div>' + banner('SNMPv3 authPriv: autentifikatsiya va AES-128 shifrlash. Faqat o‘qish so‘rovlari; community va noAuth rejimlari ishlatilmaydi.') + '</div>' +
+      '<div data-credential-fields="snmp" hidden><div class="runtime-form-grid">' + field('SNMPv3 autentifikatsiya kaliti', 'credentialAuthKey', input('credentialAuthKey', '', ' type="password" minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 UTF-8 bayt.') + field('SNMPv3 shifrlash kaliti', 'credentialPrivKey', input('credentialPrivKey', '', ' type="password" minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 UTF-8 bayt; AES-128.') + field('Autentifikatsiya algoritmi', 'credentialAuthProtocol', select('credentialAuthProtocol', [['SHA256', 'SHA-256'], ['SHA384', 'SHA-384'], ['SHA512', 'SHA-512'], ['SHA224', 'SHA-224'], ['SHA1', 'SHA-1']], 'SHA256')) + field('SNMP konteksti · ixtiyoriy', 'credentialContext', input('credentialContext', '', ' maxlength="128"')) + '</div>' +
+      field('Qurilma profili · ixtiyoriy', 'credentialEquipmentProfile', select('credentialEquipmentProfile', Object.entries(equipmentProfiles), '', ' data-real-change="credential-profile"'), 'VLAN va qo‘shnilar dalili qurilma modeli mos kelganda o‘qiladi.') +
+      '<div id="credentialEquipmentIdentity" hidden>' + field('Kutilgan model OID (sysObjectID)', 'credentialExpectedSysObjectId', input('credentialExpectedSysObjectId', '', ' maxlength="128" spellcheck="false" disabled'), 'Qurilma modelining nuqtalar bilan ajratilgan raqamli identifikatorini kiriting.') + '</div>' +
+      banner('SNMPv3 authPriv orqali autentifikatsiya va AES-128 shifrlash bilan dalil o‘qiladi.') + '</div>' +
       '<div data-credential-fields="onvif" hidden>' + field('Sertifikatdagi server nomi · ixtiyoriy', 'credentialOnvifHostname', input('credentialOnvifHostname', '', ' maxlength="253" placeholder="camera01.example.local"'), 'Kamera/NVR sertifikatidagi DNS nomi.') + field('CA sertifikat fayli · ixtiyoriy', 'credentialOnvifCaPath', input('credentialOnvifCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) + '</div>' +
+      '<div data-credential-fields="restconf" hidden>' + field('Kutilgan qurilma modeli', 'credentialExpectedModel', input('credentialExpectedModel', '', ' maxlength="160" required disabled'), 'Qurilma bildiradigan model nomini aynan kiriting.') +
+      field('Sertifikatdagi server nomi · ixtiyoriy', 'credentialRestconfHostname', input('credentialRestconfHostname', '', ' maxlength="253" placeholder="switch01.example.local"'), 'Sertifikat shu DNS nomiga yoki kiritilgan IP manzilga tekshiriladi.') +
+      field('CA sertifikat fayli · ixtiyoriy', 'credentialRestconfCaPath', input('credentialRestconfCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) + '</div>' +
       field('Ulanish porti · ixtiyoriy', 'credentialPort', input('credentialPort', '', ' type="number" min="1" max="65535" placeholder="Protokolning standart porti"')) +
-      '<p id="credentialTransportNote" class="runtime-muted">WinRM HTTPS sertifikati tekshiriladi. Sertifikat tekshiruvini o‘chirish yoki TrustedHosts’ni o‘zgartirish sozlamasi yo‘q.</p>' + formError() + formButtons('Shifrlab saqlash') + '</form>');
+      '<p id="credentialTransportNote" class="runtime-muted"></p>' + formError() + formButtons('Shifrlab saqlash') + '</form>');
+    changeCredentialKind('windows');
   }
   async function saveCredential(form) {
     var fd = new FormData(form), kind = fd.get('credentialKind'), password = String(fd.get('credentialPassword') || ''), privateKey = String(fd.get('credentialPrivateKey') || '');
@@ -815,8 +832,19 @@
       var authKey = String(fd.get('credentialAuthKey') || ''), privKey = String(fd.get('credentialPrivKey') || '');
       [authKey, privKey].forEach(function (key) { var bytes = new TextEncoder().encode(key).length; if (bytes < 8 || bytes > 64) throw new Error('SNMPv3 kalitlari 8–64 UTF-8 bayt bo‘lishi kerak.'); });
       delete payload.password; payload.authKey = authKey; payload.privKey = privKey; payload.authProtocol = fd.get('credentialAuthProtocol') || 'SHA256'; payload.privProtocol = 'AES128'; payload.contextName = String(fd.get('credentialContext') || '').trim();
+      if (fd.get('credentialEquipmentProfile')) {
+        payload.equipmentProfile = fd.get('credentialEquipmentProfile');
+        payload.expectedSysObjectId = String(fd.get('credentialExpectedSysObjectId') || '').trim();
+        if (!payload.expectedSysObjectId) throw new Error('Qurilma profili uchun kutilgan model OID qiymatini kiriting.');
+      }
     }
     if (kind === 'onvif') { payload.expectedHostname = String(fd.get('credentialOnvifHostname') || '').trim(); payload.caCertPath = String(fd.get('credentialOnvifCaPath') || '').trim(); }
+    if (kind === 'restconf') {
+      payload.expectedModel = String(fd.get('credentialExpectedModel') || '').trim();
+      if (!payload.expectedModel) throw new Error('RESTCONF uchun kutilgan qurilma modelini kiriting.');
+      payload.expectedHostname = String(fd.get('credentialRestconfHostname') || '').trim();
+      payload.caCertPath = String(fd.get('credentialRestconfCaPath') || '').trim();
+    }
     if (fd.get('credentialPort')) payload.port = Number(fd.get('credentialPort'));
     await api.post('/api/vault', payload); form.reset(); password = privateKey = ''; closeDialog();
     await loadSettingsTab('vault'); notify('Hisob omborda saqlandi. Maxfiy qiymatlar ko‘rsatilmaydi.');
@@ -1159,10 +1187,36 @@
     }
   }
   function changeCredentialKind(kind) {
-    document.querySelectorAll('[data-credential-fields]').forEach(function (node) { node.hidden = node.dataset.credentialFields !== kind; });
-    var admin = document.querySelector('[name="credentialDomainAdmin"]'); if (admin && kind !== 'ad') admin.checked = false;
-    var password = el('credentialPassword'); if (password) password.closest('.runtime-field').hidden = kind === 'snmp';
-    text('credentialTransportNote', kind === 'ssh' ? 'SSH host kaliti known_hosts orqali qat’iy tekshiriladi.' : kind === 'ad' ? 'LDAPS sertifikati va server nomi tekshiriladi; autentifikatsiya ruxsatsiz doiraga yuborilmaydi.' : kind === 'snmp' ? 'SNMPv3 tekshiruvi faqat mavjud modul bilan bajariladi.' : kind === 'onvif' ? 'ONVIF HTTPS sertifikati tekshiriladi. Faqat qo‘llab-quvvatlanadigan o‘qish so‘rovlari bajariladi.' : 'WinRM HTTPS sertifikati tekshiriladi. Sertifikat tekshiruvini o‘chirish yoki TrustedHosts’ni o‘zgartirish sozlamasi yo‘q.');
+    var form = el('credentialKind').form;
+    form.querySelectorAll('[data-credential-fields]').forEach(function (node) {
+      node.hidden = node.dataset.credentialFields !== kind;
+      node.querySelectorAll('input, select, textarea').forEach(function (control) { control.disabled = node.hidden; });
+    });
+    if (kind !== 'ad') form.elements.credentialDomainAdmin.checked = false;
+    var password = el('credentialPassword');
+    password.disabled = kind === 'snmp';
+    password.required = kind === 'restconf';
+    password.closest('.runtime-field').hidden = password.disabled;
+    var hasEquipmentProfile = kind === 'snmp' && !!el('credentialEquipmentProfile').value;
+    el('credentialEquipmentIdentity').hidden = !hasEquipmentProfile;
+    var expectedOid = el('credentialExpectedSysObjectId');
+    expectedOid.disabled = !hasEquipmentProfile;
+    expectedOid.required = hasEquipmentProfile;
+
+    var singleAddress = hasEquipmentProfile || kind === 'restconf';
+    var scope = el('credentialScope'), scopeHint = scope.closest('.runtime-field').querySelector('small');
+    scope.placeholder = singleAddress ? 'Masalan: 192.0.2.10' : '192.168.10.0/24 yoki aniq IP';
+    scopeHint.id = 'credentialScopeHint';
+    scopeHint.textContent = singleAddress ? 'Bitta raqamli IP manzil kiriting. CIDR, manzillar oralig‘i va DNS nomi qabul qilinmaydi.' : 'Hisob boshqa manzillarga qo‘llanmaydi.';
+    var notes = {
+      windows: 'WinRM HTTPS sertifikati tekshiriladi. Sertifikat tekshiruvini o‘chirish yoki TrustedHosts’ni o‘zgartirish sozlamasi yo‘q.',
+      ssh: 'SSH host kaliti known_hosts orqali qat’iy tekshiriladi.',
+      ad: 'LDAPS sertifikati va server nomi tekshiriladi; autentifikatsiya ruxsatsiz doiraga yuborilmaydi.',
+      snmp: 'SNMPv3 tekshiruvi faqat mavjud modul bilan bajariladi.',
+      onvif: 'ONVIF HTTPS sertifikati tekshiriladi. Faqat qo‘llab-quvvatlanadigan o‘qish so‘rovlari bajariladi.',
+      restconf: 'RESTCONF HTTPS sertifikati tekshiriladi. ACL dalili qurilma modeli mos kelganda o‘qiladi.'
+    };
+    text('credentialTransportNote', notes[kind]);
   }
   function bindEvents() {
     function activity(event) {
@@ -1223,6 +1277,7 @@
         case 'report-type': S.reportType = node.value; { var fieldNode = node.form && node.form.querySelector('#comparisonField'); if (fieldNode) fieldNode.hidden = node.value !== 'comparison'; } break;
         case 'workflow-status': if (el('riskExpiryField')) el('riskExpiryField').hidden = node.value !== 'risk_accepted'; break;
         case 'credential-kind': changeCredentialKind(node.value); break;
+        case 'credential-profile': changeCredentialKind('snmp'); break;
       }
     });
     el('modal').addEventListener('cancel', function (event) {

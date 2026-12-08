@@ -38,7 +38,9 @@ def capabilities() -> list[dict]:
         {"id": "ad", "name": "Active Directory LDAPS", "available": importlib.util.find_spec("ldap3") is not None,
          "readOnly": True, "reason": "ldap3, ishonchli TLS sertifikati va scope ichidagi DC talab qilinadi."},
         {"id": "snmp", "name": "SNMPv3 authPriv", "available": importlib.util.find_spec("pysnmp") is not None, "readOnly": True,
-         "reason": "pysnmp 7.1, SHA/SHA-2 + AES128 va scope ichidagi SNMPv3 hisobi talab qilinadi."},
+         "reason": "SNMPv3 authPriv hisobi. VLAN va qo‘shni jadvallari uchun bitta IPga bog‘langan model profili talab qilinadi."},
+        {"id": "restconf", "name": "RESTCONF HTTPS · ACL", "available": True, "readOnly": True,
+         "reason": "Bitta IPga bog‘langan hisob, mos model va ishonchli TLS sertifikati talab qilinadi."},
         {"id": "onvif", "name": "ONVIF HTTPS", "available": True, "readOnly": True,
          "reason": "Tekshirilgan TLS va mos ONVIF hisobi; faqat beshta Device Management Get amali."},
         {"id": "vendor", "name": "Vendor API", "available": False, "readOnly": True,
@@ -934,8 +936,10 @@ def collect_for_host(ip: str, credentials: list[dict], timeout: float = 15.0,
                      gate: Callable[[], bool] = lambda: True) -> dict:
     from .snmp import collect_snmp
     from .onvif import collect_onvif
+    from .restconf_acl import collect_restconf
     combined = _result()
-    handlers = {"windows": collect_windows, "ssh": collect_ssh, "ad": collect_ad, "snmp": collect_snmp, "onvif": collect_onvif}
+    handlers = {"windows": collect_windows, "ssh": collect_ssh, "ad": collect_ad, "snmp": collect_snmp,
+                "onvif": collect_onvif, "restconf": collect_restconf}
     for credential in credentials:
         if not gate():
             break
