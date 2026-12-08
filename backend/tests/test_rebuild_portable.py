@@ -22,6 +22,8 @@ APP_FILES = {
     "assets/fonts/OpenSans-Bold.ttf": b"font",
     "assets/fonts/OpenSans-Bold.woff": b"font",
     "assets/fonts/OpenSans-LICENSE.txt": b"license",
+    "assets/fonts/Inter-LICENSE.txt": b"license",
+    "assets/fonts/JetBrainsMono-LICENSE.txt": b"license",
     "assets/fonts/OpenSans-Regular.ttf": b"font",
     "assets/fonts/OpenSans-Regular.woff": b"font",
     "assets/fonts/OpenSans-Semibold.woff": b"font",

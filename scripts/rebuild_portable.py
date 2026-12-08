@@ -28,6 +28,7 @@ APP_FILES = {
     "START_ARKON.cmd", "START_BROWSER.cmd", "run_arkon.py", "index.html", LOCK,
     VERSION_FILE, "docs/check-catalog.json", "trust/README.md",
     "assets/fonts/Apache-2.0.txt", "assets/fonts/OpenSans-LICENSE.txt",
+    "assets/fonts/Inter-LICENSE.txt", "assets/fonts/JetBrainsMono-LICENSE.txt",
     "assets/fonts/OpenSans-Bold.ttf", "assets/fonts/OpenSans-Regular.ttf",
     "assets/fonts/OpenSans-Bold.woff", "assets/fonts/OpenSans-Regular.woff",
     "assets/fonts/OpenSans-Semibold.woff",

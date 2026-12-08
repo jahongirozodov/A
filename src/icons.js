@@ -46,6 +46,14 @@ search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/>',
 more:'<circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="20" cy="12" r="1" fill="currentColor"/>',
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 minus:'<path d="M4 12h16"/>',
+panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
+eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+columns:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
 window:'<rect x="4" y="4" width="16" height="16" rx=".5"/>',
 bug:'<rect x="7" y="6" width="10" height="14" rx="5"/><path d="M9 6V3h6v3m-8 5H3m14 0h4M7 16l-4 3m14-3 4 3M7 8 4 5m13 3 3-3M12 10v6"/>',
 up:'<path d="M12 21V4m-6 6 6-6 6 6"/>',
@@ -53,7 +61,7 @@ alert:'<path d="M10 2.8a2.3 2.3 0 0 1 4 0l9 17A2 2 0 0 1 21.2 23H2.8A2 2 0 0 1 1
 notice:'<circle cx="12" cy="12" r="11"/><path d="M12 10v8" fill="none" stroke="#1e252e" stroke-width="2"/><circle cx="12" cy="6" r="1.2" fill="#1e252e"/>'
 };
 function icon(name,classes=''){return '<svg class="ico '+classes+'" viewBox="0 0 24 24" aria-hidden="true">'+(iconPaths[name]||iconPaths.devices)+'</svg>';}
-function renderTopology(){return document.querySelector('#home .network-chart').outerHTML;}
+function renderTopology(){return document.querySelector('#home .type-list').outerHTML;}
 function toggleFullscreen(){
  if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen();return;}
  const request=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;

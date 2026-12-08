@@ -47,7 +47,7 @@
   function deviceRows(rows) {
     return '<table class="audit-live-table"><thead><tr><th scope="col">Qurilma</th><th scope="col">IP manzil</th><th scope="col">Holat</th><th scope="col">Topilmalar</th></tr></thead><tbody>'+rows.map(function(d){
       var typeIcon={server:'server',workstation:'devices',network:'router',camera:'camera',printer:'printer'}[d.category]||'devices';
-      return '<tr data-device-id="'+escape(d.id)+'"><td><button class="audit-device-button" data-focus-key="d:'+escape(d.id)+'" onclick="'+action('openAuditDevice',d.id)+'">'+glyph(typeIcon)+'<span><strong>'+escape(d.name)+'</strong><small>'+escape(d.type)+'</small></span></button></td><td class="audit-ip">'+escape(d.ip)+'</td><td>'+deviceStatus(d.status)+'</td><td>'+(d.findings.length?'<button class="audit-finding-count" data-focus-key="f:'+escape(d.id)+'" onclick="'+action('openAuditDevice',d.id)+'">'+glyph('warning')+d.findings.length+'</button>':'<span class="audit-no-result">'+(d.status==='checked'?'0':'—')+'</span>')+'</td></tr>';
+      return '<tr data-device-id="'+escape(d.id)+'"><td><button class="audit-device-button" data-focus-key="d:'+escape(d.id)+'" onclick="'+action('openAuditDevice',d.id)+'">'+glyph(typeIcon)+'<span><strong>'+escape(d.name)+'</strong><small>'+escape(d.type)+'</small></span></button></td><td class="audit-ip">'+escape(d.ip)+'</td><td>'+deviceStatus(d.status)+(d.coverageReason&&d.status!=='checked'&&!options.offlineEvidence?'<small class="audit-reason" title="'+escape(d.coverageReason)+'">'+escape(d.coverageReason)+'</small>':'')+'</td><td>'+(d.findings.length?'<button class="audit-finding-count" data-focus-key="f:'+escape(d.id)+'" onclick="'+action('openAuditDevice',d.id)+'">'+glyph('warning')+d.findings.length+'</button>':'<span class="audit-no-result">'+(d.status==='checked'?'0':'—')+'</span>')+'</td></tr>';
     }).join('')+'</tbody></table>';
   }
   function findingRows(rows) {
@@ -92,6 +92,19 @@
     var status=options.paused?'Audit pauzada':outcome==='interrupted'?'Oldingi audit uzilgan':outcome==='stopped'?'Audit to‘xtatilgan':current?current.phase.label:'Auditni boshlashga tayyor';
     text('auditPhase',status);
     text('auditScope',current?(options.offlineEvidence?'Manba doirasi: ':'Qamrov: ')+current.scope:'IPv4 manzil, tarmoq yoki manzillar oralig‘i');
+    var scopeNode=byId('auditScope'); if(scopeNode&&current)scopeNode.title=current.scope;
+    var now='';
+    if(current&&!options.offlineEvidence){
+      var checking=current.devices.filter(function(d){return d.status==='checking';});
+      var runningModule=current.modules.filter(function(m){return m.status==='running';})[0];
+      if(options.running&&!options.paused){
+        now=checking.length?'Hozir tekshirilmoqda: '+(checking[0].name||checking[0].ip)+(checking[0].name&&checking[0].ip&&checking[0].name!==checking[0].ip?' ('+checking[0].ip+')':'')+(checking.length>1?' va yana '+(checking.length-1)+' ta qurilma':''):runningModule?'Hozirgi bosqich: '+runningModule.label:'';
+      }else if(current.complete){
+        var worst=current.findings.filter(function(f){return f.severity==='Kritik';}).length;
+        now='Yakun: '+coverage.discovered+' ta qurilmadan '+coverage.checked+' tasi tekshirildi, '+coverage.limited+' tasi cheklangan · '+current.findings.length+' ta topilma'+(worst?' ('+worst+' kritik)':'');
+      }
+    }
+    text('auditNow',now); if(byId('auditNow'))byId('auditNow').hidden=!now;
     text('auditDuration',stamp(options.elapsed==null?(current?current.elapsedMs:0):options.elapsed));
     text('auditPct',(current?current.progress:0)+'%');
     var progress=byId('auditProgress');
@@ -109,10 +122,10 @@
       return '<span class="coverage-item '+item[0]+'"><strong>'+coverage[item[0]]+'</strong><span>'+item[1]+'</span></span>';
     }).join(''));
     var modules=current?current.modules:[{id:'preflight',label:'Tayyorlik',status:'waiting'},{id:'discovery',label:'Qurilmalarni aniqlash',status:'waiting'},{id:'device-checks',label:'Qurilmalarni tekshirish',status:'waiting'},{id:'advanced-ad',label:'Kengaytirilgan AD',status:'waiting'},{id:'report',label:'Natijalarni jamlash',status:'waiting'}];
-    paint('auditModules',modules.map(function(m){
+    paint('auditModules',!modules.length?'<li class="module-empty">'+(current&&current.source==='import'?'Import yozuvlari uchun jonli tekshiruv bosqichlari bajarilmagan.':'Tekshiruv bosqichlari qayd etilmagan.')+'</li>':modules.map(function(m){
       var waiting=m.status==='running'&&(outcome==='stopped'||outcome==='interrupted');
       var paused=m.status==='running'&&options.paused;
-      return '<li title="'+escape(m.reason||m.label)+'"><span class="module-indicator '+escape(waiting?'waiting':m.status)+'">'+(m.status==='complete'?glyph('checkmark'):m.status==='limited'?glyph('minus'):'')+'</span><span class="module-name">'+escape(m.label)+'</span><small class="'+escape(m.status)+'">'+escape(waiting?'Tugamagan':paused?'Pauzada':moduleLabels[m.status]||'Baholanmagan')+'</small></li>';
+      return '<li title="'+escape(m.reason||m.label)+'"><span class="module-indicator '+escape(waiting?'waiting':m.status)+'">'+(m.status==='complete'?glyph('checkmark'):m.status==='limited'?glyph('minus'):'')+'</span><span class="module-name">'+escape(m.label)+'</span><small class="'+escape(m.status)+'">'+escape(waiting?'Tugamagan':paused?'Pauzada':moduleLabels[m.status]||'Baholanmagan')+'</small>'+(m.reason&&m.status!=='complete'?'<p class="module-reason">'+escape(m.reason)+'</p>':'')+'</li>';
     }).join(''));
     var events=current?current.events.slice(-30).reverse():[];
     paint('auditEvents',events.length?events.map(function(e){return '<li class="event-'+escape(e.type)+'"><time>'+stamp(e.atMs)+'</time><span>'+escape(e.message)+'</span></li>';}).join(''):'<li class="event-empty">Audit boshlangach, bajarilgan amallar shu yerda ko‘rinadi.</li>');
@@ -133,7 +146,7 @@
     current=snapshot||null;options=context||{};
     return '<div class="audit-workspace"><section class="panel audit-overview" id="auditOverview" aria-labelledby="auditPhase">'+
       '<div class="audit-overview-top"><div><h2 id="auditPhase">Audit jarayoni</h2><p id="auditScope"></p></div><div class="audit-runtime"><span id="auditSourceLabel">Demo · 24 soniya</span><strong id="auditDuration">00:00</strong></div></div>'+
-      '<div class="audit-progress-line"><div id="auditProgress" class="progress" role="progressbar" aria-label="Audit jarayoni" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="auditProgressFill"></span></div><strong id="auditPct">0%</strong></div>'+
+      '<div class="audit-progress-line"><div id="auditProgress" class="progress" role="progressbar" aria-label="Audit jarayoni" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="auditProgressFill"></span></div><strong id="auditPct">0%</strong></div><p id="auditNow" class="audit-now" hidden></p>'+
       '<div class="audit-steps" id="auditSteps"></div><div class="audit-overview-bottom"><div id="auditCoverage" class="audit-coverage"></div><div class="audit-actions">'+
       '<button id="auditPause" onclick="pauseAudit()">'+glyph('pause')+'Pauza</button><button id="auditStop" class="audit-stop" onclick="stopAudit()">To‘xtatish</button><button id="auditStart" class="primary" onclick="openAudit()">'+glyph('plus')+'Yangi audit</button><button id="auditResults" onclick="ARKONAuditView.setTab(\'findings\')">Topilmalar</button><button id="auditExport" onclick="exportCurrentAudit()">'+glyph('file')+'Eksport</button></div></div></section>'+
       '<div class="audit-grid"><section class="panel audit-results-panel" aria-label="Audit natijalari"><div class="audit-table-toolbar"><div id="auditTabs" class="audit-tabs" role="tablist" aria-label="Natija turi">'+
