@@ -1,22 +1,23 @@
 ---
 product: ARKON Desktop
-version: "3.1"
+version: "3.2"
 authority: this document and src/styles.css tokens
 reference_status: user-requested complete redesign (2026-12-08, second brief)
 historical_reference: design/approved-reference.png (v1.3, fixed 1672 × 941 artboard)
 viewport_behavior: css-grid-shell
-themes: [dark (navy, default), light (cold paper)]
+themes: [dark (radar, default), light (cold paper)]
 layouts:
   wide: ">= 1200px — 232px sidebar, collapsible to a 56px rail"
   compact: "760–1199px — rail by default"
   narrow: "< 760px — off-canvas drawer (supported, not a product priority)"
 font:
   ui: Inter 400/500/600/700 (family `Arkon`)
+  display: Rajdhani 600/700 (family `ArkonDisplay`) — headings and large figures
   mono: JetBrains Mono 400/500 (family `ArkonMono`) — IP, MAC, identifiers
   delivery: embedded woff2 from assets/fonts, OFL licences shipped alongside
   base_size: 14px
 tokens:
-  dark: {bg: "#111A2C", rail: "#0D1424", surface: "#18233B", surface_2: "#1E2B46", surface_3: "#2A3856", border: "#2A3A57", text: "#D9E5F5", text_2: "#B0BDD5", text_3: "#96A7C0", accent: "#5566DF", critical: "#E8869D", high: "#F0A07A", medium: "#8FA6F2", low: "#6FC3A0", warn: "#D9B56C"}
+  dark: {bg: "#05080D", rail: "#04070B", surface: "#071018", surface_2: "#0B1822", surface_3: "#12242F", border: "#123040", text: "#D7F6FF", text_2: "#9FD3E0", text_3: "#6FA3B3", accent: "#12E6FF", critical: "#FF3D71", high: "#FF9F43", medium: "#4CC9FF", low: "#3DFFA8", warn: "#FFD166", radius: "2/3/4px"}
   light: {bg: "#F3F5F9", rail: "#E9EDF5", surface: "#FFFFFF", surface_2: "#F6F8FC", border: "#E0E6EF", text: "#1D2B44", text_2: "#4F5C73", text_3: "#65718A", accent: "#4161E4", critical: "#C2506A", high: "#C8693D", medium: "#5D76CF", low: "#3D9A7C", warn: "#B98A2B"}
   severity: {critical: triangle, high: diamond, medium: circle, low: bar}
   radius: {small: 5px, default: 8px, large: 12px}
@@ -33,7 +34,7 @@ Unchanged: all runtime IDs, `data-real-*` hooks, permission checks, audit logic 
 
 ## Identity
 
-Navy surfaces in the dark theme and cold-paper surfaces in the light theme (the ARKON "Audit Ledger" palette). Severity hues (pink-red, orange, blue, green) are read-only signals; `--warn` amber is reserved for limited or paused states, never for a severity. One indigo-blue accent, cyan only for search matches and network nodes. No gradients except the skeleton shimmer and the progress sheen; shadows only on overlays. The light theme has its own values rather than an inversion.
+The dark theme is the "Radar" identity: a near-black field with a faint grid, one cyan signal colour, sharp corners, corner brackets on home panels, and glow reserved for live signals (critical and high dots, the main figure, the primary button). The light theme keeps the cold-paper palette with rounded corners and no glow. Severity hues (pink-red, orange, blue, green) are read-only signals; `--warn` amber is reserved for limited or paused states, never for a severity. One indigo-blue accent, cyan only for search matches and network nodes. No gradients except the skeleton shimmer and the progress sheen; shadows only on overlays. The light theme has its own values rather than an inversion.
 
 ## Shell
 
@@ -43,7 +44,7 @@ Navy surfaces in the dark theme and cold-paper surfaces in the light theme (the 
 
 ## Screens
 
-- **Home (Atlas):** rendered by `src/atlas.js` from a model, shared by demo and runtime. Row 1: the "Qurilmalar xaritasi" map — an inventory source node tied by dashed logical lines to group circles (by type, /24 subnet or worst severity); up to 40 devices per group are dots coloured by their worst active finding, larger groups show a count with a severity ring; the selected group, chips and live-coverage ring sit under the map, with the note that physical links are never drawn. Beside it: actions, the active-findings figure with a severity bar and four stat buttons, and the "Birinchi navbatda" queue. Row 2: the device heat grid (one cell per device, capped at 280 with the worst first), the process rail built from stored audit state, and "Navbatdagi ishlar" items that appear only when their condition is true. Row 3: findings by type, riskiest devices, earlier audits. Everything navigates to its filtered page or opens the device or finding. No trends, no invented coverage: import-only evidence shows live coverage as "—".
+- **Home (Atlas):** rendered by `src/atlas.js` from a model, shared by demo and runtime. Row 1: the "Kuzatuv markazi" radar — each group (by type, /24 subnet or worst severity) owns a sector sized by the square root of its device count; every device is a dot coloured by its worst active finding and placed nearer the centre the worse it is, at a position derived from a hash of its name and address so it stays put between refreshes; up to six critical or high devices carry a name tag; above 320 devices the ones without findings are not drawn and the legend says so. The sweep is decorative, runs only in the dark theme and stops under reduced motion. The selected group, chips and coverage ring sit under the radar with the note that position never means distance or cabling. Beside it: actions, the active-findings figure with a severity bar and four stat buttons, and the "Birinchi navbatda" queue. Row 2: the device heat grid (one cell per device, capped at 280 with the worst first), the process rail built from stored audit state, and "Navbatdagi ishlar" items that appear only when their condition is true. Row 3: findings by type, riskiest devices, earlier audits. Everything navigates to its filtered page or opens the device or finding. No trends, no invented coverage: import-only evidence shows live coverage as "—".
 - **Audit workspace:** one flow. A live line names the device being checked or the running stage; on completion it becomes a summary. Devices show why coverage is limited, modules show their reason, the journal is a timeline. Imports are titled "Import natijasi" and never count as checked.
 - **Inventory:** dense single-line rows, type icons, monospace addresses, sortable headers (`th[aria-sort]`), a column chooser stored in `arkon-inventory-columns`, sticky header.
 - **Device details:** a 760px right drawer with tabs — Umumiy, Port va xizmatlar, Tekshiruvlar, CVE nomzodlari, Topilmalar, Kuzatuv tarixi — and grouped key-value lists.

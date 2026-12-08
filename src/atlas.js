@@ -5,7 +5,6 @@
 
   var SEV = ['critical', 'high', 'medium', 'low', 'none'];
   var SEV_LABEL = ['Kritik', 'Yuqori', 'O‘rta', 'Past', 'Topilma yo‘q'];
-  var DOT_LIMIT = 40;
   var HEAT_LIMIT = 280;
 
   function esc(value) {
@@ -34,84 +33,90 @@
     return '<div class="atlas-empty"><strong>' + esc(title) + '</strong><span>' + esc(textValue) + '</span></div>';
   }
 
-  function layout(groups) {
-    var W = 860, H = 600, cx = 430, cy = 288, n = groups.length;
-    var max = Math.max.apply(null, groups.map(function (g) { return num(g.count); }).concat([1]));
-    var points = groups.map(function (g, i) {
-      var angle = n === 1 ? 0 : n === 2 ? (i ? 0 : Math.PI) : -Math.PI / 2 + i * 2 * Math.PI / n;
-      var rx = n <= 2 ? 240 : 300, ry = n <= 2 ? 0 : 186;
-      return {x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry};
-    });
-    var limit = 66;
-    for (var i = 0; i < n; i++) {
-      for (var j = i + 1; j < n; j++) {
-        var d = Math.sqrt(Math.pow(points[i].x - points[j].x, 2) + Math.pow(points[i].y - points[j].y, 2));
-        limit = Math.min(limit, d / 2 - 14);
-      }
-    }
-    limit = Math.max(30, limit);
-    points.forEach(function (p, i) { p.r = Math.max(28, Math.min(limit, 28 + (limit - 28) * Math.sqrt(num(groups[i].count) / max))); });
-    return {W: W, H: H, cx: cx, cy: cy, points: points};
+  var QUIET_LIMIT = 320;
+  function hash(text) {
+    var h = 2166136261, str = String(text);
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ((h >>> 0) % 10000) / 10000;
   }
+  function polar(cx, cy, r, angle) { return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]; }
 
-  function clusterMarkup(group, p, index) {
-    var count = num(group.count), devices = group.devices || [], out = '';
-    var worst = worstOf(group.sev || []);
-    out += '<circle class="atlas-cluster-ring" cx="' + fx(p.x) + '" cy="' + fx(p.y) + '" r="' + fx(p.r) + '"/>';
-    if (devices.length && count <= DOT_LIMIT) {
-      var inner = p.r - 11, dot = Math.max(2.6, Math.min(6.5, inner / Math.sqrt(count) * 0.6));
-      devices.forEach(function (device, k) {
-        var rad = count === 1 ? 0 : inner * Math.sqrt((k + 0.5) / count), ang = k * 2.39996;
-        out += '<circle class="atlas-dot sv-' + SEV[device.worst] + '" cx="' + fx(p.x + Math.cos(ang) * rad) + '" cy="' + fx(p.y + Math.sin(ang) * rad) + '" r="' + fx(dot) + '"' + (device.attrs || '') + '><title>' +
-          esc([device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ')) + '</title></circle>';
-      });
-    } else {
-      var c = 2 * Math.PI * p.r, offset = 0, sum = total(group.sev || []);
-      for (var i = 0; i < 5 && sum; i++) {
-        var part = num(group.sev[i]); if (!part) continue;
-        var length = part / sum * c;
-        out += '<circle class="atlas-arc sv-' + SEV[i] + '" cx="' + fx(p.x) + '" cy="' + fx(p.y) + '" r="' + fx(p.r) + '" transform="rotate(-90 ' + fx(p.x) + ' ' + fx(p.y) + ')" style="stroke-dasharray:' + fx(Math.max(0, length - 2)) + ' ' + fx(c) + ';stroke-dashoffset:' + fx(-offset) + '"/>';
-        offset += length;
-      }
-      out += '<text class="atlas-cluster-count" x="' + fx(p.x) + '" y="' + fx(p.y + 8) + '">' + esc(count) + '</text>';
-    }
-    out += '<text class="atlas-cluster-label" x="' + fx(p.x) + '" y="' + fx(p.y + p.r + 22) + '">' + esc(group.label) + '</text>';
-    out += '<text class="atlas-cluster-meta" x="' + fx(p.x) + '" y="' + fx(p.y + p.r + 40) + '">' + esc(count + ' ta' + (worst < 4 ? ' · ' + sevText(group.sev) : '')) + '</text>';
-    if (group.callout) out += '<text class="atlas-callout sv-' + SEV[worst] + '" x="' + fx(p.x) + '" y="' + fx(p.y - p.r - 10) + '">' + esc(group.callout) + '</text>';
-    var label = group.label + ': ' + count + ' ta qurilma' + (worst < 4 ? ', ' + sevText(group.sev) : ', topilma yo‘q');
-    return '<g class="atlas-cluster w-' + SEV[worst] + '" tabindex="0" role="button" data-atlas-group="' + index + '" aria-label="' + esc(label) + '"' + (group.attrs || '') + '>' + out + '</g>';
-  }
-
+  /* Radar: each group owns a sector. A device with a worse finding sits nearer the centre.
+     Position is a drawing convention only; it never means distance, cabling or routing. */
   function renderMap(model) {
     var groups = model.groups || [];
     var modes = model.groupModes ? '<div class="atlas-modes" role="group" aria-label="Guruhlash">' + model.groupModes.map(function (mode) {
       return '<button type="button" class="' + (mode[0] === model.groupMode ? 'active' : '') + '" aria-pressed="' + (mode[0] === model.groupMode) + '"' + (mode[2] || '') + '>' + esc(mode[1]) + '</button>';
     }).join('') + '</div>' : '';
-    var head = '<header class="atlas-map-head"><div><p class="atlas-eyebrow">' + esc(model.eyebrow || '') + '</p><h1>Qurilmalar xaritasi</h1></div>' + modes + '</header>';
+    var head = '<header class="atlas-map-head"><div><p class="atlas-eyebrow">' + esc(model.eyebrow || '') + '</p><h1>Kuzatuv markazi</h1></div>' + modes + '</header>';
     if (!groups.length) {
-      return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Qurilmalar ro‘yxati hozircha bo‘sh', model.emptyText || 'Tarmoq tekshirilgach yoki fayl yuklangach qurilmalar shu yerda guruhlanib ko‘rinadi.') + '</div>';
+      return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Qurilmalar ro‘yxati hozircha bo‘sh', model.emptyText || 'Tarmoq tekshirilgach yoki fayl yuklangach qurilmalar shu yerda ko‘rinadi.') + '</div>';
     }
-    var L = layout(groups), svg = '', cards = '', selected = 0, best = 5;
+    var W = 1060, H = 700, cx = 530, cy = 350, R = 290;
+    var weights = groups.map(function (g) { return Math.sqrt(Math.max(1, num(g.count))); }), weightSum = total(weights);
+    var grandTotal = total(groups.map(function (g) { return g.count; }));
+    var svg = '<defs><linearGradient id="radarSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sweep-a"/><stop offset="1" class="sweep-b"/></linearGradient></defs>';
+    svg += '<circle class="radar-disc" cx="' + cx + '" cy="' + cy + '" r="' + R + '"/>';
+    [0.25, 0.5, 0.75].forEach(function (k) { svg += '<circle class="radar-ring" cx="' + cx + '" cy="' + cy + '" r="' + fx(R * k) + '"/>'; });
+    var sectors = '', dots = '', tags = '', boxes = [], cards = '', selected = 0, best = 5, start = -Math.PI / 2, labelled = 0;
     groups.forEach(function (group, i) {
-      var p = L.points[i], dx = p.x - L.cx, dy = p.y - L.cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
-      svg += '<line class="atlas-link" x1="' + fx(L.cx + dx / d * 50) + '" y1="' + fx(L.cy + dy / d * 50) + '" x2="' + fx(p.x - dx / d * (p.r + 4)) + '" y2="' + fx(p.y - dy / d * (p.r + 4)) + '"/>';
-      var worst = worstOf(group.sev || []);
+      var span = groups.length === 1 ? Math.PI * 2 : weights[i] / weightSum * Math.PI * 2, end = start + span, mid = start + span / 2;
+      var worst = worstOf(group.sev || []), count = num(group.count);
       if (worst < best) { best = worst; selected = i; }
-    });
-    svg += '<g class="atlas-source"><circle cx="' + L.cx + '" cy="' + L.cy + '" r="46"/><text class="atlas-source-count" x="' + L.cx + '" y="' + (L.cy + 4) + '">' + esc(model.source.count) + '</text><text class="atlas-source-label" x="' + L.cx + '" y="' + (L.cy + 24) + '">' + esc(model.source.label) + '</text></g>';
-    groups.forEach(function (group, i) {
-      svg += clusterMarkup(group, L.points[i], i);
+      var p0 = polar(cx, cy, R, start), p1 = polar(cx, cy, R, end);
+      var shape = groups.length === 1 ? '<circle class="radar-sector" cx="' + cx + '" cy="' + cy + '" r="' + R + '"/>' :
+        '<path class="radar-sector" d="M' + cx + ' ' + cy + ' L' + fx(p0[0]) + ' ' + fx(p0[1]) + ' A' + R + ' ' + R + ' 0 ' + (span > Math.PI ? 1 : 0) + ' 1 ' + fx(p1[0]) + ' ' + fx(p1[1]) + ' Z"/>';
+      if (groups.length > 1) shape += '<line class="radar-spoke" x1="' + cx + '" y1="' + cy + '" x2="' + fx(p0[0]) + '" y2="' + fx(p0[1]) + '"/>';
+      var lp = polar(cx, cy, R + 18, mid), anchor = Math.abs(Math.cos(mid)) < 0.25 ? 'middle' : Math.cos(mid) > 0 ? 'start' : 'end';
+      var ly = lp[1] + (Math.sin(mid) > 0.6 ? 18 : Math.sin(mid) < -0.6 ? -24 : 0);
+      shape += '<text class="atlas-cluster-label" style="text-anchor:' + anchor + '" x="' + fx(lp[0]) + '" y="' + fx(ly) + '">' + esc(group.label) + '</text>' +
+        '<text class="atlas-cluster-meta" style="text-anchor:' + anchor + '" x="' + fx(lp[0]) + '" y="' + fx(ly + 22) + '">' + esc(count + ' ta' + (worst < 4 ? ' · ' + sevText(group.sev) : '')) + '</text>';
+      var label = group.label + ': ' + count + ' ta qurilma' + (worst < 4 ? ', ' + sevText(group.sev) : ', topilma yo‘q');
+      sectors += '<g class="atlas-cluster w-' + SEV[worst] + '" tabindex="0" role="button" data-atlas-group="' + i + '" aria-label="' + esc(label) + '"' + (group.attrs || '') + '>' + shape + '</g>';
+      var pad = Math.min(0.12, span * 0.12);
+      (group.devices || []).forEach(function (device, k) {
+        if (device.worst === 4 && grandTotal > QUIET_LIMIT) return;
+        var seed = (device.name || '') + '|' + (device.ip || '') + '|' + k;
+        var angle = start + pad + hash(seed) * Math.max(0.01, span - pad * 2);
+        var band = [[0.3, 0.48], [0.42, 0.64], [0.56, 0.8], [0.7, 0.93], [0.3, 0.96]][device.worst];
+        var radius = R * (band[0] + hash('r' + seed) * (band[1] - band[0])), pt = polar(cx, cy, radius, angle);
+        var size = device.worst === 0 ? 8 : device.worst < 4 ? 6.5 : 3.4;
+        if (device.worst < 4) dots += '<circle class="radar-halo sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + (size + 6) + '"/>';
+        dots += '<circle class="atlas-dot sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + size + '"' + (device.attrs || '') + '><title>' +
+          esc([device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ')) + '</title></circle>';
+        if (device.worst <= 1 && labelled < 6 && device.name) {
+          labelled++;
+          var right = pt[0] >= cx, text = String(device.name).slice(0, 14), tw = text.length * 9.3 + 16;
+          var bx = right ? pt[0] + 13 : pt[0] - 13 - tw, by = pt[1] - 12;
+          [0, -28, 28, -56, 56].some(function (shift) {
+            var y = pt[1] - 12 + shift;
+            var clash = boxes.some(function (b) { return bx < b[0] + b[2] + 4 && bx + tw + 4 > b[0] && y < b[1] + 28 && y + 28 > b[1]; }) ||
+              (bx < cx + 52 && bx + tw > cx - 52 && y < cy + 52 && y + 24 > cy - 52);
+            if (!clash) by = y;
+            return !clash;
+          });
+          boxes.push([bx, by, tw]);
+          tags += '<g class="radar-tag sv-' + SEV[device.worst] + '"><rect x="' + fx(bx) + '" y="' + fx(by) + '" width="' + fx(tw) + '" height="24"/><text x="' + fx(bx + 8) + '" y="' + fx(by + 17) + '">' + esc(text) + '</text></g>';
+        }
+      });
       cards += '<div class="atlas-card" data-atlas-card="' + i + '"' + (i === selected ? '' : ' hidden') + '><span class="atlas-card-eyebrow">Guruh</span><strong>' + esc(group.label) + '</strong>' +
         stack(group.sev || [], 'wide', true) + '<p>' + esc(group.summary || '') + '</p></div>';
+      start = end;
     });
+    svg += sectors + '<line class="radar-axis" x1="' + cx + '" y1="' + (cy - R) + '" x2="' + cx + '" y2="' + (cy + R) + '"/><line class="radar-axis" x1="' + (cx - R) + '" y1="' + cy + '" x2="' + (cx + R) + '" y2="' + cy + '"/>';
+    var s0 = polar(cx, cy, R, -1.05), s1 = polar(cx, cy, R, 0);
+    svg += '<g class="radar-sweep"><path d="M' + cx + ' ' + cy + ' L' + fx(s0[0]) + ' ' + fx(s0[1]) + ' A' + R + ' ' + R + ' 0 0 1 ' + fx(s1[0]) + ' ' + fx(s1[1]) + ' Z" fill="url(#radarSweep)"/><line x1="' + cx + '" y1="' + cy + '" x2="' + fx(s1[0]) + '" y2="' + fx(s1[1]) + '"/></g>';
+    svg += '<circle class="radar-rim" cx="' + cx + '" cy="' + cy + '" r="' + R + '"/>' + dots;
+    svg += '<g class="atlas-source"><circle cx="' + cx + '" cy="' + cy + '" r="48"/><text class="atlas-source-count" x="' + cx + '" y="' + (cy + 6) + '">' + esc(model.source.count) + '</text><text class="atlas-source-label" x="' + cx + '" y="' + (cy + 27) + '">' + esc(model.source.label) + '</text></g>' + tags;
     var coverage = model.coverage || {}, pct = coverage.percent, c = 2 * Math.PI * 22;
     var ring = '<div class="atlas-coverage"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="track" cx="28" cy="28" r="22"/>' +
       (pct ? '<circle class="value" cx="28" cy="28" r="22" transform="rotate(-90 28 28)" style="stroke-dasharray:' + fx(pct / 100 * c) + ' ' + fx(c) + '"/>' : '') +
       '</svg><div><span>Tekshirilgan qismi</span><strong>' + (pct == null ? '—' : pct + '%') + '</strong><small>' + esc(coverage.note || '') + '</small></div></div>';
     var chips = (model.chips || []).map(function (chip) { return '<span>' + esc(chip) + '</span>'; }).join('');
+    var hidden = grandTotal > QUIET_LIMIT ? ' Topilmasi yo‘q qurilmalar ko‘p bo‘lgani uchun nuqta qilib chizilmadi.' : '';
     var legend = '<div class="atlas-legend"><span class="atlas-key sv-critical">Kritik</span><span class="atlas-key sv-high">Yuqori</span><span class="atlas-key sv-medium">O‘rta</span><span class="atlas-key sv-low">Past</span><span class="atlas-key sv-none">Topilma yo‘q</span>' +
-      '<span class="atlas-note">Chiziqlar faqat guruhni ko‘rsatadi — kabel ulanishini emas.</span></div>';
-    return head + '<div class="atlas-stage"><svg class="atlas-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" role="group" aria-label="Qurilmalar xaritasi">' + svg + '</svg>' +
+      '<span class="atlas-note">Nuqta joyi shartli: xavfi yuqorisi markazga yaqin. Kabel ulanishi yoki masofani bildirmaydi.' + hidden + '</span></div>';
+    return head + '<div class="atlas-stage"><svg class="atlas-svg" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Qurilmalar radari">' + svg + '</svg>' +
       '<div class="atlas-under"><div class="atlas-info" aria-live="polite">' + cards + '</div><div class="atlas-chips">' + chips + '</div>' + ring + '</div></div>' + legend;
   }
 

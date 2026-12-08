@@ -18,7 +18,7 @@ const demoGroups=[
 ].map(([key,label,count,sev])=>({key,label,count,sev:[...sev,count-sev.reduce((a,b)=>a+b,0)],attrs:call('showDeviceGroup',key)}));
 const prefixes={server:'SRV',workstation:'WS',network:'NET',camera:'CAM',printer:'PRN'};
 const demoDevices=[];
-for(const g of demoGroups){let i=0;g.sev.forEach((n,worst)=>{for(let k=0;k<n;k++){i++;demoDevices.push({name:`${prefixes[g.key]}-${String(i).padStart(3,'0')}`,ip:'',worst,attrs:call('showDeviceGroup',g.key)});}});}
+for(const g of demoGroups){let i=0;g.devices=[];g.sev.forEach((n,worst)=>{for(let k=0;k<n;k++){i++;const d={name:`${prefixes[g.key]}-${String(i).padStart(3,'0')}`,ip:'',worst,attrs:call('showDeviceGroup',g.key)};demoDevices.push(d);g.devices.push(d);}});}
 demoDevices.sort((a,b)=>a.worst-b.worst);
 const demoTotal=demoGroups.reduce((n,g)=>n+g.count,0);
 for(const g of demoGroups)g.summary=`${g.count} ta qurilma · ${g.count-g.sev[4]} tasida topilma bor`;
@@ -39,9 +39,10 @@ const atlas=globalThis.ARKONAtlas.render({
 const atlasTokens=Object.fromEntries(Object.entries(atlas).map(([key,value])=>[key.replace(/^atlas/,'ATLAS_').toUpperCase(),value]));
 let css=read('src/styles.css')+'\n'+read('src/audit-workspace.css')+'\n'+read('src/desktop-runtime.css');
 for(const w of [400,500,600,700])css=css.replaceAll(`{{FONT_INTER_${w}}}`,data(`assets/fonts/Inter-${w}.woff2`,'font/woff2'));
+for(const w of [600,700])css=css.replaceAll(`{{FONT_DISPLAY_${w}}}`,data(`assets/fonts/Rajdhani-${w}.woff2`,'font/woff2'));
 for(const w of [400,500])css=css.replaceAll(`{{FONT_MONO_${w}}}`,data(`assets/fonts/JetBrainsMono-${w}.woff2`,'font/woff2'));
 let html=read('src/index.template.html');
-for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),ATLAS:read('src/atlas.js'),...atlasTokens,FONT_LICENSE:read('assets/fonts/Inter-LICENSE.txt')+'\n'+read('assets/fonts/JetBrainsMono-LICENSE.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
+for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),ATLAS:read('src/atlas.js'),...atlasTokens,FONT_LICENSE:read('assets/fonts/Inter-LICENSE.txt')+'\n'+read('assets/fonts/JetBrainsMono-LICENSE.txt')+'\n'+read('assets/fonts/Rajdhani-LICENSE.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
 html=html.replace(/\{\{icon:([a-z]+)\}\}/g,(_,name)=>icon(name));
 html=html.replace('</body>','<script>'+read('src/backend-client.js')+'</script>\n<script>'+read('src/desktop-runtime.js')+'</script>\n</body>');
 if(/\{\{[A-Za-z_:]+\}\}/.test(html))throw new Error('Unresolved build token');
