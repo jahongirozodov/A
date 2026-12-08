@@ -1,0 +1,2136 @@
+{
+  "schemaVersion": "1.0",
+  "source": "ARKON TZ v1.2",
+  "items": [
+    {
+      "id": "CAM-03",
+      "title": ",",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-01",
+      "title": "Preflight: adapter, marshrut, DNS, qamrov va ruxsatni tekshirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-02",
+      "title": "Qamrov formatlari, istisnolar va importni validatsiya qilish.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-03",
+      "title": "Jonli discovery; IP, hostname, MAC (mavjud bo‘lsa), ishlab chiqaruvchi, holat.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-04",
+      "title": "TCP/UDP xizmatlari, portlar, OS/firmware; HTTP/HTTPS manzili bosiladigan havola.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-06",
+      "title": "Inventar kartasi: interfeyslar, segment, model, versiya, xizmat, sertifikat, mas’ul, joy, muhimlik, tarix va dalillar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-07",
+      "title": "Inventar o‘zgarishlari: yangi/aniqlanmagan/qayta paydo bo‘lgan aktiv, IP, xizmat, versiya o‘zgarishlari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-08",
+      "title": "Tashqi dalillarni import qilish: Nmap XML, Excel/CSV, AD, DHCP, firewall/switch, NVR eksporti va JSON.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-09",
+      "title": "Jonli natijalar, pauza, davom ettirish, to‘xtatish, qisman saqlash va qayta bajarish.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-01",
+      "title": "Ruxsatsiz yoki noma’lum qurilmalar — tasdiqlangan inventar bilan solishtirish.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-02",
+      "title": "Eskirgan firmware.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-03",
+      "title": "Eskirgan yoki xavfli boshqaruv protokollari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-04",
+      "title": "SNMP xavfsizlik konfiguratsiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-05",
+      "title": "Himoyalanmagan boshqaruv interfeyslari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-06",
+      "title": "SSL/TLS konfiguratsiyalari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-07",
+      "title": "Ortiqcha ochiq xizmatlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-08",
+      "title": "VLAN konfiguratsiyalari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-09",
+      "title": "Segmentatsiya siyosatiga zid ulanishlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-10",
+      "title": "Vaqt sinxronizatsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-11",
+      "title": "Xavfsizlik jurnallari holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-12",
+      "title": "Konfiguratsiyalar zaxiralash holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-13",
+      "title": "Boshqaruv tarmog‘i ajratilganligi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-14",
+      "title": "Qo‘llab-quvvatlash muddati tugagan qurilmalar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "NET-15",
+      "title": "Qurilmaga kirish va vakolat siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-001",
+      "title": "Domen nomi va infratuzilmasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-002",
+      "title": "Forest va domen funksional darajalari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-003",
+      "title": "Domen kontrollerlari ro‘yxati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-004",
+      "title": "FSMO rollari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-005",
+      "title": "Kontroller operatsion tizimi va versiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-006",
+      "title": "Domenlararo ishonch munosabatlari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-007",
+      "title": "Replikatsiya holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-008",
+      "title": "DNS konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-009",
+      "title": "Vaqt sinxronizatsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-010",
+      "title": "Kontrollerlarning xavfsizlik yangilanishlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-011",
+      "title": "Ortiqcha administrator huquqlari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-012",
+      "title": "Domain Admins guruhi a’zolari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-013",
+      "title": "Enterprise Admins guruhi a’zolari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-014",
+      "title": "Schema Admins guruhi a’zolari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-015",
+      "title": "Bilvosita olingan administrator huquqlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-016",
+      "title": "Faol bo‘lmagan foydalanuvchilar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-017",
+      "title": "Faol bo‘lmagan kompyuter hisoblari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-018",
+      "title": "Faol bo‘lmagan administratorlar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-019",
+      "title": "Muddati cheklanmagan parollar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-020",
+      "title": "Siyosatga zid hisob sozlamalari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-021",
+      "title": "Ortiqcha vakolatli xizmat hisoblari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-022",
+      "title": "Takrorlangan yoki eskirgan hisoblar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-023",
+      "title": "Delegatsiya qilingan huquqlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-024",
+      "title": "Tasdiqlangan vakolatlar ro‘yxatiga nomuvofiqlik.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-025",
+      "title": "Parol minimal uzunligi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-026",
+      "title": "Parol murakkabligi talablari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-027",
+      "title": "Parollar tarixi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-028",
+      "title": "Parolning amal qilish siyosati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-029",
+      "title": "Hisobni bloklash chegarasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-030",
+      "title": "Hisobni bloklash muddati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-031",
+      "title": "Maxsus (Fine-Grained) parol siyosatlari va amaldagi tatbiqi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-032",
+      "title": "Parolni qaytariladigan shaklda saqlash sozlamasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-033",
+      "title": "ZeroLogon bo‘yicha yangilanish va himoya konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-034",
+      "title": "PrintNightmare bo‘yicha yangilanish va Print Spooler siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-035",
+      "title": "Kerberos autentifikatsiyasi va shifrlash konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-036",
+      "title": "NTLM autentifikatsiya siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-037",
+      "title": "LDAP imzolash va himoyalangan ulanish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-038",
+      "title": "SMBv1 va SMB imzolash siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-039",
+      "title": "AD CS shablonlar va ruxsatlar tahlili.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-040",
+      "title": "Windows LAPS konfiguratsiyasi (sirlarni yig‘masdan).",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-041",
+      "title": "Credential Guard holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-042",
+      "title": "GPO xavfsizlik siyosatlari va tatbiq etilish doirasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-043",
+      "title": "GPO orqali Firewall, USB, antivirus, audit jurnali va ekran bloklash talablari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "AD-044",
+      "title": "Domen kontrolleri ichki konfiguratsiyasi va ruxsatli xavfsizlik jurnallari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-01",
+      "title": "OS nomi, versiyasi, Build.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-18",
+      "title": "BitLocker holati (kalitlarni yig‘masdan).",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-02",
+      "title": "OS qo‘llab-quvvatlash holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-19",
+      "title": "USB foydalanish siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-03",
+      "title": "Yetishmayotgan xavfsizlik yangilanishlari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-20",
+      "title": "Amalda qo‘llanilgan GPO.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-04",
+      "title": "O‘rnatilgan dasturlar va versiyalar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-21",
+      "title": "Xavfsizlik hodisalari jurnali.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-05",
+      "title": "Dasturlardagi CVE.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-22",
+      "title": "UAC sozlamalari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-06",
+      "title": "Antivirus mavjudligi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-23",
+      "title": "Keraksiz va xavfli xizmatlar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-07",
+      "title": "Antivirus ishlash holati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-24",
+      "title": "Avtomatik ishga tushuvchi dasturlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-08",
+      "title": "Antivirus bazasi yangilanish holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-25",
+      "title": "Rejalashtirilgan vazifalar konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-09",
+      "title": "EDR mavjudligi va kuzatiladigan holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-26",
+      "title": "Secure Boot holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-10",
+      "title": "Windows Firewall holati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-27",
+      "title": "TPM mavjudligi va holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-11",
+      "title": "Lokal administratorlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-28",
+      "title": "Credential Guard holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-12",
+      "title": "Faol bo‘lmagan lokal hisoblar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-29",
+      "title": "Windows LAPS holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-13",
+      "title": "Lokal parol siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-30",
+      "title": "Zaxira nusxalash holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-14",
+      "title": "Umumiy papkalar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-31",
+      "title": "Vaqt sinxronizatsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-15",
+      "title": "Ortiqcha papka ruxsatlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-32",
+      "title": "Ekran avtomatik bloklash siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-16",
+      "title": "SMB xavfsizlik sozlamalari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-33",
+      "title": "Eskirgan va xavfli tarmoq protokollari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WIN-17",
+      "title": "RDP xavfsizlik konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-01",
+      "title": "Linux distributivi va versiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-02",
+      "title": "Kernel versiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-03",
+      "title": "Xavfsizlik yangilanishlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-04",
+      "title": "O‘rnatilgan paketlar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-05",
+      "title": "Paketlardagi CVE.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-06",
+      "title": "Foydalanuvchilar va guruhlar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-07",
+      "title": "Root va sudo huquqlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-08",
+      "title": "SSH xavfsizlik konfiguratsiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-09",
+      "title": "Firewall holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-10",
+      "title": "Ishlayotgan xizmatlar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-11",
+      "title": "Avtomatik ishga tushuvchi xizmatlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-12",
+      "title": "Muhim tizim fayllarining ruxsatlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-13",
+      "title": "Parol siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-14",
+      "title": "Xavfsizlik jurnallari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-15",
+      "title": "SELinux/AppArmor holati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-16",
+      "title": "Disk shifrlash holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-17",
+      "title": "Rejalashtirilgan vazifalar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-18",
+      "title": "Zaxira nusxalash holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-19",
+      "title": "Vaqt sinxronizatsiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LNX-20",
+      "title": "Docker va konteynerlar xavfsizlik konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-01",
+      "title": "IP kameralarni aniqlash.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-02",
+      "title": "NVR va DVR qurilmalarini aniqlash.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-04",
+      "title": "Firmware versiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-05",
+      "title": "Ma’lum CVE.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-06",
+      "title": "Eskirgan boshqaruv protokollari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-07",
+      "title": "Himoyalanmagan video uzatish konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-08",
+      "title": "Kamera va NVR bog‘lanishi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-09",
+      "title": "NVR kanallari holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-10",
+      "title": "Ishlamayotgan yoki aloqasi uzilgan kameralar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-11",
+      "title": "Boshqaruv interfeysi xavfsizligi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-12",
+      "title": "Segmentatsiya siyosatiga muvofiqlik.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-13",
+      "title": "Standart hisoblar konfiguratsiyasi (parol sinashsiz).",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-14",
+      "title": "SSL/TLS sertifikatlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-15",
+      "title": "Vaqt sinxronizatsiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-16",
+      "title": "Xavfsizlik jurnallari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-17",
+      "title": "Tashqi bulut/P2P xizmatlari konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-18",
+      "title": "NVR disklarining holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-19",
+      "title": "Video yozuv holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-20",
+      "title": "Yozuvlarni saqlash muddati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-21",
+      "title": "Qo‘llab-quvvatlash muddati tugagan qurilmalar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-22",
+      "title": "Ortiqcha foydalanuvchi huquqlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "CAM-23",
+      "title": "Konfiguratsiya zaxiralash holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-01",
+      "title": "Model va ishlab chiqaruvchi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-01",
+      "title": "Qurilma turi/modeli.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-02",
+      "title": "IP va MAC.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-02",
+      "title": "Firmware va dastur versiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-03",
+      "title": "Firmware versiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-03",
+      "title": "Ma’lum zaifliklar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-04",
+      "title": "CVE.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-04",
+      "title": "Ochiq xizmatlar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-05",
+      "title": "Eskirgan protokollar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-05",
+      "title": "Boshqaruv interfeysi xavfsizligi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-06",
+      "title": "Ochiq boshqaruv interfeysi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-06",
+      "title": "Eskirgan protokollar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-07",
+      "title": "SNMP xavfsizligi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-07",
+      "title": "Autentifikatsiya konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-08",
+      "title": "Autentifikatsiya konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-08",
+      "title": "Segmentatsiya.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-09",
+      "title": "Segmentatsiya talablariga moslik.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-09",
+      "title": "Tasdiqlangan qurilma ekanligi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-10",
+      "title": "Ortiqcha xizmatlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "IOT-10",
+      "title": "Tashqi xizmatlar konfiguratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-11",
+      "title": "SSL/TLS sertifikati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-12",
+      "title": "Hujjat saqlash xavfsizlik siyosati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "PRN-13",
+      "title": "Qurilma holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-01",
+      "title": "Veb-xizmatni aniqlash.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-07",
+      "title": "Boshqaruv interfeysi ochiqligi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-02",
+      "title": "Veb-server turi/versiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-08",
+      "title": "CVE tahlili.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-03",
+      "title": "SSL/TLS sertifikati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-09",
+      "title": "Xavfsizlik konfiguratsiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-04",
+      "title": "Eskirgan TLS.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-10",
+      "title": "Kirish siyosatiga muvofiqlik.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-05",
+      "title": "HTTP xavfsizlik sarlavhalari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-11",
+      "title": "Qo‘llab-quvvatlash holati.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-06",
+      "title": "Himoyalanmagan HTTP.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "WEB-12",
+      "title": "Cookie xavfsizlik atributlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-01",
+      "title": "Lokal CVE bazasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-02",
+      "title": "CPE va mahsulot/versiya moslashtirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-03",
+      "title": "Vendor xavfsizlik ma’lumotlari va backport tuzatishlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-04",
+      "title": "CVSS 3.1 va 4.0.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-05",
+      "title": "CISA KEV.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-06",
+      "title": "EPSS.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-07",
+      "title": "Nuclei integratsiyasi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-08",
+      "title": "Ko‘rib chiqilgan shablon katalogi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-09",
+      "title": "Oflayn yangilash.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-10",
+      "title": "Paket imzosi va yaxlitligi.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-11",
+      "title": "Topilma ishonchliligi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-12",
+      "title": "Soxta topilmalarni kamaytirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-13",
+      "title": "Takroriy topilmalarni birlashtirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-14",
+      "title": "Har bir topilma uchun texnik dalil.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-15",
+      "title": "Uz/ru tavsiyalar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-16",
+      "title": "Ruxsatli xavfsiz tasdiqlash.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-17",
+      "title": "Alohida topilmani qayta tekshirish.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-18",
+      "title": "Zaifliklar tarixi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-19",
+      "title": "Eskirgan baza haqida ogohlantirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "VUL-20",
+      "title": "Ichki veb-xizmatlar auditi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-01",
+      "title": "Deterministik xavf dvigateli.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-02",
+      "title": "CVSS va ARKON xavfi alohida.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-03",
+      "title": "Qurilma muhimligi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-04",
+      "title": "EPSS va KEV.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-05",
+      "title": "Tarmoq ochiqligi/segmentatsiya.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-06",
+      "title": "Tasdiqlangan himoya choralari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-07",
+      "title": "Xavf matritsasi.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-08",
+      "title": "Baholash sabablarini tushuntirish.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-09",
+      "title": "Tuzatish ustuvorligi.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-10",
+      "title": "Sozlanadigan muddatlar.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-11",
+      "title": "Umumiy xavf; kritik topilmalar o‘rtachada yo‘qolmaydi.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-12",
+      "title": "Audit qamrovi = bajarilgan / tatbiq etiladigan rejalashtirilgan tekshiruvlar.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-13",
+      "title": "Muvofiqlik = mos / natijasi ma’lum tatbiq etiladigan talablar.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-14",
+      "title": "Xavflar reyestri.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-15",
+      "title": "Xavflar tarixi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-16",
+      "title": "Qayta baholash.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-17",
+      "title": "Xavfni asos, tasdiq va amal muddati bilan qabul qilish.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "RISK-18",
+      "title": "Algoritm va siyosat versiyasini saqlash.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-01",
+      "title": "Umumiy: til, mavzu, bildirishnomalar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-02",
+      "title": "Tashkilot rekvizitlari, bo‘lim, filial, mas’ullar.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-03",
+      "title": "Tarmoq interfeyslari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-04",
+      "title": "Tasdiqlangan qamrov.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-05",
+      "title": "Unumdorlik: parallelizm, kutish va yuklama chegarasi.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-06",
+      "title": "Audit hisoblari ombori va vaqtinchalik hisoblar.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-07",
+      "title": "Ixtiyoriy Domain Admin.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-08",
+      "title": "Hisob vakolatlarini va ulanishni tekshirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-09",
+      "title": "Xavfsizlik siyosati konstruktori: parametrlar va versiyalar.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-10",
+      "title": "Tayyor ARKON/Windows/Linux/AD/Network siyosatlari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-11",
+      "title": "Ruxsat etilgan, taqiqlangan va maxsus ruxsatli dasturlar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-12",
+      "title": "Istisnolar: obyekt, sabab, mas’ul, muddat; hisobotda ko‘rsatish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-13",
+      "title": "Risk Engine sozlamalari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-14",
+      "title": "Tuzatish muddatlari.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-15",
+      "title": "Oflayn yangilanishlar va tarix.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-16",
+      "title": "Foydalanuvchilar va rollar.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-17",
+      "title": "Hisobot shabloni, til, logotip, eksport.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-18",
+      "title": "Shifrlangan zaxiralash va tiklash.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-19",
+      "title": "Saqlash muddati va arxivlash/o‘chirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-20",
+      "title": "Audit va texnik jurnal.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-21",
+      "title": "Oflayn litsenziyalash.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SET-22",
+      "title": "Sozlamalar o‘zgarishlari tarixi.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-01",
+      "title": "Audit yakunida avtomatik hisobot.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-02",
+      "title": "Rahbariyat uchun hisobot.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-03",
+      "title": "Batafsil texnik hisobot.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-04",
+      "title": "Qurilmalar inventari.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-05",
+      "title": "Muvofiqlik hisoboti.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-06",
+      "title": "Auditlar taqqoslanishi: yangi, tuzatilgan, saqlangan, qayta paydo bo‘lgan.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-07",
+      "title": "Chora-tadbirlar rejasi: mas’ul, ustuvorlik, muddat.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-08",
+      "title": "PDF, DOCX, XLSX, HTML, JSON eksporti.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-09",
+      "title": "Topologiya SVG/PNG eksporti.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-10",
+      "title": "O‘zbek/rus tillari.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-11",
+      "title": "Hisobot konstruktori; majburiy qamrov va cheklovlar yashirilmaydi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-12",
+      "title": "Tashkilot rekvizitlari va logotipi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-13",
+      "title": "Normativ hujjatlar konstruktori: nom, raqam, sana, band, versiya, amal doirasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-14",
+      "title": "Tekshiruvlarni bir yoki bir nechta normativ bandga bog‘lash.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-15",
+      "title": "Muvofiqlik ko‘rsatkichlari: mos, zid, tekshirilmagan, tatbiq etilmaydi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-16",
+      "title": "Tarixiy hisobot nusxasi va versiyasi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-17",
+      "title": "Maxfiylik, niqoblash, SHA-256 yaxlitlik; ixtiyoriy elektron imzo.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-18",
+      "title": "Audit qamrovi va cheklovlari majburiy.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-19",
+      "title": "Oflayn generator; Office o‘rnatilishi shart emas.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "REP-20",
+      "title": "Tasdiqlash va eksport tarixi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-01",
+      "title": "Oflayn litsenziyalash; audit ma’lumoti aktivatsiya fayliga kirmaydi.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-02",
+      "title": "Raqamli imzolangan litsenziya.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-03",
+      "title": "Qurilma identifikatoriga bog‘langan faollashtirish.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-04",
+      "title": "Yangilash va nazoratli ko‘chirish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-05",
+      "title": "Lokal audit bazasi va zaxiralarning shifrlanishi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-06",
+      "title": "Credential Vault; OS himoya mexanizmlari, kodda ochiq kalitlar yo‘q.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-07",
+      "title": "Argon2id parol xeshlash.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-08",
+      "title": "Yuqori vakolatli hisoblar himoyasi; vaqtinchalik sessiya.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-09",
+      "title": "Rollarga asoslangan kirish nazorati va sessiya bloklash.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-10",
+      "title": "Minimal OS vakolatlari; doimiy administrator rejimi emas.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-11",
+      "title": "Himoyalangan lokal API; faqat localhost yoki cheklangan lokal IPC.",
+      "implementation": "implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-12",
+      "title": "Raqamli imzolangan installer va bajariladigan fayllar.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-13",
+      "title": "Imzolangan Software va Knowledge Update paketlari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-14",
+      "title": "Xatolikda oldingi ishonchli versiyaga qaytish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-15",
+      "title": "O‘zgartirilganligi aniqlanadigan audit jurnali.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-16",
+      "title": "Telemetriyasiz, default-deny tashqi ulanish.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-17",
+      "title": "Uchinchi tomon kutubxona/litsenziya va zaiflik nazorati.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-18",
+      "title": "SBOM va komponent versiyalari.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-19",
+      "title": "Mustaqil xavfsizlik ko‘rigi.",
+      "implementation": "not_implemented",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "SEC-20",
+      "title": "Maxfiy ma’lumotlar log, eksport, hisobot va diagnostikada oshkor bo‘lmasligi.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-01",
+      "title": "Toza Windowsga imzolangan oflayn installer orqali o‘rnatiladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-02",
+      "title": "Internet uzilganida barcha asosiy funksiyalar ishlaydi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-03",
+      "title": "Domen mavjud bo‘lmasa audit davom etadi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-04",
+      "title": "Domain Admin kiritilmasa asosiy audit ishlaydi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-05",
+      "title": "Vakolatli hisob mavjud bo‘lsa tegishli chuqur tekshiruvlar bajariladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-06",
+      "title": "Nazorat tarmog‘idagi aniqlanishi mumkin bo‘lgan qurilmalarning kamida 95%i topiladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-07",
+      "title": "Qurilma turlari bo‘yicha tasniflash sifati o‘lchanadi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-08",
+      "title": "Ma’lum laboratoriya kamchiliklari aniqlanadi; patchlar hisobga olinadi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-09",
+      "title": "Noto‘g‘ri ijobiy va salbiy natijalar o‘lchanadi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-10",
+      "title": "Qamrovdan tashqariga faol so‘rovlar soni — 0.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-11",
+      "title": "Ochiq ko‘rinishda saqlangan maxfiy kirish ma’lumotlari — 0.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-12",
+      "title": "To‘xtatishda yangi vazifalar bekor qilinadi, qisman natija saqlanadi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-13",
+      "title": "Uzilishdan keyin saqlangan natija va sessiya tiklanadi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-14",
+      "title": "Asossiz dublikatlar yaratilmaydi; dalillar birlashtiriladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-15",
+      "title": "Qayta tekshiruvda dalil bilan yopiladi; noma’lum holatda yopilmaydi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-16",
+      "title": "Topologiyada tasdiqlangan, taxminiy va noma’lum aloqalar ajratiladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-17",
+      "title": "Kelishilgan formatlarda hisobot eksporti ishlaydi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-18",
+      "title": "Uz/ru interfeys va hisobotlar to‘liq, to‘g‘ri ko‘rsatiladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-19",
+      "title": "Faqat ishonchli imzolangan, mos yangilanish paketlari qabul qilinadi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-20",
+      "title": "Oflayn faollashtirish va litsenziya muddati ssenariylari ishlaydi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-21",
+      "title": "Kelishilgan unumdorlik sinovi bajariladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-22",
+      "title": "Mustaqil xavfsizlik ko‘rigidan o‘tadi; kritik kamchiliklar bartaraf etiladi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-23",
+      "title": "Haqiqiy audit natijalari imitatsiya qilinmaydi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-24",
+      "title": "Bitta modul xatosi boshqa modullarni to‘xtatmaydi.",
+      "implementation": "lab_evidence_only",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "QA-25",
+      "title": "Nozik qurilmalarga majburiy cheklovlar tatbiq etiladi; zararli amal bajarilmaydi.",
+      "implementation": "not_validated",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    },
+    {
+      "id": "LAN-05",
+      "title": "Qurilmalarni tur va dalillar bo‘yicha tasniflash.",
+      "implementation": "partial",
+      "validated": false,
+      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+    }
+  ],
+  "applicationVersion": "2.0.0",
+  "fullSpecificationAccepted": false
+}

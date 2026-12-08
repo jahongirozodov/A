@@ -1,0 +1,39 @@
+# TZ v1.2 bilan bog‘lanish va qabul chegaralari
+
+**2.0 build — ishlaydigan laboratoriya mahsuloti. To‘liq TZ qabul qilingan production release emas.** 304 katalog bandining mashina o‘qiydigan ro‘yxati `check-catalog.json` ichida. `implementation=implemented` kod borligini anglatadi; `validated=false` butun TZning tegishli real muhitdagi qabul testi hali yakunlanmaganini anglatadi. Test dalillari alohida `VALIDATION.md`da.
+
+## Yetkazilgan ish oqimi
+
+Mahalliy hisob → scope/ruxsat → real audit → pause/resume/stop → shifrlangan checkpoint → tarix/inventar/finding → export → backup/restore amallari ulangan. Dastur faqat rasm, kliklanadigan maket yoki mock API emas. Shu bilan birga barcha turdagi uskunalarda barcha katalog nazoratlari bajariladi deb aytilmaydi.
+
+| TZ yo‘nalishi | Koddagi imkoniyat | Qolgan / tasdiqlanmagan |
+|---|---|---|
+| LAN-01…09 | IP/CIDR/range/explicit IPv6, hostname pinning, exclusions, TCP, jonli natija, import, tarix | ARP/DHCP/router vendor inventari va keng UDP discovery; 95% real-lab discovery qabul mezoni |
+| NET-01…15 | Xizmat/TLS dalillari, SNMPv3 system/interface o‘qish | Vendor konfiguratsiyasi, VLAN/ACL/segmentatsiya siyosati, firmware/EOL, LLDP/CDP fizik xarita |
+| AD-001…044 | RootDSE, asosiy password policy/reversible flag, opt-in bounded advanced katalog metadata | FSMO/replication/DNS/GPO/AD CS/LAPS/Credential Guard/ZeroLogon/PrintNightmare kabi to‘liq chuqur nazoratlar; real AD interop |
+| WIN-01…33 | CIM OS/build/hotfix, Defender/firewall/SMB/BitLocker va tanlangan read-only inventar | To‘liq patch applicability/backport/CVE, GPO/EDR/LAPS/TPM/USB/RDP/ACL va keng Windows katalogi; real Windows test |
+| LNX-01…20 | SSH distro/kernel/packages/services/SSH/NTP/SELinux dalillari | Distro-specific patch applicability, sudo/ACL/audit/backup/container nazoratlari; real distro moslik matritsasi |
+| CAM-01…23 | ONVIF HTTPS device/time/protocol/NTP/capabilities | NVR kanallari, ichki PoE/analog korrelyatsiya, disk/yozuv/retention/vendor API, apparat mosligi |
+| PRN/IOT | Umumiy xizmat/TLS/SNMP dalillari | To‘liq Printer MIB/vendor xavfsizlik, hujjat saqlash siyosati, IoT vendor katalogi |
+| WEB-01…12 | HTTP/HTTPS identifikatsiya, sertifikat, shifrlanmagan kanal | Eski TLS versiyalarini to‘liq matritsa, kontekstli header/cookie siyosati va web CVE/vendorga moslik |
+| VUL-01…20 | Signed offline knowledge, exact version candidate, dalil/provenance | To‘liq NVD/MSRC/vendor feed builder, CPE range/backport engine, KEV/EPSS ingestion, reviewed Nuclei/V2 va to‘liq uz/ru tavsiyalar |
+| Risk | Deterministik matritsa, CVSS alohida, criticality parametri, sabab/priority/deadline, acceptance tarix | Barcha biznes/segmentatsiya/himoya signallarini dalillar bilan avtomatik yig‘ish va pilot kalibrlash |
+| Settings/RBAC | Admin/auditor/viewer, vault, policy va normative JSON muharriri, user lifecycle, backup, log, retention | Vizual policy/report constructorning to‘liq UXsi, har bir siyosat parametrini barcha collectorlar bilan bog‘lash |
+| Reports | 8 format, 6 maqsad, coverage/limitations, hashlar, workflow, taqqoslash | To‘liq ruscha tarjima, rasmiy normativ ekspert mapping, elektron imzo/report approval jarayoni |
+| Security | Argon2id, encrypted records/vault/backup, DPAPI kodi, localhost/RBAC/CSRF, signed KB/license | Code-signed installer, signed executable/software updater, tashqi log checkpoint, mustaqil audit, third-party supply-chain/legal acceptance |
+| Packaging | Windows x64 portable runtime va launcher, build/installer skriptlari | Native Windows smoke, clean VM offline install/uninstall/update/rollback; code signing cert |
+| Performance | Worker/request/response bounds, cancellation va checkpoint | 250/1000/5000 aktiv, 24 soat barqarorlik, 500ms UI va kelishilgan pilot SLA o‘lchovi |
+
+## Tayyor natija deb olinmaydigan narsalar
+
+- Katalogda talab nomi borligi uning implementatsiyasini bildirmaydi.
+- Port, banner yoki versiya orqali OS/tur/CVE uydirilmaydi.
+- Namuna va tashqi import real audit bilan tasdiqlangan dalil deb ko‘rsatilmaydi.
+- Scope tashqarisidagi redirect, ONVIF XAddr, LDAP referral yoki topilgan yangi subnet avtomatik auditga qo‘shilmaydi.
+- Domain Admin flag mavjudligi vakolat olindi yoki barcha AD nazoratlari bajarildi degani emas.
+- Bir nazorat pass bo‘lsa boshqa noma’lum bandlar passga aylanmaydi.
+- Imzosiz yoki ishonch kaliti berilmagan paket faollashtirilmaydi.
+
+## To‘liq qabul uchun tashqi kirishlar
+
+Toza Windows 11 x64, WinRM endpointlar, ruxsatli AD lab, SSH test hostlari, kamida bitta real SNMPv3 qurilma va ONVIF/NVR modeli, kelishilgan vendor ro‘yxati, tashkilot siyosatlari, haqiqiy knowledge manbalari/ishonch kalitlari, signing sertifikati va pilot mezonlari kerak. Bu resurslar ushbu ish joyida mavjud emas; ularning sinovi o‘tkazilgani haqida da’vo qilinmagan. Mavjud backend/UI/portable manbasi ushbu qabul ishlarini davom ettirishga tayyor asosni beradi.

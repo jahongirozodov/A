@@ -1,0 +1,65 @@
+# ARKON 2.0 arxitekturasi
+
+## Ishga tushirish va joylashuv
+
+`run_arkon.py` lokal FastAPI xizmatini yaratadi. Brauzer rejimida Uvicorn faqat `127.0.0.1`ni tinglaydi. Native rejimda NiceGUI/pywebview oynasi bir xil `/dashboard` interfeysini ko‘rsatadi. Dastur audit qilinadigan kompyuterga agent o‘rnatmaydi; ma’lumot mavjud boshqaruv protokollaridan o‘qiladi.
+
+Native oynani yopish audit dvigatelini xavfsiz to‘xtatish va checkpointni saqlash jarayonini boshlaydi. Faqat browser tab yopilsa, ishga tushirilgan lokal xizmat ishlashda davom etishi mumkin; uni terminalda Ctrl+C bilan to‘xtating. Ilova qayta ochilganda yarim audit avtomatik skan qilmaydi: `interrupted` dalil sifatida tiklanadi.
+
+## Qatlamlar
+
+| Qatlam | Modul | Chegara |
+|---|---|---|
+| UI | `src/desktop-runtime.js` | Faqat lokal API, haqiqiy raqamlar, rollarga mos amallar |
+| Transport | `security.py`, `api.py` | Loopback, Host/Origin, CSRF, sessiya, RBAC, hajm chegaralari |
+| Scope | `scope.py` | Aniq IP/CIDR/oraliq, exclusions, bounded expansion, DNS pinning |
+| Dvigatel | `engine.py` | Bir aktiv audit; cheklangan workerlar; pauza/stop; expiry; checkpoint |
+| Collector | `network.py`, `collectors.py`, `snmp.py`, `onvif.py` | Read-only, belgilangan IP, ishonchli TLS/SSH, bounded response |
+| Tahlil | `analysis.py` | CVSSdan alohida deterministik risk, qamrov, compliance, konservativ taqqoslash |
+| Saqlash | `storage.py` | AES-GCM recordlar, DPAPI, immutable evidence, workflow, audit chain |
+| Hisobot/import | `reports.py`, `imports.py` | Haqiqiy formatlar, provenance, xavfsiz parser/escaping |
+| Oflayn ishonch | `knowledge.py`, `tools/offline_admin.py` | Ed25519, schema/app compatibility, hash, antirollback, license binding |
+
+## Tarmoqqa qanday kiriladi
+
+IP doirasi hostlarni belgilaydi. TCP ulanishi faqat xizmat borligini ko‘rsatadi. Ichki OS/domen sozlamalari uchun administrator Sozlamalar → Hisoblar orqali alohida scopega bog‘langan hisob qo‘shadi va auditda shu hisobni tanlaydi.
+
+| Obyekt | Talab | Olinadigan dalil chegarasi |
+|---|---|---|
+| Windows | Audit host Windows, PowerShell/CIM, oldindan sozlangan WinRM HTTPS, ruxsatli hisob | OS/build, hotfix inventari, Defender, firewall, SMB, BitLocker va tanlangan konfiguratsiya |
+| Linux | SSH, tekshirilgan known_hosts, ruxsatli user/parol yoki private key | Distro/kernel, paketlar, xizmatlar, SSH/NTP/SELinux dalillari; sudo eskalatsiyasi yo‘q |
+| AD | LDAPS, ishonchli sertifikat, scope ichidagi DC, ruxsatli hisob | RootDSE/parol siyosati; Domain Admin yoki delegated advanced opt-in bilan bounded katalog metadata |
+| Network/printer | SNMPv3 authPriv, SHA-2/AES, scopega tegishli user/kalitlar | System va interface metadata; to‘liq VLAN/firmware/policy auditi emas |
+| Kamera/NVR | ONVIF HTTPS, tasdiqlangan cert, ruxsatli hisob | Device/time/protocol/NTP/capabilities; video/audio/PTZ yoki yozuvlarga kirish yo‘q |
+
+Hisob yo‘q yoki huquq yetishmasa audit boshqa host/modullarda davom etadi. Domain Admin endpointlarga uzatilmaydi. Portlarni ochish, WinRMni yoqish, TrustedHostsni o‘zgartirish, sertifikat tekshiruvini o‘chirish va qurilma konfiguratsiyasini yozish dastur tomonidan bajarilmaydi.
+
+## Sessiya va sirlar
+
+Random sessiya tokeni HTTPOnly, SameSite=Strict cookie; mutatsiyalar uchun alohida CSRF token. Session idle: 30 daqiqa (sozlanadi), absolute lifetime: 8 soat. Oddiy GET polling idle vaqtni yangilamaydi; haqiqiy foydalanuvchi klaviatura/pointer faolligi 60 soniyadan tez bo‘lmagan POST heartbeat yuboradi. Password/role o‘zgarishi va restore mavjud sessiyalarni bekor qiladi.
+
+Parollar Argon2id (64 MiB, 3 iteration, 4 lane). JSON recordlar AES-256-GCM bilan shifrlanadi; record identity authenticated additional data ichida. Windows master key user-scoped DPAPI bilan o‘raladi. Linux key fayli owner-only 0600, directory 0700; bu OS key store bilan teng deb da’vo qilinmaydi. SQLite schema, record ID va indeks metama’lumoti ochiq qoladi.
+
+Secretlar faqat tanlangan collector xotirasiga beriladi. Snapshot, log va export ularga ega emas. WinRM credentiallari subprocess argumenti emas, stdin orqali uzatiladi. SSH host key avtomatik qabul qilinmaydi. ONVIF/SNMP javoblari hajm va operatsiya soni bilan chegaralangan.
+
+## Natija holatlari
+
+`observed` — o‘lchov bor, xavfsizlik bo‘yicha pass emas. `pass` — shu aniq nazoratning daliliy ijobiy natijasi. `finding` — dalilli nomuvofiqlik. `tentative` — tasdiqlash kerak. `not_checked`, `permission_denied`, `error`, `unreachable` — noma’lum. `not_applicable` — denominatorga kirmaydi.
+
+Auditning 100% tugashi xavfsizlik qamrovi 100% ekanini bildirmaydi. Check coverage: bajarilgan kuzatuv/nazoratlar / applicable rejalashtirilgan nazoratlar. Compliance: pass / natijasi ma’lum pass+finding. Yetarli denominator bo‘lmasa `null`/«—». Normativ requirementning barcha kerakli check IDlari va targetlari bo‘lmasa compliant bo‘lmaydi. Tasdiqlangan nomuvofiqlik qolgan coverage noma’lum bo‘lsa ham yashirilmaydi.
+
+Yakunlangan audit o‘zgarmas. Mas’ul, status, risk acceptance va izoh `workflow` sifatida alohida tarixda saqlanadi. Bir finding keyingi auditda ko‘rinmasa avtomatik yopilmaydi; aynan o‘sha aktiv/xizmat/topilmani bartaraf etgan dalil talab etiladi. IP mustaqil jismoniy identifikator emas: dalil yetishmasa provisional identity saqlanadi, noaniq merge qilinmaydi.
+
+## Backup va ishonch
+
+Parol bilan portable backup: users, vault, settings/license, runs, workflows, audit log va o‘rnatilgan signed knowledge paketi. Restore appning o‘zidagi trusted public key bilan knowledge imzosini tekshiradi; backupdagi kalitga ishonmaydi. DB tranzaksiyasi va knowledge fayli durable authenticated recovery journal orqali bog‘lanadi; yarim restore startupda rollback/recovery qiladi.
+
+Start, restore, knowledge install va retention bir exclusive lock bilan boshqariladi. Restore lock ichida sessiyalarni bekor qiladi; oldin autentifikatsiyadan o‘tib kutayotgan start lockni olgach sessiyani qayta tekshiradi. Engine terminal checkpoint yoki qolgan workerlar tugamaguncha busy hisoblanadi.
+
+Audit log keyed hash chain bilan o‘zgarishni aniqlaydi. Tashqi ishonchli checkpoint bo‘lmasa logning oxirini o‘chirishni to‘liq isbotlab bo‘lmaydi. SHA-256 export xeshi elektron imzo emas.
+
+## Paketlash va manbalar
+
+Runtime UI resurslari lokal. Source ZIP Pythonni o‘z ichiga olmaydi; Windows portable ZIP rasmiy embedded Python va Windows wheel resurslarini o‘z ichiga oladi. Windows native execution, code signing va installer sinovi bu muhitda bajarilmagan.
+
+Tekshirilgan primary hujjatlar: [NiceGUI configuration/deployment](https://nicegui.io/documentation/section_configuration_deployment), [Python Windows embedding](https://docs.python.org/3.14/using/windows.html), [Python 3.14.10 release/hash](https://www.python.org/downloads/release/python-31410/), [WebView2 distribution](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution), [Microsoft Get-CimInstance](https://learn.microsoft.com/en-us/powershell/module/cimcmdlets/get-ciminstance), [Paramiko client](https://docs.paramiko.org/en/stable/api/client.html), [ldap3 TLS](https://ldap3.readthedocs.io/en/latest/ssltls.html), [PySNMP](https://docs.lextudio.com/pysnmp/), [ONVIF specifications](https://www.onvif.org/profiles/specifications/).

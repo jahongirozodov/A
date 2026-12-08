@@ -1,0 +1,14 @@
+{
+  "applicationVersion": "2.0.0",
+  "testedDate": "2026-12-08",
+  "backendTests": 87,
+  "fixtureTests": 20,
+  "liveDesktopChecks": 22,
+  "livePhoneChecks": 22,
+  "windowsExecutionValidated": false,
+  "fullTzAccepted": false,
+  "nativeWindowsDistribution": "portable runtime; source launcher",
+  "primaryRuntime": "Python3.12.16 on Linux",
+  "windowsRuntime": "Python3.14.10 x64",
+  "niceguiServerIntegrationValidated": true
+}

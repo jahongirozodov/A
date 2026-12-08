@@ -1,0 +1,774 @@
+"""Local encrypted records, identities and immutable audit history.
+
+Record bodies use AES-256-GCM. SQLite's schema/index metadata is not encrypted.
+The master key is DPAPI user-protected on Windows; POSIX development hosts use
+an owner-only key file. Keep the database and key together for normal use, or use
+the separately password-encrypted portable backup format.
+"""
+from __future__ import annotations
+
+import base64
+import copy
+import ctypes
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import threading
+from datetime import datetime, timezone, timedelta
+from uuid import uuid4
+
+from cryptography.exceptions import InvalidTag, InvalidKey
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+
+PBKDF_ROUNDS = 600_000
+MAX_RECORD = 32 * 1024 * 1024
+MAX_BACKUP = 128 * 1024 * 1024
+BACKUP_MAGIC = b"ARKON-BACKUP-1\n"
+ROLES = {"admin", "auditor", "viewer"}
+FINDING_STATES = {"discovered", "reviewed", "remediation", "retest", "resolved",
+                  "false_positive", "risk_accepted", "reappeared", "insufficient_evidence"}
+SECRET_FIELDS = {"password", "privateKey", "privateKeyPassword", "privateKeyPassphrase", "authKey", "privKey",
+                 "authPassword", "privPassword", "community", "token", "clientKey", "clientKeyPassword"}
+COLLECTIONS = {"settings", "runs", "vault", "users", "workflow"}
+DEFAULT_SETTINGS = {
+    "organization": "", "scope": "", "ports": [22, 80, 443, 445, 3389, 5985, 5986],
+    "timeoutMs": 1500, "concurrency": 16, "maxHosts": 4096, "exclude": [],
+    "animationEnabled": True, "language": "uz", "retentionDays": 365,
+    "sessionMinutes": 30, "reportType": "technical",
+}
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def canonical(value) -> bytes:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+
+def _date(value: str) -> datetime:
+    result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if result.tzinfo is None:
+        raise ValueError("Vaqt UTC offset bilan berilishi kerak.")
+    return result.astimezone(timezone.utc)
+
+
+def _dpapi(data: bytes, protect: bool) -> bytes:
+    """User-scoped Windows DPAPI; UI prompts and machine-wide keys are disabled."""
+    from ctypes import wintypes
+
+    class DATA_BLOB(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+
+    buffer = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
+    incoming = DATA_BLOB(len(data), buffer)
+    outgoing = DATA_BLOB()
+    crypt = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel.LocalFree.restype = ctypes.c_void_p
+    if protect:
+        fn = crypt.CryptProtectData
+        fn.argtypes = [ctypes.POINTER(DATA_BLOB), wintypes.LPCWSTR, ctypes.c_void_p,
+                       ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(DATA_BLOB)]
+        ok = fn(ctypes.byref(incoming), "ARKON local encryption key", None, None, None, 1, ctypes.byref(outgoing))
+    else:
+        fn = crypt.CryptUnprotectData
+        fn.argtypes = [ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p,
+                       ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(DATA_BLOB)]
+        ok = fn(ctypes.byref(incoming), None, None, None, None, 1, ctypes.byref(outgoing))
+    if not ok:
+        raise OSError(ctypes.get_last_error(), "Windows DPAPI kalitni ocholmadi.")
+    try:
+        return ctypes.string_at(outgoing.pbData, outgoing.cbData)
+    finally:
+        kernel.LocalFree(outgoing.pbData)
+
+
+def _load_key(directory: Path) -> bytes:
+    key_path = directory / "master.key"
+    if not key_path.exists():
+        if (directory / "arkon.sqlite3").exists():
+            raise RuntimeError("Ma’lumotlar kaliti topilmadi. Asl master.key yoki shifrlangan zaxira kerak.")
+        key = secrets.token_bytes(32)
+        packed = b"DPAPI1\n" + _dpapi(key, True) if os.name == "nt" else b"POSIX1\n" + key
+        fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(packed)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return key
+    packed = key_path.read_bytes()
+    if packed.startswith(b"DPAPI1\n") and os.name == "nt":
+        key = _dpapi(packed[7:], False)
+    elif packed.startswith(b"POSIX1\n") and os.name != "nt":
+        os.chmod(key_path, 0o600)
+        key = packed[7:]
+    else:
+        raise RuntimeError("Kalit bu operatsion tizimga mos emas; portable zaxirani tiklang.")
+    if len(key) != 32:
+        raise RuntimeError("Shifrlash kaliti buzilgan.")
+    return key
+
+
+def _identifier(value, label="ID") -> str:
+    value = str(value or "")
+    if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,180}", value):
+        raise ValueError(f"{label} noto‘g‘ri.")
+    return value
+
+
+def _password(value: str):
+    if not isinstance(value, str) or not 12 <= len(value) <= 1024:
+        raise ValueError("Parol 12–1024 belgidan iborat bo‘lishi kerak.")
+
+
+def _scope(value):
+    from .scope import _tokens, _interval
+    if not isinstance(value, (str, list)) or len(canonical(value)) > 16_384:
+        raise ValueError("Credential scope noto‘g‘ri.")
+    tokens = _tokens(value)
+    if not tokens or len(tokens) > 256:
+        raise ValueError("Credential uchun aniq IP/CIDR scope kerak.")
+    for token in tokens:
+        if _interval(token, usable_hosts=False) is None:
+            raise ValueError("Credential scope’da hostname emas, IP/CIDR/oraliq kiriting.")
+    return ", ".join(tokens)
+
+
+def _public_user(user):
+    return {key: user.get(key) for key in ("id", "username", "role", "disabled", "createdAt")}
+
+
+class Store:
+    def __init__(self, data_dir):
+        self.directory = Path(data_dir).expanduser().resolve()
+        self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name != "nt":
+            os.chmod(self.directory, 0o700)
+        self._key = _load_key(self.directory)
+        self._cipher = AESGCM(self._key)
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(self.directory / "arkon.sqlite3", check_same_thread=False)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA synchronous=FULL")
+        self._db.executescript("""
+            CREATE TABLE IF NOT EXISTS records (
+              collection TEXT NOT NULL, id TEXT NOT NULL, payload BLOB NOT NULL,
+              updated_at TEXT NOT NULL, PRIMARY KEY(collection,id));
+            CREATE TABLE IF NOT EXISTS events (
+              seq INTEGER PRIMARY KEY, payload BLOB NOT NULL, previous TEXT NOT NULL, digest TEXT NOT NULL);
+        """)
+        self._db.commit()
+        if os.name != "nt":
+            os.chmod(self.directory / "arkon.sqlite3", 0o600)
+        self._failures = {}
+        # Fail closed if an existing encrypted record cannot be authenticated.
+        with self._lock:
+            first = self._db.execute("SELECT collection,id,payload FROM records LIMIT 1").fetchone()
+            if first:
+                self._decode(*first)
+            self._recover_restore()
+
+    def _sync_directory(self, directory):
+        if os.name != "nt":
+            descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+
+    def _write_durable(self, path, blob):
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(blob)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    def _recover_restore(self):
+        """Recover a DB+knowledge restore interrupted before/after SQLite commit.
+
+        The durable journal is authenticated with the local master key. A commit
+        marker is written inside the same SQLite transaction as restored records.
+        """
+        journal = self.directory / "restore.pending"
+        if not journal.exists():
+            return
+        if journal.is_symlink() or journal.stat().st_size > 65536:
+            raise RuntimeError("Restore jurnali noto‘g‘ri.")
+        state = self._decode("restore-journal", "pending", journal.read_bytes())
+        token = state.get("token", "")
+        if not re.fullmatch(r"[0-9a-f]{32}", token):
+            raise RuntimeError("Restore jurnali identifikatori noto‘g‘ri.")
+        target = self.directory / "knowledge" / "current.arkkb"
+        if target.is_symlink() or target.parent.is_symlink():
+            raise RuntimeError("Knowledge restore yo‘li symlink bo‘lishi mumkin emas.")
+        old_path = self.directory / f"restore-{token}.old"
+        new_path = self.directory / f"restore-{token}.new"
+        committed = (self._get("settings", "_restoreCommit") or {}).get("token") == token
+        if committed:
+            if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != state["newSha256"]:
+                if new_path.exists() and hashlib.sha256(new_path.read_bytes()).hexdigest() == state["newSha256"]:
+                    os.replace(new_path, target)
+                else:
+                    raise RuntimeError("Restore yakunlangan, lekin bilim fayli buzilgan; zaxira bilan tiklash kerak.")
+        elif state["oldExists"]:
+            if old_path.is_symlink() or not old_path.exists() or hashlib.sha256(old_path.read_bytes()).hexdigest() != state["oldSha256"]:
+                raise RuntimeError("Restore rollback fayli topilmadi yoki buzilgan.")
+            os.replace(old_path, target)
+        elif target.exists():
+            if hashlib.sha256(target.read_bytes()).hexdigest() != state["newSha256"]:
+                raise RuntimeError("Restore vaqtida bilim fayli kutilmagan tarzda o‘zgargan.")
+            target.unlink()
+        self._sync_directory(target.parent)
+        old_path.unlink(missing_ok=True)
+        new_path.unlink(missing_ok=True)
+        journal.unlink()
+        self._sync_directory(self.directory)
+
+    def _encode(self, collection, ident, value):
+        raw = canonical(value)
+        if len(raw) > MAX_RECORD:
+            raise ValueError("Yozuv hajmi 32 MiB chegarasidan oshdi.")
+        nonce = secrets.token_bytes(12)
+        return nonce + self._cipher.encrypt(nonce, raw, f"{collection}\0{ident}".encode())
+
+    def _decode(self, collection, ident, payload):
+        try:
+            raw = self._cipher.decrypt(payload[:12], payload[12:], f"{collection}\0{ident}".encode())
+            return json.loads(raw)
+        except (InvalidTag, ValueError, UnicodeError, TypeError) as exc:
+            raise RuntimeError("Shifrlangan yozuv yaxlitligi tekshiruvidan o‘tmadi.") from exc
+
+    def _get(self, collection, ident):
+        row = self._db.execute("SELECT payload FROM records WHERE collection=? AND id=?", (collection, ident)).fetchone()
+        return self._decode(collection, ident, row[0]) if row else None
+
+    def _all(self, collection):
+        rows = self._db.execute("SELECT id,payload FROM records WHERE collection=? ORDER BY updated_at DESC,id", (collection,)).fetchall()
+        return [self._decode(collection, ident, payload) for ident, payload in rows]
+
+    def _put(self, collection, ident, value):
+        self._db.execute("INSERT INTO records(collection,id,payload,updated_at) VALUES(?,?,?,?) "
+                         "ON CONFLICT(collection,id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at",
+                         (collection, ident, self._encode(collection, ident, value), utcnow()))
+
+    def _append(self, actor, action, reference="", details=None):
+        last = self._db.execute("SELECT seq,digest FROM events ORDER BY seq DESC LIMIT 1").fetchone()
+        seq, previous = (last[0] + 1, last[1]) if last else (1, "0" * 64)
+        details = details or {}
+        # Never accept obvious credential fields into the audit event stream.
+        def redact(value):
+            if isinstance(value, dict):
+                return {str(k): "[redacted]" if str(k).lower() in {x.lower() for x in SECRET_FIELDS} else redact(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [redact(v) for v in value]
+            return value
+        record = {"seq": seq, "at": utcnow(), "actor": str(actor)[:128], "action": str(action)[:128],
+                  "reference": str(reference)[:256], "details": redact(details)}
+        if len(canonical(record)) > 65536:
+            raise ValueError("Audit hodisasi juda katta.")
+        digest = hmac.new(self._key, previous.encode() + canonical(record), hashlib.sha256).hexdigest()
+        self._db.execute("INSERT INTO events VALUES(?,?,?,?)", (seq, self._encode("events", str(seq), record), previous, digest))
+        return record
+
+    def log_event(self, actor, action, reference="", details=None):
+        with self._lock, self._db:
+            return self._append(actor, action, reference, details)
+
+    def list_events(self, limit=200):
+        with self._lock:
+            rows = self._db.execute("SELECT seq,payload FROM events ORDER BY seq DESC LIMIT ?", (max(1, min(int(limit), 10000)),)).fetchall()
+            return [self._decode("events", str(seq), payload) for seq, payload in rows]
+
+    def verify_log(self):
+        with self._lock:
+            previous, count = "0" * 64, 0
+            for seq, payload, stored_previous, digest in self._db.execute("SELECT seq,payload,previous,digest FROM events ORDER BY seq"):
+                try:
+                    record = self._decode("events", str(seq), payload)
+                    expected = hmac.new(self._key, previous.encode() + canonical(record), hashlib.sha256).hexdigest()
+                    if seq != count + 1 or stored_previous != previous or not hmac.compare_digest(digest, expected):
+                        return {"valid": False, "count": count, "brokenIndex": seq}
+                except RuntimeError:
+                    return {"valid": False, "count": count, "brokenIndex": seq}
+                previous, count = digest, count + 1
+            return {"valid": True, "count": count, "head": previous,
+                    "limitation": "Tashqi ishonchli checkpoint bo‘lmasa jurnal oxirini olib tashlashni aniqlash kafolatlanmaydi."}
+
+    def get_settings(self):
+        with self._lock:
+            return {**copy.deepcopy(DEFAULT_SETTINGS), **(self._get("settings", "main") or {})}
+
+    def save_settings(self, settings, actor="system"):
+        if not isinstance(settings, dict) or len(canonical(settings)) > 65536:
+            raise ValueError("Sozlamalar noto‘g‘ri yoki juda katta.")
+        if SECRET_FIELDS.intersection(settings):
+            raise ValueError("Hisob ma’lumotlarini sozlamaga emas, credential vault’ga kiriting.")
+        with self._lock, self._db:
+            merged = {**self.get_settings(), **settings}
+            for key, lower, upper in (("timeoutMs", 100, 10000), ("concurrency", 1, 64), ("maxHosts", 1, 65536),
+                                      ("sessionMinutes", 5, 1440), ("retentionDays", 1, 3650)):
+                val = merged[key]
+                if isinstance(val, bool) or not isinstance(val, int) or not lower <= val <= upper:
+                    raise ValueError(f"{key}: {lower}–{upper} oralig‘idagi butun son kerak.")
+            if not isinstance(merged["ports"], list) or not merged["ports"] or len(merged["ports"]) > 1024 or any(type(p) is not int or not 1 <= p <= 65535 for p in merged["ports"]):
+                raise ValueError("ports 1–65535 oralig‘idagi portlar ro‘yxati bo‘lishi kerak.")
+            merged["ports"] = sorted(set(merged["ports"]))
+            merged["organization"] = str(merged["organization"])[:200]
+            self._put("settings", "main", merged)
+            self._append(actor, "settings.updated", details={"fields": sorted(settings)})
+            return merged
+
+    def has_users(self):
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM records WHERE collection='users' LIMIT 1").fetchone() is not None
+
+    def setup(self, username, password):
+        with self._lock:
+            if self.has_users():
+                raise ValueError("Birinchi administrator allaqachon yaratilgan.")
+            return self.create_user(username, password, "admin", actor="initial-setup")
+
+    def create_user(self, username, password, role="viewer", actor="system"):
+        if not isinstance(username, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{3,64}", username):
+            raise ValueError("Login 3–64 harf, raqam, nuqta, - yoki _ dan iborat bo‘lsin.")
+        _password(password)
+        if not isinstance(role, str) or role not in ROLES:
+            raise ValueError("Rol admin, auditor yoki viewer bo‘lishi kerak.")
+        ident = username.casefold()
+        with self._lock, self._db:
+            if self._get("users", ident):
+                raise ValueError("Bu login mavjud.")
+            salt = secrets.token_bytes(16)
+            password_hash = Argon2id(salt=salt, length=32, iterations=3, lanes=4, memory_cost=65536).derive_phc_encoded(password.encode())
+            user = {"id": ident, "username": username, "role": role, "disabled": False, "createdAt": utcnow(),
+                    "passwordHash": password_hash, "passwordAlgorithm": "Argon2id"}
+            self._put("users", ident, user)
+            self._append(actor, "user.created", ident, {"role": role})
+            return _public_user(user)
+
+    def list_users(self):
+        with self._lock:
+            return [_public_user(user) for user in self._all("users")]
+
+    def change_password(self, user_id, current_password, new_password):
+        _password(new_password)
+        ident = _identifier(str(user_id).casefold(), "User ID")
+        with self._lock, self._db:
+            user = self._get("users", ident)
+            if not user or not self.authenticate(ident, current_password):
+                raise ValueError("Joriy parol noto‘g‘ri yoki hisob faol emas.")
+            if hmac.compare_digest(str(current_password).encode(), new_password.encode()):
+                raise ValueError("Yangi parol joriy paroldan farq qilishi kerak.")
+            user["passwordHash"] = Argon2id(salt=secrets.token_bytes(16), length=32, iterations=3, lanes=4, memory_cost=65536).derive_phc_encoded(new_password.encode())
+            user["passwordAlgorithm"] = "Argon2id"
+            user["passwordChangedAt"] = utcnow()
+            self._put("users", ident, user)
+            self._append(ident, "user.password_changed", ident)
+            return _public_user(user)
+
+    def update_user(self, user_id, patch, actor="administrator"):
+        ident = _identifier(str(user_id).casefold(), "User ID")
+        if not isinstance(patch, dict) or not patch or set(patch) - {"role", "disabled"}:
+            raise ValueError("Faqat role va disabled maydonlarini yangilash mumkin.")
+        if "role" in patch and (not isinstance(patch["role"], str) or patch["role"] not in ROLES):
+            raise ValueError("Foydalanuvchi roli noto‘g‘ri.")
+        if "disabled" in patch and type(patch["disabled"]) is not bool:
+            raise ValueError("disabled true/false bo‘lishi kerak.")
+        with self._lock, self._db:
+            user = self._get("users", ident)
+            if user is None:
+                raise KeyError("Foydalanuvchi topilmadi.")
+            changed = {**user, **patch}
+            if user["role"] == "admin" and not user.get("disabled") and (changed["role"] != "admin" or changed.get("disabled")):
+                active = [item for item in self._all("users") if item["role"] == "admin" and not item.get("disabled")]
+                if len(active) <= 1:
+                    raise ValueError("Oxirgi faol administratorni o‘chirish yoki rolini tushirish mumkin emas.")
+            changed["updatedAt"] = utcnow()
+            self._put("users", ident, changed)
+            self._append(actor, "user.updated", ident, patch)
+            return _public_user(changed)
+
+    def authenticate(self, username, password):
+        ident = str(username).casefold()[:64]
+        if not isinstance(password, str) or len(password) > 1024:
+            return None
+        with self._lock, self._db:
+            attempts, locked_until = self._failures.get(ident, (0, None))
+            if locked_until and locked_until > datetime.now(timezone.utc):
+                return None
+            user = self._get("users", ident)
+            valid = False
+            if user:
+                try:
+                    Argon2id.verify_phc_encoded(password.encode(), user["passwordHash"])
+                    valid = True
+                except (InvalidKey, ValueError, KeyError):
+                    pass
+            else:
+                # Equal-cost dummy work for unknown usernames.
+                Argon2id(salt=b"ARKON-no-user-01", length=32, iterations=3, lanes=4, memory_cost=65536).derive(password.encode())
+            if not valid or not user or user.get("disabled"):
+                attempts += 1
+                self._failures[ident] = (attempts, datetime.now(timezone.utc) + timedelta(seconds=60) if attempts >= 5 else None)
+                self._append("anonymous", "auth.failed", ident)
+                return None
+            self._failures.pop(ident, None)
+            self._append(ident, "auth.succeeded", ident)
+            return _public_user(user)
+
+    def vault_put(self, record, actor="system"):
+        if not isinstance(record, dict):
+            raise ValueError("Credential yozuvi noto‘g‘ri.")
+        ident = _identifier(record.get("id") or f"cred-{uuid4().hex}")
+        with self._lock, self._db:
+            old = self._get("vault", ident) or {}
+            value = {**old, **record, "id": ident}
+            if not isinstance(value.get("kind"), str) or value.get("kind") not in {"windows", "ssh", "ad", "snmp", "onvif"}:
+                raise ValueError("Credential turi windows, ssh, ad, snmp yoki onvif bo‘lishi kerak.")
+            if value["kind"] == "onvif":
+                value.setdefault("port", 443)
+            value["scope"] = _scope(value.get("scope") or value.get("scopes"))
+            value.pop("scopes", None)
+            if "domainAdmin" in value and type(value["domainAdmin"]) is not bool:
+                raise ValueError("domainAdmin true/false bo‘lishi kerak.")
+            value["domainAdmin"] = value.get("domainAdmin", False)
+            if value["domainAdmin"] and value["kind"] != "ad":
+                raise ValueError("Domain Admin faqat AD tekshiruvlari uchun alohida hisob bo‘lishi mumkin.")
+            if value.get("community"):
+                raise ValueError("SNMP hisoblari uchun SNMPv3 ishlatiladi; community saqlanmaydi.")
+            if value.get("port") is not None and (type(value["port"]) is not int or not 1 <= value["port"] <= 65535):
+                raise ValueError("Credential port 1–65535 oralig‘ida bo‘lishi kerak.")
+            for key, item in value.items():
+                if isinstance(item, str) and len(item) > (65536 if key in {"privateKey", "knownHosts"} else 4096):
+                    raise ValueError(f"Credential maydoni juda katta: {key}")
+            value["name"] = str(value.get("name") or value.get("username") or value["kind"])[:120]
+            value["createdAt"] = old.get("createdAt", utcnow())
+            value["updatedAt"] = utcnow()
+            self._put("vault", ident, value)
+            self._append(actor, "credential.updated" if old else "credential.created", ident,
+                         {"kind": value["kind"], "scope": value["scope"], "domainAdmin": value["domainAdmin"]})
+            return self._redact_credential(value)
+
+    @staticmethod
+    def _redact_credential(value):
+        secret_names = {field.casefold() for field in SECRET_FIELDS | {"knownHosts"}}
+        redacted = {k: v for k, v in value.items() if str(k).casefold() not in secret_names}
+        redacted.update({"hasPassword": bool(value.get("password")), "hasPrivateKey": bool(value.get("privateKey")),
+                         "hasKnownHosts": bool(value.get("knownHosts")), "hasAuthKey": bool(value.get("authKey")),
+                         "hasPrivKey": bool(value.get("privKey"))})
+        return redacted
+
+    def vault_list(self):
+        with self._lock:
+            return [self._redact_credential(value) for value in self._all("vault")]
+
+    def vault_get(self, ident):
+        """Engine-only secret retrieval. Never expose directly as an HTTP endpoint."""
+        with self._lock:
+            return self._get("vault", _identifier(ident))
+
+    def vault_delete(self, ident, actor="system"):
+        ident = _identifier(ident)
+        with self._lock, self._db:
+            found = self._get("vault", ident) is not None
+            if found:
+                self._db.execute("DELETE FROM records WHERE collection='vault' AND id=?", (ident,))
+                self._append(actor, "credential.deleted", ident)
+            return found
+
+    def save_run(self, snapshot, actor="engine"):
+        if not isinstance(snapshot, dict):
+            raise ValueError("Audit natijasi obyekt bo‘lishi kerak.")
+        value = copy.deepcopy(snapshot)
+        value.pop("findingWorkflow", None)
+        value.pop("snapshotIntegrity", None)
+        ident = _identifier(value.get("auditId") or value.get("id"), "Audit ID")
+        value["auditId"] = ident
+        if not isinstance(value.get("devices", []), list) or not isinstance(value.get("findings", []), list):
+            raise ValueError("devices/findings ro‘yxat bo‘lishi kerak.")
+        terminal = bool(value.get("complete")) or value.get("resultStatus") in {"complete", "stopped", "failed", "interrupted"}
+        with self._lock, self._db:
+            old = self._get("runs", ident)
+            if old and (old.get("complete") or old.get("resultStatus") in {"complete", "stopped", "failed", "interrupted"}):
+                if canonical(old) != canonical(value):
+                    raise ValueError("Yakunlangan audit snapshot’i o‘zgarmas; yangi audit yarating.")
+                return self.get_run(ident)
+            self._put("runs", ident, value)
+            if not old or terminal:
+                self._append(actor, "audit.finalized" if terminal else "audit.started", ident,
+                             {"source": value.get("source"), "sha256": hashlib.sha256(canonical(value)).hexdigest(), "partial": bool(value.get("partial"))})
+            return self.get_run(ident)
+
+    def get_run(self, ident):
+        ident = _identifier(ident, "Audit ID")
+        with self._lock:
+            value = self._get("runs", ident)
+            if value is None:
+                return None
+            digest = hashlib.sha256(canonical(value)).hexdigest()
+            value["findingWorkflow"] = {item["findingId"]: item for item in self._all("workflow") if item.get("auditId") == ident}
+            value["snapshotIntegrity"] = {"algorithm": "SHA-256", "sha256": digest, "encryptedRecordAuthenticated": True}
+            return value
+
+    def list_runs(self, limit=100):
+        with self._lock:
+            rows = self._db.execute("SELECT id FROM records WHERE collection='runs' ORDER BY updated_at DESC,id LIMIT ?", (max(1, min(int(limit), 10000)),)).fetchall()
+            return [self.get_run(row[0]) for row in rows]
+
+    def update_finding(self, run_id, finding_id, patch, actor="system"):
+        run_id, finding_id = _identifier(run_id), _identifier(finding_id)
+        if not isinstance(patch, dict) or len(canonical(patch)) > 65536:
+            raise ValueError("Finding o‘zgarishi noto‘g‘ri yoki juda katta.")
+        allowed = {"status", "owner", "dueDate", "note", "evidence", "riskExpiresAt"}
+        if set(patch) - allowed:
+            raise ValueError("O‘zgartirishga ruxsat etilmagan finding maydoni bor.")
+        with self._lock, self._db:
+            run = self._get("runs", run_id)
+            if run is None:
+                raise KeyError("Audit topilmadi.")
+            findings = list(run.get("findings", []))
+            for device in run.get("devices", []):
+                findings.extend(device.get("findings", []))
+            if not any(str(item.get("id") or item.get("findingId")) == finding_id for item in findings if isinstance(item, dict)):
+                raise KeyError("Finding shu auditda topilmadi.")
+            key = f"{run_id}:{finding_id}"
+            old = self._get("workflow", key) or {"auditId": run_id, "findingId": finding_id, "status": "discovered", "history": []}
+            value = {**old, **patch}
+            if not isinstance(value["status"], str) or value["status"] not in FINDING_STATES:
+                raise ValueError("Finding holati noto‘g‘ri.")
+            if any(field in value and value[field] is not None and not isinstance(value[field], str) for field in ("owner", "note", "dueDate", "riskExpiresAt")):
+                raise ValueError("Finding matn/sana maydonlari satr bo‘lishi kerak.")
+            proof = value.get("evidence")
+            evidence_present = bool(proof.strip()) if isinstance(proof, str) else isinstance(proof, (dict, list)) and bool(proof)
+            if value["status"] in {"resolved", "false_positive"} and not evidence_present:
+                raise ValueError("Yopilgan yoki false positive finding uchun dalil kerak.")
+            if value["status"] == "risk_accepted":
+                if not str(value.get("note", "")).strip() or not value.get("riskExpiresAt"):
+                    raise ValueError("Qabul qilingan risk uchun sabab va amal qilish muddati kerak.")
+                if _date(value["riskExpiresAt"]) <= datetime.now(timezone.utc):
+                    raise ValueError("Risk muddati kelajakda bo‘lishi kerak.")
+            if value.get("dueDate"):
+                datetime.fromisoformat(str(value["dueDate"]).replace("Z", "+00:00"))
+            if len(str(value.get("owner", ""))) > 120 or len(str(value.get("note", ""))) > 10000:
+                raise ValueError("Owner yoki izoh juda katta.")
+            event = {"at": utcnow(), "actor": str(actor)[:128], "changes": copy.deepcopy(patch)}
+            value["history"] = old["history"] + [event]
+            value["updatedAt"] = event["at"]
+            self._put("workflow", key, value)
+            self._append(actor, "finding.updated", key, {"status": value["status"], "fields": sorted(patch)})
+            return value
+
+    def get_inventory(self):
+        from .scope import address_in_scope
+        with self._lock:
+            runs = sorted(self._all("runs"), key=lambda item: item.get("finishedAt") or item.get("startedAt") or "")
+        assets = {}
+        for run in runs:
+            at = run.get("finishedAt") or run.get("startedAt") or ""
+            seen = set()
+            for device in run.get("devices", []):
+                try:
+                    address = str(ipaddress.ip_address(device.get("ip", "")))
+                except ValueError:
+                    continue
+                if str(device.get("status", "")).lower() in {"unreachable", "no_response", "not_responding", "pending"}:
+                    continue
+                seen.add(address)
+                previous = assets.get(address)
+                lifecycle = "new" if previous is None else "reappeared" if previous["lifecycle"] == "missing" else "observed"
+                history = (previous.get("history", []) if previous else []) + [{"auditId": run["auditId"], "at": at, "state": lifecycle, "source": run.get("source")}]
+                assets[address] = {**copy.deepcopy(device), "id": "asset-" + hashlib.sha256(address.encode()).hexdigest()[:20],
+                                   "ip": address, "lifecycle": lifecycle, "firstSeen": previous["firstSeen"] if previous else at,
+                                   "lastSeen": at, "lastAuditId": run["auditId"], "observationCount": (previous.get("observationCount", 0) if previous else 0) + 1,
+                                   "history": history[-200:]}
+            if run.get("source") == "network" and run.get("complete") and not run.get("partial"):
+                exclusions = run.get("configuration", {}).get("exclusions", [])
+                for address, asset in assets.items():
+                    if address not in seen and address_in_scope(address, run.get("scope", "")) and not address_in_scope(address, exclusions):
+                        asset["lifecycle"] = "missing"
+                        asset["history"] = (asset["history"] + [{"auditId": run["auditId"], "at": at, "state": "missing", "source": "network"}])[-200:]
+                        asset["observationNote"] = "So‘nggi tegishli auditda javob kuzatilmadi; qurilma o‘chirilganligi isbotlanmagan."
+            # Imported/partial runs cannot prove another asset disappeared.
+        return sorted(assets.values(), key=lambda item: (ipaddress.ip_address(item["ip"]).version, int(ipaddress.ip_address(item["ip"]))))
+
+    def prune_runs(self, days, actor="administrator"):
+        """Explicit administrative retention action; never called automatically.
+
+        Finished snapshots older than the retention interval and their separate
+        workflow records are removed together. Audit log hashes remain. Running,
+        paused, undated and recently finished snapshots are always retained.
+        """
+        if type(days) is not int or not 1 <= days <= 36500:
+            raise ValueError("Saqlash muddati 1–36500 kun oralig‘ida bo‘lishi kerak.")
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        deleted, retained_running = [], 0
+        with self._lock, self._db:
+            for run in self._all("runs"):
+                terminal = bool(run.get("complete")) or run.get("resultStatus") in {"complete", "stopped", "failed", "interrupted"}
+                if not terminal or run.get("resultStatus") in {"running", "paused"}:
+                    retained_running += 1
+                    continue
+                try:
+                    finished = _date(run.get("finishedAt"))
+                except (ValueError, TypeError):
+                    continue
+                if finished < cutoff:
+                    deleted.append(run["auditId"])
+            if deleted:
+                self._db.executemany("DELETE FROM records WHERE collection='runs' AND id=?", [(ident,) for ident in deleted])
+                removed = set(deleted)
+                for workflow in self._all("workflow"):
+                    if workflow.get("auditId") in removed:
+                        key = f"{workflow['auditId']}:{workflow['findingId']}"
+                        self._db.execute("DELETE FROM records WHERE collection='workflow' AND id=?", (key,))
+            result = {"deletedCount": len(deleted), "deletedIds": deleted, "retainedRunning": retained_running,
+                      "cutoff": cutoff.isoformat().replace("+00:00", "Z"), "retentionDays": days}
+            self._append(actor, "retention.pruned", details={key: value for key, value in result.items() if key != "deletedIds"})
+            return result
+
+    def backup(self, password):
+        _password(password)
+        with self._lock, self._db:
+            if not self.verify_log()["valid"]:
+                raise RuntimeError("Audit jurnali buzilgan; zaxira yaratish to‘xtatildi.")
+            self._append("administrator", "backup.created")
+            records = [{"collection": c, "id": i, "value": self._decode(c, i, p)} for c, i, p in self._db.execute("SELECT collection,id,payload FROM records ORDER BY collection,id")]
+            events = list(reversed(self.list_events(10000)))
+            # Export the entire chain, not an silently truncated tail.
+            total = self._db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            if total > 10000:
+                events = [self._decode("events", str(seq), payload) for seq, payload in self._db.execute("SELECT seq,payload FROM events ORDER BY seq")]
+            files = []
+            knowledge_path = self.directory / "knowledge" / "current.arkkb"
+            if knowledge_path.is_symlink() or knowledge_path.parent.is_symlink():
+                raise ValueError("Knowledge zaxira yo‘li symlink bo‘lishi mumkin emas.")
+            if knowledge_path.exists():
+                if knowledge_path.stat().st_size > 32 * 1024 * 1024:
+                    raise ValueError("Bilim paketi 32 MiB chegarasidan katta.")
+                knowledge_blob = knowledge_path.read_bytes()
+                files.append({"path": "knowledge/current.arkkb", "sha256": hashlib.sha256(knowledge_blob).hexdigest(),
+                              "base64": base64.b64encode(knowledge_blob).decode("ascii")})
+            raw = canonical({"schemaVersion": "1.0", "createdAt": utcnow(), "records": records, "events": events, "files": files})
+        if len(raw) > MAX_BACKUP:
+            raise ValueError("Portable zaxira 128 MiB chegarasidan katta.")
+        salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
+        key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF_ROUNDS)
+        return BACKUP_MAGIC + salt + nonce + AESGCM(key).encrypt(nonce, raw, BACKUP_MAGIC + salt)
+
+    def restore(self, password, blob, knowledge_validator=None):
+        _password(password)
+        if not isinstance(blob, bytes) or not blob.startswith(BACKUP_MAGIC) or not len(BACKUP_MAGIC) + 44 <= len(blob) <= MAX_BACKUP + 100:
+            raise ValueError("Zaxira formati yoki hajmi noto‘g‘ri.")
+        offset = len(BACKUP_MAGIC)
+        salt, nonce = blob[offset:offset + 16], blob[offset + 16:offset + 28]
+        key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF_ROUNDS)
+        try:
+            raw = AESGCM(key).decrypt(nonce, blob[offset + 28:], BACKUP_MAGIC + salt)
+            data = json.loads(raw)
+        except (InvalidTag, ValueError, UnicodeError) as exc:
+            raise ValueError("Zaxira paroli noto‘g‘ri yoki fayl buzilgan.") from exc
+        if not isinstance(data, dict) or data.get("schemaVersion") != "1.0" or not isinstance(data.get("records"), list) or not isinstance(data.get("events"), list):
+            raise ValueError("Zaxira sxemasi qo‘llanmaydi.")
+        if len(data["records"]) > 100000 or len(data["events"]) > 500000:
+            raise ValueError("Zaxiradagi yozuvlar operatsion chegaradan oshdi.")
+        seen = set()
+        for record in data["records"]:
+            if not isinstance(record, dict) or record.get("collection") not in COLLECTIONS or not isinstance(record.get("value"), dict):
+                raise ValueError("Zaxira yozuvi noto‘g‘ri.")
+            ident = str(record.get("id") or "")
+            if record["collection"] == "workflow":
+                if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,361}", ident):
+                    raise ValueError("Zaxira workflow ID noto‘g‘ri.")
+            else:
+                ident = _identifier(ident)
+            pair = (record["collection"], ident)
+            if pair in seen or len(canonical(record["value"])) > MAX_RECORD:
+                raise ValueError("Zaxirada takror yoki juda katta yozuv bor.")
+            seen.add(pair)
+        for index, event in enumerate(data["events"], 1):
+            if not isinstance(event, dict) or event.get("seq") != index or not all(key in event for key in ("at", "actor", "action", "reference")) or len(canonical(event)) > 65536:
+                raise ValueError("Zaxira jurnali noto‘g‘ri.")
+        users = [r["value"] for r in data["records"] if r["collection"] == "users"]
+        if not users or not any(user.get("role") == "admin" and not user.get("disabled") for user in users):
+            raise ValueError("Zaxirada faol administrator bo‘lishi kerak.")
+        for user in users:
+            if user.get("role") not in ROLES or user.get("passwordAlgorithm") != "Argon2id":
+                raise ValueError("Zaxira foydalanuvchisi noto‘g‘ri.")
+            encoded = str(user.get("passwordHash", ""))
+            if not re.fullmatch(r"\$argon2id\$v=19\$m=65536,t=3,p=4\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}", encoded):
+                raise ValueError("Zaxira Argon2id parol xeshi noto‘g‘ri.")
+        files = data.get("files", [])
+        if not isinstance(files, list) or len(files) > 1:
+            raise ValueError("Zaxira ilovalari noto‘g‘ri.")
+        knowledge_blob = None
+        if files:
+            attachment = files[0]
+            if not isinstance(attachment, dict) or attachment.get("path") != "knowledge/current.arkkb":
+                raise ValueError("Zaxirada ruxsat etilmagan fayl yo‘li bor.")
+            try:
+                knowledge_blob = base64.b64decode(attachment["base64"], validate=True)
+            except (ValueError, TypeError, KeyError) as exc:
+                raise ValueError("Bilim ilovasi o‘qilmadi.") from exc
+            if len(knowledge_blob) > 32 * 1024 * 1024 or hashlib.sha256(knowledge_blob).hexdigest() != attachment.get("sha256"):
+                raise ValueError("Bilim ilovasi hajmi/xeshi noto‘g‘ri.")
+            if not callable(knowledge_validator):
+                raise ValueError("Bilim paketini tiklash uchun sozlangan public key bilan validator kerak.")
+            knowledge_validator(knowledge_blob)
+        with self._lock:
+            self._recover_restore()
+            token, new_path = None, None
+            if knowledge_blob is not None:
+                target = self.directory / "knowledge" / "current.arkkb"
+                if target.is_symlink() or target.parent.is_symlink():
+                    raise ValueError("Knowledge restore yo‘li symlink bo‘lishi mumkin emas.")
+                target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                old_blob = target.read_bytes() if target.exists() else None
+                token = uuid4().hex
+                new_path = self.directory / f"restore-{token}.new"
+                old_path = self.directory / f"restore-{token}.old"
+                self._write_durable(new_path, knowledge_blob)
+                if old_blob is not None:
+                    self._write_durable(old_path, old_blob)
+                state = {"token": token, "newSha256": hashlib.sha256(knowledge_blob).hexdigest(),
+                         "oldExists": old_blob is not None, "oldSha256": hashlib.sha256(old_blob).hexdigest() if old_blob is not None else None}
+                self._write_durable(self.directory / "restore.pending", self._encode("restore-journal", "pending", state))
+                self._sync_directory(self.directory)
+            try:
+                with self._db:
+                    self._db.execute("DELETE FROM records")
+                    self._db.execute("DELETE FROM events")
+                    for record in data["records"]:
+                        self._put(record["collection"], record["id"], record["value"])
+                    previous = "0" * 64
+                    for event in data["events"]:
+                        digest = hmac.new(self._key, previous.encode() + canonical(event), hashlib.sha256).hexdigest()
+                        self._db.execute("INSERT INTO events VALUES(?,?,?,?)", (event["seq"], self._encode("events", str(event["seq"]), event), previous, digest))
+                        previous = digest
+                    self._append("administrator", "backup.restored", details={"createdAt": data.get("createdAt"), "recordCount": len(seen), "knowledgeRestored": knowledge_blob is not None})
+                    if token:
+                        self._put("settings", "_restoreCommit", {"token": token})
+                        os.replace(new_path, target)
+                        self._sync_directory(target.parent)
+            except BaseException:
+                self._db.rollback()
+                if token:
+                    self._recover_restore()
+                raise
+            if token:
+                self._recover_restore()
+            self._failures.clear()
+        return {"restored": True, "records": len(seen), "createdAt": data.get("createdAt"),
+                "knowledgeRestored": knowledge_blob is not None, "sessionsMustBeRevoked": True}
+
+    def close(self):
+        with self._lock:
+            self._db.close()

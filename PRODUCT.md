@@ -1,0 +1,25 @@
+# ARKON Desktop — 2.0 mahsulot holati
+
+Foydalanuvchi tasdiqlangan desktop dizaynini saqlab, GitHub bo‘lmasdan shu ish joyida davom ettirish va ishni to‘liq bajarishni buyurdi. 1.4 dagi faqat fixture prototipidan haqiqiy Python/NiceGUI/FastAPI lokal dasturiga o‘tish shu ko‘rsatma bilan ruxsatlangan. Kerakli runtime kutubxonalari va shifrlangan credential vault ushbu bosqichga kiradi.
+
+## Tasdiqlangan kompozitsiya
+
+`design/approved-reference.png`: 1672 × 941 px, navy fon, mahalliy Open Sans, chap navigatsiya, 4 karta, 5 guruhli ko‘rinish, risk paneli va topilmalar. Telefonda ham bitta desktop bir xil nisbatda masshtablanadi. Yangi logo yoki boshqa vizual yo‘nalish yaratilmadi. Fon animatsiyasi sekin, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
+
+## Haqiqiy audit
+
+Bir Start: ruxsatli scope → preflight → discovery → mavjud read-only collectorlar → dalillar → qamrov → tarix/hisobot. Har bir tekshiruvda manba, vaqt, dalil va cheklov bor. Ochiq port to‘liq ichki audit emas. Hisob berilmagan aktiv limited, javob yo‘qligi unreachable, noma’lum nazorat pass emas. CVE versiya mosligi candidate bo‘lib qoladi.
+
+Domain Admin ixtiyoriy, faqat AD uchun. Windows hisoblari WinRM HTTPS orqali, Linux hisoblari tekshirilgan SSH host key orqali, AD LDAPS orqali, SNMP faqat v3 authPriv orqali, ONVIF faqat tekshirilgan HTTPS orqali ishlaydi. Berilmagan host key/ishonch/huquq avtomatik chetlab o‘tilmaydi. SCADA/ASUTP ko‘lamga kirmaydi.
+
+## Desktop va lokal xizmat
+
+NiceGUI/pywebview native qobig‘i va ayni HTML interfeys bor. Standalone lokal brauzer rejimi ham mavjud. API faqat 127.0.0.1; server Host/Origin, sessiya, CSRF va RBACni tekshiradi. Tashqi domen, hosting, internet yoki AD a’zoligi asosiy auditga shart emas.
+
+Birinchi mahalliy admin yaratiladi; tayyor parol yo‘q. Admin/auditor/viewer ilova rollari OS/Domain Admin huquqidan mustaqil. Parollar Argon2id, recordlar AES-GCM, Windows kaliti user-scoped DPAPI. Linuxdagi 0600 kalit faqat ishlab chiqish/laboratoriya variantining himoya modeli. SQLite indeks metama’lumoti shifrlanmagan; butun disk darajasida shifrlash deb da’vo qilinmaydi.
+
+## Yetkazib berish ma’nosi
+
+2.0 — haqiqiy backend va ishlaydigan audit oqimiga ega laboratoriya yetkazib berishi. Toza Windows, barcha vendorlar, katta tarmoq unumdorligi, raqamli imzolangan installer, mustaqil ko‘rik va TZning to‘liq qabul mezonlari hali tasdiqlanmagan. To‘liq TZ qabul qilingan deb belgilash mumkin emas. Qolgan talablar `docs/REQUIREMENTS_STATUS.md` va JSON katalogda ko‘rsatiladi.
+
+`file://index.html` hali fixture ko‘rinishidir. Lokal xizmat orqali UI bootstrap muvaffaqiyatli bo‘lsa demo raqamlar to‘liq almashtiriladi. Xizmat majburiy bo‘lgan oynada ulanish xatosi demo fallback bilan yashirilmaydi. Tarix va reportda fixture, import va tarmoq dalillari aralashtirilmaydi.

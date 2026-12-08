@@ -1,0 +1,56 @@
+# ARKON 2.0 — bajarilgan tekshiruvlar
+
+Sana: **08.12.2026**. Muhit: Linux, Python 3.12.16, Node.js, QtWebEngine/Chromium 83. Native Windows execution bu muhitda mavjud emas. Quyidagi natijalar amalda bajarilgan tekshiruvlar; reja yoki kutilgan natija emas.
+
+## Avtomatik tekshiruvlar
+
+| Tekshiruv | Natija |
+|---|---:|
+| `npm run build` | Muvaffaqiyatli, UI resurslari inline/lokal |
+| `npm run check` | Barcha source JS syntax tekshiruvlari o‘tdi |
+| `npm test` | **20/20** fixture/regressiya testi |
+| `python -m unittest discover -s backend/tests -v` | **87/87** backend testi, yakuniy ishga tushirishda 9.387 soniya |
+| Desktopdagi haqiqiy HTTP/UI oqimi | **22/22** tekshiruv |
+| Telefon o‘lchamidagi haqiqiy HTTP/UI oqimi | **22/22** tekshiruv |
+| NiceGUI qobig‘ining server integratsiyasi | Haqiqiy root/iframe/dashboard/API va 6 lokal runtime resursi HTTP 200 |
+| Python source compile | Backend, launcher va offline tools muvaffaqiyatli compile qilindi |
+
+Mahalliy UI testi vaqtinchalik yangi Store, haqiqiy Uvicorn/FastAPI server va `127.0.0.1:8080`dagi nazoratli HTTP xizmat bilan ishladi. Brauzerda hisob yaratildi, audit formasi yuborildi, tarmoq dalili olindi, saqlandi va barcha asosiy bo‘limlar ochildi. Screenshot o‘rniga tayyor rasm fon qilib qo‘yilmagan; HTML/SVG/CSS render qilindi. UI va API bir-biridan uzilgan mock asosida sinovdan o‘tdi deb aytilmaydi — shu oqim haqiqiy HTTP orqali bajarilgan.
+
+## Protokol va xavfsizlik dalillari
+
+- Haqiqiy loopback TCP/HTTP/TLS: ochiq/refused/timeout farqi, redirectni kuzatmaslik, trusted/untrusted certificate farqi, cheklangan javob o‘qish.
+- Haqiqiy SNMPv3 agent: authPriv GET/GETNEXT, 100-interface javobining bounded traversal va qisman holati, community/plaintext rad etilishi.
+- Haqiqiy ONVIF test TLS server: WSSE PasswordDigest, SHA256 HTTP Digest, noto‘g‘ri CA/hostname holatida credentialli HTTP yuborilmasligi; DTD, redirect va tashqi XAddr kuzatilmasligi.
+- Scope: CIDR/range/IPv6, duplicate/exclusion, juda katta scope expansion oldidan rad etish, hostname IP pinning, out-of-scope credential rad etilishi.
+- Audit: pause snapshotni muzlatadi, stop qisman natijani saqlaydi, expiry yangi ishlarni to‘xtatadi, persistence failure tekshiruvni to‘xtatadi, bir modul xatosi boshqalarini buzmaydi.
+- Windows/SSH/AD mock nazoratlari: stdin credential uzatish, read-only commandlar, strict known_hosts/TLS, Domain Adminni endpointga bermaslik, advanced AD limit/secret-attribute allowlist.
+- API: Host/Origin/Fetch Metadata/CSRF, rollar, yangi setupni takrorlamaslik, sirlarni response/SQLite recordidan ochiq topmaslik, login/session lifecycle.
+- Restore/start race: eski sessiya bilan lock ortida kutgan start restore tugagach 401 oldi; engine.start umuman chaqirilmadi.
+- Workflow: auditor ordinary update qila oladi; risk acceptance va mavjud acceptance shartlarini o‘zgartirish admin bilan cheklangan; oxirgi admin himoyalangan.
+- Crypto/storage: ciphertext tamper, noto‘g‘ri backup paroli, audit chain, immutable snapshot, backup round-trip, scope/exclusion-aware inventar va retention.
+- Restore crash: subprocess haqiqatan `os._exit` bilan knowledge almashtirilgan nuqtada to‘xtatildi; yangi Store eski DB+knowledge holatini tikladi.
+- Offline trust: keygen→signed knowledge→verify, license signing/expiry/org/device, invalid signature/hash/schema/app version, ZIP symlink/path va rollback rad etilishi.
+- Export: JSON/HTML/CSV/XLSX/DOCX/PDF/SVG/PNG haqiqiy fayllari, 6 report turi, Unicode, formula/HTML injection himoyasi, katta scope PDF, workflow va evidence xeshlarining ajratilishi.
+
+## UI kuzatuvi
+
+Desktop: **1672×941**. Telefon viewport: **390×844**, ichidagi butun desktop: **390×219.4916**. Gorizontal page overflow yo‘q. Login va audit dialoglari ikkala viewport ichida qoladi va uzun kontent scroll qilinadi.
+
+Yangi o‘rnatishda namuna 254/236/12/82% raqamlari ko‘rsatilmaydi. Tekshiruvdagi nazoratli HTTP hostdan keyin: **1 aktiv, 1 past finding, 0 to‘liq tekshirilgan, 1 cheklangan, compliance «—»**. Internal credential bo‘lmagan host passga aylantirilmagan. Modules, history, devices, findings, topology, compliance, reports va settings sahifalarida xato qayd etilmadi.
+
+Qt 83 da `replaceChildren` API moslik xatosi aniqlanib tuzatildi. Modul `name/label` normalizatsiyasi, eski browser flex-gap fallback, aniq `dd.MM.yyyy HH:mm` / Asia/Tashkent format va progress/coverage aria-label farqi tekshirildi. Ilova CSPsi renderer uchun kuchsizlantirilmadi; sinov rendereridagi eval-wrapper o‘zgartirildi.
+
+## Windows paketida tekshirilgan va tekshirilmagan
+
+Embedded Python 3.14.10 Windows x64 manbasi rasmiy SHA-256 bilan tekshirildi. Windows dependency resolver lock, wheel xeshlari, payloadlar, arxiv yo‘llari va kerakli fayllar packager tomonidan tekshiriladi; `WINDOWS_RUNTIME_PROVENANCE.json` va `SBOM.cdx.json` manifestlari beriladi. Native NiceGUI/pywebview parametr kontraktlari mavjud paket manbasidan tekshirildi. Windowsda MSHTMLga yashirin fallback bo‘lmasligi uchun `edgechromium` tanlangan.
+
+NiceGUI shell route integratsiyasi Windows oynasini yaratish chegarasini headless serverga almashtirib sinovdan o‘tkazildi: wrapper iframe, local dashboard, native capability bootstrap va Vue/Socket.IO/Quasar resurslari lokal HTTP orqali to‘g‘ri yuklandi. Bu Windows WebView oynasi amalda ochilganini anglatmaydi.
+
+**Bajarilmagan:** Windowsda native oynani ochish, DPAPI va WinRMni real hostda sinash, clean Windows offline installer, signing, barcha vendorlar interop, real SSH/AD lab, katta tarmoq discovery foizi, 24 soat/250–5000 aktiv benchmark, mustaqil security ko‘rigi. Shu sababli ushbu yetkazib berish signed production release yoki TZning to‘liq QA acceptance natijasi deb belgilanmagan.
+
+## Qo‘shimcha cheklovlar
+
+Database record tanasi shifrlangan, indeks metama’lumoti ochiq. Audit chain tashqi checkpoint yo‘qligida tail truncationni to‘liq aniqlamaydi. Logical/guruhlash topologiyasi real fizik LLDP/CDP xarita emas. Import va advisory candidate real scanner/patch tasdig‘ini almashtirmaydi. Hisobotning SHA-256si elektron imzo emas. To‘liq qolgan talablar `REQUIREMENTS_STATUS.md`da.
+
+Avvalgi dizayn CLI context so‘rovi avtomatik ruxsat tekshiruvida bloklangan edi; o‘sha blok chetlab o‘tilmadi. Tasdiqlangan lokal reference va mavjud render vositasi ishlatildi. Tashqi dizayn CLI gate o‘tdi degan da’vo yo‘q.

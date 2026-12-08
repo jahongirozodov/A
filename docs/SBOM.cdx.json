@@ -1,0 +1,2865 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:db3d2430-b06f-5f10-aaba-48605f31e627",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-08T09:05:55Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "ARKON portable assembler",
+          "version": "1.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:generic/arkon-desktop@2.0.0",
+      "name": "ARKON Desktop",
+      "version": "2.0.0",
+      "purl": "pkg:generic/arkon-desktop@2.0.0"
+    },
+    "properties": [
+      {
+        "name": "arkon:scope",
+        "value": "Bundled CPython and Python distributions. Browser/OS/.NET/WebView2 host components and wheel-internal third-party JavaScript are not independently enumerated."
+      },
+      {
+        "name": "arkon:windowsExecutionValidated",
+        "value": "false"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "pkg:generic/cpython@3.14.10?arch=amd64&os=windows",
+      "name": "CPython embeddable runtime",
+      "version": "3.14.10",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.zip"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Python and bundled third-party licenses: runtime/LICENSE.txt"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/aiofiles@25.1.0",
+      "purl": "pkg:pypi/aiofiles@25.1.0",
+      "name": "aiofiles",
+      "version": "25.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "abe311e527c862958650f9438e859c1fa7568a141b22abcd015e120e86a85695"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/aiofiles/25.1.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "aiofiles-25.1.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/aiofiles-25.1.0.dist-info/licenses/LICENSE\", \"runtime/Lib/site-packages/aiofiles-25.1.0.dist-info/licenses/NOTICE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/aiohappyeyeballs@2.7.1",
+      "purl": "pkg:pypi/aiohappyeyeballs@2.7.1",
+      "name": "aiohappyeyeballs",
+      "version": "2.7.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/aiohappyeyeballs/2.7.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "aiohappyeyeballs-2.7.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/aiohappyeyeballs-2.7.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "PSF-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/aiohttp@3.14.5",
+      "purl": "pkg:pypi/aiohttp@3.14.5",
+      "name": "aiohttp",
+      "version": "3.14.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6f967dde489ca6a8c02d093ab245d2cbf50ccb5c36adf0188b17b0ca39d24b67"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/aiohttp/3.14.5/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "aiohttp-3.14.5-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/aiohttp-3.14.5.dist-info/licenses/LICENSE.txt\", \"runtime/Lib/site-packages/aiohttp-3.14.5.dist-info/licenses/vendor/llhttp/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/aiosignal@1.4.0",
+      "purl": "pkg:pypi/aiosignal@1.4.0",
+      "name": "aiosignal",
+      "version": "1.4.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/aiosignal/1.4.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "aiosignal-1.4.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/aiosignal-1.4.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache 2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/annotated-doc@0.0.7",
+      "purl": "pkg:pypi/annotated-doc@0.0.7",
+      "name": "annotated-doc",
+      "version": "0.0.7",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/annotated-doc/0.0.7/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "annotated_doc-0.0.7-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/annotated_doc-0.0.7.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/annotated-types@0.8.0",
+      "purl": "pkg:pypi/annotated-types@0.8.0",
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/annotated-types/0.8.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "annotated_types-0.8.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/annotated_types-0.8.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/anyio@4.16.0",
+      "purl": "pkg:pypi/anyio@4.16.0",
+      "name": "anyio",
+      "version": "4.16.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/anyio/4.16.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "anyio-4.16.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/anyio-4.16.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/attrs@26.1.0",
+      "purl": "pkg:pypi/attrs@26.1.0",
+      "name": "attrs",
+      "version": "26.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/attrs/26.1.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "attrs-26.1.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/attrs-26.1.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/bcrypt@5.1.0",
+      "purl": "pkg:pypi/bcrypt@5.1.0",
+      "name": "bcrypt",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d9e79c79748f58817e1b74dcf9b6d838b6079e4b6a5065bb8a2dd8dcc4e62629"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/bcrypt/5.1.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "bcrypt-5.1.0-cp39-abi3-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/bcrypt-5.1.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/bidict@0.24.1",
+      "purl": "pkg:pypi/bidict@0.24.1",
+      "name": "bidict",
+      "version": "0.24.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fd3eaa737917d8a14f4baa391670c433c4e3f6f5fd2cd99d4bf436437f432364"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/bidict/0.24.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "bidict-0.24.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/bidict-0.24.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MPL-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/bottle@0.13.5",
+      "purl": "pkg:pypi/bottle@0.13.5",
+      "name": "bottle",
+      "version": "0.13.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34b4b21ca35a387d7870a5d05550620eb4eedc19210b8746040f809358f7ffa8"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/bottle/0.13.5/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "bottle-0.13.5-py2.py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/bottle-0.13.5.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cffi@2.1.1",
+      "purl": "pkg:pypi/cffi@2.1.1",
+      "name": "cffi",
+      "version": "2.1.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3222ba5d678f80a030e6afbcc33dc1ae5cb45facabb61cee2c7016b8432fde48"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/cffi/2.1.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "cffi-2.1.1-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/cffi-2.1.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT-0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/charset-normalizer@3.5.3",
+      "purl": "pkg:pypi/charset-normalizer@3.5.3",
+      "name": "charset-normalizer",
+      "version": "3.5.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b66a0e045cf859d7418f26a554509b65f21ebb6d90a95152460781939e8264f4"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/charset-normalizer/3.5.3/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "charset_normalizer-3.5.3-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/charset_normalizer-3.5.3.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/click@8.5.1",
+      "purl": "pkg:pypi/click@8.5.1",
+      "name": "click",
+      "version": "8.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/click/8.5.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "click-8.5.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/click-8.5.1.dist-info/licenses/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/clr-loader@0.3.1",
+      "purl": "pkg:pypi/clr-loader@0.3.1",
+      "name": "clr-loader",
+      "version": "0.3.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cbad189de20d202a7d621956b0fc38049e13c9bf7ca2923441eff725cd121aa1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/clr-loader/0.3.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "clr_loader-0.3.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/clr_loader-0.3.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cryptography@50.0.0",
+      "purl": "pkg:pypi/cryptography@50.0.0",
+      "name": "cryptography",
+      "version": "50.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bd1c592e4d5974f0d08d4888e432157adba757c66da0246918e43677fafa2d30"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/cryptography/50.0.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "cryptography-50.0.0-cp311-abi3-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/cryptography-50.0.0.dist-info/licenses/LICENSE\", \"runtime/Lib/site-packages/cryptography-50.0.0.dist-info/licenses/LICENSE.APACHE\", \"runtime/Lib/site-packages/cryptography-50.0.0.dist-info/licenses/LICENSE.BSD\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/docutils@0.23.1",
+      "purl": "pkg:pypi/docutils@0.23.1",
+      "name": "docutils",
+      "version": "0.23.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "08633ce67a7bf227823a363043f0b0e7b6d731e473276349f3a44f5cba39b0e4"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/docutils/0.23.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "docutils-0.23.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/docutils-0.23.1.dist-info/licenses/COPYING.rst\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/et-xmlfile@2.0.0",
+      "purl": "pkg:pypi/et-xmlfile@2.0.0",
+      "name": "et-xmlfile",
+      "version": "2.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/et-xmlfile/2.0.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "et_xmlfile-2.0.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fastapi@0.165.2",
+      "purl": "pkg:pypi/fastapi@0.165.2",
+      "name": "fastapi",
+      "version": "0.165.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "152bb705f68001b485d84082cd542b33629515ec6c17038e4bc868581de8a8c1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/fastapi/0.165.2/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "fastapi-0.165.2-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/fastapi-0.165.2.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/frozenlist@1.8.0",
+      "purl": "pkg:pypi/frozenlist@1.8.0",
+      "name": "frozenlist",
+      "version": "1.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3e0761f4d1a44f1d1a47996511752cf3dcec5bbdd9cc2b4fe595caf97754b7a0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/frozenlist/1.8.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "frozenlist-1.8.0-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/frozenlist-1.8.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/h11@0.16.0",
+      "purl": "pkg:pypi/h11@0.16.0",
+      "name": "h11",
+      "version": "0.16.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/h11/0.16.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "h11-0.16.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/h11-0.16.0.dist-info/licenses/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpcore2@2.18.1",
+      "purl": "pkg:pypi/httpcore2@2.18.1",
+      "name": "httpcore2",
+      "version": "2.18.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/httpcore2/2.18.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "httpcore2-2.18.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/httpcore2-2.18.1.dist-info/licenses/LICENSE.md\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httptools@0.9.0",
+      "purl": "pkg:pypi/httptools@0.9.0",
+      "name": "httptools",
+      "version": "0.9.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "edd5aa045fa3cc57143db018dd32ce7962bd5b525d05230709015d7e570100aa"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/httptools/0.9.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "httptools-0.9.0-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/httptools-0.9.0.dist-info/licenses/LICENSE\", \"runtime/Lib/site-packages/httptools-0.9.0.dist-info/licenses/vendor/http-parser/LICENSE-MIT\", \"runtime/Lib/site-packages/httptools-0.9.0.dist-info/licenses/vendor/llhttp/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpx2@2.18.1",
+      "purl": "pkg:pypi/httpx2@2.18.1",
+      "name": "httpx2",
+      "version": "2.18.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/httpx2/2.18.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "httpx2-2.18.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/httpx2-2.18.1.dist-info/licenses/LICENSE.md\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/idna@3.21",
+      "purl": "pkg:pypi/idna@3.21",
+      "name": "idna",
+      "version": "3.21",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/idna/3.21/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "idna-3.21-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/idna-3.21.dist-info/licenses/LICENSE.md\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ifaddr@0.2.0",
+      "purl": "pkg:pypi/ifaddr@0.2.0",
+      "name": "ifaddr",
+      "version": "0.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "085e0305cfe6f16ab12d72e2024030f5d52674afad6911bb1eee207177b8a748"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/ifaddr/0.2.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "ifaddr-0.2.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/ifaddr-0.2.0.dist-info/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/invoke@3.0.3",
+      "purl": "pkg:pypi/invoke@3.0.3",
+      "name": "invoke",
+      "version": "3.0.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f11327165e5cbb89b2ad1d88d3292b5113332c43b8553b494da435d6ec6f5053"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/invoke/3.0.3/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "invoke-3.0.3-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/invoke-3.0.3.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/itsdangerous@2.2.0",
+      "purl": "pkg:pypi/itsdangerous@2.2.0",
+      "name": "itsdangerous",
+      "version": "2.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/itsdangerous/2.2.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "itsdangerous-2.2.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/itsdangerous-2.2.0.dist-info/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jinja2@3.1.6",
+      "purl": "pkg:pypi/jinja2@3.1.6",
+      "name": "jinja2",
+      "version": "3.1.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/jinja2/3.1.6/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "jinja2-3.1.6-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/jinja2-3.1.6.dist-info/licenses/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ldap3@2.9.1",
+      "purl": "pkg:pypi/ldap3@2.9.1",
+      "name": "ldap3",
+      "version": "2.9.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5869596fc4948797020d3f03b7939da938778a0f9e2009f7a072ccf92b8e8d70"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/ldap3/2.9.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "ldap3-2.9.1-py2.py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/ldap3-2.9.1.dist-info/COPYING.LESSER.txt\", \"runtime/Lib/site-packages/ldap3-2.9.1.dist-info/COPYING.txt\", \"runtime/Lib/site-packages/ldap3-2.9.1.dist-info/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL v3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/lxml@6.2.1",
+      "purl": "pkg:pypi/lxml@6.2.1",
+      "name": "lxml",
+      "version": "6.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4507e3c6e0586c7d26aae76afe0c397a438f428ec8b9924ed60b2a482b6c24c7"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/lxml/6.2.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "lxml-6.2.1-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/lxml-6.2.1.dist-info/licenses/LICENSE.txt\", \"runtime/Lib/site-packages/lxml-6.2.1.dist-info/licenses/LICENSES.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/markdown2@2.5.6",
+      "purl": "pkg:pypi/markdown2@2.5.6",
+      "name": "markdown2",
+      "version": "2.5.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6008cc1b170ed25492ead055ad6057ec967167d35e4d8e1c91c7f338f24d1f37"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/markdown2/2.5.6/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "markdown2-2.5.6-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/markdown2-2.5.6.dist-info/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/markupsafe@3.0.4",
+      "purl": "pkg:pypi/markupsafe@3.0.4",
+      "name": "markupsafe",
+      "version": "3.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c1bc67752d5f21013cfe430df4062441714eab79f65a6a05e01505957e9c35fe"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/markupsafe/3.0.4/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "markupsafe-3.0.4-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/markupsafe-3.0.4.dist-info/licenses/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/multidict@7.2.1",
+      "purl": "pkg:pypi/multidict@7.2.1",
+      "name": "multidict",
+      "version": "7.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6e22756c6e2d4f57ead0d2e6be179d8a16d661bee424b81de0c6c0c1305ec39f"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/multidict/7.2.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "multidict-7.2.1-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/multidict-7.2.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/nicegui@4.1.0",
+      "purl": "pkg:pypi/nicegui@4.1.0",
+      "name": "nicegui",
+      "version": "4.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b5393ec3f7a104fb304b6766f919420f8b2325f06ebf54f60f078c565f29fb63"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/nicegui/4.1.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "nicegui-4.1.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/nicegui-4.1.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/openpyxl@3.1.5",
+      "purl": "pkg:pypi/openpyxl@3.1.5",
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/openpyxl/3.1.5/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "openpyxl-3.1.5-py2.py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/opentelemetry-api@1.46.1",
+      "purl": "pkg:pypi/opentelemetry-api@1.46.1",
+      "name": "opentelemetry-api",
+      "version": "1.46.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/opentelemetry-api/1.46.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "opentelemetry_api-1.46.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/opentelemetry_api-1.46.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/orjson@3.13.0",
+      "purl": "pkg:pypi/orjson@3.13.0",
+      "name": "orjson",
+      "version": "3.13.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6adcaa85d79977659a448b4123a88eb33511a11ed2db243535ad7ea88a6668e0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/orjson/3.13.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "orjson-3.13.0-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/orjson-3.13.0.dist-info/licenses/LICENSE-APACHE\", \"runtime/Lib/site-packages/orjson-3.13.0.dist-info/licenses/LICENSE-MIT\", \"runtime/Lib/site-packages/orjson-3.13.0.dist-info/licenses/LICENSE-MPL-2.0\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MPL-2.0 AND (Apache-2.0 OR MIT)"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/paramiko@5.1.0",
+      "purl": "pkg:pypi/paramiko@5.1.0",
+      "name": "paramiko",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d9fe6d67a9d0bbf3eb85b051d26ab850b678c02d060f32915b944e5ca6d0d9e1"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/paramiko/5.1.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "paramiko-5.1.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/paramiko-5.1.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LGPL-2.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pillow@13.0.0",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "name": "pillow",
+      "version": "13.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f7cbb7a64e7ec664775195e4f81923bc8a93d9451b963f844e59118f63147a7a"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pillow/13.0.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pillow-13.0.0-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pillow-13.0.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/propcache@0.5.4",
+      "purl": "pkg:pypi/propcache@0.5.4",
+      "name": "propcache",
+      "version": "0.5.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0a095db8e15a6020db149ecbed6461939fe74f6acaa3ae8b702a1fe8c38cd983"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/propcache/0.5.4/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "propcache-0.5.4-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/propcache-0.5.4.dist-info/licenses/LICENSE\", \"runtime/Lib/site-packages/propcache-0.5.4.dist-info/licenses/NOTICE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/proxy-tools@0.1.0",
+      "purl": "pkg:pypi/proxy-tools@0.1.0",
+      "name": "proxy-tools",
+      "version": "0.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ff617fcb4c01d891059859c9b3e6cb0e97d867bf05c8d0eb4fa45f559af8eba4"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/proxy-tools/0.1.0/"
+        },
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/f2/cf/77d3e19b7fabd03895caca7857ef51e4c409e0ca6b37ee6e9f7daa50b642/proxy_tools-0.1.0.tar.gz",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010"
+            }
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "proxy_tools-0.1.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock-verified sdist plus byte-identical pure Python payload"
+        },
+        {
+          "name": "arkon:upstreamLicenseMetadataNote",
+          "value": "Upstream METADATA declares MIT. The preserved source header declares BSD and references LICENSE; the upstream sdist contains no standalone LICENSE file."
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/psutil@7.2.2",
+      "purl": "pkg:pypi/psutil@7.2.2",
+      "name": "psutil",
+      "version": "7.2.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/psutil/7.2.2/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "psutil-7.2.2-cp37-abi3-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/psutil-7.2.2.dist-info/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyasn1@0.6.5",
+      "purl": "pkg:pypi/pyasn1@0.6.5",
+      "name": "pyasn1",
+      "version": "0.6.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pyasn1/0.6.5/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pyasn1-0.6.5-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pyasn1-0.6.5.dist-info/licenses/LICENSE.rst\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pycparser@3.12",
+      "purl": "pkg:pypi/pycparser@3.12",
+      "name": "pycparser",
+      "version": "3.12",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pycparser/3.12/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pycparser-3.12-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pycparser-3.12.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pydantic@2.14.4",
+      "purl": "pkg:pypi/pydantic@2.14.4",
+      "name": "pydantic",
+      "version": "2.14.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pydantic/2.14.4/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pydantic-2.14.4-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pydantic-2.14.4.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pydantic-core@2.50.5",
+      "purl": "pkg:pypi/pydantic-core@2.50.5",
+      "name": "pydantic-core",
+      "version": "2.50.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "887424ba7c2145e97f131bc2cc73383a8c464d7bcd56eb98bbd941afb6868b95"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pydantic-core/2.50.5/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pydantic_core-2.50.5-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pydantic_core-2.50.5.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pygments@2.21.0",
+      "purl": "pkg:pypi/pygments@2.21.0",
+      "name": "pygments",
+      "version": "2.21.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pygments/2.21.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pygments-2.21.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pygments-2.21.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pynacl@1.6.2",
+      "purl": "pkg:pypi/pynacl@1.6.2",
+      "name": "pynacl",
+      "version": "1.6.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "62985f233210dee6548c223301b6c25440852e13d59a8b81490203c3227c5ba0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pynacl/1.6.2/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pynacl-1.6.2-cp38-abi3-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pynacl-1.6.2.dist-info/licenses/LICENSE\", \"runtime/Lib/site-packages/pynacl-1.6.2.dist-info/licenses/licenses/LICENSE.libsodium.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pysnmp@7.1.35",
+      "purl": "pkg:pypi/pysnmp@7.1.35",
+      "name": "pysnmp",
+      "version": "7.1.35",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b84aa607e213d8d8ee063bad76c4083939072135a67b3d60c50b3be31b92af30"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pysnmp/7.1.35/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pysnmp-7.1.35-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pysnmp-7.1.35.dist-info/licenses/LICENSE.rst\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-docx@1.2.0",
+      "purl": "pkg:pypi/python-docx@1.2.0",
+      "name": "python-docx",
+      "version": "1.2.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/python-docx/1.2.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "python_docx-1.2.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/python_docx-1.2.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-dotenv@1.2.4",
+      "purl": "pkg:pypi/python-dotenv@1.2.4",
+      "name": "python-dotenv",
+      "version": "1.2.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/python-dotenv/1.2.4/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "python_dotenv-1.2.4-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/python_dotenv-1.2.4.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-engineio@4.15.2",
+      "purl": "pkg:pypi/python-engineio@4.15.2",
+      "name": "python-engineio",
+      "version": "4.15.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "42a24b72c30de9215e2903abce93133755be0bb414a69670f39fa64778e83917"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/python-engineio/4.15.2/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "python_engineio-4.15.2-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/python_engineio-4.15.2.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-multipart@0.0.34",
+      "purl": "pkg:pypi/python-multipart@0.0.34",
+      "name": "python-multipart",
+      "version": "0.0.34",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/python-multipart/0.0.34/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "python_multipart-0.0.34-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/python_multipart-0.0.34.dist-info/licenses/LICENSE.txt\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-socketio@5.19.0",
+      "purl": "pkg:pypi/python-socketio@5.19.0",
+      "name": "python-socketio",
+      "version": "5.19.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "23146e7f687f9c2e4e33f0daa0c46a21a57173c3b4d4e3193a99a0421e42c856"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/python-socketio/5.19.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "python_socketio-5.19.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/python_socketio-5.19.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pythonnet@3.2.1",
+      "purl": "pkg:pypi/pythonnet@3.2.1",
+      "name": "pythonnet",
+      "version": "3.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dd5668b74b0c903d9a24e1ba86f728fc490f8e919d56b3c24bf06739b9ee2b7f"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pythonnet/3.2.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pythonnet-3.2.1-cp311.cp312.cp313.cp314.cp315-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pythonnet-3.2.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pywebview@6.2.1",
+      "purl": "pkg:pypi/pywebview@6.2.1",
+      "name": "pywebview",
+      "version": "6.2.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9d07275f53894ab4d5e2e0e996227193e7187dec276d9b624dccbce029216b46"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pywebview/6.2.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pywebview-6.2.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pywebview-6.2.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD 3-Clause License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyyaml@6.0.4",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1d2f08c122727c86f8303bb1dd45159ca1de1f2d68798e671ec46974e321008e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pyyaml/6.0.4/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "pyyaml-6.0.4-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/pyyaml-6.0.4.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/reportlab@4.4.9",
+      "purl": "pkg:pypi/reportlab@4.4.9",
+      "name": "reportlab",
+      "version": "4.4.9",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "68e2d103ae8041a37714e8896ec9b79a1c1e911d68c3bd2ea17546568cf17bfd"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/reportlab/4.4.9/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "reportlab-4.4.9-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/reportlab/fonts/DarkGarden-copying-gpl.txt\", \"runtime/Lib/site-packages/reportlab/fonts/DarkGarden-copying.txt\", \"runtime/Lib/site-packages/reportlab/fonts/bitstream-vera-license.txt\", \"runtime/Lib/site-packages/reportlab-4.4.9.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD license (see license.txt for details), Copyright (c) 2000-2025, ReportLab Inc."
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/simple-websocket@1.1.0",
+      "purl": "pkg:pypi/simple-websocket@1.1.0",
+      "name": "simple-websocket",
+      "version": "1.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4af6069630a38ed6c561010f0e11a5bc0d4ca569b36306eb257cd9a192497c8c"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/simple-websocket/1.1.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "simple_websocket-1.1.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/simple_websocket-1.1.0.dist-info/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/starlette@1.10.0",
+      "purl": "pkg:pypi/starlette@1.10.0",
+      "name": "starlette",
+      "version": "1.10.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/starlette/1.10.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "starlette-1.10.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/starlette-1.10.0.dist-info/licenses/LICENSE.md\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tinycss2@1.5.1",
+      "purl": "pkg:pypi/tinycss2@1.5.1",
+      "name": "tinycss2",
+      "version": "1.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3415ba0f5839c062696996998176c4a3751d18b7edaaeeb658c9ce21ec150661"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/tinycss2/1.5.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "tinycss2-1.5.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/tinycss2-1.5.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/truststore@0.10.5",
+      "purl": "pkg:pypi/truststore@0.10.5",
+      "name": "truststore",
+      "version": "0.10.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/truststore/0.10.5/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "truststore-0.10.5-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/truststore-0.10.5.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/typing-extensions/4.16.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "typing_extensions-4.16.0-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/typing_extensions-4.16.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "PSF-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-inspection@0.4.5",
+      "purl": "pkg:pypi/typing-inspection@0.4.5",
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/typing-inspection/0.4.5/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "typing_inspection-0.4.5-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/typing_inspection-0.4.5.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/uvicorn@0.52.1",
+      "purl": "pkg:pypi/uvicorn@0.52.1",
+      "name": "uvicorn",
+      "version": "0.52.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e4403f9d93188cf9d1088e9f40e3acd12630e2df8675316704379a7fc20fff6a"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/uvicorn/0.52.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "uvicorn-0.52.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/uvicorn-0.52.1.dist-info/licenses/LICENSE.md\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/watchfiles@1.3.0",
+      "purl": "pkg:pypi/watchfiles@1.3.0",
+      "name": "watchfiles",
+      "version": "1.3.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1acabde19b67e673274e89a04d613b7fb1f122e2c4b8ec9a581e59c149264b61"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/watchfiles/1.3.0/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "watchfiles-1.3.0-cp310-abi3-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/watchfiles-1.3.0.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/webencodings@0.6.1",
+      "purl": "pkg:pypi/webencodings@0.6.1",
+      "name": "webencodings",
+      "version": "0.6.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7fab6269c8bf237c657876b52058ccb182e861518d1c695c1a9aaa8c1c105d5b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/webencodings/0.6.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "webencodings-0.6.1-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/webencodings-0.6.1.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/websockets@17.4",
+      "purl": "pkg:pypi/websockets@17.4",
+      "name": "websockets",
+      "version": "17.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "70293c25d79d1f084fdd665894481547575e429d2a75e8d72caec2f6b6b07af8"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/websockets/17.4/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "websockets-17.4-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/websockets-17.4.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/wsproto@1.3.2",
+      "purl": "pkg:pypi/wsproto@1.3.2",
+      "name": "wsproto",
+      "version": "1.3.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "61eea322cdf56e8cc904bd3ad7573359a242ba65688716b0710a5eb12beab584"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/wsproto/1.3.2/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "wsproto-1.3.2-py3-none-any.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/wsproto-1.3.2.dist-info/licenses/LICENSE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/yarl@1.25.1",
+      "purl": "pkg:pypi/yarl@1.25.1",
+      "name": "yarl",
+      "version": "1.25.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "acfa7e22aa6c6e7a5996a41d275bfa01efa7ea56ab890590280e9063e2cf5c1b"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/yarl/1.25.1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "arkon:wheelFilename",
+          "value": "yarl-1.25.1-cp314-cp314-win_amd64.whl"
+        },
+        {
+          "name": "arkon:licenseFiles",
+          "value": "[\"runtime/Lib/site-packages/yarl-1.25.1.dist-info/licenses/LICENSE\", \"runtime/Lib/site-packages/yarl-1.25.1.dist-info/licenses/NOTICE\"]"
+        },
+        {
+          "name": "arkon:artifactVerification",
+          "value": "lock SHA-256"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:generic/arkon-desktop@2.0.0",
+      "dependsOn": [
+        "pkg:generic/cpython@3.14.10?arch=amd64&os=windows",
+        "pkg:pypi/aiofiles@25.1.0",
+        "pkg:pypi/aiohappyeyeballs@2.7.1",
+        "pkg:pypi/aiohttp@3.14.5",
+        "pkg:pypi/aiosignal@1.4.0",
+        "pkg:pypi/annotated-doc@0.0.7",
+        "pkg:pypi/annotated-types@0.8.0",
+        "pkg:pypi/anyio@4.16.0",
+        "pkg:pypi/attrs@26.1.0",
+        "pkg:pypi/bcrypt@5.1.0",
+        "pkg:pypi/bidict@0.24.1",
+        "pkg:pypi/bottle@0.13.5",
+        "pkg:pypi/cffi@2.1.1",
+        "pkg:pypi/charset-normalizer@3.5.3",
+        "pkg:pypi/click@8.5.1",
+        "pkg:pypi/clr-loader@0.3.1",
+        "pkg:pypi/cryptography@50.0.0",
+        "pkg:pypi/docutils@0.23.1",
+        "pkg:pypi/et-xmlfile@2.0.0",
+        "pkg:pypi/fastapi@0.165.2",
+        "pkg:pypi/frozenlist@1.8.0",
+        "pkg:pypi/h11@0.16.0",
+        "pkg:pypi/httpcore2@2.18.1",
+        "pkg:pypi/httptools@0.9.0",
+        "pkg:pypi/httpx2@2.18.1",
+        "pkg:pypi/idna@3.21",
+        "pkg:pypi/ifaddr@0.2.0",
+        "pkg:pypi/invoke@3.0.3",
+        "pkg:pypi/itsdangerous@2.2.0",
+        "pkg:pypi/jinja2@3.1.6",
+        "pkg:pypi/ldap3@2.9.1",
+        "pkg:pypi/lxml@6.2.1",
+        "pkg:pypi/markdown2@2.5.6",
+        "pkg:pypi/markupsafe@3.0.4",
+        "pkg:pypi/multidict@7.2.1",
+        "pkg:pypi/nicegui@4.1.0",
+        "pkg:pypi/openpyxl@3.1.5",
+        "pkg:pypi/opentelemetry-api@1.46.1",
+        "pkg:pypi/orjson@3.13.0",
+        "pkg:pypi/paramiko@5.1.0",
+        "pkg:pypi/pillow@13.0.0",
+        "pkg:pypi/propcache@0.5.4",
+        "pkg:pypi/proxy-tools@0.1.0",
+        "pkg:pypi/psutil@7.2.2",
+        "pkg:pypi/pyasn1@0.6.5",
+        "pkg:pypi/pycparser@3.12",
+        "pkg:pypi/pydantic@2.14.4",
+        "pkg:pypi/pydantic-core@2.50.5",
+        "pkg:pypi/pygments@2.21.0",
+        "pkg:pypi/pynacl@1.6.2",
+        "pkg:pypi/pysnmp@7.1.35",
+        "pkg:pypi/python-docx@1.2.0",
+        "pkg:pypi/python-dotenv@1.2.4",
+        "pkg:pypi/python-engineio@4.15.2",
+        "pkg:pypi/python-multipart@0.0.34",
+        "pkg:pypi/python-socketio@5.19.0",
+        "pkg:pypi/pythonnet@3.2.1",
+        "pkg:pypi/pywebview@6.2.1",
+        "pkg:pypi/pyyaml@6.0.4",
+        "pkg:pypi/reportlab@4.4.9",
+        "pkg:pypi/simple-websocket@1.1.0",
+        "pkg:pypi/starlette@1.10.0",
+        "pkg:pypi/tinycss2@1.5.1",
+        "pkg:pypi/truststore@0.10.5",
+        "pkg:pypi/typing-extensions@4.16.0",
+        "pkg:pypi/typing-inspection@0.4.5",
+        "pkg:pypi/uvicorn@0.52.1",
+        "pkg:pypi/watchfiles@1.3.0",
+        "pkg:pypi/webencodings@0.6.1",
+        "pkg:pypi/websockets@17.4",
+        "pkg:pypi/wsproto@1.3.2",
+        "pkg:pypi/yarl@1.25.1"
+      ]
+    }
+  ]
+}

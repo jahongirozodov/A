@@ -1,0 +1,482 @@
+"""Offline, provenance-preserving exports of recorded evidence and coverage."""
+from __future__ import annotations
+
+from collections import Counter
+import copy
+import csv
+import hashlib
+from html import escape
+import io
+import json
+import math
+from pathlib import Path
+import re
+import threading
+
+from .storage import canonical, utcnow
+
+REPORT_TYPES = {
+    "management": "Rahbariyat uchun xulosa", "technical": "Texnik audit hisoboti",
+    "inventory": "Aktivlar inventarizatsiyasi", "compliance": "Tekshiruvlar va muvofiqlik",
+    "comparison": "Auditlarni taqqoslash", "action_plan": "Bartaraf etish rejasi",
+}
+FORMATS = {"json", "html", "csv", "xlsx", "docx", "pdf", "svg", "png"}
+_font_lock = threading.Lock()
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _plain(value):
+    if value is None:
+        return "—"
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
+    return _CONTROL.sub("", str(value))
+
+
+def _safe_cell(value):
+    value = _plain(value)
+    if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+        return "'" + value
+    return value
+
+
+def _findings(snapshot):
+    results = {}
+    entries = []
+    for device in snapshot.get("devices", []):
+        for finding in device.get("findings", []):
+            if isinstance(finding, dict):
+                entries.append({"ip": device.get("ip"), "deviceId": device.get("id"), **finding})
+    entries.extend(snapshot.get("findings", []))
+    workflow = snapshot.get("findingWorkflow", {})
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        ident = str(item.get("id") or item.get("findingId") or hashlib.sha256(canonical(item)).hexdigest()[:20])
+        value = {**item, "id": ident}
+        if isinstance(workflow, dict) and isinstance(workflow.get(ident), dict):
+            value["workflow"] = workflow[ident]
+        results[ident] = value
+    return list(results.values())
+
+
+def _fingerprint(item):
+    return (str(item.get("ip") or item.get("deviceIp") or item.get("deviceId") or ""),
+            str(item.get("ruleId") or item.get("checkId") or item.get("title") or item.get("name") or ""),
+            str(item.get("port") or ""), str(item.get("protocol") or "tcp"))
+
+
+def _context(snapshot, settings):
+    if not isinstance(snapshot, dict):
+        raise ValueError("Hisobot uchun audit snapshot’i kerak.")
+    kind = settings.get("reportType", "technical")
+    if kind not in REPORT_TYPES:
+        raise ValueError("Hisobot turi qo‘llanmaydi.")
+    raw = copy.deepcopy({key: value for key, value in snapshot.items() if key not in {"findingWorkflow", "snapshotIntegrity", "persistenceWarning", "comparison"}})
+    for finding in raw.get("findings", []):
+        if isinstance(finding, dict):
+            finding.pop("workflow", None)
+    for device in raw.get("devices", []):
+        for finding in device.get("findings", []) if isinstance(device, dict) else []:
+            if isinstance(finding, dict):
+                finding.pop("workflow", None)
+    digest = hashlib.sha256(canonical(raw)).hexdigest()
+    report_data_digest = hashlib.sha256(canonical(snapshot)).hexdigest()
+    devices = [device for device in snapshot.get("devices", []) if isinstance(device, dict)]
+    findings = _findings(snapshot)
+    checks = []
+    for device in devices:
+        for check in device.get("checks", []):
+            if isinstance(check, dict):
+                checks.append({"ip": device.get("ip"), "deviceId": device.get("id"), **check})
+    checks.extend(check for check in snapshot.get("checks", []) if isinstance(check, dict))
+    limitations = list(snapshot.get("limitations", []))
+    persisted_digest = snapshot.get("snapshotIntegrity", {}).get("sha256")
+    if persisted_digest and persisted_digest != digest:
+        limitations.append("Hisobotga berilgan snapshot ma’lumotlari saqlangan snapshot xeshi bilan mos emas; eksport ma’lumotlari alohida xeshlangan.")
+    if snapshot.get("source") == "import":
+        limitations.append("Import ma’lumotlari real vaqt auditi bilan tasdiqlanmagan; checked=0 muvofiqlik isboti emas.")
+    if snapshot.get("demo") or snapshot.get("source") == "demo":
+        limitations.append("NAMUNA MA’LUMOTLARI — real tarmoq auditi emas.")
+    if snapshot.get("partial") or not snapshot.get("complete"):
+        limitations.append("Bu qisman/yakunlanmagan audit. Tekshirilmagan qismlar xavfsiz deb baholanmaydi.")
+    limitations.extend([
+        "Ochiq port yoki banner o‘zi zaiflik isboti emas; topilmaning dalili va tekshirish natijasini o‘qing.",
+        "Muvofiqlik faqat bajarilgan nazoratlar bo‘yicha ko‘rsatiladi; tekshirilmagan yoki huquq yetishmagan holatlar pass emas.",
+        "Topologiya auditor kuzatuvi va qayd etilgan manzillarni ko‘rsatadi; fizik ulanishlar aniqlangan deb olinmaydi.",
+    ])
+    limitations = list(dict.fromkeys(_plain(item) for item in limitations))
+    comparison = []
+    baseline = settings.get("comparison") or settings.get("baseline")
+    if isinstance(baseline, dict) and isinstance(baseline.get("snapshot"), dict):
+        baseline = baseline["snapshot"]
+    if isinstance(baseline, dict) and "devices" in baseline:
+        previous = {_fingerprint(f): f for f in _findings(baseline)}
+        current = {_fingerprint(f): f for f in findings}
+        for identity in sorted(set(previous) | set(current)):
+            state = "persisting" if identity in previous and identity in current else "new" if identity in current else "not_observed"
+            item = current.get(identity) or previous[identity]
+            comparison.append({"ip": identity[0], "title": item.get("title") or item.get("name"), "change": state,
+                               "previousSeverity": previous.get(identity, {}).get("severity"), "currentSeverity": current.get(identity, {}).get("severity")})
+        limitations.append("Taqqoslashdagi not_observed holati tuzatilganlikni isbotlamaydi; scope, ruxsat va qamrov farqini hisobga oling.")
+    elif kind == "comparison":
+        limitations.append("Taqqoslash uchun oldingi audit tanlanmagan; o‘zgarishlar hisoblanmadi.")
+    return {"snapshot": snapshot, "kind": kind, "title": REPORT_TYPES[kind],
+            "organization": _plain(settings.get("organization") or "Tashkilot ko‘rsatilmagan"),
+            "generatedAt": utcnow(), "sha256": digest, "reportDataSha256": report_data_digest,
+            "devices": devices, "findings": findings, "checks": checks,
+            "coverage": snapshot.get("coverage", {}), "limitations": limitations, "comparison": comparison,
+            "baselineId": baseline.get("auditId") if isinstance(baseline, dict) else None,
+            "severity": dict(Counter(str(f.get("severity") or "unknown") for f in findings))}
+
+
+def _summary(ctx):
+    run, coverage = ctx["snapshot"], ctx["coverage"]
+    return [
+        ("Tashkilot", ctx["organization"]), ("Audit ID", run.get("auditId") or run.get("id")),
+        ("Manba", run.get("source", "unknown")), ("Holat", run.get("resultStatus") or "unknown"),
+        ("Scope", run.get("scope")), ("Boshlangan", run.get("startedAt")), ("Yakunlangan", run.get("finishedAt")),
+        ("Qisman natija", "Ha" if run.get("partial") or not run.get("complete") else "Yo‘q"),
+        ("Rejadagi manzillar", coverage.get("planned", "—")), ("Kuzatilgan qurilmalar", coverage.get("discovered", len(ctx["devices"]))),
+        ("Tekshirilgan", coverage.get("checked", "—")), ("Cheklangan", coverage.get("limited", "—")),
+        ("Javobsiz", coverage.get("unreachable", "—")), ("Kutilayotgan", coverage.get("pending", "—")),
+        ("Topilmalar", len(ctx["findings"])), ("Hisobot yaratilgan", ctx["generatedAt"]),
+        ("Kontekstual risk", run.get("risk", {}).get("highest") or "Baholanmagan"),
+        ("Risk dastlabki bahomi", "Ha" if run.get("risk", {}).get("provisional") else "—"),
+        ("Snapshot SHA-256", ctx["sha256"]), ("Hisobot ma’lumotlari SHA-256", ctx["reportDataSha256"]),
+    ]
+
+
+def _tables(ctx):
+    assets = []
+    for item in ctx["devices"]:
+        services = ", ".join(f"{s.get('protocol', 'tcp')}/{s.get('port', '?')} {s.get('name', '')}" for s in item.get("services", []) if isinstance(s, dict))
+        assets.append([item.get("ip"), item.get("name"), item.get("type"), item.get("mac"), item.get("vendor"),
+                       item.get("status"), services or "—", item.get("coverageReason"), item.get("owner"), item.get("location")])
+    findings, actions = [], []
+    for item in ctx["findings"]:
+        workflow = item.get("workflow", {})
+        title = item.get("title") or item.get("name") or "Topilma"
+        evidence = item.get("evidence") or item.get("proof") or "Dalil ko‘rsatilmagan"
+        recommendation = item.get("recommendation") or item.get("remediation") or "—"
+        findings.append([item["id"], item.get("ip") or item.get("deviceIp"), title, item.get("severity"),
+                         item.get("outcome") or item.get("status") or "unknown", evidence, recommendation])
+        actions.append([item["id"], item.get("ip") or item.get("deviceIp"), title, item.get("severity"),
+                        workflow.get("status", "discovered"), workflow.get("owner") or "Tayinlanmagan", workflow.get("dueDate"),
+                        workflow.get("riskExpiresAt"), workflow.get("note"), workflow.get("evidence"), recommendation])
+    checks = [[item.get("ip"), item.get("id") or item.get("checkId") or item.get("key"), item.get("title") or item.get("name") or item.get("label"),
+               item.get("outcome") or item.get("status") or "not_checked", item.get("reason") or item.get("message"), item.get("evidence")] for item in ctx["checks"]]
+    if not checks:
+        checks = [["—", "—", "Nazorat dalillari yo‘q", "not_checked", "Bajarilgan nazorat qaydlari mavjud emas; muvofiqlik tasdiqlanmaydi.", "—"]]
+    comparison = [[row["ip"], row["title"], row["change"], row["previousSeverity"], row["currentSeverity"]] for row in ctx["comparison"]]
+    requirements = [[item.get("id"), item.get("title"), item.get("documentId") or item.get("document"),
+                     item.get("status") or "not_checked", item.get("observations", 0), item.get("checkIds", []),
+                     item.get("reason") or item.get("notes") or "—"]
+                    for item in ctx["snapshot"].get("compliance", {}).get("requirements", []) if isinstance(item, dict)]
+    if not requirements:
+        requirements = [["—", "Tashkilot talablari kiritilmagan", "—", "not_checked", 0, [], "Talablar xaritasi bo‘lmasa normativ muvofiqlik tasdiqlanmaydi."]]
+    result = {
+        "assets": ("Aktivlar", ["IP", "Nomi", "Turi", "MAC", "Ishlab chiqaruvchi", "Holat", "Servislar", "Qamrov izohi", "Mas’ul", "Joylashuv"], assets),
+        "findings": ("Topilmalar va dalillar", ["ID", "IP", "Topilma", "Daraja", "Natija", "Dalil", "Tavsiya"], findings),
+        "checks": ("Nazoratlar", ["IP", "Nazorat ID", "Nazorat", "Natija", "Sabab", "Dalil"], checks),
+        "actions": ("Bartaraf etish rejasi", ["ID", "IP", "Topilma", "Daraja", "Jarayon", "Mas’ul", "Muddat", "Risk muddati", "Izoh", "Yopish dalili", "Tavsiya"], actions),
+        "comparison": ("Taqqoslash", ["IP", "Topilma", "O‘zgarish", "Oldingi daraja", "Joriy daraja"], comparison),
+        "requirements": ("Tashkilot talablari", ["Band ID", "Talab", "Hujjat", "Holat", "Kuzatuvlar", "Nazorat IDlari", "Izoh"], requirements),
+    }
+    selection = {"management": ["findings", "actions"], "technical": ["assets", "findings", "checks", "actions"],
+                 "inventory": ["assets"], "compliance": ["requirements", "checks", "findings"], "comparison": ["comparison"], "action_plan": ["actions"]}[ctx["kind"]]
+    selected = [result[key] for key in selection]
+    if ctx["kind"] == "management":
+        # Executive export still retains every finding in JSON; narrative/table shows highest severity first.
+        priorities = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "unknown": 5,
+                      "kritik": 0, "yuqori": 1, "o‘rta": 2, "o'rta": 2, "past": 3}
+        selected[0] = (selected[0][0], selected[0][1], sorted(findings, key=lambda r: priorities.get(str(r[3]).lower(), 5)))
+    return selected
+
+
+def _html(ctx):
+    def table(headers, rows):
+        return "<div class='table-wrap'><table><thead><tr>" + "".join(f"<th>{escape(_plain(h))}</th>" for h in headers) + "</tr></thead><tbody>" + (
+            "".join("<tr>" + "".join(f"<td>{escape(_plain(cell))}</td>" for cell in row) + "</tr>" for row in rows) or f"<tr><td colspan='{len(headers)}'>Yozuv yo‘q.</td></tr>") + "</tbody></table></div>"
+    sections = "".join(f"<section><h2>{escape(title)}</h2>{table(headers, rows)}</section>" for title, headers, rows in _tables(ctx))
+    summary = "".join(f"<div><dt>{escape(label)}</dt><dd>{escape(_plain(value))}</dd></div>" for label, value in _summary(ctx))
+    limitations = "".join(f"<li>{escape(item)}</li>" for item in ctx["limitations"])
+    return ("<!doctype html><html lang='uz'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">"
+            f"<title>ARKON — {escape(ctx['title'])}</title>"
+            "<style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#edf0f4;color:#172b3d;font:14px/1.55 'Segoe UI',Arial,sans-serif}"
+            "main{max-width:1400px;margin:32px auto;background:white;padding:42px;border:1px solid #d6dfe7}header{border-bottom:3px solid #208679;padding-bottom:24px;margin-bottom:28px}"
+            "header p{margin:0;color:#536a7b}.brand{font-size:14px;font-weight:800;letter-spacing:4px;color:#28796f}h1{font-size:30px;letter-spacing:-.5px;margin:12px 0}h2{font-size:19px;margin:32px 0 12px}"
+            "dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0}dt{font-size:11px;color:#65788a;text-transform:uppercase}dd{margin:3px 0;overflow-wrap:anywhere;font-weight:600}"
+            "section{margin:20px 0}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;background:#edf3f4;color:#234655;vertical-align:top}"
+            "td,th{padding:10px 9px;border:1px solid #dce3e7;white-space:pre-wrap;overflow-wrap:anywhere}td{vertical-align:top}tr:nth-child(even){background:#fafbfc}"
+            ".limitations{padding:20px;background:#f4f6f8;border-left:3px solid #7d94a6}footer{margin-top:32px;font-size:11px;color:#5a7182;overflow-wrap:anywhere}"
+            "@media print{body{background:white}main{border:0;margin:0;padding:10mm;max-width:none}thead{display:table-header-group}tr{break-inside:avoid}.table-wrap{overflow:visible}h2{break-after:avoid}}"
+            "@media(max-width:700px){main{margin:0;padding:18px}dl{grid-template-columns:1fr 1fr}}</style></head><body><main>"
+            f"<header><div class='brand'>ARKON / AUDIT</div><h1>{escape(ctx['title'])}</h1><p>{escape(ctx['organization'])} · {escape(ctx['generatedAt'])}</p></header>"
+            f"<dl>{summary}</dl>{sections}<section class='limitations'><h2>Qamrov va cheklovlar</h2><ul>{limitations}</ul></section>"
+            f"<footer>Snapshot SHA-256: {ctx['sha256']}<br>Hisobot qayd etilgan dalillardan yaratilgan. SHA-256 xesh raqamli imzo yoki sertifikat emas.</footer></main></body></html>").encode("utf-8")
+
+
+def _csv(ctx):
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow(["ARKON", _safe_cell(ctx["title"])])
+    for row in _summary(ctx):
+        writer.writerow([_safe_cell(cell) for cell in row])
+    for title, headers, rows in _tables(ctx):
+        writer.writerow([])
+        writer.writerow([_safe_cell(title)])
+        writer.writerow(headers)
+        for row in rows:
+            writer.writerow([_safe_cell(cell) for cell in row])
+    writer.writerow([])
+    writer.writerow(["Qamrov va cheklovlar"])
+    for item in ctx["limitations"]:
+        writer.writerow([_safe_cell(item)])
+    return b"\xef\xbb\xbf" + stream.getvalue().encode("utf-8")
+
+
+def _xlsx(ctx):
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    sheets = [("Xulosa", ["Maydon", "Qiymat"], _summary(ctx))] + _tables(ctx) + [("Cheklovlar", ["Qamrov va cheklovlar"], [[item] for item in ctx["limitations"]])]
+    for title, headers, rows in sheets:
+        sheet = workbook.create_sheet(title[:31])
+        sheet.append(headers)
+        for row in rows:
+            sheet.append([_safe_cell(cell)[:32767] for cell in row])
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+        for cell in sheet[1]:
+            cell.fill = PatternFill("solid", fgColor="174E53")
+            cell.font = Font(name="Calibri", color="FFFFFF", bold=True)
+        for index, _ in enumerate(headers, 1):
+            sheet.column_dimensions[get_column_letter(index)].width = 24 if len(headers) > 2 else 42
+        for row in sheet.iter_rows(min_row=2):
+            for cell in row:
+                cell.font = Font(name="Calibri", size=10)
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+                # Force string type; imported = formulas never execute in exported workbook.
+                cell.data_type = "s"
+        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+        sheet.page_setup.orientation = "landscape"
+        sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
+        sheet.print_title_rows = "1:1"
+    output = io.BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+def _docx(ctx):
+    from docx import Document
+    from docx.shared import Inches, Pt, RGBColor
+    document = Document()
+    normal = document.styles["Normal"]
+    normal.font.name, normal.font.size = "Calibri", Pt(10)
+    normal.font.color.rgb = RGBColor.from_string("17344A")
+    for section in document.sections:
+        section.top_margin = section.bottom_margin = Inches(.65)
+        section.left_margin = section.right_margin = Inches(.65)
+    document.add_paragraph("ARKON / AUDIT", "Subtitle")
+    document.add_heading(ctx["title"], 0)
+    document.add_paragraph(ctx["organization"])
+    summary = document.add_table(rows=0, cols=2)
+    summary.style = "Light Shading Accent 1"
+    for label, value in _summary(ctx):
+        cells = summary.add_row().cells
+        cells[0].text, cells[1].text = label, _plain(value)
+    for title, headers, rows in _tables(ctx):
+        document.add_heading(title, 1)
+        if not rows:
+            document.add_paragraph("Yozuv yo‘q.")
+            continue
+        if len(headers) <= 5:
+            table = document.add_table(rows=1, cols=len(headers))
+            table.style = "Light Shading Accent 1"
+            for cell, label in zip(table.rows[0].cells, headers):
+                cell.text = label
+            for row in rows:
+                for cell, value in zip(table.add_row().cells, row):
+                    cell.text = _plain(value)
+        else:
+            # Per-item blocks keep evidence readable instead of squeezing 11 columns.
+            for index, row in enumerate(rows, 1):
+                document.add_heading(f"{index}. {_plain(row[1] if len(row) > 1 else row[0])}", 2)
+                for label, value in zip(headers, row):
+                    paragraph = document.add_paragraph()
+                    paragraph.add_run(label + ": ").bold = True
+                    paragraph.add_run(_plain(value))
+    document.add_heading("Qamrov va cheklovlar", 1)
+    for item in ctx["limitations"]:
+        document.add_paragraph(item, style="List Bullet")
+    document.add_paragraph("SHA-256 xesh raqamli imzo yoki sertifikat emas.")
+    document.core_properties.title = ctx["title"]
+    document.core_properties.author = "ARKON"
+    output = io.BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
+def _font_paths():
+    project = Path(__file__).resolve().parents[2]
+    candidates = [project / "assets/fonts/OpenSans-Regular.ttf", project / "assets/fonts/OpenSans-Regular.ttf",
+                  Path("/usr/share/fonts/truetype/open-sans/OpenSans-Regular.ttf"),
+                  Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"), Path("C:/Windows/Fonts/segoeui.ttf")]
+    for regular in candidates:
+        if regular.is_file():
+            bold = regular.with_name(regular.name.replace("Regular", "Bold").replace("DejaVuSans.ttf", "DejaVuSans-Bold.ttf").replace("segoeui.ttf", "segoeuib.ttf"))
+            return regular, bold if bold.is_file() else regular
+    raise RuntimeError("PDF/PNG uchun Unicode TTF shrift topilmadi. OpenSans-Regular.ttf faylini assets/fonts ga qo‘ying.")
+
+
+def _pdf(ctx):
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+    with _font_lock:
+        if "ArkonText" not in pdfmetrics.getRegisteredFontNames():
+            regular, bold = _font_paths()
+            pdfmetrics.registerFont(TTFont("ArkonText", str(regular)))
+            pdfmetrics.registerFont(TTFont("ArkonBold", str(bold)))
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="ArkonBody", fontName="ArkonText", fontSize=9, leading=13, textColor=colors.HexColor("#203747"), spaceAfter=5, wordWrap="CJK"))
+    styles.add(ParagraphStyle(name="ArkonTitle", fontName="ArkonBold", fontSize=23, leading=29, textColor=colors.HexColor("#14554f"), spaceAfter=16))
+    styles.add(ParagraphStyle(name="ArkonH2", fontName="ArkonBold", fontSize=13, leading=17, spaceBefore=16, spaceAfter=8, keepWithNext=True))
+    styles.add(ParagraphStyle(name="ArkonSmall", parent=styles["ArkonBody"], fontSize=8, leading=11))
+    def paragraph(value, style="ArkonBody"):
+        return Paragraph(escape(_plain(value)).replace("\n", "<br/>"), styles[style])
+    output = io.BytesIO()
+    document = SimpleDocTemplate(output, pagesize=A4, rightMargin=17 * mm, leftMargin=17 * mm,
+                                 topMargin=19 * mm, bottomMargin=18 * mm, title=ctx["title"], author="ARKON")
+    story = [paragraph("ARKON / AUDIT", "ArkonH2"), paragraph(ctx["title"], "ArkonTitle"), paragraph(ctx["organization"])]
+    long_summary = [(k, _plain(v)) for k, v in _summary(ctx) if len(_plain(v)) > 1200]
+    summary = [[paragraph(k, "ArkonSmall"), paragraph("Ko‘p qiymatli maydon; batafsil qiymat quyida keltirilgan." if len(_plain(v)) > 1200 else v, "ArkonSmall")] for k, v in _summary(ctx)]
+    table = Table(summary, colWidths=[50 * mm, 126 * mm], hAlign="LEFT")
+    table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eef4f3")),
+                               ("BOX", (0, 0), (-1, -1), .4, colors.HexColor("#d1dfdf")),
+                               ("INNERGRID", (0, 0), (-1, -1), .3, colors.HexColor("#d1dfdf")),
+                               ("LEFTPADDING", (0, 0), (-1, -1), 7), ("TOPPADDING", (0, 0), (-1, -1), 5)]))
+    story.append(table)
+    for title, text in long_summary:
+        story.append(paragraph(title, "ArkonH2"))
+        for offset in range(0, len(text), 1800):
+            story.append(paragraph(text[offset:offset + 1800]))
+    for title, headers, rows in _tables(ctx):
+        story.append(paragraph(title, "ArkonH2"))
+        if not rows:
+            story.append(paragraph("Yozuv yo‘q."))
+        for index, row in enumerate(rows, 1):
+            story.append(paragraph(f"{index}. {_plain(row[1] if len(row) > 1 else row[0])}", "ArkonH2"))
+            for label, value in zip(headers, row):
+                text = f"{label}: {_plain(value)}"
+                # Split long evidence into independent flowables to avoid oversized rows.
+                for offset in range(0, len(text), 1800):
+                    story.append(paragraph(text[offset:offset + 1800]))
+    story.append(paragraph("Qamrov va cheklovlar", "ArkonH2"))
+    for item in ctx["limitations"]:
+        story.append(paragraph("• " + item))
+    story.append(Spacer(1, 4 * mm))
+    story.append(paragraph("SHA-256 xesh raqamli imzo yoki sertifikat emas.", "ArkonSmall"))
+    def footer(canvas, doc):
+        canvas.saveState()
+        canvas.setFont("ArkonText", 7)
+        canvas.setFillColor(colors.HexColor("#668090"))
+        canvas.drawString(17 * mm, 10 * mm, "ARKON • " + str(ctx["snapshot"].get("auditId", ""))[:70])
+        canvas.drawRightString(193 * mm, 10 * mm, str(doc.page))
+        canvas.restoreState()
+    document.build(story, onFirstPage=footer, onLaterPages=footer)
+    return output.getvalue()
+
+
+def _topology_layout(ctx):
+    devices = ctx["devices"]
+    # Exact asset inventory, pageless scrollable SVG; no invented L2/L3 links.
+    width, column_count, card_w, card_h = 1200, 4, 258, 112
+    rows = math.ceil(len(devices) / column_count)
+    height = max(400, 230 + rows * 150)
+    nodes = []
+    for index, device in enumerate(devices):
+        x = 42 + (index % column_count) * 290
+        y = 192 + (index // column_count) * 150
+        nodes.append((x, y, device))
+    return width, height, nodes, card_w, card_h
+
+
+def _svg(ctx):
+    width, height, nodes, card_w, card_h = _topology_layout(ctx)
+    parts = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' viewBox='0 0 {width} {height}' role='img' aria-label='Audit kuzatuv xaritasi'>",
+             "<style>text{font-family:'Segoe UI',Arial,sans-serif}.title{font-size:24px;font-weight:700;fill:#dfedf0}.meta{font-size:12px;fill:#91a8b7}.ip{font-size:16px;font-weight:700;fill:#d6f4ea}.name{font-size:13px;fill:#b7cbd7}</style>",
+             f"<rect width='{width}' height='{height}' fill='#111e2b'/><text x='42' y='44' class='title'>ARKON · Audit kuzatuv xaritasi</text>",
+             f"<text x='42' y='71' class='meta'>{escape(_plain(ctx['snapshot'].get('auditId')))} · {escape(_plain(ctx['snapshot'].get('source')))} · {len(nodes)} aktiv</text>",
+             "<text x='42' y='94' class='meta'>Chiziqlar auditor kuzatuvini ifodalaydi; fizik tarmoq ulanishlari tasdiqlanmagan.</text>",
+             "<rect x='490' y='112' width='220' height='44' rx='8' fill='#205c57' stroke='#44b99c'/><text x='600' y='140' text-anchor='middle' class='ip'>Audit kuzatuv nuqtasi</text>"]
+    for x, y, device in nodes:
+        parts.append(f"<path d='M600 156 V174 H{x + card_w / 2} V{y}' stroke='#34515d' stroke-width='1' stroke-dasharray='4 4' fill='none'/>")
+        parts.append(f"<rect x='{x}' y='{y}' width='{card_w}' height='{card_h}' rx='8' fill='#1a2c3b' stroke='#35505d'/>")
+        parts.append(f"<text x='{x + 16}' y='{y + 28}' class='ip'>{escape(_plain(device.get('ip')))}</text>")
+        parts.append(f"<text x='{x + 16}' y='{y + 52}' class='name'>{escape(_plain(device.get('name'))[:31])}</text>")
+        services = ", ".join(str(s.get("port")) for s in device.get("services", []) if isinstance(s, dict)) or "Servis dalili yo‘q"
+        parts.append(f"<text x='{x + 16}' y='{y + 77}' class='meta'>{escape(services[:35])}</text>")
+        parts.append(f"<text x='{x + 16}' y='{y + 96}' class='meta'>{escape(_plain(device.get('status'))[:35])}</text>")
+    parts.append(f"<text x='42' y='{height - 18}' class='meta'>Snapshot SHA-256: {ctx['sha256']}</text></svg>")
+    return "".join(parts).encode("utf-8")
+
+
+def _png(ctx):
+    from PIL import Image, ImageDraw, ImageFont
+    width, height, nodes, card_w, card_h = _topology_layout(ctx)
+    if height > 20000:
+        raise ValueError("PNG xarita 528 aktivdan katta; barcha aktivlar uchun SVG eksportdan foydalaning.")
+    regular, bold = _font_paths()
+    fonts = {size: ImageFont.truetype(str(bold if size >= 16 else regular), size) for size in (12, 13, 16, 24)}
+    canvas = Image.new("RGB", (width, height), "#111e2b")
+    draw = ImageDraw.Draw(canvas)
+    draw.text((42, 22), "ARKON · Audit kuzatuv xaritasi", font=fonts[24], fill="#dfedf0")
+    draw.text((42, 60), f"{_plain(ctx['snapshot'].get('auditId'))} · {_plain(ctx['snapshot'].get('source'))} · {len(nodes)} aktiv", font=fonts[12], fill="#91a8b7")
+    draw.text((42, 83), "Chiziqlar auditor kuzatuvi; fizik tarmoq ulanishlari tasdiqlanmagan.", font=fonts[12], fill="#91a8b7")
+    draw.rounded_rectangle((490, 112, 710, 156), radius=8, fill="#205c57", outline="#44b99c")
+    draw.text((506, 123), "Audit kuzatuv nuqtasi", font=fonts[16], fill="#d6f4ea")
+    for x, y, device in nodes:
+        draw.line([(600, 156), (600, 174), (x + card_w // 2, 174), (x + card_w // 2, y)], fill="#34515d", width=1)
+        draw.rounded_rectangle((x, y, x + card_w, y + card_h), radius=8, fill="#1a2c3b", outline="#35505d")
+        draw.text((x + 16, y + 10), _plain(device.get("ip")), font=fonts[16], fill="#d6f4ea")
+        draw.text((x + 16, y + 38), _plain(device.get("name"))[:31], font=fonts[13], fill="#b7cbd7")
+        services = ", ".join(str(s.get("port")) for s in device.get("services", []) if isinstance(s, dict)) or "Servis dalili yo‘q"
+        draw.text((x + 16, y + 64), services[:35], font=fonts[12], fill="#91a8b7")
+        draw.text((x + 16, y + 85), _plain(device.get("status"))[:35], font=fonts[12], fill="#91a8b7")
+    draw.text((42, height - 30), "Snapshot SHA-256: " + ctx["sha256"], font=fonts[12], fill="#91a8b7")
+    output = io.BytesIO()
+    canvas.save(output, format="PNG")
+    return output.getvalue()
+
+
+def render_report(snapshot, fmt, settings=None):
+    fmt = str(fmt).lower().lstrip(".")
+    if fmt not in FORMATS:
+        raise ValueError("Hisobot formati qo‘llanmaydi.")
+    ctx = _context(snapshot, settings or {})
+    if fmt == "json":
+        content = json.dumps({"reportSchemaVersion": "1.0", "reportType": ctx["kind"], "title": ctx["title"],
+                              "generatedAt": ctx["generatedAt"], "organization": ctx["organization"],
+                              "snapshotSha256": ctx["sha256"], "reportDataSha256": ctx["reportDataSha256"],
+                              "hashDefinitions": {"snapshotSha256": "SHA-256 of canonical immutable snapshot, excluding workflow/export overlays",
+                                                  "reportDataSha256": "SHA-256 of canonical JSON snapshot field as exported, including current workflow and comparison context"},
+                              "limitations": ctx["limitations"],
+                              "comparison": ctx["comparison"], "baselineId": ctx["baselineId"], "snapshot": snapshot},
+                             ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    else:
+        content = {"html": _html, "csv": _csv, "xlsx": _xlsx, "docx": _docx, "pdf": _pdf, "svg": _svg, "png": _png}[fmt](ctx)
+    mime = {"json": "application/json", "html": "text/html; charset=utf-8", "csv": "text/csv; charset=utf-8",
+            "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "pdf": "application/pdf", "svg": "image/svg+xml", "png": "image/png"}[fmt]
+    ident = re.sub(r"[^A-Za-z0-9_.-]", "_", str(snapshot.get("auditId") or snapshot.get("id") or "audit"))[:100]
+    return content, mime, f"ARKON_{ident}_{ctx['kind']}.{fmt}"

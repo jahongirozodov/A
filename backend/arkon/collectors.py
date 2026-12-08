@@ -1,0 +1,634 @@
+"""Scoped, optional authenticated collectors. All remote commands are read-only.
+
+Credentials are input-only and are never copied into evidence or snapshots.
+Missing dependencies, rights and platform support are explicit check outcomes.
+"""
+from __future__ import annotations
+
+import base64
+import importlib.util
+import io
+import ipaddress
+import json
+import os
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable
+
+from .network import check, clean_text, evidence, finding
+from .scope import address_in_scope
+
+
+def capabilities() -> list[dict]:
+    return [
+        {"id": "tcp", "name": "TCP / HTTP / TLS", "available": True, "readOnly": True},
+        {"id": "windows", "name": "Windows CIM / WinRM HTTPS", "available": sys.platform == "win32",
+         "readOnly": True, "reason": "Windows va masofadagi WinRM HTTPS sozlamasi talab qilinadi."},
+        {"id": "ssh", "name": "Linux SSH", "available": importlib.util.find_spec("paramiko") is not None,
+         "readOnly": True, "reason": "paramiko va oldindan tasdiqlangan known_hosts fayli talab qilinadi."},
+        {"id": "ad", "name": "Active Directory LDAPS", "available": importlib.util.find_spec("ldap3") is not None,
+         "readOnly": True, "reason": "ldap3, ishonchli TLS sertifikati va scope ichidagi DC talab qilinadi."},
+        {"id": "snmp", "name": "SNMPv3 authPriv", "available": importlib.util.find_spec("pysnmp") is not None, "readOnly": True,
+         "reason": "pysnmp 7.1, SHA/SHA-2 + AES128 va scope ichidagi SNMPv3 hisobi talab qilinadi."},
+        {"id": "onvif", "name": "ONVIF HTTPS", "available": True, "readOnly": True,
+         "reason": "Tekshirilgan TLS va mos ONVIF hisobi; faqat beshta Device Management Get amali."},
+        {"id": "vendor", "name": "Vendor API", "available": False, "readOnly": True,
+         "reason": "Vendor-specific API connectorlari amalga oshirilmagan."},
+    ]
+
+
+def _result() -> dict:
+    return {"checks": [], "findings": [], "inventory": {}, "limitations": []}
+
+
+def _unavailable(identifier: str, title: str, reason: str, outcome: str = "not_checked") -> dict:
+    result = _result()
+    result["checks"].append(check(identifier, title, outcome, reason=reason))
+    result["limitations"].append(reason)
+    return result
+
+
+def _credential_kind(credential: dict) -> str:
+    kind = str(credential.get("kind") or credential.get("type") or "").lower()
+    return {"winrm": "windows", "cim": "windows", "ldap": "ad", "ldaps": "ad", "linux": "ssh"}.get(kind, kind)
+
+
+def _port(credential: dict, default: int) -> int:
+    value = credential.get("port") or default
+    if isinstance(value, bool):
+        raise ValueError("Credential port noto‘g‘ri.")
+    value = int(value)
+    if not 1 <= value <= 65535:
+        raise ValueError("Credential port 1–65535 oralig‘ida bo‘lishi kerak.")
+    return value
+
+
+def _safe_error(error: BaseException, credential: dict) -> str:
+    text = clean_text(error, 400)
+    for key in ("password", "privateKey", "privateKeyPassword", "privateKeyPassphrase", "authKey", "privKey", "token"):
+        secret = credential.get(key)
+        if isinstance(secret, str) and secret:
+            text = text.replace(secret, "[redacted]")
+    return text
+
+
+# This script is constant. JSON credentials/target arrive over stdin, never in
+# process arguments or interpolated PowerShell. No mutation cmdlets are used.
+WINDOWS_CIM_SCRIPT = r'''
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
+$payload = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$session = $null
+$records = New-Object System.Collections.Generic.List[object]
+function Collect-ReadOnly($key, $namespace, $class, $properties, $filter) {
+    try {
+        $args = @{CimSession=$session;Namespace=$namespace;ClassName=$class;Property=$properties;OperationTimeoutSec=5;ErrorAction='Stop'}
+        if ($filter) {$args.Filter = $filter}
+        $rows = @(Get-CimInstance @args | Select-Object -First 2000 -Property $properties)
+        $records.Add(@{key=$key;status='observed';data=$rows})
+    } catch {
+        $denied = ($_.Exception.StatusCode -eq 2) -or ($_.Exception.HResult -eq -2147024891) -or ($_.Exception.HResult -eq -2147217405)
+        $records.Add(@{key=$key;status=$(if($denied){'permission_denied'}else{'error'});errorType=$_.Exception.GetType().Name})
+    }
+}
+try {
+    $secure = ConvertTo-SecureString -String ([string]$payload.password) -AsPlainText -Force
+    $credential = [System.Management.Automation.PSCredential]::new([string]$payload.username, $secure)
+    $option = New-CimSessionOption -Protocol Wsman -UseSsl
+    $session = New-CimSession -ComputerName ([string]$payload.ip) -Port ([int]$payload.port) -Credential $credential -SessionOption $option -OperationTimeoutSec 5
+    Collect-ReadOnly 'os' 'root/cimv2' 'Win32_OperatingSystem' @('Caption','Version','BuildNumber','LastBootUpTime','CSName') $null
+    Collect-ReadOnly 'computer' 'root/cimv2' 'Win32_ComputerSystem' @('Name','Domain','PartOfDomain','Manufacturer','Model','DomainRole') $null
+    Collect-ReadOnly 'updates' 'root/cimv2' 'Win32_QuickFixEngineering' @('HotFixID','InstalledOn','Description') $null
+    Collect-ReadOnly 'defender' 'root/Microsoft/Windows/Defender' 'MSFT_MpComputerStatus' @('AntivirusEnabled','AMServiceEnabled','RealTimeProtectionEnabled','AntivirusSignatureLastUpdated') $null
+    Collect-ReadOnly 'firewall' 'root/standardcimv2' 'MSFT_NetFirewallProfile' @('Name','Enabled','DefaultInboundAction','DefaultOutboundAction') $null
+    Collect-ReadOnly 'bitlocker' 'root/cimv2/Security/MicrosoftVolumeEncryption' 'Win32_EncryptableVolume' @('DriveLetter','ProtectionStatus','ConversionStatus') $null
+    Collect-ReadOnly 'localAccounts' 'root/cimv2' 'Win32_UserAccount' @('Name','Disabled','Lockout','PasswordRequired','PasswordExpires','SID') 'LocalAccount=True'
+    Collect-ReadOnly 'shares' 'root/cimv2' 'Win32_Share' @('Name','Type','Description') $null
+    Collect-ReadOnly 'services' 'root/cimv2' 'Win32_Service' @('Name','DisplayName','StartMode','State') $null
+    Collect-ReadOnly 'smb' 'root/Microsoft/Windows/SMB' 'MSFT_SmbServerConfiguration' @('EnableSMB1Protocol','EnableSMB2Protocol','RequireSecuritySignature','EncryptData') $null
+    @{connected=$true;records=$records} | ConvertTo-Json -Depth 8 -Compress
+} catch {
+    @{connected=$false;errorType=$_.Exception.GetType().Name;records=$records} | ConvertTo-Json -Depth 8 -Compress
+} finally {
+    if ($session) {Remove-CimSession -CimSession $session -ErrorAction SilentlyContinue}
+    $payload = $null; $credential = $null; $secure = $null
+}
+'''
+
+
+def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
+                    gate: Callable[[], bool] = lambda: True) -> dict:
+    if sys.platform != "win32":
+        return _unavailable("WIN-CONNECT", "Windows CIM", "Windows CIM collector faqat Windows hostda ishlaydi.")
+    if credential.get("domainAdmin"):
+        return _unavailable("WIN-CONNECT", "Windows CIM", "Domain Admin hisobi endpoint tekshiruvlarida ishlatilmaydi.", "not_applicable")
+    if not credential.get("username") or not credential.get("password"):
+        return _unavailable("WIN-CONNECT", "Windows CIM", "Windows username va password kiritilmagan.")
+    if not gate():
+        return _unavailable("WIN-CONNECT", "Windows CIM", "Audit to‘xtatilgan.")
+    payload = {"ip": str(ipaddress.ip_address(ip)), "port": _port(credential, 5986),
+               "username": str(credential["username"]), "password": str(credential["password"])}
+    target_port = payload["port"]
+    encoded = base64.b64encode(WINDOWS_CIM_SCRIPT.encode("utf-16le")).decode("ascii")
+    process = None
+    try:
+        process = subprocess.Popen(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        stdout, _stderr = process.communicate(json.dumps(payload).encode("utf-8"), timeout=timeout)
+        if len(stdout) > 4 * 1024 * 1024:
+            return _unavailable("WIN-CONNECT", "Windows CIM", "CIM natijasi 4 MiB chegarasidan oshdi.", "error")
+        records = json.loads(stdout.decode("utf-8-sig"))
+    except subprocess.TimeoutExpired:
+        if process:
+            process.kill()
+            process.communicate()
+        return _unavailable("WIN-CONNECT", "Windows CIM", "CIM collector belgilangan vaqtda yakunlanmadi.", "error")
+    except (OSError, ValueError) as error:
+        return _unavailable("WIN-CONNECT", "Windows CIM", _safe_error(error, credential), "error")
+    finally:
+        payload.clear()
+    result = _result()
+    if not records.get("connected"):
+        return _unavailable("WIN-CONNECT", "Windows CIM", "WinRM HTTPS ulanishi tasdiqlanmadi: TLS, tarmoq yoki hisob ruxsatlarini tekshiring.", "error")
+    titles = {"os": "Windows OS va build", "computer": "Kompyuter va domen", "updates": "O‘rnatilgan yangilanishlar",
+              "defender": "Microsoft Defender holati", "firewall": "Windows Firewall profillari", "bitlocker": "BitLocker holati",
+              "localAccounts": "Lokal hisoblar metama’lumoti", "shares": "SMB share inventari", "services": "Windows xizmatlari",
+              "smb": "SMB server konfiguratsiyasi"}
+    for record in records.get("records", []):
+        key = record.get("key", "unknown")
+        rows = record.get("data") or []
+        outcome = record.get("status", "error")
+        proof = evidence("winrm_https_cim", ip, {"query": key, "records": rows}) if outcome == "observed" else None
+        result["checks"].append(check("WIN-" + key.upper(), titles.get(key, key), outcome, proof,
+                                      "Ma’lumotga kirish yoki CIM klassi mavjud emas." if proof is None else ""))
+        if proof is None:
+            continue
+        result["inventory"][key] = rows
+        if key == "os" and rows:
+            result["inventory"]["osName"] = rows[0].get("Caption")
+            result["inventory"]["osVersion"] = rows[0].get("Version")
+        if key == "computer" and rows:
+            computer = rows[0]
+            result["inventory"]["hostname"] = computer.get("Name")
+            result["inventory"]["vendor"] = computer.get("Manufacturer")
+            result["inventory"]["category"] = "server" if computer.get("DomainRole", 0) in (2, 3, 4, 5) else "workstation"
+        if key == "defender" and rows:
+            for field, title in (("AntivirusEnabled", "Microsoft Defender antivirusi o‘chirilgan"),
+                                 ("RealTimeProtectionEnabled", "Defender real-time himoyasi o‘chirilgan")):
+                value = rows[0].get(field)
+                if isinstance(value, bool):
+                    result["checks"].append(check("WIN-" + field.upper(), title.replace("o‘chirilgan", "holati"), "pass" if value else "finding", proof))
+                    if not value:
+                        result["findings"].append(finding(ip, target_port, "WIN-" + field.upper(), title,
+                            "O‘rta", proof, "Boshqa antivirus/EDR mavjudligi va tasdiqlangan himoya siyosatini tekshiring; bu natija boshqa mahsulotlar yo‘qligini isbotlamaydi."))
+        if key == "firewall":
+            disabled = [row.get("Name", "unknown") for row in rows if row.get("Enabled") in (False, 0)]
+            if disabled:
+                result["findings"].append(finding(ip, target_port, "WIN-FIREWALL-PROFILE", "Windows Firewall profillaridan biri o‘chirilgan", "O‘rta", proof,
+                    "Profillar konfiguratsiyasini tasdiqlangan siyosat bilan solishtiring. Ushbu kuzatuv profil hozir faol ekanini tasdiqlamaydi."))
+        if key == "smb" and rows and rows[0].get("EnableSMB1Protocol") is True:
+            result["findings"].append(finding(ip, target_port, "WIN-SMB1", "SMBv1 server protokoli yoqilgan", "Yuqori", proof,
+                "Moslikni tekshirgach SMBv1 ni administrator orqali o‘chiring va SMB2/3 ishlating."))
+        if key == "bitlocker":
+            if any(row.get("ProtectionStatus") == 0 for row in rows):
+                result["findings"].append(finding(ip, target_port, "WIN-BITLOCKER-PROTECTION", "BitLocker volume himoyasi yoqilmagan", "O‘rta", proof,
+                    "Disk shifrlash siyosati va ProtectionStatus qiymatini tekshiring; kalitlar ushbu auditda olinmaydi."))
+    result["limitations"].append("CIM inventari barcha Windows talablarini qamramaydi; yangilanishlar ro‘yxati missing patch yoki CVE tasdig‘i emas.")
+    return result
+
+
+SSH_COMMANDS = (
+    ("LIN-OS", "Linux OS", "cat /etc/os-release", 16384),
+    ("LIN-KERNEL", "Kernel versiyasi", "uname -srmo", 4096),
+    ("LIN-IDENTITY", "Hisob va guruhlar", "id", 4096),
+    ("LIN-SSH", "SSHD amaldagi konfiguratsiyasi", "arkon_sshd_config=$(/usr/sbin/sshd -T 2>/dev/null) || exit $?; printf '%s\\n' \"$arkon_sshd_config\" | awk '/^(permitrootlogin|passwordauthentication|pubkeyauthentication|kbdinteractiveauthentication|challengeresponseauthentication|permitemptypasswords|maxauthtries|logingracetime|x11forwarding|allowtcpforwarding|gatewayports|usepam|clientaliveinterval|clientalivecountmax) / {print}'", 32768),
+    ("LIN-SERVICES", "Faol systemd xizmatlari", "systemctl list-units --type=service --state=running --no-pager --no-legend", 65536),
+    ("LIN-TIME", "Vaqt sinxronizatsiyasi", "timedatectl show -p NTPSynchronized -p NTP --no-pager", 4096),
+    ("LIN-SELINUX", "SELinux holati", "getenforce", 4096),
+    ("LIN-PACKAGES", "Paketlar inventari", "if command -v dpkg-query >/dev/null 2>&1; then dpkg-query -W -f='${binary:Package}\t${Version}\n'; elif command -v rpm >/dev/null 2>&1; then rpm -qa --queryformat '%{NAME}\t%{VERSION}-%{RELEASE}\n'; else exit 127; fi", 262144),
+)
+
+
+def _ssh_read(channel, maximum: int, deadline: float) -> tuple[str, int | None, bool]:
+    collected = bytearray()
+    truncated = False
+    while time.monotonic() < deadline:
+        if channel.recv_ready():
+            chunk = channel.recv(min(16384, maximum + 1 - len(collected)))
+            collected.extend(chunk)
+            if len(collected) > maximum:
+                truncated = True
+                break
+        elif channel.exit_status_ready():
+            break
+        else:
+            time.sleep(0.02)
+        if channel.recv_stderr_ready():
+            channel.recv_stderr(4096)  # Drain without retaining possible sensitive server output.
+    status = channel.recv_exit_status() if channel.exit_status_ready() else None
+    channel.close()
+    return bytes(collected[:maximum]).decode("utf-8", errors="replace"), status, truncated
+
+
+def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
+                gate: Callable[[], bool] = lambda: True) -> dict:
+    try:
+        import paramiko
+    except ImportError:
+        return _unavailable("LIN-CONNECT", "Linux SSH", "paramiko o‘rnatilmagan; SSH ichki tekshiruvlari bajarilmadi.")
+    if credential.get("domainAdmin"):
+        return _unavailable("LIN-CONNECT", "Linux SSH", "Domain Admin hisobi endpoint tekshiruvlarida ishlatilmaydi.", "not_applicable")
+    known_hosts = credential.get("knownHostsPath")
+    if not known_hosts or not Path(str(known_hosts)).is_absolute() or not Path(str(known_hosts)).is_file():
+        return _unavailable("LIN-CONNECT", "Linux SSH", "Tasdiqlangan known_hosts faylining mavjud lokal to‘liq yo‘li talab qilinadi.")
+    if not credential.get("username"):
+        return _unavailable("LIN-CONNECT", "Linux SSH", "SSH username kiritilmagan.")
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.RejectPolicy())
+    result = _result()
+    deadline = time.monotonic() + timeout
+    try:
+        client.load_host_keys(str(known_hosts))
+        private_key = None
+        if credential.get("privateKey"):
+            key_errors = []
+            for key_type in (paramiko.Ed25519Key, paramiko.RSAKey, paramiko.ECDSAKey):
+                try:
+                    private_key = key_type.from_private_key(io.StringIO(str(credential["privateKey"])),
+                        password=credential.get("privateKeyPassword") or credential.get("privateKeyPassphrase"))
+                    break
+                except (ValueError, paramiko.SSHException) as error:
+                    key_errors.append(error)
+            if private_key is None:
+                return _unavailable("LIN-CONNECT", "Linux SSH", "Private key formati yoki paroli tasdiqlanmadi.", "error")
+        if not gate():
+            return _unavailable("LIN-CONNECT", "Linux SSH", "Audit to‘xtatilgan.")
+        connect_timeout = min(5.0, timeout)
+        client.connect(hostname=str(ipaddress.ip_address(ip)), port=_port(credential, 22),
+                       username=str(credential["username"]), password=credential.get("password") or None,
+                       pkey=private_key, allow_agent=False, look_for_keys=False,
+                       timeout=connect_timeout, auth_timeout=connect_timeout, banner_timeout=connect_timeout)
+        result["checks"].append(check("LIN-CONNECT", "SSH autentifikatsiyasi", "observed",
+                                      evidence("ssh_verified_connection", ip, {"hostKeyVerified": True, "authenticated": True})))
+        for identifier, title, command, maximum in SSH_COMMANDS:
+            if not gate() or time.monotonic() >= deadline:
+                result["checks"].append(check(identifier, title, "not_checked", reason="Audit to‘xtatilgan yoki collector vaqti tugagan."))
+                continue
+            try:
+                remaining = min(4.0, deadline - time.monotonic())
+                _stdin, stdout, _stderr = client.exec_command(command, timeout=remaining, get_pty=False)
+                text, exit_code, truncated = _ssh_read(stdout.channel, maximum, min(deadline, time.monotonic() + remaining))
+                text = "\n".join(clean_text(line, 2048) for line in text.splitlines())
+                proof = evidence("ssh_read_only", ip, {"check": identifier, "command": command,
+                    "output": text, "exitCode": exit_code, "truncated": truncated})
+                outcome = "observed" if exit_code == 0 and text.strip() else "not_checked"
+                result["checks"].append(check(identifier, title, outcome, proof,
+                    "Buyruq/ruxsat/ma’lumot mavjud emas yoki vaqt chegarasiga yetdi." if outcome == "not_checked" else ""))
+                if truncated:
+                    result["checks"].append(check(identifier + "-COVERAGE", title + " qamrovi", "not_checked",
+                        reason="Natija hajm chegarasiga yetdi; inventar qisman olindi."))
+                if outcome != "observed":
+                    continue
+                result["inventory"][identifier] = text
+                if identifier == "LIN-OS":
+                    fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+                    result["inventory"]["osName"] = fields.get("PRETTY_NAME", fields.get("NAME", "Linux")).strip('"')
+                    result["inventory"]["osVersion"] = fields.get("VERSION_ID", "").strip('"')
+                if identifier == "LIN-SSH":
+                    config = dict(line.split(None, 1) for line in text.splitlines() if len(line.split(None, 1)) == 2)
+                    root_login = config.get("permitrootlogin")
+                    if root_login in {"yes", "no", "prohibit-password", "without-password", "forced-commands-only"}:
+                        result["checks"].append(check("LIN-SSH-ROOT", "SSHD root login siyosati",
+                            "finding" if root_login == "yes" else "pass", proof))
+                        if root_login == "yes":
+                            result["findings"].append(finding(ip, _port(credential, 22), "LIN-SSH-ROOT", "SSHD umumiy konfiguratsiyasi root loginni ruxsatlaydi",
+                                "O‘rta", proof, "PermitRootLogin siyosatini tekshiring. Match bloklaridagi foydalanuvchi/IP istisnolari bu tekshiruvda hisoblanmaydi."))
+                if identifier == "LIN-TIME" and "NTPSynchronized=no" in text:
+                    result["findings"].append(finding(ip, _port(credential, 22), "LIN-TIME", "Systemd vaqt holati sinxronizatsiya bo‘lmaganini ko‘rsatdi",
+                        "Past", proof, "Vaqt xizmatini, manbasini va xost siyosatini tekshiring; bu bir martalik kuzatuv."))
+            except (OSError, paramiko.SSHException) as error:
+                result["checks"].append(check(identifier, title, "error", reason=_safe_error(error, credential)))
+    except paramiko.AuthenticationException:
+        return _unavailable("LIN-CONNECT", "Linux SSH", "SSH autentifikatsiyasi rad etildi.", "permission_denied")
+    except (OSError, ValueError, paramiko.SSHException) as error:
+        return _unavailable("LIN-CONNECT", "Linux SSH", _safe_error(error, credential), "error")
+    finally:
+        client.close()
+    result["limitations"].append("SSH collector faqat ko‘rsatilgan buyruqlarni tekshiradi; CVE, barcha firewall va backup holatlari tasdiqlanmagan.")
+    return result
+
+
+AD_ROOT_ATTRIBUTES = ["defaultNamingContext", "rootDomainNamingContext", "dnsHostName", "domainFunctionality", "forestFunctionality"]
+AD_POLICY_ATTRIBUTES = ["minPwdLength", "pwdProperties", "maxPwdAge", "minPwdAge", "pwdHistoryLength", "lockoutThreshold", "lockoutDuration", "objectSid"]
+AD_ADVANCED_ATTRIBUTES = {
+    "AD-PRIVILEGED-GROUPS": ["cn", "distinguishedName", "objectSid", "adminCount", "member;range=0-99"],
+    "AD-DOMAIN-CONTROLLERS": ["cn", "distinguishedName", "dNSHostName", "operatingSystem", "operatingSystemVersion", "userAccountControl", "objectSid"],
+    "AD-TRUSTS": ["cn", "distinguishedName", "trustPartner", "trustDirection", "trustType", "trustAttributes", "whenChanged"],
+    "AD-ACCOUNT-METADATA": ["sAMAccountName", "distinguishedName", "userAccountControl", "lastLogonTimestamp", "pwdLastSet", "whenCreated", "adminCount", "objectSid"],
+}
+
+
+def _scalar(value):
+    return value[0] if isinstance(value, list) and value else (None if isinstance(value, list) else value)
+
+
+def _ldap_value(value, name=""):
+    if isinstance(value, list):
+        return [_ldap_value(item, name) for item in value[:100]]
+    if isinstance(value, bytes):
+        if name.lower() == "objectsid":
+            from ldap3.protocol.formatters.formatters import format_sid
+            formatted = format_sid(value)
+            if isinstance(formatted, str):
+                return formatted
+        return clean_text(value.decode("utf-8", errors="replace"), 2048)
+    if isinstance(value, (int, bool, float)) or value is None:
+        return value
+    return clean_text(value, 2048)
+
+
+def _ldap_attributes(raw: dict, allowed: list[str]) -> dict:
+    # An agent must never persist unrequested secret attributes, even if a
+    # malformed server/mock returns them alongside the requested metadata.
+    allowed_names = {name.split(";", 1)[0].lower(): name.split(";", 1)[0] for name in allowed}
+    result = {}
+    for name, value in raw.items():
+        base = str(name).split(";", 1)[0].lower()
+        if base in allowed_names:
+            key = allowed_names[base]
+            if base == "member" and ";range=" in name.lower():
+                key += ";" + name.split(";", 1)[1]
+            result[key] = _ldap_value(value, key)
+    return result
+
+
+def _sid_filter(sid: str) -> str:
+    parts = sid.split("-")
+    if len(parts) < 4 or parts[0] != "S":
+        raise ValueError("SID noto‘g‘ri.")
+    revision, authority = int(parts[1]), int(parts[2])
+    subs = [int(part) for part in parts[3:]]
+    if len(subs) > 15:
+        raise ValueError("SID noto‘g‘ri.")
+    blob = bytes((revision, len(subs))) + authority.to_bytes(6, "big") + b"".join(part.to_bytes(4, "little") for part in subs)
+    return "".join(f"\\{byte:02x}" for byte in blob)
+
+
+def _filetime(value):
+    value = _scalar(value)
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(timezone.utc)
+    try:
+        number = int(value)
+        if number <= 0:
+            return None
+        return datetime(1601, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=number // 10)
+    except (ValueError, TypeError, OverflowError):
+        try:
+            result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return result.replace(tzinfo=result.tzinfo or timezone.utc).astimezone(timezone.utc)
+        except (ValueError, TypeError):
+            return None
+
+
+def _ad_advanced(connection, ldap3, ip: str, base_dn: str, domain_sid: str | None,
+                 gate: Callable[[], bool], deadline: float) -> dict:
+    result = _result()
+    if not isinstance(domain_sid, str) or not re.fullmatch(r"S-\d+(?:-\d+){2,15}", domain_sid):
+        domain_sid = None
+    builtin_sids = [f"S-1-5-32-{rid}" for rid in (544, 548, 549, 550, 551)]
+    sids = builtin_sids + ([f"{domain_sid}-{rid}" for rid in (512, 518, 519, 520)] if domain_sid else [])
+    sid_conditions = "".join(f"(objectSid={_sid_filter(sid)})" for sid in sids)
+    queries = (
+        ("AD-PRIVILEGED-GROUPS", "Imtiyozli/protected guruhlar va a’zolik", f"(&(objectClass=group)(|(adminCount=1){sid_conditions}))"),
+        ("AD-DOMAIN-CONTROLLERS", "Domen controller obyektlari", "(&(objectCategory=computer)(userAccountControl:1.2.840.113556.1.4.803:=8192))"),
+        ("AD-TRUSTS", "Domen trust obyektlari", "(objectClass=trustedDomain)"),
+        ("AD-ACCOUNT-METADATA", "Hisob flaglari va faollik nomzodlari", "(&(objectCategory=person)(objectClass=user))"),
+    )
+    total = 0
+    total_members = 0
+    for identifier, title, query in queries:
+        rows, cookie, pages, truncated, referrals_ignored = [], None, 0, False, False
+        previous_cookies = set()
+        error_reason = None
+        error_outcome = "not_checked"
+        row_limit = min(250, 1000 - total)
+        if row_limit <= 0 or not gate() or time.monotonic() >= deadline:
+            result["checks"].append(check(identifier, title, "not_checked", reason="AD advanced umumiy 1000 yozuv yoki vaqt chegarasiga yetdi."))
+            continue
+        try:
+            while len(rows) < row_limit and pages < 3:
+                if not gate() or time.monotonic() >= deadline:
+                    truncated = True
+                    break
+                pages += 1
+                size = min(100, row_limit - len(rows))
+                connection.search(base_dn, query, search_scope=ldap3.SUBTREE,
+                    dereference_aliases=ldap3.DEREF_NEVER, attributes=AD_ADVANCED_ATTRIBUTES[identifier],
+                    paged_size=size, paged_cookie=cookie, size_limit=row_limit,
+                    time_limit=max(1, min(3, int(deadline - time.monotonic()))))
+                response = connection.response or []
+                entries = [entry for entry in response if entry.get("type", "searchResEntry") == "searchResEntry"]
+                referrals_ignored |= any(entry.get("type") == "searchResRef" for entry in response)
+                for entry in entries[:size]:
+                    attrs = _ldap_attributes(entry.get("attributes", {}), AD_ADVANCED_ATTRIBUTES[identifier])
+                    if entry.get("dn"):
+                        attrs["distinguishedName"] = clean_text(entry["dn"], 2048)
+                    if identifier == "AD-PRIVILEGED-GROUPS":
+                        members, member_truncated = [], False
+                        member_truncated |= any(isinstance(value, list) and len(value) > 100 for key, value in entry.get("attributes", {}).items()
+                                                if key.split(";", 1)[0].lower() == "member")
+                        for name in list(attrs):
+                            if name.split(";", 1)[0].lower() == "member":
+                                values = attrs.pop(name)
+                                values = values if isinstance(values, list) else [values]
+                                allowed = max(0, min(100, 1000 - total_members))
+                                members.extend(values[:allowed])
+                                total_members += min(len(values), allowed)
+                                member_truncated |= len(values) > allowed or (";range=" in name.lower() and not name.endswith("-*"))
+                        attrs["members"] = members
+                        attrs["membershipTruncated"] = member_truncated
+                        attrs["membershipExpandedRecursively"] = False
+                        attrs["classification"] = "known_privileged_sid" if _scalar(attrs.get("objectSid")) in sids else "protected_flag_candidate"
+                        attrs["approvedMembershipBaselineApplied"] = False
+                        truncated |= member_truncated
+                    if identifier == "AD-ACCOUNT-METADATA":
+                        raw_flags = _scalar(attrs.get("userAccountControl"))
+                        try:
+                            flags = int(raw_flags)
+                        except (ValueError, TypeError):
+                            flags = None
+                        if flags is not None:
+                            attrs["flags"] = {"disabled": bool(flags & 2), "passwordNotRequired": bool(flags & 32),
+                                "passwordNeverExpires": bool(flags & 65536), "unconstrainedDelegation": bool(flags & 524288),
+                                "kerberosPreauthNotRequired": bool(flags & 4194304)}
+                        logon = _filetime(attrs.get("lastLogonTimestamp"))
+                        if logon:
+                            days = (datetime.now(timezone.utc) - logon).days
+                            attrs["lastLogonTimestampUtc"] = logon.isoformat()
+                            attrs["daysSinceReplicatedLogonTimestamp"] = days
+                            attrs["inactiveCandidate"] = days >= 90
+                        else:
+                            attrs["inactiveCandidate"] = None
+                        attrs["inactivityThresholdDays"] = 90
+                        attrs["manualValidationRequired"] = True
+                    rows.append(attrs)
+                total += min(len(entries), size)
+                truncated |= len(entries) > size
+                ldap_result = connection.result or {}
+                if ldap_result.get("result", 0) not in (0,):
+                    truncated = True
+                cookie = ldap_result.get("controls", {}).get("1.2.840.113556.1.4.319", {}).get("value", {}).get("cookie")
+                if not cookie:
+                    break
+                cookie_key = bytes(cookie) if isinstance(cookie, (bytes, bytearray)) else str(cookie)
+                if cookie_key in previous_cookies:
+                    truncated = True
+                    break
+                previous_cookies.add(cookie_key)
+            truncated |= bool(cookie) or referrals_ignored or len(rows) >= row_limit
+        except Exception as error:
+            # Module errors do not cancel the other advanced modules.
+            error_reason = f"AD metadata so‘rovi cheklangan ({type(error).__name__})."
+            error_outcome = "permission_denied" if "InsufficientAccess" in type(error).__name__ else "error"
+            truncated = True
+        proof = evidence("ldaps_advanced_read_only", ip, {"queryId": identifier, "baseDn": base_dn,
+            "filter": query, "attributes": AD_ADVANCED_ATTRIBUTES[identifier], "records": rows,
+            "rowLimit": row_limit, "globalRowLimit": 1000, "pageCount": pages, "truncated": truncated,
+            "referralsFollowed": False, "aliasesDereferenced": False, "automaticRangeExpansion": False})
+        result["checks"].append(check(identifier, title, "observed" if rows or not error_reason else error_outcome, proof,
+            error_reason or "Metadata kuzatuvi; tasdiqlangan baseline bilan avtomatik moslik baholanmadi."))
+        result["inventory"][identifier] = rows
+        if truncated:
+            result["checks"].append(check(identifier + "-COVERAGE", title + " qamrovi", "not_checked",
+                reason=error_reason or "Natija qisman: yozuv/a’zolik/vaqt chegarasi yoki referral mavjud. To‘liq inventar deb olinmaydi."))
+    result["limitations"].extend([
+        "Advanced AD so‘rovlari shu LDAPS serverda cheklangan; boshqa DC/trust manzillariga ulanish yo‘q.",
+        "Guruh a’zoligi recursive kengaytirilmaydi; approved baseline bo‘lmagani uchun administratorlar ortiqcha deb belgilanmaydi.",
+        "adminCount=1 joriy imtiyozni mustaqil isbotlamaydi; lastLogonTimestamp replikatsiyasi kechikishi mumkin, inactiveCandidate qo‘lda tasdiqlanadi.",
+    ])
+    return result
+
+
+def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
+               gate: Callable[[], bool] = lambda: True) -> dict:
+    try:
+        import ldap3
+    except ImportError:
+        return _unavailable("AD-CONNECT", "AD LDAPS", "ldap3 o‘rnatilmagan; Active Directory ichki tekshiruvlari bajarilmadi.")
+    if not address_in_scope(ip, credential.get("scope") or credential.get("scopes") or []):
+        return _unavailable("AD-CONNECT", "AD LDAPS", "AD hisobi target scope uchun ruxsat bermaydi.", "not_applicable")
+    if not credential.get("username") or not credential.get("password"):
+        return _unavailable("AD-CONNECT", "AD LDAPS", "LDAPS username va password kiritilmagan.")
+    expected = credential.get("expectedHostname") or ip
+    if not isinstance(expected, str) or any(value in expected for value in ("*", "/", "\r", "\n", "\x00")):
+        return _unavailable("AD-CONNECT", "AD LDAPS", "TLS uchun expectedHostname noto‘g‘ri.")
+    ca_file = credential.get("caFile") or credential.get("caCertPath")
+    connection = None
+    result = _result()
+    deadline = time.monotonic() + max(1, min(60, timeout))
+    if not gate():
+        return _unavailable("AD-CONNECT", "AD LDAPS", "Audit to‘xtatilgan.")
+    try:
+        tls = ldap3.Tls(validate=ssl.CERT_REQUIRED, version=ssl.PROTOCOL_TLS_CLIENT,
+                        ca_certs_file=ca_file, valid_names=[expected], sni=expected)
+        server = ldap3.Server(str(ipaddress.ip_address(ip)), port=_port(credential, 636), use_ssl=True,
+                             tls=tls, get_info=ldap3.NONE, connect_timeout=min(timeout, 5.0))
+        # No referrals: neither scope nor credentials can escape the pinned DC.
+        connection = ldap3.Connection(server, user=str(credential["username"]), password=str(credential["password"]),
+            authentication=ldap3.SIMPLE, auto_referrals=False, auto_range=False, read_only=True,
+            receive_timeout=max(1, min(5, int(timeout))), raise_exceptions=True)
+        if not connection.bind():
+            raise PermissionError("LDAPS bind rad etildi.")
+        result["checks"].append(check("AD-CONNECT", "LDAPS autentifikatsiyasi", "observed",
+            evidence("ldaps_verified_bind", ip, {"tlsVerified": True, "expectedIdentity": expected, "referralsFollowed": False})))
+        if not gate() or time.monotonic() >= deadline:
+            return result
+        connection.search("", "(objectClass=*)", search_scope=ldap3.BASE, dereference_aliases=ldap3.DEREF_NEVER,
+            attributes=AD_ROOT_ATTRIBUTES,
+            size_limit=1, time_limit=3)
+        root = _ldap_attributes(connection.response[0].get("attributes", {}), AD_ROOT_ATTRIBUTES) if connection.response else {}
+        proof = evidence("ldaps_rootdse", ip, {"attributes": root})
+        result["checks"].append(check("AD-ROOTDSE", "AD domen/forest metama’lumoti", "observed" if root else "not_checked", proof))
+        result["inventory"]["directory"] = root
+        base_dn = credential.get("baseDn") or root.get("defaultNamingContext")
+        if isinstance(base_dn, list):
+            base_dn = base_dn[0] if base_dn else None
+        if not base_dn:
+            result["checks"].append(check("AD-PASSWORD-POLICY", "Domen parol siyosati", "not_checked", reason="defaultNamingContext aniqlanmadi."))
+        elif gate() and time.monotonic() < deadline:
+            connection.search(str(base_dn), "(objectClass=domainDNS)", search_scope=ldap3.BASE, dereference_aliases=ldap3.DEREF_NEVER,
+                attributes=AD_POLICY_ATTRIBUTES,
+                size_limit=1, time_limit=3)
+            attrs = _ldap_attributes(connection.response[0].get("attributes", {}), AD_POLICY_ATTRIBUTES) if connection.response else {}
+            serializable = attrs
+            proof = evidence("ldaps_domain_policy", ip, {"baseDn": str(base_dn), "attributes": serializable,
+                "fineGrainedPoliciesAssessed": False})
+            result["checks"].append(check("AD-PASSWORD-POLICY", "Domenning asosiy parol siyosati", "observed" if attrs else "not_checked", proof))
+            result["inventory"]["domainPasswordPolicy"] = serializable
+            flags = attrs.get("pwdProperties")
+            if isinstance(flags, list):
+                flags = flags[0] if flags else None
+            if flags is not None:
+                reversible = bool(int(flags) & 16)
+                result["checks"].append(check("AD-REVERSIBLE", "Reversible password siyosati", "finding" if reversible else "pass", proof))
+                if reversible:
+                    result["findings"].append(finding(ip, _port(credential, 636), "AD-REVERSIBLE", "Domen siyosatida qayta tiklanadigan parol saqlash yoqilgan",
+                        "Yuqori", proof, "Reversible encryption siyosatini o‘chirish imkonini administrator bilan tekshiring; ushbu tekshiruv parollarni o‘qimaydi."))
+            if credential.get("domainAdmin") is True or credential.get("advanced") is True:
+                advanced = _ad_advanced(connection, ldap3, ip, str(base_dn), _scalar(attrs.get("objectSid")), gate, deadline)
+                for key in ("checks", "findings", "limitations"):
+                    result[key].extend(advanced[key])
+                result["inventory"].update(advanced["inventory"])
+            else:
+                result["checks"].append(check("AD-ADVANCED", "AD advanced metadata", "not_checked",
+                    reason="Hisob uchun advanced rejim yoqilmagan. Domain Admin ixtiyoriy; delegatsiya qilingan hisobda advanced=true bilan ishlashi mumkin."))
+    except Exception as error:
+        name = type(error).__name__
+        outcome = "permission_denied" if isinstance(error, PermissionError) or "InvalidCredentials" in name or "InsufficientAccess" in name else "error"
+        result["checks"].append(check("AD-CONNECT", "AD LDAPS", outcome, reason=f"LDAPS tekshiruvi cheklangan ({name}); TLS, hisob va ruxsatlarni tekshiring."))
+    finally:
+        if connection:
+            try:
+                connection.unbind()
+            except Exception:
+                pass
+    result["limitations"].append("AD collector metadata asosida ishlaydi; FGPP, trust konfiguratsiyasi, replication, GPO va AD CS to‘liq baholanmagan.")
+    return result
+
+
+def collect_for_host(ip: str, credentials: list[dict], timeout: float = 15.0,
+                     gate: Callable[[], bool] = lambda: True) -> dict:
+    from .snmp import collect_snmp
+    from .onvif import collect_onvif
+    combined = _result()
+    handlers = {"windows": collect_windows, "ssh": collect_ssh, "ad": collect_ad, "snmp": collect_snmp, "onvif": collect_onvif}
+    for credential in credentials:
+        if not gate():
+            break
+        kind = _credential_kind(credential)
+        scope = credential.get("scope") or credential.get("scopes") or []
+        if not address_in_scope(ip, scope):
+            continue
+        if credential.get("domainAdmin") and kind != "ad":
+            value = _unavailable("AUTH-SCOPE", "Hisob vakolati", "Domain Admin hisobi faqat AD collector uchun ishlatiladi.", "not_applicable")
+        elif kind not in handlers:
+            value = _unavailable("AUTH-" + kind.upper(), f"{kind or 'Noma’lum'} collector", "Ushbu autentifikatsiya collectori amalga oshirilmagan.")
+        else:
+            try:
+                value = handlers[kind](ip, credential, timeout, gate)
+            except Exception as error:
+                value = _unavailable("AUTH-" + kind.upper(), f"{kind} collector", _safe_error(error, credential), "error")
+        for key in ("checks", "findings", "limitations"):
+            combined[key].extend(value.get(key, []))
+        combined["inventory"].update(value.get("inventory", {}))
+    return combined

@@ -1,0 +1,3 @@
+# Optional read-only SNMPv3 authPriv collector; verified with 7.1.35.
+pysnmp==7.1.35
+cryptography>=50.0.0,<51
