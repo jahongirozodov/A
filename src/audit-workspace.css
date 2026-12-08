@@ -17,7 +17,7 @@
 @keyframes progress-sheen{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 .audit-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-column-gap:16px;column-gap:16px;max-width:860px;margin:14px 0 16px}
 .audit-step{display:flex;align-items:center;min-width:0;font-size:13px;color:var(--text-3)}
-.audit-step-symbol{display:grid;place-items:center;width:24px;height:24px;flex:none;margin-right:9px;border:1px solid var(--border-strong);border-radius:50%;background:var(--surface-2);font-size:11.5px;font-weight:600;transition:background-color var(--normal) ease,border-color var(--normal) ease}
+.audit-step-symbol{display:grid;place-items:center;width:24px;height:24px;flex:none;margin-right:9px;border:1px solid var(--border-strong);border-radius:50%;background:var(--surface-2);font-size:12px;font-weight:600;transition:background-color var(--normal) ease,border-color var(--normal) ease}
 .audit-step-symbol .ico{width:14px;height:14px}
 .audit-step.current{color:var(--text);font-weight:600}
 .audit-step.current .audit-step-symbol{border-color:var(--accent-hover);background:var(--accent);color:var(--on-accent);box-shadow:0 0 0 4px var(--accent-soft)}
@@ -43,7 +43,7 @@
 .audit-tabs button{min-height:52px;margin:0 2px -1px 0;padding:0 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--text-2);font-size:14px}
 .audit-tabs button:hover{background:transparent;color:var(--text);border-bottom-color:var(--border-hover)}
 .audit-tabs button.active{color:var(--text);border-bottom-color:var(--accent-hover)}
-.audit-tabs button span{min-width:22px;height:20px;margin-left:8px;padding:0 6px;border-radius:999px;background:var(--surface-3);color:var(--text-2);font-size:11.5px;line-height:20px;text-align:center}
+.audit-tabs button span{min-width:22px;height:20px;margin-left:8px;padding:0 6px;border-radius:999px;background:var(--surface-3);color:var(--text-2);font-size:12px;line-height:20px;text-align:center}
 .audit-tabs button.active span{background:var(--accent-soft);color:var(--accent-text)}
 .audit-table-filters{display:flex;align-items:center;margin:8px 0 8px 12px}
 .audit-table-filters input,.audit-table-filters select{min-height:34px;height:34px;padding:4px 10px;font-size:13px}
@@ -65,7 +65,7 @@
 .audit-device-button:hover{background:none;color:var(--accent-text)}
 .audit-device-button .ico{width:30px;height:30px;margin-right:10px;padding:6px;border-radius:8px;background:var(--surface-3);color:var(--accent-text)}
 .audit-device-button strong{font-size:13.5px;font-weight:600}
-.audit-device-button small{display:block;color:var(--text-3);font-size:11.5px;line-height:15px}
+.audit-device-button small{display:block;color:var(--text-3);font-size:12px;line-height:15px}
 .audit-ip{font-size:13.5px;color:var(--text-2)}
 .audit-device-status{display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;color:var(--text-3);white-space:nowrap}
 .audit-device-status i{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:var(--neutral)}
@@ -108,16 +108,16 @@
 .module-indicator.running{border-color:var(--accent-hover);background:var(--accent-soft);animation:pulse-dot 1.4s ease-in-out infinite}
 .module-indicator.limited{border-color:var(--warn);background:var(--warn-soft);color:var(--warn-text)}
 .module-name{flex:1;min-width:0;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.audit-modules small{margin-left:6px;font-size:11.5px;color:var(--text-3)}
+.audit-modules small{margin-left:6px;font-size:12px;color:var(--text-3)}
 .audit-modules small.complete{color:var(--ok-text)}
 .audit-modules small.limited{color:var(--warn-text)}
 .audit-modules small.running{color:var(--accent-text)}
 .audit-events-heading{display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid var(--border)}
-.audit-events-heading>span{padding:1px 8px;border-radius:999px;background:var(--surface-3);color:var(--text-2);font-size:11.5px;font-weight:600}
+.audit-events-heading>span{padding:1px 8px;border-radius:999px;background:var(--surface-3);color:var(--text-2);font-size:12px;font-weight:600}
 .audit-events{flex:1;min-height:0;margin:8px 0 0;padding:0;overflow:auto;list-style:none}
 .audit-events li{display:grid;grid-template-columns:40px 1fr;grid-column-gap:8px;column-gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;line-height:17px;color:var(--text-2);animation:fade-in .3s ease both}
 .audit-events li:last-child{border-bottom:0}
-.audit-events time{padding-top:1px;font-size:11px;color:var(--text-3)}
+.audit-events time{padding-top:1px;font-size:12px;color:var(--text-3)}
 .audit-events .event-finding span{color:var(--critical-text)}
 .audit-events .event-coverage-limited span,.audit-events .event-device-limited span{color:var(--warn-text)}
 .audit-events .event-empty{display:block;padding:16px 0;font-size:13px;line-height:20px;color:var(--text-3)}

@@ -261,7 +261,7 @@ button.row-link>span{overflow-wrap:anywhere}
 /* ---- v3: device drawer */
 .device-tabs .tabs{position:sticky;top:52px;z-index:2;margin:0 -28px 16px;padding:0 28px;background:var(--surface)}
 .kv-group{margin:0 0 18px}
-.kv-group h3{margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.kv-group h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
 .kv{margin:0;border-top:1px solid var(--border)}
 .kv>div{display:grid;grid-template-columns:180px minmax(0,1fr);grid-column-gap:16px;column-gap:16px;padding:7px 0;border-bottom:1px solid var(--border)}
 .kv dt{font-size:13px;color:var(--text-2)}
@@ -303,9 +303,9 @@ button.chip[aria-pressed="false"] .ico{opacity:.5}
 .topo-source{position:absolute;display:flex;align-items:center;gap:12px;padding:0 14px;border:1px solid var(--border-hover);border-radius:10px;background:var(--surface)}
 .topo-source>.ico{width:34px;height:34px;padding:8px;border-radius:8px;background:var(--accent);color:var(--on-accent)}
 .topo-source>div{display:flex;flex-direction:column;min-width:0}
-.topo-source small{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-3)}
+.topo-source small{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-3)}
 .topo-source strong{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topo-source span{font-size:11.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topo-source span{font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topo-group{position:absolute;border:1px dashed var(--border-strong);border-radius:12px;background:var(--hover);transition:border-color var(--normal) ease}
 .topo-group.is-related{border-color:var(--accent-hover)}
 .topo-group>header{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;font-size:12.5px;color:var(--text-2)}
@@ -318,7 +318,7 @@ button.topo-node:active{transform:none}
 button.topo-node>.ico{width:17px;height:17px;color:var(--text-2)}
 button.topo-node>span{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
 button.topo-node strong{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-button.topo-node small{font-size:11px;color:var(--text-3)}
+button.topo-node small{font-size:12px;color:var(--text-3)}
 button.topo-node.t-server{border-left-color:var(--accent-hover)}
 button.topo-node.t-workstation{border-left-color:var(--neutral)}
 button.topo-node.t-network{border-left-color:var(--cyan);border-radius:8px 16px 16px 8px}

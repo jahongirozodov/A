@@ -11,6 +11,7 @@
   <script type="text/plain" id="font-license">{{FONT_LICENSE}}</script>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Asosiy mazmunga o‘tish</a>
 <div id="stageTools" class="stage-tools" hidden>
   <button type="button" id="stageZoom" aria-controls="stageScroll">{{icon:expand}}<span id="stageZoomLabel">Kattalashtirish</span></button>
   <span id="stagePanHint" hidden>Yon tomonga suring.</span>
@@ -41,7 +42,7 @@
     <span class="crumb" id="crumb">Bosh sahifa</span>
     <div class="context-actions"><span class="offline"><i class="status-dot"></i>Lokal rejim</span><button type="button" class="top-button" id="themeToggle" aria-label="Mavzuni almashtirish" title="Yorug‘ / qorong‘i mavzu"><span class="theme-dark-icon">{{icon:moon}}</span><span class="theme-light-icon">{{icon:sun}}</span></button><button class="notification" onclick="showNotifications()" aria-label="Uchta namunaviy bildirishnoma" title="Bildirishnomalar">{{icon:bell}}<i></i></button><div id="userMenu" hidden></div></div>
   </div>
-  <main class="workspace">
+  <main class="workspace" id="mainContent" tabindex="-1">
     <section id="home" class="page active dashboard atlas" aria-label="Bosh sahifa">
       <div class="atlas-top">
         <section class="panel atlas-map" id="atlasMap" aria-label="Qurilmalar xaritasi">{{ATLAS_MAP}}</section>
