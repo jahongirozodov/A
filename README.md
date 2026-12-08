@@ -1,6 +1,6 @@
 # ARKON Desktop 2.0
 
-2026-12-08: shu Windows kompyuteridagi davom ettirish [yo‘l xaritasi](docs/ROADMAP.md), [ishga tushirish](docs/WINDOWS_DEVELOPMENT.md) va [tekshiruv dalili](docs/WINDOWS_BASELINE_2026-12-08.md)da. Mahalliy asos: 20/20 frontend, 125/125 backend, 316 talab. Quyidagi dastlabki yetkazib berish tavsifi tarixiy chegaralarni ham saqlaydi.
+2026-12-08: Windows 2.0.1 paketini yig‘ish, yangilash va oldingi versiyaga qaytish [tarqatish qo‘llanmasi](docs/WINDOWS_PACKAGING.md)da. Shu kompyuterdagi natijalar [tekshiruv dalili](docs/WINDOWS_PACKAGING_VERIFICATION_2026-12-08.md)da, qolgan bosqichlar [yo‘l xaritasi](docs/ROADMAP.md)da. Quyidagi tavsif dastlabki yetkazib berish tarixiga tegishli.
 
 **GitHub talab qilinmaydi.** Bu loyiha tasdiqlangan desktop dizaynini haqiqiy lokal audit xizmati bilan birlashtiradi: hisobga kirish → ruxsatli doira → tekshiruv → dalillar → tarix → hisobot.
 

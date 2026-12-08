@@ -17,9 +17,11 @@ Asos: TZ v1.2, 2026-11-26. Ish joyi: `D:/ARKON-Desktop/source`. Boshlangan sana:
 
 ## Amalga oshirish tartibi
 
-2026-12-08: 1-bosqichning mahalliy asosi bajarildi — frontend 20/20, backend 125/125, katalog 316/316, native oyna va shu foydalanuvchidagi DPAPI round-trip tekshirildi. [Dalil](WINDOWS_BASELINE_2026-12-08.md) chegaralarni ham qayd etadi. Keyingi ish 2-bosqichdan boshlanadi; real qurilma va toza installer qabuli ochiq.
+2026-12-08: 1-bosqichda Windowsdagi native oyna, DPAPI va 316 bandli talablar katalogi tekshirildi. [1-bosqich dalili](WINDOWS_BASELINE_2026-12-08.md)
 
-1-bosqichning aniq vazifalari `superpowers/plans/2026-12-08-windows-foundation.md`da. Qolgan bosqichlar shu tartibda alohida, sinab bo‘ladigan paketlarga ajratiladi. Har keyingi paket oldidan tegishli kod va laboratoriya resurslariga qarab aniq reja yoziladi; bu jadval bajarilmagan funksiyani tayyor deb belgilamaydi.
+2-bosqichda 2.0.1 portable ZIP va WebView2 bilan oflayn installer yig‘ildi. Shu Windowsda o‘rnatish, yangilash, 2.0.0 ga qaytish va o‘chirish saqlangan profil bilan tekshirildi. Toza VMda internet uzilgan holda yangi WebView2 o‘rnatilishi va imzolangan tarqatish qabuli ochiq. [Paketlash](WINDOWS_PACKAGING.md) · [2-bosqich dalili](WINDOWS_PACKAGING_VERIFICATION_2026-12-08.md)
+
+Joriy reja `superpowers/plans/2026-12-08-windows-packaging.md`da. Qolgan bosqichlar shu tartibda alohida, sinab bo‘ladigan paketlarga ajratiladi. Har keyingi paket uchun kod va laboratoriya resurslariga qarab aniq reja yoziladi.
 
 ## Mahsulot bo‘yicha ochiq qarorlar
 

@@ -4,9 +4,9 @@ Bu mustaqil Python/FastAPI/NiceGUI loyihasi. Ish kodi `D:/ARKON-Desktop/source`d
 
 ## Ishni boshlash
 
-1. Davom ettirishda `docs/ROADMAP.md` va joriy bosqichning `docs/superpowers/plans/` ichidagi rejasini o‘qing. 1-bosqich: `2026-12-08-windows-foundation.md`.
-2. Windowsda ishga tushirish yoki test bajarishdan oldin `docs/WINDOWS_DEVELOPMENT.md`ni o‘qing. Paketdagi embedded Python `_pth` orqali portable kod yo‘llarini qo‘shadi; source testlari `scripts/dev.py` orqali izolyatsiya qilinadi.
-3. Tekshirildi degan da’vodan oldin `docs/WINDOWS_BASELINE_2026-12-08.md`ni o‘qing va tegishli yangi buyruqni bajaring. Eski `docs/VALIDATION.md` Linuxdagi tarixiy dalil; u Windows yoki to‘liq mahsulot qabuli hisoblanmaydi.
+1. Davom ettirishda `docs/ROADMAP.md` va unda ko‘rsatilgan joriy rejani o‘qing.
+2. Windowsda ishga tushirish yoki test bajarishda `docs/WINDOWS_DEVELOPMENT.md`ni, installer va yangilashda `docs/WINDOWS_PACKAGING.md`ni o‘qing. Embedded Python `_pth` sabab source testlari `scripts/dev.py` orqali izolyatsiya qilinadi.
+3. Tekshiruv da’vosini yo‘l xaritasidagi tegishli dalil va yangi buyruq natijasi bilan asoslang. `docs/VALIDATION.md` Linuxdagi tarixiy dalil.
 4. Xulq yoki arxitektura o‘zgarishida `PRODUCT.md`, `docs/ARCHITECTURE.md` va tegishli modul kodini; ko‘rinish o‘zgarishida qo‘shimcha `DESIGN.md` hamda `design/approved-reference.png`ni o‘qing.
 
 ## Talablar va vakolat

@@ -1,21 +1,11 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-py -3.14 -m venv .venv
-if errorlevel 1 (
-  echo Manbadan o'rnatish uchun Python 3.14 x64 kerak. Tayyor runtime paketi alohida ishlaydi.
+if not "%~2"=="" (
+  echo Ishlatish: INSTALL_WINDOWS.cmd ["wheelhouse katalogi"]
   pause
   exit /b 1
 )
-if exist "wheelhouse" (
-  ".venv\Scripts\python.exe" -m pip install --no-index --find-links wheelhouse -r requirements-native.txt
-) else (
-  ".venv\Scripts\python.exe" -m pip install -r requirements-native.txt
-)
-if errorlevel 1 (
-  echo Kutubxonalar o'rnatilmadi. Xatoni tekshiring.
-  pause
-  exit /b 1
-)
-echo Tayyor. START_ARKON.cmd faylini oching.
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0scripts\install_windows.ps1" -Wheelhouse "%~1"
+set "ARKON_INSTALL_RESULT=%ERRORLEVEL%"
 pause
+exit /b %ARKON_INSTALL_RESULT%

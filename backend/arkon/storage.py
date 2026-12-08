@@ -31,6 +31,7 @@ PBKDF_ROUNDS = 600_000
 MAX_RECORD = 32 * 1024 * 1024
 MAX_BACKUP = 128 * 1024 * 1024
 BACKUP_MAGIC = b"ARKON-BACKUP-1\n"
+SCHEMA_VERSION = 1
 ROLES = {"admin", "auditor", "viewer"}
 FINDING_STATES = {"discovered", "reviewed", "remediation", "retest", "resolved",
                   "false_positive", "risk_accepted", "reappeared", "insufficient_evidence"}
@@ -157,25 +158,51 @@ class Store:
         self._cipher = AESGCM(self._key)
         self._lock = threading.RLock()
         self._db = sqlite3.connect(self.directory / "arkon.sqlite3", check_same_thread=False)
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
-        self._db.executescript("""
-            CREATE TABLE IF NOT EXISTS records (
-              collection TEXT NOT NULL, id TEXT NOT NULL, payload BLOB NOT NULL,
-              updated_at TEXT NOT NULL, PRIMARY KEY(collection,id));
-            CREATE TABLE IF NOT EXISTS events (
-              seq INTEGER PRIMARY KEY, payload BLOB NOT NULL, previous TEXT NOT NULL, digest TEXT NOT NULL);
-        """)
-        self._db.commit()
-        if os.name != "nt":
-            os.chmod(self.directory / "arkon.sqlite3", 0o600)
         self._failures = {}
-        # Fail closed if an existing encrypted record cannot be authenticated.
-        with self._lock:
-            first = self._db.execute("SELECT collection,id,payload FROM records LIMIT 1").fetchone()
-            if first:
-                self._decode(*first)
+        try:
+            version = self._schema_version()
+            self._db.execute("PRAGMA journal_mode=WAL")
+            self._db.execute("PRAGMA synchronous=FULL")
+            if version == 0:
+                self._initialize_schema()
+            else:
+                self._authenticate_database()
+            if os.name != "nt":
+                os.chmod(self.directory / "arkon.sqlite3", 0o600)
             self._recover_restore()
+        except BaseException:
+            self._db.close()
+            raise
+
+    def _schema_version(self):
+        version = self._db.execute("PRAGMA user_version").fetchone()[0]
+        if not 0 <= version <= SCHEMA_VERSION:
+            raise RuntimeError(f"Baza sxemasi {version}. Bu ARKON versiyasi {SCHEMA_VERSION} gacha bo‘lgan sxemani ochadi.")
+        return version
+
+    def _authenticate_database(self):
+        first = self._db.execute("SELECT collection,id,payload FROM records LIMIT 1").fetchone()
+        if first:
+            self._decode(*first)
+
+    def _initialize_schema(self):
+        with self._db:
+            self._db.execute("BEGIN IMMEDIATE")
+            legacy = self._schema_version() == 0
+            if legacy:
+                self._db.execute("""
+                    CREATE TABLE IF NOT EXISTS records (
+                      collection TEXT NOT NULL, id TEXT NOT NULL, payload BLOB NOT NULL,
+                      updated_at TEXT NOT NULL, PRIMARY KEY(collection,id))
+                """)
+                self._db.execute("""
+                    CREATE TABLE IF NOT EXISTS events (
+                      seq INTEGER PRIMARY KEY, payload BLOB NOT NULL, previous TEXT NOT NULL, digest TEXT NOT NULL)
+                """)
+            self._authenticate_database()
+            if legacy:
+                # v1 marks the existing layout without changing the encrypted data format.
+                self._db.execute("PRAGMA user_version=1")
 
     def _sync_directory(self, directory):
         if os.name != "nt":

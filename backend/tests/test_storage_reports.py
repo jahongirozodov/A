@@ -20,6 +20,7 @@ import zipfile
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives import serialization
 
+from arkon import __version__
 from arkon.storage import Store, canonical
 from arkon.imports import parse_import
 from arkon.knowledge import KnowledgeStore, verify_license
@@ -51,6 +52,41 @@ class StoreTests(unittest.TestCase):
     def tearDown(self):
         self.store.close()
         self.directory.cleanup()
+
+    def test_legacy_schema_is_versioned_without_rewriting_encrypted_data(self):
+        self.store.setup("admin", PASSWORD)
+        self.store.save_settings({"organization": "Old Windows profile"})
+        self.store._db.execute("PRAGMA user_version=0")
+        self.store._db.commit()
+        records = self.store._db.execute("SELECT * FROM records ORDER BY collection,id").fetchall()
+        events = self.store._db.execute("SELECT * FROM events ORDER BY seq").fetchall()
+        self.store.close()
+
+        self.store = Store(self.directory.name)
+
+        self.assertEqual(self.store._db.execute("PRAGMA user_version").fetchone()[0], 1)
+        self.assertEqual(self.store._db.execute("SELECT * FROM records ORDER BY collection,id").fetchall(), records)
+        self.assertEqual(self.store._db.execute("SELECT * FROM events ORDER BY seq").fetchall(), events)
+        self.assertTrue(self.store.verify_log()["valid"])
+        self.assertEqual(self.store.get_settings()["organization"], "Old Windows profile")
+
+    def test_newer_schema_is_refused_without_changing_the_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            initial = Store(directory)
+            try:
+                initial.save_settings({"organization": "New application profile"})
+                initial._db.execute("PRAGMA user_version=2")
+                initial._db.commit()
+            finally:
+                initial.close()
+            database = Path(directory) / "arkon.sqlite3"
+            before = database.read_bytes()
+
+            with self.assertRaisesRegex(RuntimeError, "2.*1"):
+                with_store = Store(directory)
+                with_store.close()
+
+            self.assertEqual(database.read_bytes(), before)
 
     def test_argon2_roles_and_no_default_login(self):
         self.assertFalse(self.store.has_users())
@@ -334,7 +370,7 @@ class SignedKnowledgeTests(unittest.TestCase):
 
     def bundle(self, sequence=1, tamper=False, signer=None, versions=None, overrides=None, symlink=False):
         advisory = canonical([{"id": "CVE-2026-0001", "product": "TestServer", "versions": versions or ["1.2.3"], "severity": "high", "cvss": 8.0, "description": "Test record"}])
-        manifest = canonical({"schemaVersion": "1.0", "dataSchemaVersion": "1.0", "minAppVersion": "2.0.0", "maxAppVersion": "2.0.0",
+        manifest = canonical({"schemaVersion": "1.0", "dataSchemaVersion": "1.0", "minAppVersion": __version__, "maxAppVersion": __version__,
                               "sequence": sequence, "createdAt": "2026-01-01T00:00:00Z", "files": {"advisories.json": hashlib.sha256(advisory).hexdigest()}, **(overrides or {})})
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
