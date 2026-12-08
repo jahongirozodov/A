@@ -27,6 +27,8 @@ from cryptography.exceptions import InvalidTag, InvalidKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
+from .inventory_identity import inventory_id, normalize_mac
+
 PBKDF_ROUNDS = 600_000
 MAX_RECORD = 32 * 1024 * 1024
 MAX_BACKUP = 128 * 1024 * 1024
@@ -142,6 +144,25 @@ def _scope(value):
         if _interval(token, usable_hosts=False) is None:
             raise ValueError("Credential scope’da hostname emas, IP/CIDR/oraliq kiriting.")
     return ", ".join(tokens)
+
+
+def _inventory_scope_contains(address, scope, pinned_hostname=None):
+    from .scope import _interval, _tokens
+
+    target = ipaddress.ip_address(address)
+    number = int(target)
+    try:
+        for token in _tokens(scope):
+            interval = _interval(token)
+            if interval is not None:
+                version, first, last = interval
+                if version == target.version and first <= number <= last:
+                    return True
+            elif isinstance(pinned_hostname, str) and pinned_hostname.rstrip(".").casefold() == token.rstrip(".").casefold():
+                return True
+    except (ValueError, TypeError):
+        return False
+    return False
 
 
 def _public_user(user):
@@ -599,33 +620,68 @@ class Store:
         with self._lock:
             runs = sorted(self._all("runs"), key=lambda item: item.get("finishedAt") or item.get("startedAt") or "")
         assets = {}
+        no_response_states = {"unreachable", "no_response", "not_responding"}
+        inconclusive_states = {"pending", "checking", "error", "failed"}
         for run in runs:
             at = run.get("finishedAt") or run.get("startedAt") or ""
-            seen = set()
+            network = run.get("source") == "network"
+            seen_or_inconclusive = set()
+            unanswered = set()
+            has_target_results = False
             for device in run.get("devices", []):
+                if not isinstance(device, dict) or not isinstance(device.get("ip"), str):
+                    continue
                 try:
-                    address = str(ipaddress.ip_address(device.get("ip", "")))
+                    address = str(ipaddress.ip_address(device["ip"]))
                 except ValueError:
                     continue
-                if str(device.get("status", "")).lower() in {"unreachable", "no_response", "not_responding", "pending"}:
+                status = str(device.get("status", "")).lower()
+                responsive = device.get("responsive")
+                has_target_results |= "responsive" in device or "completedNetworkChecks" in device or status in no_response_states
+                if status in no_response_states and responsive is not True and device.get("completedNetworkChecks") is not False:
+                    unanswered.add(address)
                     continue
-                seen.add(address)
-                previous = assets.get(address)
-                lifecycle = "new" if previous is None else "reappeared" if previous["lifecycle"] == "missing" else "observed"
-                history = (previous.get("history", []) if previous else []) + [{"auditId": run["auditId"], "at": at, "state": lifecycle, "source": run.get("source")}]
-                assets[address] = {**copy.deepcopy(device), "id": "asset-" + hashlib.sha256(address.encode()).hexdigest()[:20],
-                                   "ip": address, "lifecycle": lifecycle, "firstSeen": previous["firstSeen"] if previous else at,
-                                   "lastSeen": at, "lastAuditId": run["auditId"], "observationCount": (previous.get("observationCount", 0) if previous else 0) + 1,
-                                   "history": history[-200:]}
-            if run.get("source") == "network" and run.get("complete") and not run.get("partial"):
-                exclusions = run.get("configuration", {}).get("exclusions", [])
-                for address, asset in assets.items():
-                    if address not in seen and address_in_scope(address, run.get("scope", "")) and not address_in_scope(address, exclusions):
-                        asset["lifecycle"] = "missing"
-                        asset["history"] = (asset["history"] + [{"auditId": run["auditId"], "at": at, "state": "missing", "source": "network"}])[-200:]
-                        asset["observationNote"] = "So‘nggi tegishli auditda javob kuzatilmadi; qurilma o‘chirilganligi isbotlanmagan."
+                seen_or_inconclusive.add(address)
+                if status in no_response_states or status in inconclusive_states or (network and responsive is False):
+                    continue
+                mac = normalize_mac(device.get("mac"))
+                ident = inventory_id(address, mac)
+                previous = assets.get(ident)
+                was_missing = previous is not None and previous["lifecycle"] == "missing"
+                observation = "new" if previous is None else "observed"
+                if was_missing and network:
+                    observation = "reappeared"
+                keep_missing = was_missing and not network
+                history = (previous.get("history", []) if previous else []) + [{"auditId": run["auditId"], "at": at, "state": observation, "source": run.get("source")}]
+                assets[ident] = {**copy.deepcopy(device), "id": ident, "ip": address, "mac": mac,
+                                 "identityBasis": "ip_mac" if mac else "ip_only",
+                                 "lifecycle": "missing" if keep_missing else observation,
+                                 "firstSeen": previous["firstSeen"] if previous else at, "lastSeen": at,
+                                 "lastAuditId": run["auditId"], "lastDeviceId": device.get("id"),
+                                 "observationCount": (previous["observationCount"] if previous else 0) + 1,
+                                 "history": history[-200:]}
+                if keep_missing:
+                    assets[ident]["observationNote"] = previous["observationNote"]
             # Imported/partial runs cannot prove another asset disappeared.
-        return sorted(assets.values(), key=lambda item: (ipaddress.ip_address(item["ip"]).version, int(ipaddress.ip_address(item["ip"]))))
+            if not network or run.get("complete") is not True or run.get("partial") or run.get("resultStatus") not in (None, "complete"):
+                continue
+            configuration = run.get("configuration", {})
+            if not isinstance(configuration, dict):
+                continue
+            exclusions = configuration.get("exclusions", [])
+            pinned = configuration.get("resolvedHostnames")
+            legacy_aggregate = not has_target_results and "resolvedHostnames" not in configuration
+            for asset in assets.values():
+                address = asset["ip"]
+                if address in seen_or_inconclusive or (not legacy_aggregate and address not in unanswered):
+                    continue
+                hostname = pinned.get(address) if address in unanswered and isinstance(pinned, dict) else None
+                if not _inventory_scope_contains(address, run.get("scope", ""), hostname) or address_in_scope(address, exclusions):
+                    continue
+                asset["lifecycle"] = "missing"
+                asset["history"] = (asset["history"] + [{"auditId": run["auditId"], "at": at, "state": "missing", "source": "network"}])[-200:]
+                asset["observationNote"] = "So‘nggi tegishli auditda javob kuzatilmadi; qurilma o‘chirilganligi isbotlanmagan."
+        return sorted(assets.values(), key=lambda item: (ipaddress.ip_address(item["ip"]).version, int(ipaddress.ip_address(item["ip"])), item["id"]))
 
     def prune_runs(self, days, actor="administrator"):
         """Explicit administrative retention action; never called automatically.

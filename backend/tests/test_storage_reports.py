@@ -339,6 +339,32 @@ class ReportTests(unittest.TestCase):
         compliance = render_report(snapshot(), "html", {"reportType": "compliance"})[0]
         self.assertIn(b"not_checked", compliance)
 
+    def test_comparison_report_distinguishes_devices_sharing_an_ip(self):
+        address = "192.0.2.4"
+
+        def device(identifier, mac):
+            return {"id": identifier, "ip": address, "mac": mac, "findings": [
+                {"id": f"finding-{identifier}", "title": "Qayd etilgan holat", "severity": "medium", "port": 443},
+            ]}
+
+        baseline = snapshot("before", findings=[], devices=[
+            device("first", "02-00-00-00-00-01"), device("former", "02:00:00:00:00:02"),
+        ])
+        current = snapshot("after", findings=[], devices=[
+            device("same-first", "02:00:00:00:00:01"), device("replacement", "02:00:00:00:00:03"),
+        ])
+        settings = {"reportType": "comparison", "comparison": baseline}
+        rows = json.loads(render_report(current, "json", settings)[0])["comparison"]
+        self.assertEqual([row["change"] for row in rows], ["persisting", "not_observed", "new"])
+        self.assertEqual([row["mac"] for row in rows], [f"02:00:00:00:00:0{n}" for n in (1, 2, 3)])
+        self.assertTrue(all(row["ip"] == address for row in rows))
+        self.assertIn(b"02:00:00:00:00:03", render_report(current, "html", settings)[0])
+
+    def test_comparison_report_keeps_legacy_ip_only_matching(self):
+        settings = {"reportType": "comparison", "comparison": snapshot("before")}
+        rows = json.loads(render_report(snapshot("after"), "json", settings)[0])["comparison"]
+        self.assertEqual([row["change"] for row in rows], ["persisting"])
+
     def test_report_hashes_distinguish_immutable_evidence_from_workflow(self):
         run = snapshot()
         original_digest = hashlib.sha256(canonical(run)).hexdigest()

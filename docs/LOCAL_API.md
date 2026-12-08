@@ -47,6 +47,20 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 
 Oddiy importlar32 MiB, restore128 MiB. `filename` faqat basename, `contentBase64` valid base64. XML entity/DTD, archive traversal va unsupported formats rad etiladi.
 
+### Windows qo‘shnilar keshidan inventar
+
+`POST /api/import` UTF-8 CSV faylidagi `IPAddress` va `LinkLayerAddress` ustunlari orqali Windows qo‘shnilar keshini taniydi. `State` va `InterfaceIndex` ustunlari ixtiyoriy. Operator avvaldan mavjud eksportni «Qurilmalar → Qurilmalarni import qilish» orqali yuklaydi. CSV’ni tayyorlash uchun Windows mahalliy qo‘shnilar keshini faylga saqlash mumkin. [Microsoft Get-NetNeighbor qo‘llanmasi](https://learn.microsoft.com/en-us/powershell/module/nettcpip/get-netneighbor)
+
+```powershell
+Get-NetNeighbor |
+  Select-Object IPAddress, LinkLayerAddress, State, InterfaceIndex |
+  Export-Csv -LiteralPath .\neighbors.csv -NoTypeInformation -Encoding utf8
+```
+
+`scope` maydoniga IP, CIDR yoki IP oralig‘i berilsa, faqat doiraga kirgan qatorlar qabul qilinadi. Bu format yaroqli unicast MAC manzilini talab qiladi. Interfeysga bog‘langan IPv6 link-local manzillar hozircha qator xatosi bilan chiqariladi. `provenance.format=windows_neighbor_csv` bo‘lgan yozuvda fayl nomi, SHA-256 xeshi, qator raqami, mavjud bo‘lsa kesh holati va interfeys indeksi saqlanadi. Bir IP/MAC juftligining ilk 32 qatori `observations` tarkibida alohida saqlanadi. Ko‘proq qator bo‘lsa, `observationsTruncated=true` belgilanadi. `coverage.planned` noyob IP manzillarini, `coverage.discovered` esa qabul qilingan kuzatuv yozuvlarini sanaydi.
+
+`GET /api/inventory` bir xil IP/MAC dalilini bitta yozuv tarixiga bog‘laydi, turli MAC manzillarini alohida qaytaradi. `identityBasis=ip_only` MACsiz vaqtinchalik yozuvni anglatadi. MAC boshqa IPda uchrasa, jismoniy qurilmalar avtomatik birlashtirilmaydi. `lastSeen` importning saqlangan vaqtini ko‘rsatadi. Kesh dalili oldingi «Yo‘qolgan» holatini saqlaydi. «Qayta paydo bo‘lgan» holatini keyingi ijobiy tarmoq kuzatuvi belgilaydi. Taqqoslash hisobotlari qurilma dalilidagi MAC manzilini ham hisobga oladi. Eski audit snapshotlari va ularning xeshlari asl holida qoladi.
+
 ## Exclusive mutatsiyalar
 
 Restore, knowledge update va retention audit aktiv yoki workerlar hali tugayotgan bo‘lsa409 qaytaradi. Restore bilan bir vaqtda navbatga tushgan start eski session bilan davom eta olmaydi. Account role/password/disabled o‘zgarishi sessionlarni bekor qiladi; frontend qayta loginni ochadi.

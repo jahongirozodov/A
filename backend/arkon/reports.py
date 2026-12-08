@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import threading
 
+from .inventory_identity import normalize_mac
 from .storage import canonical, utcnow
 
 REPORT_TYPES = {
@@ -60,10 +61,17 @@ def _findings(snapshot):
     return list(results.values())
 
 
-def _fingerprint(item):
-    return (str(item.get("ip") or item.get("deviceIp") or item.get("deviceId") or ""),
-            str(item.get("ruleId") or item.get("checkId") or item.get("title") or item.get("name") or ""),
-            str(item.get("port") or ""), str(item.get("protocol") or "tcp"))
+def _comparison_index(devices, findings):
+    devices_by_id = {str(device["id"]): device for device in devices if isinstance(device, dict) and device.get("id")}
+    index = {}
+    for item in findings:
+        device_id = str(item.get("deviceId") or "")
+        device = devices_by_id.get(device_id, {})
+        address = str(item.get("ip") or item.get("deviceIp") or device.get("ip") or device_id)
+        mac = normalize_mac(device.get("mac")) or ""
+        rule = str(item.get("ruleId") or item.get("checkId") or item.get("title") or item.get("name") or "")
+        index[address, mac, rule, str(item.get("port") or ""), str(item.get("protocol") or "tcp")] = item
+    return index
 
 
 def _context(snapshot, settings):
@@ -111,12 +119,13 @@ def _context(snapshot, settings):
     if isinstance(baseline, dict) and isinstance(baseline.get("snapshot"), dict):
         baseline = baseline["snapshot"]
     if isinstance(baseline, dict) and "devices" in baseline:
-        previous = {_fingerprint(f): f for f in _findings(baseline)}
-        current = {_fingerprint(f): f for f in findings}
+        previous = _comparison_index(baseline["devices"], _findings(baseline))
+        current = _comparison_index(devices, findings)
         for identity in sorted(set(previous) | set(current)):
             state = "persisting" if identity in previous and identity in current else "new" if identity in current else "not_observed"
             item = current.get(identity) or previous[identity]
-            comparison.append({"ip": identity[0], "title": item.get("title") or item.get("name"), "change": state,
+            address, mac, *_ = identity
+            comparison.append({"ip": address, "mac": mac or None, "title": item.get("title") or item.get("name"), "change": state,
                                "previousSeverity": previous.get(identity, {}).get("severity"), "currentSeverity": current.get(identity, {}).get("severity")})
         limitations.append("Taqqoslashdagi not_observed holati tuzatilganlikni isbotlamaydi; scope, ruxsat va qamrov farqini hisobga oling.")
     elif kind == "comparison":
@@ -168,7 +177,7 @@ def _tables(ctx):
                item.get("outcome") or item.get("status") or "not_checked", item.get("reason") or item.get("message"), item.get("evidence")] for item in ctx["checks"]]
     if not checks:
         checks = [["—", "—", "Nazorat dalillari yo‘q", "not_checked", "Bajarilgan nazorat qaydlari mavjud emas; muvofiqlik tasdiqlanmaydi.", "—"]]
-    comparison = [[row["ip"], row["title"], row["change"], row["previousSeverity"], row["currentSeverity"]] for row in ctx["comparison"]]
+    comparison = [[row["ip"], row["mac"], row["title"], row["change"], row["previousSeverity"], row["currentSeverity"]] for row in ctx["comparison"]]
     requirements = [[item.get("id"), item.get("title"), item.get("documentId") or item.get("document"),
                      item.get("status") or "not_checked", item.get("observations", 0), item.get("checkIds", []),
                      item.get("reason") or item.get("notes") or "—"]
@@ -180,7 +189,7 @@ def _tables(ctx):
         "findings": ("Topilmalar va dalillar", ["ID", "IP", "Topilma", "Daraja", "Natija", "Dalil", "Tavsiya"], findings),
         "checks": ("Nazoratlar", ["IP", "Nazorat ID", "Nazorat", "Natija", "Sabab", "Dalil"], checks),
         "actions": ("Bartaraf etish rejasi", ["ID", "IP", "Topilma", "Daraja", "Jarayon", "Mas’ul", "Muddat", "Risk muddati", "Izoh", "Yopish dalili", "Tavsiya"], actions),
-        "comparison": ("Taqqoslash", ["IP", "Topilma", "O‘zgarish", "Oldingi daraja", "Joriy daraja"], comparison),
+        "comparison": ("Taqqoslash", ["IP", "MAC", "Topilma", "O‘zgarish", "Oldingi daraja", "Joriy daraja"], comparison),
         "requirements": ("Tashkilot talablari", ["Band ID", "Talab", "Hujjat", "Holat", "Kuzatuvlar", "Nazorat IDlari", "Izoh"], requirements),
     }
     selection = {"management": ["findings", "actions"], "technical": ["assets", "findings", "checks", "actions"],

@@ -9,6 +9,7 @@ import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
@@ -75,7 +76,9 @@ class ApiTest(unittest.TestCase):
         result = self.post('/api/login', {'username': 'observer', 'password': 'Viewer-password-42!'})
         self.csrf = result.json()['csrf']
         self.assertEqual(self.client.get('/api/audits').status_code, 200)
+        self.assertEqual(self.client.get('/api/inventory').status_code, 200)
         self.assertEqual(self.post('/api/audits', {}).status_code, 403)
+        self.assertEqual(self.post('/api/import', {}).status_code, 403)
         self.assertEqual(self.post('/api/vault', {}).status_code, 403)
         self.assertEqual(self.client.get('/api/users').status_code, 403)
         self.assertEqual(self.client.get('/api/logs').status_code, 403)
@@ -124,6 +127,32 @@ class ApiTest(unittest.TestCase):
         r = self.post('/api/audits', {'scope': '127.0.0.1', 'authorization': {'confirmed': False}})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.client.get('/api/audits').json()['items'], [])
+
+    def test_imported_windows_neighbor_evidence_reaches_inventory_without_network(self):
+        raw = (b'IPAddress,LinkLayerAddress,State,InterfaceIndex\r\n'
+               b'192.0.2.7,02-10-20-30-40-50,Stale,8\r\n'
+               b'192.0.2.7,02-10-20-30-40-51,Reachable,8\r\n'
+               b'198.51.100.7,02-10-20-30-40-52,Reachable,8\r\n')
+        payload = {'filename': 'neighbors.csv', 'contentBase64': base64.b64encode(raw).decode('ascii'),
+                   'scope': '192.0.2.0/24'}
+        with (patch('socket.getaddrinfo', side_effect=AssertionError('DNS during file import')),
+              patch('socket.create_connection', side_effect=AssertionError('Network during file import')),
+              patch.object(self.app.state.arkon.engine, 'start', side_effect=AssertionError('Audit started by file import'))):
+            response = self.post('/api/import', payload)
+            self.assertEqual(response.status_code, 200, response.text)
+            run = response.json()
+            inventory = self.client.get('/api/inventory').json()['items']
+        self.assertFalse(run['networkRequests'])
+        self.assertEqual(run['coverage']['checked'], 0)
+        self.assertIsNone(run['checkMetrics']['compliancePercent'])
+        self.assertEqual(run['importSummary']['outOfScope'], 1)
+        self.assertEqual({item['mac'] for item in inventory}, {'02:10:20:30:40:50', '02:10:20:30:40:51'})
+        self.assertEqual(len({item['id'] for item in inventory}), 2)
+        self.assertEqual({item['status'] for item in inventory}, {'limited'})
+        self.assertEqual({item['identityBasis'] for item in inventory}, {'ip_mac'})
+        self.assertEqual({item['provenance']['format'] for item in inventory}, {'windows_neighbor_csv'})
+        self.assertEqual({item['provenance']['interfaceIndex'] for item in inventory}, {8})
+        self.assertTrue(all(item['lastAuditId'] == run['auditId'] for item in inventory))
 
     def test_import_exports_and_preserves_coverage(self):
         run = self.import_fixture()

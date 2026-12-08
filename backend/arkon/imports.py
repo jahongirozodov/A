@@ -6,17 +6,21 @@ import hashlib
 import io
 import ipaddress
 import json
+from collections import defaultdict
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 import zipfile
 from uuid import uuid4
 
-from .storage import utcnow, canonical
+from .inventory_identity import inventory_id, normalize_mac
+from .storage import canonical, utcnow
 
 MAX_INPUT = 20 * 1024 * 1024
 MAX_ROWS = 10000
 MAX_CELLS = 128
+MAX_NEIGHBOR_OBSERVATIONS = 32
+NEIGHBOR_CSV_FORMAT = "windows_neighbor_csv"
 
 
 def _text(blob):
@@ -31,6 +35,90 @@ def _text(blob):
 
 def _key(value):
     return re.sub(r"[^a-z0-9]", "", str(value).strip().casefold())
+
+
+def _device_address(value):
+    address = ipaddress.ip_address(str(value).strip())
+    if address.is_unspecified or address.is_multicast or str(address) == "255.255.255.255":
+        raise ValueError("Yaroqsiz qurilma IP manzili.")
+    return address
+
+
+def _neighbor_row(original):
+    fields = {_key(name): value for name, value in original.items()}
+    address = _device_address(fields.get("ipaddress", ""))
+    if address.version == 6 and (address.scope_id or address.is_link_local):
+        raise ValueError("Qo‘shnilar keshidagi IPv6 manzil interfeysga bog‘langan.")
+    mapped = getattr(address, "ipv4_mapped", None)
+    if mapped is not None:
+        _device_address(mapped)
+    if (mapped or address).is_loopback:
+        raise ValueError("Qo‘shnilar keshida loopback manzil yaroqsiz.")
+
+    state = (fields.get("state") or "").strip()
+    mac = normalize_mac(fields.get("linklayeraddress"))
+    if state.casefold() in {"incomplete", "1"} or mac is None:
+        raise ValueError("Qo‘shnilar keshida yaroqli MAC kuzatuvi yo‘q.")
+    evidence = {}
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,32}", state):
+        evidence["neighborState"] = state
+    interface_index = (fields.get("interfaceindex") or "").strip()
+    if re.fullmatch(r"[0-9]{1,10}", interface_index):
+        index = int(interface_index)
+        if 1 <= index <= 0xFFFFFFFF:
+            evidence["interfaceIndex"] = index
+    return {"ip": str(address), "mac": mac}, evidence
+
+
+def _finding_claims(item):
+    addresses, macs, source_ids = set(), set(), set()
+    for name, value in item.items():
+        if value in (None, ""):
+            continue
+        field = _key(name)
+        if field in {"ip", "ipaddress", "deviceip", "deviceipaddress"}:
+            addresses.add(str(_device_address(value)))
+        elif field in {"mac", "macaddress", "devicemac", "devicemacaddress", "linklayeraddress"}:
+            mac = normalize_mac(value)
+            if mac is None:
+                raise ValueError
+            macs.add(mac)
+        elif field in {"deviceid", "sourcedeviceid"}:
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError
+            source_ids.add(value)
+    if len(addresses) > 1 or len(macs) > 1:
+        raise ValueError
+    return next(iter(addresses), None), next(iter(macs), None), source_ids
+
+
+def _finding_device(item, parent_key, accepted, unique_by_address, keys_by_source_id):
+    try:
+        address, mac, source_ids = _finding_claims(item)
+    except ValueError:
+        return None
+
+    if parent_key is not None:
+        candidates = (parent_key,)
+    elif address is not None and mac is not None:
+        candidates = ((address, mac),)
+    elif source_ids:
+        candidates = min((keys_by_source_id.get(source_id, ()) for source_id in source_ids), key=len)
+    else:
+        key = unique_by_address.get(address)
+        candidates = (key,) if key is not None else ()
+
+    matches = (
+        key for key in candidates
+        if key in accepted
+        and (address is None or key[0] == address)
+        and (mac is None or key[1] == mac)
+        and all(key in keys_by_source_id.get(source_id, ()) for source_id in source_ids)
+    )
+    key = next(matches, None)
+    if key is None or next(matches, None) is not None:
+        return None
+    return accepted[key]
 
 
 def _row(row):
@@ -175,6 +263,7 @@ def parse_import(filename, blob, scope=None):
     filename = Path(str(filename).replace("\\", "/")).name[:200]
     extension = Path(filename).suffix.casefold()
     findings = []
+    windows_neighbor = False
     if extension == ".xlsx":
         rows, findings = _spreadsheet(blob)
     elif extension == ".xml":
@@ -190,6 +279,9 @@ def parse_import(filename, blob, scope=None):
             raise ValueError("JSON qurilmalar ro‘yxati yoki {devices:[...]} bo‘lishi kerak.")
     elif extension == ".csv":
         text = _text(blob)
+        preamble, separator, content = text.partition("\n")
+        if separator and preamble.casefold().startswith("#type "):
+            text = content
         try:
             dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t")
         except csv.Error:
@@ -197,6 +289,7 @@ def parse_import(filename, blob, scope=None):
         reader = csv.DictReader(io.StringIO(text), dialect=dialect)
         if not reader.fieldnames or len(reader.fieldnames) > MAX_CELLS:
             raise ValueError("CSV sarlavhasi yo‘q yoki ustunlar juda ko‘p.")
+        windows_neighbor = {"ipaddress", "linklayeraddress"} <= {_key(name) for name in reader.fieldnames}
         rows = []
         try:
             for row in reader:
@@ -220,76 +313,110 @@ def parse_import(filename, blob, scope=None):
             raise ValueError("Import filtri DNS so‘rovisiz IP/CIDR/oraliq bo‘lishi kerak.")
     accepted, invalid, duplicates, out_of_scope = {}, [], 0, 0
     source_hash = hashlib.sha256(blob).hexdigest()
+    format_provenance = {"format": NEIGHBOR_CSV_FORMAT} if windows_neighbor else {}
+    keys_by_source_id = defaultdict(set)
+    declared_keys_by_id = defaultdict(set)
+    row_findings = []
     for position, original in enumerate(rows, 1):
+        source_id, source_key = None, None
         try:
             if not isinstance(original, dict) or len(canonical(original)) > 256 * 1024:
                 raise ValueError("Qator obyekt emas yoki juda katta.")
-            row = _row(original)
-            address = ipaddress.ip_address(str(row.get("ip", "")).strip())
-            if address.is_unspecified or address.is_multicast or str(address) == "255.255.255.255":
-                raise ValueError("Yaroqsiz qurilma IP manzili.")
-            address = str(address)
+            raw_id = original.get("id")
+            if isinstance(raw_id, str) and raw_id.strip():
+                source_id = raw_id
+            row, evidence = _neighbor_row(original) if windows_neighbor else (_row(original), {})
+            address = str(_device_address(row.get("ip", "")))
             if scope and not address_in_scope(address, scope):
                 out_of_scope += 1
                 continue
-            services = _services(row)
-            if address in accepted:
-                duplicates += 1
-                previous = accepted[address]
-                merged = {(s["protocol"], s["port"]): s for s in previous["services"] + services}
-                previous["services"] = list(merged.values())
-                continue
-            value = {"id": "asset-" + hashlib.sha256(address.encode()).hexdigest()[:20], "ip": address,
-                     "name": str(row.get("name") or address)[:253], "mac": None, "vendor": None,
-                     "type": str(row.get("type") or "Noma’lum")[:80], "category": str(row.get("category") or "other")[:40],
-                     "status": "unreachable" if str(row.get("status", "")).lower() in {"down", "unreachable", "no_response"} else "limited",
-                     "coverageReason": "Import dalili; ushbu ilova real vaqt tekshiruvini bajarmagan.",
-                     "services": services, "findings": [], "checks": [], "source": "import", "demo": False,
-                     "provenance": {"filename": filename, "sha256": source_hash, "row": position, "verifiedByScanner": False}}
-            for field in ("mac", "vendor", "os", "version", "owner", "location", "criticality", "model", "serialNumber"):
-                if row.get(field) is not None:
-                    value[field] = str(row[field])[:512]
-            if value.get("mac") and not re.fullmatch(r"(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}", value["mac"]):
+            mac = normalize_mac(row.get("mac"))
+            if row.get("mac") not in (None, "") and mac is None:
                 raise ValueError("MAC formati noto‘g‘ri.")
+            key = (address, mac)
+            services = _services(row)
+            if key in accepted:
+                duplicates += 1
+                value = accepted[key]
+                merged = {(s["protocol"], s["port"]): s for s in value["services"] + services}
+                value["services"] = list(merged.values())
+            else:
+                value = {"id": inventory_id(address, mac), "ip": address,
+                         "name": str(row.get("name") or address)[:253], "mac": mac, "vendor": None,
+                         "type": str(row.get("type") or "Noma’lum")[:80], "category": str(row.get("category") or "other")[:40],
+                         "status": "unreachable" if str(row.get("status", "")).lower() in {"down", "unreachable", "no_response"} else "limited",
+                         "coverageReason": "Import dalili; ushbu ilova real vaqt tekshiruvini bajarmagan.",
+                         "services": services, "findings": [], "checks": [], "source": "import", "demo": False,
+                         "provenance": {"filename": filename, "sha256": source_hash, "row": position,
+                                        "verifiedByScanner": False, **format_provenance, **evidence}}
+                for field in ("vendor", "os", "version", "owner", "location", "criticality", "model", "serialNumber"):
+                    if row.get(field) is not None:
+                        value[field] = str(row[field])[:512]
+                accepted[key] = value
+                keys_by_source_id[value["id"]].add(key)
+            if windows_neighbor:
+                provenance = value["provenance"]
+                observations = provenance.setdefault("observations", [])
+                if len(observations) < MAX_NEIGHBOR_OBSERVATIONS:
+                    observations.append({"row": position, **evidence})
+                else:
+                    provenance["observationsTruncated"] = True
             for item in row.get("findings", []) if isinstance(row.get("findings"), list) else []:
                 if isinstance(item, dict):
-                    findings.append({**item, "ip": address})
-            accepted[address] = value
+                    row_findings.append((item, key, position))
+            source_key = key
         except (ValueError, TypeError, OverflowError, RecursionError) as exc:
             invalid.append({"row": position, "reason": str(exc)[:200]})
+        finally:
+            if source_id is not None:
+                declared_keys_by_id[source_id].add(source_key)
     if not accepted:
         raise ValueError(f"Yaroqli qurilma topilmadi: {len(invalid)} xato, {out_of_scope} scope tashqarisida.")
-    if len(findings) > 50000:
+    if len(findings) + len(row_findings) > 50000:
         raise ValueError("Import topilmalari 50000 dan katta.")
+    # Even a rejected row's declared ID shadows a generated ID for another device.
+    for source_id, candidates in declared_keys_by_id.items():
+        keys_by_source_id[source_id] = candidates if None not in candidates else set()
+    unique_by_address = {}
+    for key in accepted:
+        address = key[0]
+        unique_by_address[address] = None if address in unique_by_address else key
+    imported_findings = [(item, None, None) for item in findings if isinstance(item, dict)]
+    imported_findings.extend(row_findings)
+
     normalized_findings, finding_ids = [], set()
-    for item in findings:
-        if not isinstance(item, dict):
+    for item, parent_key, position in imported_findings:
+        device = _finding_device(item, parent_key, accepted, unique_by_address, keys_by_source_id)
+        if device is None:
             continue
-        address = str(item.get("ip") or item.get("deviceIp") or "")
-        if address not in accepted:
-            continue
-        finding = {"id": "import-f-" + hashlib.sha256(canonical(item)).hexdigest()[:20], "deviceId": accepted[address]["id"],
-                   "ip": address, "title": str(item.get("title") or item.get("name") or "Import topilmasi")[:512],
+        provenance = {"filename": filename, "sha256": source_hash, "verifiedByScanner": False}
+        if position is not None:
+            provenance["row"] = position
+            item = {**item, "ip": device["ip"]}
+        identity = canonical((device["id"], item)) if device["mac"] else canonical(item)
+        finding = {"id": "import-f-" + hashlib.sha256(identity).hexdigest()[:20], "deviceId": device["id"],
+                   "ip": device["ip"], "title": str(item.get("title") or item.get("name") or "Import topilmasi")[:512],
                    "severity": str(item.get("severity") or "unknown")[:40], "status": "suspected", "outcome": "suspected",
                    "source": "import", "verified": False, "description": str(item.get("description") or "")[:10000],
                    "evidence": item.get("evidence", "Import manbasi tomonidan taqdim etilgan; qayta tekshirish kerak."),
                    "recommendation": str(item.get("recommendation") or item.get("remediation") or "Dalilni qayta tekshiring.")[:10000],
-                   "provenance": {"filename": filename, "sha256": source_hash, "verifiedByScanner": False}}
+                   "provenance": provenance}
         if len(canonical(finding)) <= 65536 and finding["id"] not in finding_ids:
             normalized_findings.append(finding)
             finding_ids.add(finding["id"])
-            accepted[address]["findings"].append(finding)
+            device["findings"].append(finding)
     now = utcnow()
     devices = list(accepted.values())
     unreachable = sum(item["status"] == "unreachable" for item in devices)
-    return {"schemaVersion": "2.0", "auditId": "import-" + uuid4().hex, "scope": scope or ", ".join(accepted),
+    return {"schemaVersion": "2.0", "auditId": "import-" + uuid4().hex, "scope": scope or ", ".join(unique_by_address),
             "source": "import", "demo": False, "networkRequests": False, "startedAt": now, "finishedAt": now,
             "elapsedMs": 0, "progress": 100, "phase": {"key": "imported", "label": "Import yakunlandi", "index": 7},
             "devices": devices, "findings": normalized_findings, "events": [{"at": now, "level": "info", "message": f"{len(devices)} qurilma import qilindi; real vaqt auditi bajarilmadi."}],
-            "coverage": {"planned": len(devices), "discovered": len(devices) - unreachable, "checked": 0,
+            "coverage": {"planned": len(unique_by_address), "discovered": len(devices) - unreachable, "checked": 0,
                          "limited": len(devices) - unreachable, "unreachable": unreachable, "pending": 0},
             "modules": [], "partial": False, "complete": True, "coverageComplete": False, "resultStatus": "complete",
-            "provenance": {"filename": filename, "sha256": source_hash, "importedAt": now, "verifiedByScanner": False},
+            "provenance": {"filename": filename, "sha256": source_hash, "importedAt": now,
+                           "verifiedByScanner": False, **format_provenance},
             "importSummary": {"totalRows": len(rows), "imported": len(devices), "invalid": len(invalid), "duplicates": duplicates,
                               "outOfScope": out_of_scope, "errors": invalid[:200], "errorsTruncated": len(invalid) > 200},
             "limitations": ["Import skan yoki xavfsizlik muvofiqligi isboti emas.", "Qurilmalar va topilmalar tashqi manbadan olingan; import topilmalari tasdiqlanmagan."]}
