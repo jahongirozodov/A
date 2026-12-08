@@ -1,153 +1,62 @@
 ---
 product: ARKON Desktop
-version: "1.3"
-authority: design/approved-reference.png
-reference_status: user-approved
-reference_size:
-  width: 1672
-  height: 941
-viewport_behavior: uniform-scale-entire-desktop
+version: "3.0"
+authority: this document and src/styles.css tokens
+reference_status: user-requested complete redesign (2026-12-08, second brief)
+historical_reference: design/approved-reference.png (v1.3, fixed 1672 × 941 artboard)
+viewport_behavior: css-grid-shell
+themes: [dark (graphite, default), light]
+layouts:
+  wide: ">= 1200px — 232px sidebar, collapsible to a 56px rail"
+  compact: "760–1199px — rail by default"
+  narrow: "< 760px — off-canvas drawer (supported, not a product priority)"
 font:
-  family: Open Sans
-  weights: [400, 600, 700]
-  delivery: embedded-local-assets
+  ui: Inter 400/500/600/700 (family `Arkon`)
+  mono: JetBrains Mono 400/500 (family `ArkonMono`) — IP, MAC, identifiers
+  delivery: embedded woff2 from assets/fonts, OFL licences shipped alongside
+  base_size: 14px
 tokens:
-  color:
-    page: "#051126"
-    sidebar: "#02051E"
-    titlebar: "#112144"
-    toolbar: "#081530"
-    panel_top: "#0F1F3C"
-    panel_body: "#0C1D3D"
-    panel_deep: "#09152D"
-    table: "#09172F"
-    footer: "#0D1A31"
-    text: "#FFFFFF"
-    text_secondary: "#B8C9EC"
-    text_accent: "#8BC3FF"
-    border: "#2D466D"
-    border_bright: "#3D537B"
-    primary_blue: "#467AFA"
-    primary_violet: "#4631D0"
-    navigation_blue: "#5752D6"
-    navigation_violet: "#2E29B0"
-    risk_track: "#263454"
-    critical: "#F87F94"
-    high: "#F6A75E"
-    medium: "#F8D672"
-    low: "#479EFD"
-    online: "#41C566"
-  radius:
-    panel: 15
-    navigation: 11
-    node: 14
-    selected_row: 8
-  spacing:
-    sidebar_width: 263
-    titlebar_height: 36
-    toolbar_height: 44
-    footer_height: 44
-    content_left: 26
-    content_right: 16
-    card_gap: 13
-    panel_gap: 14
-    lower_panel_gap: 15
-  typography:
-    page_heading: 38
-    panel_heading: 28
-    metric_value: 38
-    primary_action: 22
-    page_subtitle: 21
-    navigation: 20
-    body: 18
-    supporting: 17
-    footer: 16
+  dark: {bg: "#0D0E10", rail: "#0A0B0C", surface: "#141618", surface_2: "#1A1D20", surface_3: "#23272B", border: "#23262A", text: "#ECEEF1", text_2: "#A3AAB4", text_3: "#7F8791", accent: "#2B6DE0", cyan: "#35BFD6"}
+  light: {bg: "#F4F5F6", rail: "#ECEDEF", surface: "#FFFFFF", surface_2: "#F3F4F6", border: "#E1E4E8", text: "#14171A", text_2: "#4A525C", text_3: "#68707B", accent: "#2360D4"}
+  severity: {critical: triangle, high: diamond, medium: circle, low: bar}
+  radius: {small: 5px, default: 8px, large: 12px}
+  motion: {fast: 140ms, normal: 220ms, slow: 300ms, easing: "cubic-bezier(.2,.7,.2,1)"}
 ---
 
-# Approved design specification
+# ARKON Desktop design system v3
 
 ## Source of truth
 
-`design/approved-reference.png` is the user-approved visual authority. The design is a dark navy desktop application with restrained blue/violet gradients, four metric cards, a flat network canvas, a risk panel, and a compact findings table. Earlier neon globe/server concepts and earlier table-dominated layouts were discarded.
+The user asked for a complete UI/UX transformation on 2026-12-08 ("not a UI polish task"). It replaces v2. Tokens live on `:root` and `:root[data-theme="light"]` in `src/styles.css`; components use tokens only. `html[data-theme]` and `html[data-nav]` are applied by an inline head script before first paint and stored in `localStorage` (`arkon-theme`, `arkon-nav`).
 
-This specification records manual measurements from the approved raster. Boundaries may vary by approximately 2 px because of antialiasing and generated-image irregularities. Color samples describe the reference; subtle gradients should interpolate between the listed tokens rather than turn every surface into a flat fill.
+Unchanged: all runtime IDs, `data-real-*` hooks, permission checks, audit logic and the Uzbek Latin copy conventions. The backend still replaces the exact `<html lang="uz">` tag.
 
-## Desktop geometry
+## Identity
 
-The coordinate origin is the upper-left corner of the **1672 × 941 px** desktop.
+Neutral graphite surfaces, one restrained blue accent, cyan only for search matches and network nodes. No gradients except the skeleton shimmer and the progress sheen; shadows only on overlays. The light theme has its own values rather than an inversion.
 
-| Element | X | Y | Width | Height |
-|---|---:|---:|---:|---:|
-| Title bar | 0 | 0 | 1672 | 36 |
-| Sidebar | 0 | 36 | 263 | 861 |
-| Organization/status toolbar | 263 | 36 | 1409 | 44 |
-| Main content | 263 | 80 | 1409 | 817 |
-| Footer | 0 | 897 | 1672 | 44 |
-| Heading block | 297 | 94 | about 600 | 57 |
-| Yangi audit | 1275 | 100 | 202 | 50 |
-| Hisobot | 1492 | 101 | 158 | 47 |
-| Four-card metric region | 289 | 171 | 1365 | 107 |
-| Network panel | 289 | 290 | 883 | 350 |
-| Risk and audit panel | 1186 | 290 | 470 | 350 |
-| Findings panel | 289 | 655 | 1367 | 226 |
+## Shell
 
-The topology/risk width ratio is approximately 65:35. Preserve this emphasis. The reference metric cards have minor width variation; the important constraints are their shared 107 px height, small 12–13 px gutters, and common overall row width.
+- `#stage` grid: sidebar, 48px context bar, scrolling workspace, 26px status bar.
+- Sidebar groups: Umumiy, Audit, Tarmoq, Natija; settings and licence at the bottom. Collapsing keeps accessible names and shows CSS tooltips from `data-tip`.
+- Context bar: sidebar toggle, organisation, breadcrumb, service state, theme toggle, notifications, user menu (`details.menu`).
 
-The active sidebar item is approximately **x11, y144, 240 × 50 px**. Other items follow a roughly 50 px cadence. Navigation text starts at x88, with line icons around x39–62. Branding begins at x29, y65. The settings divider is around y722, settings around y758, and the license block around y829–854.
+## Screens
 
-## Scaling
+- **Home:** a single KPI band (not four cards) with segmented bars built only from stored data; a 12-column grid with the risk donut, the latest audit or import, priority findings and a device-type bar list. Every element navigates to its filtered page. No trends are drawn because no history series exists.
+- **Audit workspace:** one flow. A live line names the device being checked or the running stage; on completion it becomes a summary. Devices show why coverage is limited, modules show their reason, the journal is a timeline. Imports are titled "Import natijasi" and never count as checked.
+- **Inventory:** dense single-line rows, type icons, monospace addresses, sortable headers (`th[aria-sort]`), a column chooser stored in `arkon-inventory-columns`, sticky header.
+- **Device details:** a 760px right drawer with tabs — Umumiy, Port va xizmatlar, Tekshiruvlar, CVE nomzodlari, Topilmalar, Kuzatuv tarixi — and grouped key-value lists.
+- **Topology:** a pan/zoom map. Devices sit in dashed logical groups (by type or by /24 address prefix). Links are dashed and mean "logical group"; the legend states that cables, switch ports and routes are not drawn because they are not verified. Search, type filters, zoom, fit, fullscreen, keyboard panning, selection card.
+- **Findings:** severity is text plus shape plus colour; sortable table; detail drawer with evidence, recommendation, contextual risk and workflow.
+- **Login:** full-window two-pane screen with factual local-service details and a password reveal button.
 
-Keep a single 1672 × 941 design coordinate system. On narrow viewports, scale that entire desktop uniformly. Preserve aspect ratio, section order, sidebar presence, network-node positions, and the table. Do not introduce a separate responsive composition or independently shrink fonts. Ensure scaled controls remain actionable and dialog content remains reachable.
+## Motion
 
-The Windows host supplies the title bar. The embedded artboard starts at the organization toolbar and fits its 1672 × 905 content area to the available width and height. When the window is taller, the sidebar and workspace extend down to meet the footer at the bottom.
-
-## Typography
-
-Use project-local **Open Sans 400, 600, and 700**, embedded into the built HTML. Keep the bundled font license with the source assets. Open Sans at the 38 px heading size gives an approximately **340.4 px** measured heading width for “Tarmoq xavfsizligi”, matching the approved composition closely. Do not switch back to the older PT Sans treatment.
-
-Use 38 px/700 for the main heading and metric values; 27–28 px/700 for panel headings; 22 px/600–700 for the primary action; 21 px for the page subtitle; 20 px for navigation and metric labels; 18 px for table rows, node labels, and most body text; and 16–17 px for supporting text. The sidebar wordmark uses approximately 26 px, with ARKON bold and Desktop regular. Node counts use approximately 26 px/600.
-
-Avoid reducing the interface to tiny dashboard text. The reference intentionally gives ordinary labels enough visual size to read at its desktop dimensions.
-
-## Network canvas
-
-Use semantic data to render five flat endpoint cards and one central hub. Icons and links may be inline SVG. The approved raster is a reference asset; it must not serve as the rendered interface or as an external decorative paint layer.
-
-| Node | X | Y | Width | Height | Count |
-|---|---:|---:|---:|---:|---:|
-| Serverlar | 359 | 382 | 236 | 68 | 18 |
-| Tarmoq qurilmalari | 359 | 485 | 236 | 69 | 27 |
-| Asosiy tarmoq | 677 | 417 | 128 | 113 | — |
-| Ishchi stansiyalar | 879 | 343 | 252 | 67 | 147 |
-| Kamera / NVR | 883 | 429 | 250 | 67 | 14 |
-| Printer / IoT | 881 | 517 | 251 | 66 | 48 |
-
-Endpoint cards have thin blue borders, dark navy gradients, pale-blue outline icons, white text, lower-right counts, and small upper-right status dots. Thin curved violet links meet small illuminated connector points. The center hub carries the strongest blue/violet glow in this panel.
-
-A faint dotted blue wave may decorate the lower canvas. Keep it behind the nodes and legend. The lower sidebar also carries a subdued sweeping blue/violet ribbon around y540–675. Neither decoration should become a globe, a server photograph, or an oversized neon object.
-
-## Risk panel and findings
-
-The risk panel shows four rows with approximately 272 × 13 px tracks. Approximate fill widths are 44, 109, 188, and 216 px for critical, high, medium, and low. Counts are right-aligned. A divider around y517 separates the risk summary from the completed-audit block; the completion bar uses the blue/violet primary gradient.
-
-The findings panel shows three rows, with header and row content aligned to consistent columns. The first row has a translucent indigo selection fill, a blue border, and an 8 px radius. Severity badges use muted colored fills; status icons use simple colored outlines. The row contents are:
-
-| Daraja | Topilma | Qurilma | Holat |
-|---|---|---|---|
-| Kritik | Ortiqcha administrator huquqi | DC-01 | Ochiq |
-| Yuqori | Antivirus faol emas | WS-118 | Ochiq |
-| O‘rta | Xavfsizlik yangilanishlari eskirgan | FILE-SRV | Jarayonda |
+Micro 140ms, component 220ms, layout 260–300ms: sidebar collapse, tab underline, menus, dialogs and drawers, count-up, donut and bars, topology zoom, timeline entries, skeleton on first load. `motion-off` and reduced-motion disable all of it.
 
 ## Fidelity checks
 
-Review at 1672 × 941 first, then confirm uniform scaling on a phone viewport. Check shell dimensions, panel proportions, four-card alignment, flat topology placement, readable Open Sans text, restrained gradients, selected finding treatment, and absence of clipping. Optional DomainAdmin belongs within the audit workflow or finding details without adding a competing dashboard section. SCADA/ASUTP content is out of scope.
-
-Visual assessment for this handoff used the approved reference manually. A CLI context lookup was blocked by automatic approval review because it required network access; do not describe that lookup as completed or infer unavailable external design guidance.
-
-## v1.4 audit workspace
-
-Mode: Operate. This surface extends the approved navy shell, Open Sans and existing control vocabulary. It does not replace the approved dashboard. `src/audit-view.js` presents a selected snapshot; `src/audit-workspace.css` defines the layout.
-
-The audit surface has a 205 px overview with phase, scope, active duration, progress, four sequential steps, coverage totals and controls. A 418 px results area below contains a searchable device/finding table and a 324 px right panel for module statuses and the event journal. Both long result lists and the journal scroll internally. The entire desktop retains uniform phone scaling; dialogs use the actual viewport.
-
-Use one automatic audit flow. During pause, in-progress rows say “Pauzada”; after early stop they say “Tekshirilmagan”. The underlying snapshot remains frozen for resume/history. Limited and unreachable outcomes remain distinct from checked devices. Keyboard arrows and Home/End switch result tabs, and row repaint preserves focus. A state announcement changes with meaningful phases/counts rather than every timer tick.
+- `node scripts/build.mjs` embeds fonts and CSS and rejects external runtime resources.
+- Visual checks in both themes at 1280 × 800, 1366 × 768 and 1920 × 1080: login, home, inventory, device drawer, findings, audit workspace, topology, settings.
+- Chromium 83 receives `.runtime-gap-fallback` margins where flex `gap` is unavailable.

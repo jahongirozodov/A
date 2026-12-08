@@ -1,10 +1,10 @@
 """Signed source records and applicability to one device's observed inventory."""
 from dataclasses import dataclass, field
-from itertools import chain
 import re
 
 from .cpe import compile_binding, compile_configurations, index_observations
 from .debian_backports import compile_backport
+from .distribution_fixes import compile_distribution_fix, rpm_release_key
 
 
 _CVE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}")
@@ -27,6 +27,9 @@ class InventoryVersion:
     distro_evidence_sha256: str | None = None
     source_package: str | None = None
     source_version: str | None = None
+    distro_version: str | None = None
+    full_build: str | None = None
+    build_evidence_sha256: str | None = None
 
 
 @dataclass(slots=True)
@@ -56,12 +59,32 @@ def _text(value, field, limit=256):
     return value
 
 
+def _windows_build_order(observed, fixed_build):
+    """Compare the observed UBR with an MSRC fix build of the same Windows build line."""
+    if not fixed_build or not observed.full_build or not observed.build_evidence_sha256:
+        return None
+    fixed, installed = fixed_build.split("."), observed.full_build.split(".")
+    if len(fixed) != 4 or len(installed) != 4 or fixed[:3] != installed[:3] or observed.version != ".".join(installed[:3]):
+        return None
+    return (int(installed[3]) > int(fixed[3])) - (int(installed[3]) < int(fixed[3]))
+
+
+def _record_threshold(result, index, row, observed):
+    """Keep fix-threshold evidence and attach it to source candidates for the same CVE."""
+    result.backports.append({**row, "observedProduct": observed.product, "inventoryEvidenceSha256": observed.sha256})
+    for candidate in result.candidates.get(index, []):
+        if candidate["id"] == row["id"]:
+            candidate["fixThreshold"] = row.copy()
+
+
 class PublishedCatalogue:
-    def __init__(self):
+    def __init__(self, distribution_fixes=False):
         self.bindings = {}
         self.nvd = {}
         self.msrc = {}
         self.debian = {}
+        self.distribution = {}
+        self._distribution_fixes = distribution_fixes
         self._seen = set()
 
     def _unique(self, *identity):
@@ -88,6 +111,10 @@ class PublishedCatalogue:
             rule = compile_backport(record)
             self._unique(kind, identifier, rule.release, rule.package)
             self.debian.setdefault((rule.release, rule.package), []).append(rule)
+        elif kind in ("ubuntu", "rpm") and self._distribution_fixes:
+            rule = compile_distribution_fix(record)
+            self._unique(kind, identifier, rule.release, rule.package)
+            self.distribution.setdefault((kind, rule.release, rule.package), []).append(rule)
         else:
             raise ValueError("Bilim bazasi manba turi qo‘llanmaydi.")
 
@@ -148,63 +175,94 @@ class PublishedCatalogue:
     def match(self, observations, result):
         observed_cpes = {}
         configurations = {}
+        context_hashes = set()
+        msrc_names = {}
         for index, observed in enumerate(observations):
             bindings = [binding for binding in self.bindings.get((observed.kind, observed.product.casefold()), ())
                         if binding.applies(observed)]
+            build_known = bool(observed.full_build and observed.build_evidence_sha256
+                               and observed.full_build.startswith(observed.version + "."))
+            cpe_version = observed.full_build if build_known else observed.version
             cpes = {}
             for binding in bindings:
                 if binding.cpe is None:
                     continue
                 try:
-                    cpes[binding.cpe.with_version(observed.version)] = binding.cpe.product_key
+                    cpes[binding.cpe.with_version(cpe_version)] = binding.cpe.product_key
                 except ValueError:
                     continue
             if len(cpes) == 1 and observed.sha256:
                 form, key = next(iter(cpes.items()))
                 observed_cpes[index] = form
+                context_hashes.add(observed.sha256)
+                if build_known:
+                    context_hashes.add(observed.build_evidence_sha256)
                 configurations.update(self.nvd.get(key, ()))
                 if self.nvd:
                     result.checked.add(index)
 
             names = {binding.msrc_product for binding in bindings if binding.msrc_product}
             if len(names) == 1 and observed.check_id == "WIN-OS" and observed.sha256 and observed.architecture_evidence_sha256:
-                if self.msrc:
-                    result.checked.add(index)
-                for record in self.msrc.get(next(iter(names)), ()):
-                    row = {**record, "matchBasis": "msrc_affected_product",
-                           "contextEvidenceSha256": [observed.architecture_evidence_sha256]}
-                    result.candidates.setdefault(index, []).append(row)
+                msrc_names[index] = next(iter(names))
 
         indexed = index_observations(list(observed_cpes.items()))
-        hashes = sorted({observations[index].sha256 for index in observed_cpes})
+        hashes = sorted(context_hashes)
         for identifier, config in configurations.items():
             for index in sorted(config.match_index(indexed)):
                 result.candidates.setdefault(index, []).append({"id": identifier, "provider": "NVD",
                     "matchBasis": "cpe_configuration", "cpe": observed_cpes[index], "contextEvidenceSha256": hashes})
 
+        for index, name in msrc_names.items():
+            self._apply_msrc(index, observations[index], name, result)
         for index, observed in enumerate(observations):
-            self._apply_debian(index, observed, result)
+            self._apply_distribution(index, observed, result)
 
-    def _apply_debian(self, index, observed, result):
-        if (observed.package_manager != "dpkg" or observed.distro_id != "debian" or
-                not observed.source_version or not observed.sha256 or not observed.distro_evidence_sha256):
-            return
-        exact = self.debian.get((observed.distro_release, observed.source_package), ())
-        backports = self.debian.get((f"{observed.distro_release}-backports", observed.source_package), ())
-        for rule in chain(exact, backports):
+    def _apply_msrc(self, index, observed, name, result):
+        if self.msrc:
+            result.checked.add(index)
+        for record in self.msrc.get(name, ()):
+            order = _windows_build_order(observed, record.get("fixedBuild"))
+            context = [observed.architecture_evidence_sha256]
+            if order is None:
+                row = {**record, "matchBasis": "msrc_affected_product", "contextEvidenceSha256": context}
+                result.candidates[index] = [row, *result.candidates.get(index, [])]
+                continue
+            row = {**record, "installedBuild": observed.full_build,
+                   "contextEvidenceSha256": [*context, observed.build_evidence_sha256]}
+            if order >= 0:
+                _record_threshold(result, index, {**row, "matchBasis": "msrc_fixed_build"}, observed)
+            else:
+                result.candidates[index] = [{**row, "matchBasis": "msrc_build_below_fix"}, *result.candidates.get(index, [])]
+
+    def _distribution_rules(self, observed):
+        """Select fix rules whose package manager, distribution and release come from audit evidence."""
+        if not observed.source_version or not observed.sha256 or not observed.distro_evidence_sha256:
+            return "", ()
+        package = observed.source_package
+        if observed.package_manager == "dpkg" and observed.distro_id == "debian":
+            exact = self.debian.get((observed.distro_release, package), ())
+            backports = self.debian.get((f"{observed.distro_release}-backports", package), ())
+            return "debian", (*exact, *backports)
+        if observed.package_manager == "dpkg" and observed.distro_id == "ubuntu":
+            return "ubuntu", self.distribution.get(("ubuntu", observed.distro_release, package), ())
+        release = rpm_release_key(observed.distro_id, observed.distro_version)
+        if observed.package_manager == "rpm" and release:
+            return "rpm", self.distribution.get(("rpm", release, package), ())
+        return "", ()
+
+    def _apply_distribution(self, index, observed, result):
+        kind, rules = self._distribution_rules(observed)
+        for rule in rules:
             order = rule.compare_installed(observed.source_version)
             if order is None:
                 continue
             result.checked.add(index)
-            row = {"id": rule.id, "provider": "Debian", "fixedVersion": rule.fixed_version,
+            provider = "Debian" if kind == "debian" else rule.provider
+            row = {"id": rule.id, "provider": provider, "fixedVersion": rule.fixed_version,
                    "sourcePackage": rule.package, "installedSourceVersion": observed.source_version,
                    "distributionRelease": rule.release, "contextEvidenceSha256": [observed.distro_evidence_sha256]}
-            candidates = result.candidates.get(index, [])
             if order >= 0:
-                result.backports.append({**row, "observedProduct": observed.product,
-                    "inventoryEvidenceSha256": observed.sha256, "matchBasis": "debian_fixed_threshold"})
-                for candidate in candidates:
-                    if candidate["id"] == rule.id:
-                        candidate["debianFixThreshold"] = row.copy()
+                _record_threshold(result, index, {**row, "matchBasis": f"{kind}_fixed_threshold"}, observed)
             else:
-                result.candidates[index] = [{**row, "matchBasis": "debian_package_version"}, *candidates]
+                candidates = result.candidates.get(index, [])
+                result.candidates[index] = [{**row, "matchBasis": f"{kind}_package_version"}, *candidates]

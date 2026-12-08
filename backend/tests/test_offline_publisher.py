@@ -114,3 +114,36 @@ class OfflinePublisherTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertIn("Xato:", result.stderr)
                 self.assertFalse(package.exists())
+
+    def test_local_distribution_fixes_are_collected_and_signed_as_schema_1_3(self):
+        fixes = [
+            {"kind": "ubuntu", "id": "CVE-2026-99997", "package": "fixture-src", "release": "noble",
+             "fixedVersion": "1.2-3ubuntu0.24.04.1"},
+            {"kind": "rpm", "id": "CVE-2026-99997", "package": "fixture", "release": "rhel-9",
+             "fixedVersion": "1:1.2-4.el9_5"},
+        ]
+        source = self.root / "fixes.json"
+        source.write_text(json.dumps(fixes), encoding="utf-8")
+        collected = self.root / "collected.json"
+        result = self.run_command("collect-cve", "--distribution-fixes", source, "--output", collected)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["dataSchemaVersion"], "1.3")
+        self.assertEqual(json.loads(collected.read_text(encoding="utf-8")), fixes)
+
+        self.records = collected
+        package = self.root / "fixes.arkupd"
+        rejected = self.build(package, "--data-schema-version", "1.2")
+        self.assertEqual(rejected.returncode, 2, rejected.stderr)
+        self.assertFalse(package.exists())
+        built = self.build(package, "--data-schema-version", "1.3")
+        self.assertEqual(built.returncode, 0, built.stderr)
+        verified = self.verify(package)
+        self.assertEqual((verified["dataSchemaVersion"], verified["advisoryCount"]), ("1.3", 2))
+
+        for invalid in ([{**fixes[0], "kind": "debian"}], [{**fixes[1], "fixedVersion": "1:1.2-4.el8"}]):
+            with self.subTest(invalid=invalid):
+                source.write_text(json.dumps(invalid), encoding="utf-8")
+                output = self.root / "invalid.json"
+                result = self.run_command("collect-cve", "--distribution-fixes", source, "--output", output)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse(output.exists())

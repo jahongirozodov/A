@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import ipaddress
 import json
+import re
 import socket
 import ssl
 import tempfile
@@ -488,6 +489,49 @@ class EngineTests(unittest.TestCase):
                                                            "2.4.2": linux_proof["sha256"]})
         self.assertTrue(all(row["matchBasis"] == "exact_product_version" for row in result["advisories"]))
 
+    def test_rpm_source_package_and_os_release_reach_knowledge_observations(self):
+        from backend.arkon.engine import _knowledge_observations
+
+        def ssh(check_id, output):
+            proof = network.evidence("ssh_read_only", "192.0.2.10", {"check": check_id, "output": output,
+                "exitCode": 0, "truncated": False, "outputAltered": False})
+            return network.check(check_id, check_id, "observed", proof)
+
+        release = ssh("LIN-OS", 'ID="rhel"\nVERSION_ID="9.4"\nPRETTY_NAME="Fixture Enterprise Linux 9.4"\n')
+        packages = ssh("LIN-PACKAGES", "rpm\tagent-libs\t1\t1.2.3-5.el9_4\tagent-1.2.3-5.el9_4.src.rpm\n"
+                       "rpm\tgpg-pubkey\t(none)\t1234abcd-5678ef90\t(none)\n"
+                       "rpm\tlegacy\t(none)\t2.0-1.el9\n"
+                       "rpm\tbad-epoch\tx\t2.0-1.el9\tbad-2.0-1.el9.src.rpm\n")
+        found = {item.product: item for item in _knowledge_observations([release, packages])}
+        self.assertEqual(set(found), {"agent-libs", "gpg-pubkey", "legacy", "Fixture Enterprise Linux 9.4"})
+        agent = found["agent-libs"]
+        self.assertEqual((agent.version, agent.source_package, agent.source_version, agent.distro_id, agent.distro_version),
+                         ("1:1.2.3-5.el9_4", "agent", "1:1.2.3-5.el9_4", "rhel", "9.4"))
+        self.assertEqual(agent.distro_evidence_sha256, release["evidence"]["sha256"])
+        self.assertEqual((found["gpg-pubkey"].source_package, found["legacy"].source_package), (None, None))
+
+    def test_windows_ubr_joins_the_os_version_only_for_the_same_build(self):
+        from backend.arkon.engine import _knowledge_observations
+
+        def cim(key, rows):
+            proof = network.evidence("winrm_https_cim", "192.0.2.10", {"query": key, "truncated": False, "records": rows})
+            return network.check("WIN-" + key.upper(), key, "observed", proof)
+
+        os_row = {"Caption": "Fixture Windows", "Version": "10.0.22631", "BuildNumber": "22631"}
+        build_row = {"CurrentBuildNumber": "22631", "CurrentBuildNumberResult": 0, "UBR": 3155, "UBRResult": 0}
+        build = cim("osBuild", [build_row])
+        observed, = _knowledge_observations([cim("os", [os_row]), build])
+        self.assertEqual((observed.full_build, observed.build_evidence_sha256), ("10.0.22631.3155", build["evidence"]["sha256"]))
+        self.assertEqual(observed.version, "10.0.22631")
+        for os_changes, build_changes in (({}, {"CurrentBuildNumber": "22621"}), ({"BuildNumber": "22621"}, {}),
+                                          ({"Version": "10.0"}, {}), ({}, {"UBR": "3155"})):
+            with self.subTest(os_changes=os_changes, build_changes=build_changes):
+                observed, = _knowledge_observations([cim("os", [{**os_row, **os_changes}]),
+                                                     cim("osBuild", [{**build_row, **build_changes}])])
+                self.assertEqual((observed.full_build, observed.build_evidence_sha256), (None, None))
+        observed, = _knowledge_observations([cim("os", [os_row])])
+        self.assertIsNone(observed.full_build)
+
     def test_knowledge_lookup_without_signed_catalogue_is_not_checked(self):
         output = "dpkg\tfixture\tinstalled\t1.2.3\n"
         observation = network.evidence("ssh_read_only", "192.0.2.10", {
@@ -530,8 +574,16 @@ class CollectorTests(unittest.TestCase):
         stdin = json.loads(process.communicate.call_args.args[0])
         self.assertEqual(stdin["password"], payload["password"])
         self.assertEqual(stdin["ip"], "127.0.0.1")
-        self.assertNotIn("Invoke-CimMethod", collectors.WINDOWS_CIM_SCRIPT)
-        self.assertNotIn("Win32_Product", collectors.WINDOWS_CIM_SCRIPT)
+        script = collectors.WINDOWS_CIM_SCRIPT
+        # The only CIM method call reads two fixed registry values through StdRegProv Get* methods.
+        self.assertEqual(script.count("Invoke-CimMethod"), 1)
+        self.assertIn("-ClassName 'StdRegProv' -MethodName $method", script)
+        self.assertIn("@('GetStringValue','GetDWORDValue') -notcontains $method", script)
+        self.assertEqual(re.findall(r"Read-RegistryValue '([A-Za-z]+)' '([A-Za-z]+)'", script),
+                         [("GetStringValue", "CurrentBuildNumber"), ("GetDWORDValue", "UBR")])
+        for mutation in ("SetStringValue", "SetDWORDValue", "CreateKey", "DeleteKey", "DeleteValue",
+                         "Set-CimInstance", "New-CimInstance", "Remove-CimInstance", "Win32_Product"):
+            self.assertNotIn(mutation, script)
         self.assertEqual(result["inventory"]["osName"], "Windows Test")
         self.assertNotIn(payload["password"], json.dumps(result))
 

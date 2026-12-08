@@ -520,7 +520,7 @@ class SignedKnowledgeTests(unittest.TestCase):
                         source_package="agent-src", source_version="1.2.3-1+deb12u2", distro_evidence_sha256="b" * 64)
         result = matcher.match_inventory([fixed, os])
         self.assertEqual(result.candidates[0][0]["matchBasis"], "cpe_configuration")
-        self.assertEqual(result.candidates[0][0]["debianFixThreshold"]["fixedVersion"], "1.2.3-1+deb12u2")
+        self.assertEqual(result.candidates[0][0]["fixThreshold"]["fixedVersion"], "1.2.3-1+deb12u2")
         self.assertEqual(result.backports[0]["fixedVersion"], "1.2.3-1+deb12u2")
         self.assertEqual(matcher.match_inventory([fixed]).candidates, {})
         not_fixed = replace(fixed, source_version="1.2.3-1+deb12u1")
@@ -540,6 +540,82 @@ class SignedKnowledgeTests(unittest.TestCase):
         selected, = matcher.match_inventory([observed]).backports
         self.assertEqual(selected["distributionRelease"], "bookworm-backports")
         self.assertEqual(matcher.match_inventory([replace(observed, distro_release="trixie")]).backports, [])
+
+    def test_distribution_schema_matches_ubuntu_rpm_and_windows_build_thresholds(self):
+        from arkon.knowledge_catalog import InventoryVersion
+
+        ubuntu = {"kind": "ubuntu", "id": "CVE-2099-9101", "package": "agent-src", "release": "jammy",
+                  "fixedVersion": "1.2.3-1ubuntu0.22.04.2"}
+        rpm = {"kind": "rpm", "id": "CVE-2099-9102", "package": "agent", "release": "rhel-9",
+               "fixedVersion": "1.2.3-5.el9_4"}
+        msrc = {"kind": "msrc", "id": "CVE-2099-9103", "documentId": "2099-Jan", "products": [
+            {"name": "Fixture Windows, x64 Edition", "productId": "42", "fixedBuild": "10.0.99999.3155"}]}
+        nvd = {"kind": "nvd", "id": "CVE-2099-9103", "configurations": [{"nodes": [{"operator": "OR", "cpeMatch": [
+            {"vulnerable": True, "criteria": "cpe:2.3:o:fixture:windows:*:*:*:*:*:*:*:*",
+             "versionStartIncluding": "10.0.99999.0", "versionEndExcluding": "10.0.99999.4000"}]}]}]}
+        bindings = [
+            {"kind": "binding", "evidenceKind": "operating-system", "product": "Fixture Windows",
+             "msrcProduct": "Fixture Windows, x64 Edition", "architecture": "x64", "versionPrefix": "10.0.99999"},
+            {"kind": "binding", "evidenceKind": "operating-system", "product": "Fixture Windows",
+             "cpe": "cpe:2.3:o:fixture:windows:*:*:*:*:*:*:*:*"},
+        ]
+        with self.assertRaises(ValueError):
+            self.store.install_bundle(self.bundle(overrides={"dataSchemaVersion": "1.2"}, records=[ubuntu]))
+        blob = self.bundle(overrides={"dataSchemaVersion": "1.3"}, records=[ubuntu, rpm, msrc, nvd, *bindings])
+        status = self.store.install_bundle(blob)
+        self.assertEqual((status["dataSchemaVersion"], status["advisoryCount"]), ("1.3", 4))
+        _, matcher = KnowledgeStore(self.directory.name, self.public).pin()
+
+        deb = InventoryVersion("agent-bin", "1.2.3-1ubuntu0.22.04.2", "linux-package", "LIN-PACKAGES", "a" * 64,
+                               package_manager="dpkg", distro_id="ubuntu", distro_release="jammy",
+                               distro_evidence_sha256="b" * 64, source_package="agent-src",
+                               source_version="1.2.3-1ubuntu0.22.04.2")
+        result = matcher.match_inventory([deb])
+        self.assertEqual((result.candidates, result.checked), ({}, {0}))
+        fixed, = result.backports
+        self.assertEqual((fixed["provider"], fixed["matchBasis"], fixed["knowledgeSequence"]),
+                         ("Ubuntu", "ubuntu_fixed_threshold", 1))
+        candidate, = matcher.match_inventory([replace(deb, source_version="1.2.3-1ubuntu0.22.04.1")]).candidates[0]
+        self.assertEqual((candidate["matchBasis"], candidate["providers"]), ("ubuntu_package_version", ["Ubuntu"]))
+        for changed in ({"distro_release": "noble"}, {"distro_id": "debian"}, {"source_version": "1.2.3-1ubuntu0.24.04.9"},
+                        {"distro_evidence_sha256": None}, {"package_manager": "rpm"}):
+            with self.subTest(changed=changed):
+                result = matcher.match_inventory([replace(deb, **changed)])
+                self.assertEqual((result.candidates, result.backports, result.checked), ({}, [], set()))
+
+        package = InventoryVersion("agent-libs", "1.2.3-5.el9_4", "linux-package", "LIN-PACKAGES", "c" * 64,
+                                   package_manager="rpm", distro_id="rhel", distro_version="9.4",
+                                   distro_evidence_sha256="d" * 64, source_package="agent", source_version="1.2.3-5.el9_4")
+        fixed, = matcher.match_inventory([package]).backports
+        self.assertEqual((fixed["provider"], fixed["distributionRelease"], fixed["matchBasis"]),
+                         ("Red Hat", "rhel-9", "rpm_fixed_threshold"))
+        candidate, = matcher.match_inventory([replace(package, source_version="1.2.3-4.el9")]).candidates[0]
+        self.assertEqual((candidate["matchBasis"], candidate["fixedVersion"]), ("rpm_package_version", "1.2.3-5.el9_4"))
+        for changed in ({"distro_version": "8.10"}, {"distro_id": "rocky"}, {"source_version": "1.2.3-1.el8"}):
+            with self.subTest(changed=changed):
+                self.assertEqual(matcher.match_inventory([replace(package, **changed)]).checked, set())
+
+        windows = InventoryVersion("Fixture Windows", "10.0.99999", "operating-system", "WIN-OS", "e" * 64,
+                                   architecture="x64", architecture_evidence_sha256="f" * 64,
+                                   full_build="10.0.99999.3155", build_evidence_sha256="1" * 64)
+        result = matcher.match_inventory([windows])
+        nvd_candidate, = result.candidates[0]
+        self.assertEqual((nvd_candidate["matchBasis"], nvd_candidate["cpe"].split(":")[5]),
+                         ("cpe_configuration", "10.0.99999.3155"))
+        self.assertEqual(nvd_candidate["fixThreshold"]["matchBasis"], "msrc_fixed_build")
+        self.assertIn("1" * 64, nvd_candidate["contextEvidenceSha256"])
+        threshold, = result.backports
+        self.assertEqual((threshold["provider"], threshold["installedBuild"], threshold["fixedBuild"]),
+                         ("MSRC", "10.0.99999.3155", "10.0.99999.3155"))
+        self.assertEqual(threshold["contextEvidenceSha256"], ["f" * 64, "1" * 64])
+        below, = matcher.match_inventory([replace(windows, full_build="10.0.99999.3154")]).candidates[0]
+        self.assertEqual((below["matchBasis"], below["installedBuild"], sorted(below["providers"])),
+                         ("msrc_build_below_fix", "10.0.99999.3154", ["MSRC", "NVD"]))
+        for changed in ({"full_build": None}, {"build_evidence_sha256": None}, {"full_build": "10.0.99998.5000"}):
+            with self.subTest(changed=changed):
+                result = matcher.match_inventory([replace(windows, **changed)])
+                self.assertEqual(result.candidates[0][0]["matchBasis"], "msrc_affected_product")
+                self.assertEqual(result.backports, [])
 
     def test_invalid_extended_packages_preserve_the_installed_bundle(self):
         initial = self.bundle()

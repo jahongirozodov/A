@@ -2,15 +2,15 @@
 (function () {
   'use strict';
 
-  var STAGE_WIDTH = 1672;
-  var NARROW_VIEWPORT_WIDTH = 620;
+  var COMPACT_LAYOUT_WIDTH = 1200;
+  var MOBILE_LAYOUT_WIDTH = 760;
+  var NETWORK_WIDTH = 700;
   var AUDIT_DURATION = 24000;
   var TIME_ZONE = 'Asia/Tashkent';
   var VERSION = '1.4';
   var HISTORY_KEY = 'arkon-audit-history-v1';
   var HISTORY_LIMIT = 20;
   var runSequence = 0;
-  var stageEnlarged = false;
   var pageNames = {
     home: 'Bosh sahifa', audit: 'Audit', history: 'Auditlar',
     devices: 'Qurilmalar', topology: 'Topologiya', findings: 'Topilmalar',
@@ -265,7 +265,9 @@
     if (!toast) return;
     toast.textContent = message;
     toast.hidden = false;
-    toast.style.display = 'block';
+    toast.style.display = '';
+    toast.classList.remove('visible');
+    void toast.offsetWidth;
     toast.classList.add('visible');
     clearTimeout(state.toastTimer);
     state.toastTimer = setTimeout(function () {
@@ -392,7 +394,9 @@
     var home = byId('home'), detail = byId('detail');
     if (home) { home.classList.toggle('active', id === 'home'); home.hidden = id !== 'home'; }
     if (detail) { detail.classList.toggle('active', id !== 'home'); detail.hidden = id === 'home'; }
-    if (id === 'home' || !detail) return;
+    var crumb = byId('crumb'); if (crumb) crumb.textContent = pageNames[id];
+    enterPage(id === 'home' ? home : detail);
+    if (id === 'home' || !detail) { fitNetwork(); return; }
     var body = '';
     if (id === 'audit') {
       body = window.ARKONAuditView ? window.ARKONAuditView.markup(selectedSnapshot(), auditViewOptions()) : '<section class="panel detail-panel"><h2>Yagona avtomatik audit</h2>' +
@@ -435,6 +439,7 @@
     if (id === 'devices') renderDevices();
     if (id === 'audit') updateAuditUI();
     if (id === 'settings') applyMotion();
+    fitNetwork();
   }
 
   function showDialog(title, body) {
@@ -853,7 +858,7 @@
       else if (button.id === 'motion') button.innerHTML = glyph(motionEnabled ? 'pause' : 'play');
     });
     var motionLabel = byId('motionLabel');
-    if (motionLabel) motionLabel.textContent = motionEnabled ? 'Fon animatsiyasi: yoqilgan' : 'Fon animatsiyasi: o‘chirilgan';
+    if (motionLabel) motionLabel.textContent = motionEnabled ? 'Interfeys animatsiyalari: yoqilgan' : 'Interfeys animatsiyalari: o‘chirilgan';
     var motionIcon = document.querySelector('#motionButton .ico');
     if (motionIcon) motionIcon.outerHTML = glyph(motionEnabled ? 'pause' : 'play');
     window.motion = motionEnabled;
@@ -897,65 +902,154 @@
       timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
     }).format(now);
   }
+  // The shell is a responsive grid; only the fixed-coordinate device chart is fitted.
+  function fitNetwork() {
+    var frames = document.querySelectorAll('.network-frame, .detail-network');
+    Array.prototype.forEach.call(frames, function (frame) {
+      var width = frame.clientWidth;
+      if (!width) return;
+      var compact = width < 600;
+      var scale = Math.max(0.6, Math.min(1.2, (width - 24) / NETWORK_WIDTH));
+      frame.classList.toggle('network-compact', compact);
+      frame.style.setProperty('--net-scale', compact ? '1' : scale.toFixed(4));
+    });
+  }
+  function setNavOpen(open) {
+    var root = document.body, toggle = byId('menuToggle'), sidebar = byId('sidebar');
+    var mobile = document.documentElement.dataset.layout === 'mobile';
+    open = Boolean(open && mobile);
+    root.classList.toggle('nav-open', open);
+    if (toggle && mobile) {
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Menyuni yopish' : 'Menyuni ochish');
+    }
+    if (sidebar) {
+      if (mobile && !open) sidebar.setAttribute('inert', '');
+      else sidebar.removeAttribute('inert');
+    }
+  }
   function scaleStage() {
     var stage = byId('stage'), viewport = byId('viewport');
     var scroller = byId('stageScroll'), tools = byId('stageTools');
     if (!stage || !viewport || !scroller || !tools) return;
     var root = document.documentElement;
-    var nativeFrame = root.dataset.windowFrame === 'native';
-    if (nativeFrame) root.style.setProperty('--shell-extra-height', '0px');
-    var stageHeight = stage.offsetHeight;
-    var fullscreen = Boolean(document.fullscreenElement);
-    var canZoom = !nativeFrame && !fullscreen && window.innerWidth <= NARROW_VIEWPORT_WIDTH;
-    if (!canZoom) stageEnlarged = false;
-    tools.hidden = !canZoom;
-    root.classList.toggle('stage-zoom-available', canZoom);
-    scroller.classList.toggle('stage-scroll-enlarged', stageEnlarged);
-    byId('stageZoomLabel').textContent = stageEnlarged ? 'Ekranga sig‘dirish' : 'Kattalashtirish';
-    byId('stagePanHint').hidden = !stageEnlarged;
-    if (stageEnlarged) {
-      scroller.tabIndex = 0;
-      scroller.setAttribute('role', 'region');
-      scroller.setAttribute('aria-label', 'Kattalashtirilgan ish maydoni');
-      scroller.setAttribute('aria-description', 'Yon tomonga surish uchun chap va o‘ng strelkalarni bosing.');
+    var width = window.innerWidth;
+    var layout = width < MOBILE_LAYOUT_WIDTH ? 'mobile' : width < COMPACT_LAYOUT_WIDTH ? 'compact' : 'wide';
+    var changed = root.dataset.layout !== layout;
+    root.dataset.layout = layout;
+    root.style.setProperty('--shell-extra-height', '0px');
+    root.style.setProperty('--stage-scale', '1');
+    tools.hidden = true;
+    stage.style.transform = '';
+    viewport.style.width = '';
+    viewport.style.height = '';
+    if (changed) setNavOpen(false);
+    applyNavState();
+    fitNetwork();
+  }
+  function stored(key) { try { return window.localStorage.getItem(key); } catch (_) { return null; } }
+  function store(key, value) { try { window.localStorage.setItem(key, value); } catch (_) { /* Preference stays for this session only. */ } }
+  // The sidebar follows the saved choice; without one it collapses on medium-width windows.
+  function applyNavState() {
+    var root = document.documentElement, toggle = byId('menuToggle');
+    var layout = root.dataset.layout, saved = stored('arkon-nav');
+    var collapsed = layout !== 'mobile' && (saved ? saved === 'collapsed' : layout === 'compact');
+    if (collapsed) root.setAttribute('data-nav', 'collapsed'); else root.removeAttribute('data-nav');
+    if (toggle && layout !== 'mobile') {
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.setAttribute('aria-label', collapsed ? 'Yon panelni yoyish' : 'Yon panelni yig‘ish');
+    }
+  }
+  function setTheme(theme) {
+    var root = document.documentElement;
+    root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+    var toggle = byId('themeToggle');
+    if (toggle) toggle.setAttribute('aria-pressed', String(theme === 'light'));
+  }
+  function toggleTheme() {
+    var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    store('arkon-theme', next);
+    setTheme(next);
+  }
+  function enterPage(page) {
+    if (!page || !motionEnabled) return;
+    page.classList.remove('page-enter');
+    void page.offsetWidth;
+    page.classList.add('page-enter');
+  }
+  function riskFocus(key) {
+    var donut = byId('riskDonut');
+    if (!donut || !donut.querySelectorAll) return;
+    var segments = donut.querySelectorAll('.donut-segment');
+    var rows = document.querySelectorAll('#home .risk-row');
+    var focused = null;
+    Array.prototype.forEach.call(segments, function (segment) {
+      var match = segment.getAttribute('data-risk-key') === key;
+      segment.classList.toggle('is-focused', match);
+      if (match) focused = segment;
+    });
+    Array.prototype.forEach.call(rows, function (row) {
+      row.classList.toggle('is-focused', Boolean(key) && row.getAttribute('data-risk-key') === key);
+    });
+    donut.classList.toggle('has-focus', Boolean(focused));
+    var value = byId('riskDonutValue'), label = byId('riskDonutLabel');
+    if (!value || !label) return;
+    if (!donut.dataset.total) { donut.dataset.total = value.textContent; donut.dataset.label = label.textContent; }
+    var row = key && document.querySelector('#home .risk-row[data-risk-key="' + key + '"]');
+    if (row) {
+      var count = row.querySelector('strong'), name = row.querySelector('span');
+      value.textContent = count ? count.textContent : '';
+      label.textContent = name ? name.textContent : '';
     } else {
-      scroller.removeAttribute('tabindex');
-      scroller.removeAttribute('role');
-      scroller.removeAttribute('aria-label');
-      scroller.removeAttribute('aria-description');
-      scroller.scrollLeft = 0;
+      value.textContent = donut.dataset.total;
+      label.textContent = donut.dataset.label;
     }
-    var scale = Math.min(1, window.innerWidth / STAGE_WIDTH);
-    if (fullscreen) scale = Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / stageHeight);
-    else if (nativeFrame) scale = Math.min(scale, window.innerHeight / stageHeight);
-    else if (stageEnlarged) scale = 1;
-    else if (canZoom) scale = scroller.clientWidth / STAGE_WIDTH;
-    if (nativeFrame && scale > 0) {
-      var extraHeight = Math.max(0, window.innerHeight / scale - stageHeight);
-      root.style.setProperty('--shell-extra-height', extraHeight + 'px');
-      stageHeight += extraHeight;
+  }
+  function bindShellInteractions() {
+    var toggle = byId('menuToggle'), scrim = byId('navScrim');
+    if (toggle) toggle.addEventListener('click', function () {
+      if (document.documentElement.dataset.layout === 'mobile') { setNavOpen(!document.body.classList.contains('nav-open')); return; }
+      store('arkon-nav', document.documentElement.getAttribute('data-nav') === 'collapsed' ? 'expanded' : 'collapsed');
+      applyNavState();
+    });
+    var theme = byId('themeToggle');
+    if (theme) theme.addEventListener('click', toggleTheme);
+    setTheme(document.documentElement.getAttribute('data-theme') || 'dark');
+    if (scrim) scrim.addEventListener('click', function () { setNavOpen(false); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && document.body.classList.contains('nav-open')) { setNavOpen(false); if (toggle) toggle.focus(); }
+      if (event.key === 'Escape') Array.prototype.forEach.call(document.querySelectorAll('details.menu[open]'), function (menu) { menu.removeAttribute('open'); });
+    });
+    document.addEventListener('click', function (event) {
+      if (!event.target || !event.target.closest) return;
+      if (event.target.closest('#nav button, .sidebar .brand, .sidebar .license-status')) setNavOpen(false);
+      Array.prototype.forEach.call(document.querySelectorAll('details.menu[open]'), function (menu) {
+        if (!menu.contains(event.target) || event.target.closest('.menu-pop button')) menu.removeAttribute('open');
+      });
+      var segment = event.target.closest('.donut-segment');
+      if (segment) {
+        var row = document.querySelector('#home .risk-row[data-risk-key="' + segment.getAttribute('data-risk-key') + '"]');
+        if (row && row.tagName === 'BUTTON') row.click();
+        else navigate('risk');
+      }
+    });
+    document.addEventListener('mouseover', function (event) {
+      if (!event.target || !event.target.closest) return;
+      var target = event.target.closest('#home .risk-panel [data-risk-key]');
+      var inside = event.target.closest('#home .risk-overview');
+      if (target) riskFocus(target.getAttribute('data-risk-key'));
+      else if (!inside) riskFocus('');
+    });
+    document.addEventListener('focusin', function (event) {
+      var target = event.target && event.target.closest && event.target.closest('#home .risk-row[data-risk-key]');
+      riskFocus(target ? target.getAttribute('data-risk-key') : '');
+    });
+    if (typeof window.ResizeObserver === 'function') {
+      var observer = new window.ResizeObserver(function () { fitNetwork(); });
+      Array.prototype.forEach.call(document.querySelectorAll('.network-frame, .workspace'), function (node) { observer.observe(node); });
     }
-    viewport.style.width = (STAGE_WIDTH * scale) + 'px';
-    viewport.style.height = (stageHeight * scale) + 'px';
-    viewport.style.marginLeft = 'auto';
-    viewport.style.marginRight = 'auto';
-    stage.style.transformOrigin = 'top left';
-    stage.style.transform = 'scale(' + scale + ')';
-    root.style.setProperty('--stage-scale', String(scale));
-    root.style.setProperty('--stage-width', (STAGE_WIDTH * scale) + 'px');
-    root.style.setProperty('--stage-height', (stageHeight * scale) + 'px');
   }
   function bindStaticActions() {
-    byId('stageZoom').addEventListener('click', function () {
-      stageEnlarged = !stageEnlarged;
-      scaleStage();
-    });
-    byId('stageScroll').addEventListener('keydown', function (event) {
-      if (!stageEnlarged || event.target !== this || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      event.preventDefault();
-      this.scrollLeft += event.key === 'ArrowLeft' ? -88 : 88;
-    });
     document.addEventListener('click', function (event) {
       var element = event.target.closest('[data-action], #nav [data-page], [data-device-category]');
       if (!element || element.hasAttribute('onclick')) return;
@@ -1013,7 +1107,8 @@
     exportCurrentAudit: exportCurrentAudit,
     setDomainAdmin: setDomainAdmin, setMotion: setMotion, toggleMotion: toggleMotion,
     toggleAuditMenu: toggleAuditMenu, toggleAudit: toggleAuditMenu,
-    updateDate: updateDate, scaleStage: scaleStage, renderHistory: renderHistory
+    updateDate: updateDate, scaleStage: scaleStage, renderHistory: renderHistory,
+    fitNetwork: fitNetwork, enterPage: enterPage, setNavOpen: setNavOpen, setTheme: setTheme
   });
   window.ARKON = Object.freeze({
     validateScope: validateScope,
@@ -1035,6 +1130,7 @@
     var viewportMeta = document.querySelector('meta[name="viewport"]');
     if (viewportMeta) viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1');
     bindStaticActions();
+    bindShellInteractions();
     restoreAuditHistory();
     renderHistory();
     updateDate();
