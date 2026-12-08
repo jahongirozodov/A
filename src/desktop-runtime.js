@@ -94,7 +94,7 @@
   }
   function severity(value) { var item = severityList.find(function (pair) { return hasSeverity(value, pair); }); return '<span class="severity ' + (item ? item[1] : 'low') + '">' + esc(item ? item[0] : value || 'Baholanmagan') + '</span>'; }
   function status(value, names) { var name = (names || runNames)[value] || value || '—'; var cls = ['complete', 'checked', 'pass', 'resolved'].indexOf(value) !== -1 ? 'complete' : ['paused', 'limited', 'permission_denied', 'risk_accepted'].indexOf(value) !== -1 ? 'paused' : ['running', 'checking', 'remediation'].indexOf(value) !== -1 ? 'running' : 'stopped'; return '<span class="status-badge ' + cls + '">' + esc(name) + '</span>'; }
-  function table(headers, rows, emptyMessage) { return '<div class="table-scroll runtime-table-scroll"><table class="data-table"><thead><tr>' + headers.map(function (v) { return '<th scope="col">' + esc(v) + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(function (cells) { return '<tr>' + cells.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + headers.length + '" class="empty-state">' + esc(emptyMessage || 'Yozuv topilmadi.') + '</td></tr>') + '</tbody></table></div>'; }
+  function table(headers, rows, emptyMessage) { return '<div class="table-scroll runtime-table-scroll"><table class="data-table"><thead><tr>' + headers.map(function (v) { return '<th scope="col">' + esc(v) + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(function (cells) { return '<tr>' + cells.map(function (v, i) { return '<td data-label="' + esc(headers[i] || '') + '">' + v + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + headers.length + '" class="empty-state">' + esc(emptyMessage || 'Yozuv topilmadi.') + '</td></tr>') + '</tbody></table></div>'; }
   function empty(title, body, action) { return '<div class="runtime-empty">' + glyph('clipboard') + '<h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' + (action || '') + '</div>'; }
   function banner(message, kind) { return '<div class="runtime-banner ' + esc(kind || '') + '" role="status">' + glyph(kind === 'error' ? 'warning' : 'info') + '<span>' + esc(message) + '</span></div>'; }
   function pageHeader(title, subtitle, actions) { return '<header class="detail-head"><div><h1 tabindex="-1">' + esc(title) + '</h1><p>' + esc(subtitle) + '</p></div><div class="runtime-head-actions">' + (actions || '') + '</div></header>'; }
@@ -147,6 +147,8 @@
     var modal = el('modal');
     if (!modal) return;
     S.loadToken += 1;
+    if (dialogCloseTimer) { host.clearTimeout(dialogCloseTimer); dialogCloseTimer = null; }
+    modal.classList.remove('is-closing');
     if (!modal.open) S.returnFocus = trigger || captureFocus(document.activeElement);
     modal.classList.remove('runtime-dialog-wide');
     modal.classList.add('runtime-dialog');
@@ -159,15 +161,28 @@
     if (!focus || focus.closest('[hidden]') || focus.getBoundingClientRect().bottom > modal.getBoundingClientRect().bottom) focus = el('modalTitle');
     focus.focus({preventScroll: true});
   }
+  var dialogCloseTimer = null;
+  function motionAllowed() {
+    if (document.body.classList.contains('motion-off')) return false;
+    return !(typeof host.matchMedia === 'function' && host.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
   function closeDialog() {
     var modal = el('modal');
-    if (!modal || !modal.open || modal.dataset.locked === 'true') return;
+    if (!modal || !modal.open || modal.dataset.locked === 'true' || dialogCloseTimer) return;
     S.loadToken += 1;
-    modal.close();
-    modal.classList.remove('runtime-dialog', 'runtime-dialog-wide');
-    el('modalContent').textContent = '';
-    var focus = S.returnFocus; S.returnFocus = null;
-    if (!restoreFocus(focus, el('stage'))) focusPageHeading();
+    var finish = function () {
+      dialogCloseTimer = null;
+      modal.classList.remove('is-closing');
+      if (!modal.open) return;
+      modal.close();
+      modal.classList.remove('runtime-dialog', 'runtime-dialog-wide');
+      el('modalContent').textContent = '';
+      var focus = S.returnFocus; S.returnFocus = null;
+      if (!restoreFocus(focus, el('stage'))) focusPageHeading();
+    };
+    if (!motionAllowed()) { finish(); return; }
+    modal.classList.add('is-closing');
+    dialogCloseTimer = host.setTimeout(finish, 170);
   }
 
   function renderShell() {
@@ -194,9 +209,26 @@
     if (typeof S.settings.animationEnabled === 'boolean') document.body.classList.toggle('motion-off', !S.settings.animationEnabled);
   }
 
+  // Numeric metrics count from their previous value; text values ("—") are set directly.
+  function countTo(node, value) {
+    var target = String(value), match = /^(\d+)(%?)$/.exec(target), previous = node.dataset.value;
+    node.dataset.value = target;
+    if (node.countFrame && typeof host.cancelAnimationFrame === 'function') host.cancelAnimationFrame(node.countFrame);
+    node.countFrame = null;
+    var start = previous && /^\d+/.test(previous) ? parseInt(previous, 10) : 0;
+    if (!match || previous === target || !motionAllowed() || typeof host.requestAnimationFrame !== 'function' || start === Number(match[1])) { node.textContent = target; return; }
+    var end = Number(match[1]), suffix = match[2], began = null, span = 650;
+    var step = function (time) {
+      if (began === null) began = time;
+      var t = Math.min(1, (time - began) / span), eased = 1 - Math.pow(1 - t, 3);
+      node.textContent = Math.round(start + (end - start) * eased) + suffix;
+      node.countFrame = t < 1 ? host.requestAnimationFrame(step) : null;
+    };
+    node.countFrame = host.requestAnimationFrame(step);
+  }
   function metric(selector, value, subtitle, small, percent) {
     var node = document.querySelector(selector + ' .metric-copy'); if (!node) return;
-    node.querySelector('strong').textContent = value;
+    countTo(node.querySelector('strong'), value);
     if (subtitle) node.querySelector('span').textContent = subtitle;
     var detail = node.querySelector('small');
     var showProgress = Number.isFinite(percent);
@@ -205,7 +237,22 @@
       ? '<i class="micro-progress" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, percent)) + '%"></i></i>'
       : '');
   }
+  function renderRiskDonut(counts, total, unavailable) {
+    var donut = el('riskDonut'), segments = el('riskDonutSegments');
+    if (!donut || !segments) return;
+    var circumference = 2 * Math.PI * 47, offset = 0;
+    var markup = unavailable || !total ? '' : severityList.map(function (pair, index) {
+      var length = counts[index] / total * circumference, start = offset; offset += length;
+      if (!counts[index]) return '';
+      return '<circle class="donut-segment ' + pair[1] + '" data-risk-key="' + pair[1] + '" cx="59" cy="59" r="47" style="stroke-dasharray:' + Math.max(0.5, length - 2).toFixed(2) + ' ' + circumference.toFixed(2) + ';stroke-dashoffset:' + (-start).toFixed(2) + '"><title>' + esc(pair[0] + ': ' + counts[index]) + '</title></circle>';
+    }).join('');
+    if (segments.innerHTML !== markup) segments.innerHTML = markup;
+    donut.dataset.total = unavailable ? '—' : String(total);
+    donut.dataset.label = unavailable ? 'ma’lumot yo‘q' : 'faol topilma';
+    if (!donut.classList.contains('has-focus')) { text('riskDonutValue', donut.dataset.total); text('riskDonutLabel', donut.dataset.label); }
+  }
   function renderHome() {
+    var home = el('home'); if (home) home.classList.toggle('is-loading', S.authenticated && !S.lastRefresh);
     var latest = S.latest, coverage = latest && latest.coverage || {}, totals = checkTotals(latest);
     var findings = S.findings.filter(isActiveFinding);
     var findingsUnavailable = !!S.errors.findings && !S.findings.length;
@@ -241,10 +288,11 @@
         var count = riskCounts[index], width = findings.length ? count / findings.length * 100 : 0;
         var label = pair[0] + (findingsUnavailable ? ', soni noma’lum' : ', ' + count + ' ta faol topilma');
         return button('<span>' + esc(pair[0]) + '</span><span class="risk-track" aria-hidden="true"><span class="risk-fill ' + pair[1] + '" style="width:' + width + '%"></span></span><strong>' + (findingsUnavailable ? '—' : count) + '</strong>',
-          'risk-filter', attr('risk-severity', pair[0]) + attr('focus-key', 'risk-' + pair[1]) + ' aria-label="' + esc(label) + '"', 'risk-row');
+          'risk-filter', attr('risk-severity', pair[0]) + attr('risk-key', pair[1]) + attr('focus-key', 'risk-' + pair[1]) + ' aria-label="' + esc(label) + '"', 'risk-row');
       }).join('');
       if (riskBars.innerHTML !== riskRows) preserveInteraction(riskBars, function () { riskBars.innerHTML = riskRows; });
     }
+    renderRiskDonut(riskCounts, findings.length, findingsUnavailable);
     text('latestAuditTitle', latest ? 'Oxirgi audit: ' + (runNames[outcome(latest)] || 'saqlangan') : 'Birinchi auditni boshlang');
     text('latestAuditScope', latest ? latest.scope : 'Ruxsat berilgan doira');
     text('latestAuditDate', latest ? date(latest.startedAt) : '');
@@ -270,6 +318,7 @@
         '</span></div></div></div>');
       if (tableNode.innerHTML !== content) preserveInteraction(tableNode, function () { tableNode.innerHTML = content; });
     }
+    if (typeof host.fitNetwork === 'function') host.fitNetwork();
   }
 
   async function refreshOverview() {
@@ -444,7 +493,7 @@
       field('Ulanish kutish vaqti (ms)', 'defaultTimeout', input('defaultTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" step="100" required')) +
       field('Parallel ulanishlar', 'defaultConcurrency', input('defaultConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required')) +
       field('Bir auditdagi manzillar chegarasi', 'defaultMaxHosts', input('defaultMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required'), 'Operatsion yuk chegarasi; litsenziya qurilma limiti emas.') +
-      '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Sekin fon animatsiyasi<small>Kamaytirilgan harakat tizim sozlamasi ham hisobga olinadi.</small></span></label></div>' + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section><section class="panel"><h2>Ulanish imkoniyatlari</h2>' + capabilityMarkup() + '</section>';
+      '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Interfeys animatsiyalari<small>Tizimda harakat kamaytirilgan bo‘lsa, animatsiyalar o‘chiriladi.</small></span></label></div>' + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section><section class="panel"><h2>Ulanish imkoniyatlari</h2>' + capabilityMarkup() + '</section>';
   }
   function capabilityMarkup() {
     var labels = {native: 'Desktop oynasi', network: 'TCP / HTTP / TLS kuzatuvi', encryptedStorage: 'Shifrlangan mahalliy baza', windows: 'Windows muhiti', winrm: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ldap: 'Active Directory · LDAPS', ldaps: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'ONVIF HTTPS', restconf: credentialKinds.restconf, vendorApis: 'Qurilma API modullari', nmap: 'Nmap import', discovery: 'Tarmoq kuzatuvi'};
@@ -521,6 +570,8 @@
     });
     var renderers = {home: renderHome, history: renderHistory, audit: renderAudit, devices: renderDevices, findings: renderFindings, topology: renderTopology, compliance: renderCompliance, reports: renderReports, settings: renderSettings};
     (renderers[S.page] || renderHome)();
+    if (S.renderedPage !== S.page && typeof host.enterPage === 'function') host.enterPage(S.page === 'home' ? home : detail);
+    S.renderedPage = S.page;
   }
   async function navigate(page, riskSeverity) {
     if (!S.enabled) return;
@@ -582,6 +633,7 @@
       applyBootstrap(boot);
       if (!S.authenticated) { showAuth(); return; }
       el('stage').inert = false; el('modal').dataset.locked = 'false'; closeDialog();
+      renderHome();
       await refreshOverview();
       S.page = 'home'; renderCurrent(); focusPageHeading(); schedulePoll();
       notify('Xush kelibsiz, ' + S.user.username + '.');
@@ -607,11 +659,14 @@
     S.authenticated = false; S.user = null; S.audits = []; S.inventory = []; S.findings = []; S.vault = []; S.users = []; S.logs = [];
     S.snapshot = S.latest = null; S.selectedId = S.activeId = null;
     S.settings = {}; S.license = S.knowledge = S.policy = S.compliance = S.catalog = S.logIntegrity = null;
-    S.errors = {}; S.query = S.category = S.severity = S.findingStatus = ''; S.page = 'home'; S.returnFocus = null;
+    S.errors = {}; S.query = S.category = S.severity = S.findingStatus = ''; S.page = 'home'; S.returnFocus = null; S.lastRefresh = null; S.renderedPage = null;
     el('detail').textContent = ''; el('detail').hidden = true; el('detail').classList.remove('active');
     el('home').hidden = false; el('home').classList.add('active');
     renderHome(); renderShell();
-    var modal = el('modal'); if (modal.open) { modal.dataset.locked = 'false'; modal.close(); }
+    var modal = el('modal');
+    if (dialogCloseTimer) { host.clearTimeout(dialogCloseTimer); dialogCloseTimer = null; }
+    modal.classList.remove('is-closing');
+    if (modal.open) { modal.dataset.locked = 'false'; modal.close(); }
     try { applyBootstrap(await api.bootstrap()); } catch (error) { S.connected = false; renderShell(); showAuth(error); return; }
     showAuth();
   }

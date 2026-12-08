@@ -15,30 +15,37 @@ const groups=[
   {category:'camera',label:'Kamera / NVR',count:14,icon:'camera',className:'camera',restricted:true},
   {category:'printer',label:'Printer / IoT',count:48,icon:'printer',className:'printer'}
 ];
-// This is a data visualization, with real buttons and programmatic connections.
-let network='<div class="network-chart" aria-label="Namunaviy qurilmalar guruhlari">';
-network+='<svg class="point-wave" viewBox="0 0 883 350" aria-hidden="true"><defs><linearGradient id="dotsColor"><stop stop-color="#1469b4" stop-opacity=".4"/><stop offset=".5" stop-color="#2278eb" stop-opacity=".62"/><stop offset="1" stop-color="#2651a2" stop-opacity="0"/></linearGradient><radialGradient id="hubLight"><stop stop-color="#183b9e" stop-opacity=".52"/><stop offset="1" stop-color="#132c68" stop-opacity="0"/></radialGradient></defs><ellipse cx="450" cy="190" rx="220" ry="140" fill="url(#hubLight)"/>';
-for(let row=0;row<21;row++){
-  const points=[];
-  for(let x=0;x<785;x+=7){const y=217+row*3+26*Math.sin(x/107+row*.07)+10*Math.sin(x/49);points.push(`${x},${y.toFixed(2)}`);}
-  network+=`<polyline points="${points.join(' ')}" fill="none" stroke="url(#dotsColor)" stroke-width="1.2" stroke-linecap="round" stroke-dasharray=".2 6.8" opacity="${(.3+.65*Math.sin(row/21*Math.PI)).toFixed(2)}"/>`;
-}
-network+='</svg><svg class="connections" viewBox="0 0 883 350" aria-hidden="true"><defs><linearGradient id="linkColor"><stop stop-color="#7664ff"/><stop offset="1" stop-color="#6564e4"/></linearGradient><radialGradient id="connectionDot"><stop stop-color="white"/><stop offset=".25" stop-color="#e4dbff"/><stop offset=".6" stop-color="#8b7bff" stop-opacity=".7"/><stop offset="1" stop-color="#7362ff" stop-opacity="0"/></radialGradient></defs>';
-const routes=['M387 163 C337 163 359 125 308 125','M387 204 C337 204 365 229 308 229','M516 157 C560 157 532 86 582 86','M516 178 C551 178 556 172 586 172','M516 210 C550 210 541 260 584 260'];
-for(const d of routes)network+=`<path d="${d}" fill="none" stroke="url(#linkColor)" stroke-width="3"/>`;
-for(const [x,y] of [[313,125],[313,229],[581,86],[586,172],[584,260]])network+=`<circle cx="${x}" cy="${y}" r="10" fill="url(#connectionDot)"/><circle cx="${x}" cy="${y}" r="3" fill="#f5f2ff"/>`;
+// Device groups: a fixed 700 × 270 drawing; app.js fits it to the panel width or switches to a list.
+const links=[
+  ['server','M290 118 C263 118 263 90 236 90',236,90],
+  ['network','M290 152 C263 152 263 181 236 181',236,181],
+  ['workstation','M410 112 C437 112 437 44 464 44',464,44],
+  ['camera','M410 135 L464 135',464,135],
+  ['printer','M410 158 C437 158 437 226 464 226',464,226]
+];
+let network='<div class="network-frame"><div class="network-chart" aria-label="Namunaviy qurilmalar guruhlari">';
+network+='<svg class="connections" viewBox="0 0 700 270" aria-hidden="true">';
+for(const [name,d] of links)network+=`<path class="network-link link-${name}" d="${d}"/><path class="network-flow" d="${d}"/>`;
+for(const [,,x,y] of links)network+=`<circle class="network-end" cx="${x}" cy="${y}" r="3.5"/>`;
 network+='</svg>';
 network+=`<button class="network-hub" onclick="showDeviceGroup('')" aria-label="Barcha namunaviy qurilmalar">${icon('hierarchy')}<span>Asosiy tarmoq</span></button>`;
-for(const n of groups)network+=`<button class="network-node ${n.className}" onclick="showDeviceGroup('${n.category}')" aria-label="${n.label.replace('<br>',' ')}: ${n.count}. Namunaviy yozuvlarni ochish">${icon(n.icon)}<span class="node-label">${n.label}</span><strong>${n.count}</strong><i class="node-status${n.restricted?' restricted':''}"></i></button>`;
-network+='<div class="network-legend"><span><i class="legend-dot"></i>236 tekshirildi</span><span><i class="legend-dot restricted"></i>11 cheklangan</span><span><i class="legend-dot unreachable"></i>7 ulanmagan</span></div></div>';
+for(const n of groups)network+=`<button class="network-node ${n.className}" onclick="showDeviceGroup('${n.category}')" aria-label="${n.label.replace('<br>',' ')}: ${n.count}. Namunaviy yozuvlarni ochish">${icon(n.icon)}<span class="node-label">${n.label.replace('<br>',' ')}</span><strong>${n.count}</strong><i class="node-status${n.restricted?' restricted':''}"></i></button>`;
+network+='</div></div><div class="network-legend"><span><i class="legend-dot"></i>236 tekshirildi</span><span><i class="legend-dot restricted"></i>11 cheklangan</span><span><i class="legend-dot unreachable"></i>7 ulanmagan</span></div>';
 const levels=[['Kritik',12,'critical'],['Yuqori',36,'high'],['O‘rta',57,'medium'],['Past',62,'low']];
-const riskBars=levels.map(([name,n,cls])=>`<div class="risk-row"><span>${name}</span><div class="risk-track" role="img" aria-label="${name}: ${n} ta"><span class="risk-fill ${cls}" style="width:${n/80*100}%"></span></div><strong>${n}</strong></div>`).join('');
+const levelTotal=levels.reduce((sum,[,n])=>sum+n,0);
+const riskBars=levels.map(([name,n,cls])=>`<div class="risk-row" data-risk-key="${cls}"><span>${name}</span><span class="risk-track" role="img" aria-label="${name}: ${n} ta"><span class="risk-fill ${cls}" style="width:${(n/levelTotal*100).toFixed(1)}%"></span></span><strong>${n}</strong></div>`).join('');
+// Circumference of r=47 is 295.31; segments keep a 2px gap so adjacent levels stay distinct.
+const circumference=2*Math.PI*47;
+let offset=0;
+let donutSegments='';
+for(const [name,n,cls] of levels){const length=n/levelTotal*circumference;donutSegments+=`<circle class="donut-segment ${cls}" data-risk-key="${cls}" cx="59" cy="59" r="47" style="stroke-dasharray:${Math.max(0,length-2).toFixed(2)} ${circumference.toFixed(2)};stroke-dashoffset:${(-offset).toFixed(2)}"><title>${name}: ${n}</title></circle>`;offset+=length;}
+const riskDonut=`<div class="risk-donut" id="riskDonut"><svg viewBox="0 0 118 118" aria-hidden="true"><circle class="donut-track" cx="59" cy="59" r="47"/><g id="riskDonutSegments">${donutSegments}</g></svg><div class="donut-center" aria-hidden="true"><strong id="riskDonutValue">${levelTotal}</strong><span id="riskDonutLabel">jami topilma</span></div></div>`;
 const findings=[['Kritik','critical','Ortiqcha administrator huquqi','DC-01','server','Ochiq'],['Yuqori','high','Antivirus faol emas','WS-118','devices','Ochiq'],['O‘rta','medium','Xavfsizlik yangilanishlari eskirgan','FILE-SRV','server','Jarayonda']];
 const findingRows=findings.map(([level,cls,title,host,symbol,status],i)=>`<button class="finding-row${i===0?' selected':''}" role="row" onclick="openFinding(${i})" aria-label="${level}: ${title}. ${host}. Tafsilotlarni ochish"><span role="cell"><span class="severity ${cls}">${level}</span></span><span role="cell">${title}</span><span role="cell" class="device-cell">${icon(symbol)}${host}</span><span role="cell" class="finding-state${i===2?' in-progress':''}"><i></i>${status}</span>${icon('arrow')}</button>`).join('');
 let css=read('src/styles.css')+'\n'+read('src/audit-workspace.css')+'\n'+read('src/desktop-runtime.css');
 for(const [token,name] of [['REGULAR','Regular'],['SEMIBOLD','Semibold'],['BOLD','Bold']])css=css.replaceAll(`{{FONT_${token}}}`,data(`assets/fonts/OpenSans-${name}.woff`,'font/woff'));
 let html=read('src/index.template.html');
-for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),NETWORK:network,RISK_BARS:riskBars,FINDINGS_ROWS:findingRows,FONT_LICENSE:read('assets/fonts/OpenSans-LICENSE.txt')+'\n'+read('assets/fonts/Apache-2.0.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
+for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),NETWORK:network,RISK_BARS:riskBars,RISK_DONUT:riskDonut,FINDINGS_ROWS:findingRows,FONT_LICENSE:read('assets/fonts/OpenSans-LICENSE.txt')+'\n'+read('assets/fonts/Apache-2.0.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
 html=html.replace(/\{\{icon:([a-z]+)\}\}/g,(_,name)=>icon(name));
 html=html.replace('</body>','<script>'+read('src/backend-client.js')+'</script>\n<script>'+read('src/desktop-runtime.js')+'</script>\n</body>');
 if(/\{\{[A-Za-z_:]+\}\}/.test(html))throw new Error('Unresolved build token');

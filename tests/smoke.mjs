@@ -220,7 +220,7 @@ function createApp(options = {}) {
   return {
     api: window, state: () => window.ARKON.getState(),
     element: id => elements.get(id), mount, nav, advance, downloads, progressMeter,
-    storage, viewCalls, networkCalls
+    storage, viewCalls, networkCalls, document
   };
 }
 
@@ -253,58 +253,47 @@ test('initial latest-audit card renders correctly without a history table', () =
   assert.equal(app.element('timeText').textContent, '14:20', 'Clock must use Asia/Tashkent');
 });
 
-test('narrow view zooms the same artboard and resets to fit', () => {
-  const { api, element } = createApp();
+test('responsive shell switches between wide, rail and drawer layouts without scaling', () => {
+  const { api, element, document } = createApp();
   const viewport = element('viewport');
+  const stage = element('stage');
   const tools = element('stageTools');
-  const zoom = element('stageZoom');
-  const label = element('stageZoomLabel');
-  const scroller = element('stageScroll');
+  const root = document.documentElement;
 
-  assert.equal(tools.hidden, true);
-  assert.equal(viewport.style.width, '1672px');
-  api.innerWidth = 390;
-  scroller.clientWidth = 390;
+  assert.equal(root.dataset.layout, 'wide');
+  assert.equal(tools.hidden, true, 'The legacy zoom bar is never shown');
+  assert.equal(stage.style.transform, '', 'The shell is laid out by CSS, not transformed');
+  assert.equal(viewport.style.width, '');
+
+  api.innerWidth = 1024;
   api.scaleStage();
-  assert.equal(tools.hidden, false);
-  assert.equal(viewport.style.width, '390px');
-  assert.equal(label.textContent, 'Kattalashtirish');
+  assert.equal(root.dataset.layout, 'compact');
 
-  zoom.dispatchEvent({ type: 'click' });
-  assert.equal(viewport.style.width, '1672px');
-  assert.equal(viewport.style.height, '941px');
-  assert.equal(label.textContent, 'Ekranga sig‘dirish');
-  assert.equal(scroller.getAttribute('role'), 'region');
+  api.innerWidth = 390;
+  api.scaleStage();
+  assert.equal(root.dataset.layout, 'mobile');
+  assert.equal(tools.hidden, true);
+  assert.equal(stage.style.transform, '');
+  api.setNavOpen(true);
+  assert.equal(document.body.classList.contains('nav-open'), true);
 
-  scroller.scrollLeft = 230;
-  zoom.dispatchEvent({ type: 'click' });
-  assert.equal(viewport.style.width, '390px');
-  assert.equal(scroller.scrollLeft, 0);
-  assert.equal(scroller.getAttribute('role'), null);
-
-  zoom.dispatchEvent({ type: 'click' });
   api.innerWidth = 1440;
   api.scaleStage();
-  assert.equal(tools.hidden, true);
-  assert.equal(viewport.style.width, '1440px');
+  assert.equal(root.dataset.layout, 'wide');
+  assert.equal(document.body.classList.contains('nav-open'), false, 'Leaving the mobile layout closes the drawer');
+  api.setNavOpen(true);
+  assert.equal(document.body.classList.contains('nav-open'), false, 'The drawer only opens in the mobile layout');
 });
 
-test('native view fits the content without reserving space for the internal title bar', () => {
-  const { api, element } = createApp({ nativeFrame: true });
+test('native window frame uses the same responsive shell', () => {
+  const { api, element, document } = createApp({ nativeFrame: true });
   const viewport = element('viewport');
-  assert.equal(viewport.style.height, '941px');
-  assert.equal(viewport.style.width, '1672px');
   assert.equal(element('stageTools').hidden, true);
-
+  assert.equal(viewport.style.height, '');
   api.innerHeight = 600;
   api.scaleStage();
-  assert.equal(Math.round(parseFloat(viewport.style.height)), 600);
-  assert.equal(Math.round(parseFloat(viewport.style.width)), Math.round(1672 * 600 / 905));
-
-  api.innerHeight = 990;
-  api.scaleStage();
-  assert.equal(viewport.style.height, '990px');
-  assert.equal(viewport.style.width, '1672px');
+  assert.equal(element('stage').style.transform, '');
+  assert.equal(document.documentElement.style['--shell-extra-height'], '0px');
 });
 
 test('audit start, pause, resume and completion preserve scope and count only active time', () => {

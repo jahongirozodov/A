@@ -4,7 +4,7 @@ Foydalanuvchi tasdiqlangan desktop dizaynini saqlab, GitHub bo‘lmasdan shu ish
 
 ## Tasdiqlangan kompozitsiya
 
-`design/approved-reference.png`: 1672 × 941 px, navy fon, mahalliy Open Sans, chap navigatsiya, 4 karta, 5 guruhli ko‘rinish, risk paneli va topilmalar. Telefonda ham bitta desktop bir xil nisbatda masshtablanadi. Yangi logo yoki boshqa vizual yo‘nalish yaratilmadi. Fon animatsiyasi sekin, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
+Interfeys `DESIGN.md` v2 dizayn tizimiga asoslanadi: navy fon, mahalliy Open Sans, chap navigatsiya, 4 karta, qurilma guruhlari, xavf diagrammasi va topilmalar. Shell CSS grid bilan oyna o‘lchamiga moslashadi; `design/approved-reference.png` (v1.3, 1672 × 941) tarixiy namuna sifatida saqlanadi. Animatsiyalar qisqa, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
 
 ## Haqiqiy audit
 

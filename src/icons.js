@@ -44,6 +44,7 @@ db:'<ellipse cx="12" cy="4" rx="9" ry="3"/><path d="M3 4v5c0 4 18 4 18 0V4M3 9v5
 bell:'<path d="M12 2v2M4 17h16l-2-4V9a6 6 0 0 0-12 0v4Zm5 3a3 3 0 0 0 6 0"/>',
 search:'<circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/>',
 more:'<circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="20" cy="12" r="1" fill="currentColor"/>',
+menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 minus:'<path d="M4 12h16"/>',
 window:'<rect x="4" y="4" width="16" height="16" rx=".5"/>',
 bug:'<rect x="7" y="6" width="10" height="14" rx="5"/><path d="M9 6V3h6v3m-8 5H3m14 0h4M7 16l-4 3m14-3 4 3M7 8 4 5m13 3 3-3M12 10v6"/>',
