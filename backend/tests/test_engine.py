@@ -205,14 +205,27 @@ class NetworkTests(unittest.TestCase):
         self.assertTrue(details["certificate"]["sha256Fingerprint"])
 
     def test_refused_port_is_responsive_not_offline(self):
-        with socket.socket() as bound:
-            bound.bind(("127.0.0.1", 0))
-            port = bound.getsockname()[1]
-        device = network.inspect_host("127.0.0.1", [port], .2)
+        # Closed loopback ports can be silently filtered by the host firewall.
+        # Inject the measured transport result, not the machine's firewall policy.
+        port = 49152
+        with patch.object(network.socket, "create_connection", side_effect=ConnectionRefusedError(10061, "refused")):
+            device = network.inspect_host("127.0.0.1", [port], .2)
         self.assertTrue(device["responsive"])
         self.assertEqual(device["status"], "limited")
         self.assertEqual(device["services"], [])
         self.assertFalse(device["findings"])
+        self.assertEqual(device["checks"][0]["evidence"]["details"]["refusedPorts"], [port])
+
+    def test_port_timeout_never_proves_a_host_responded(self):
+        port = 49152
+        with patch.object(network.socket, "create_connection", side_effect=TimeoutError("timed out")):
+            device = network.inspect_host("127.0.0.1", [port], .2)
+        self.assertFalse(device["responsive"])
+        self.assertEqual(device["status"], "unreachable")
+        self.assertEqual(device["services"], [])
+        self.assertFalse(device["findings"])
+        self.assertEqual(device["checks"][0]["outcome"], "unreachable")
+        self.assertEqual(device["checks"][0]["evidence"]["details"]["timedOutPorts"], [port])
 
 
 class EngineTests(unittest.TestCase):

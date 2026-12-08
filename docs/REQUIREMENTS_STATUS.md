@@ -1,6 +1,12 @@
 # TZ v1.2 bilan bog‘lanish va qabul chegaralari
 
-**2.0 build — ishlaydigan laboratoriya mahsuloti. To‘liq TZ qabul qilingan production release emas.** 304 katalog bandining mashina o‘qiydigan ro‘yxati `check-catalog.json` ichida. `implementation=implemented` kod borligini anglatadi; `validated=false` butun TZning tegishli real muhitdagi qabul testi hali yakunlanmaganini anglatadi. Test dalillari alohida `VALIDATION.md`da.
+**2.0 build — ishlaydigan laboratoriya mahsuloti.** [Katalog](check-catalog.json) TZ v1.2 jadvallaridagi 316 ta talab kodi va sarlavhasini qamrab oladi. Dastlabki 304 bandli katalogga `CON-01…CON-12` qo‘shildi, `CAM-03` va `LAN-05` sarlavhalari asl matnga moslandi. `implementation` kod va sinov dalillari holatini ko‘rsatadi. Barcha bandlarda `validated=false`, chunki tegishli real muhitdagi qabul sinovlari hali yakunlanmagan. Sinov dalillari [VALIDATION.md](VALIDATION.md) faylida.
+
+Katalogni loyiha ildizidan asl DOCXga qarshi tekshirish buyrug‘i quyidagicha.
+
+```powershell
+& ..\portable\runtime\python.exe -B -X utf8 scripts/check_requirements.py --source-docx '..\inputs\ARKON_Desktop_Texnik_topshiriq_v1.2.docx'
+```
 
 ## Yetkazilgan ish oqimi
 
@@ -8,6 +14,7 @@ Mahalliy hisob → scope/ruxsat → real audit → pause/resume/stop → shifrla
 
 | TZ yo‘nalishi | Koddagi imkoniyat | Qolgan / tasdiqlanmagan |
 |---|---|---|
+| CON-01…12 | Agent o‘rnatmasdan ishlash, qamrovga bog‘langan shifrlangan hisoblar, WinRM/CIM/SSH va AD orqali cheklangan o‘qish, ulanish xatosidan keyin auditni davom ettirish | Real WinRM, SSH, domenli va domensiz muhitlarda qabul sinovlari, hisob vakolatlarini to‘liq baholash. Imzolangan dalil eksporti bilan ixtiyoriy Local Collector keyingi versiya uchun. |
 | LAN-01…09 | IP/CIDR/range/explicit IPv6, hostname pinning, exclusions, TCP, jonli natija, import, tarix | ARP/DHCP/router vendor inventari va keng UDP discovery; 95% real-lab discovery qabul mezoni |
 | NET-01…15 | Xizmat/TLS dalillari, SNMPv3 system/interface o‘qish | Vendor konfiguratsiyasi, VLAN/ACL/segmentatsiya siyosati, firmware/EOL, LLDP/CDP fizik xarita |
 | AD-001…044 | RootDSE, asosiy password policy/reversible flag, opt-in bounded advanced katalog metadata | FSMO/replication/DNS/GPO/AD CS/LAPS/Credential Guard/ZeroLogon/PrintNightmare kabi to‘liq chuqur nazoratlar; real AD interop |

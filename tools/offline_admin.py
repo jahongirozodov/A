@@ -201,4 +201,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # Redirected Windows streams otherwise use the active legacy code page.
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

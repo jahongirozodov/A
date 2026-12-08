@@ -80,7 +80,8 @@ def _safe_error(error: BaseException, credential: dict) -> str:
 
 # This script is constant. JSON credentials/target arrive over stdin, never in
 # process arguments or interpolated PowerShell. No mutation cmdlets are used.
-WINDOWS_CIM_SCRIPT = r'''
+WINDOWS_CIM_ROW_LIMIT = 2000
+WINDOWS_CIM_SCRIPT = f"$rowLimit = {WINDOWS_CIM_ROW_LIMIT}\n" + r'''
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -92,8 +93,10 @@ function Collect-ReadOnly($key, $namespace, $class, $properties, $filter) {
     try {
         $args = @{CimSession=$session;Namespace=$namespace;ClassName=$class;Property=$properties;OperationTimeoutSec=5;ErrorAction='Stop'}
         if ($filter) {$args.Filter = $filter}
-        $rows = @(Get-CimInstance @args | Select-Object -First 2000 -Property $properties)
-        $records.Add(@{key=$key;status='observed';data=$rows})
+        $rows = @(Get-CimInstance @args | Select-Object -First ($rowLimit + 1) -Property $properties)
+        $truncated = $rows.Count -gt $rowLimit
+        if ($truncated) {$rows = @($rows | Select-Object -First $rowLimit)}
+        $records.Add(@{key=$key;status='observed';data=$rows;truncated=$truncated})
     } catch {
         $denied = ($_.Exception.StatusCode -eq 2) -or ($_.Exception.HResult -eq -2147024891) -or ($_.Exception.HResult -eq -2147217405)
         $records.Add(@{key=$key;status=$(if($denied){'permission_denied'}else{'error'});errorType=$_.Exception.GetType().Name})
@@ -122,6 +125,125 @@ try {
     $payload = $null; $credential = $null; $secure = $null
 }
 '''
+
+
+WINDOWS_CIM_TITLES = {
+    "os": "Windows OS va build", "computer": "Kompyuter va domen", "updates": "O‘rnatilgan yangilanishlar",
+    "defender": "Microsoft Defender holati", "firewall": "Windows Firewall profillari", "bitlocker": "BitLocker holati",
+    "localAccounts": "Lokal hisoblar metama’lumoti", "shares": "SMB share inventari", "services": "Windows xizmatlari",
+    "smb": "SMB server konfiguratsiyasi",
+}
+DEFENDER_RECOMMENDATION = (
+    "Boshqa antivirus/EDR mavjudligi va tasdiqlangan himoya siyosatini tekshiring; "
+    "bu natija boshqa mahsulotlar yo‘qligini isbotlamaydi."
+)
+WINDOWS_CIM_CONTROLS = {
+    "defender": (
+        ("AntivirusEnabled", "WIN-ANTIVIRUSENABLED", "Microsoft Defender antivirusi holati",
+         "Microsoft Defender antivirusi o‘chirilgan", "O‘rta", DEFENDER_RECOMMENDATION),
+        ("RealTimeProtectionEnabled", "WIN-REALTIMEPROTECTIONENABLED", "Defender real-time himoyasi holati",
+         "Defender real-time himoyasi o‘chirilgan", "O‘rta", DEFENDER_RECOMMENDATION),
+    ),
+    "firewall": (
+        ("Enabled", "WIN-FIREWALL-PROFILE", "Windows Firewall profillari faolligi",
+         "Windows Firewall profillaridan biri o‘chirilgan", "O‘rta",
+         "Profillar konfiguratsiyasini tasdiqlangan siyosat bilan solishtiring. "
+         "Ushbu kuzatuv profil hozir faol ekanini tasdiqlamaydi."),
+    ),
+    "smb": (
+        ("EnableSMB1Protocol", "WIN-SMB1", "SMBv1 server protokoli holati",
+         "SMBv1 server protokoli yoqilgan", "Yuqori",
+         "Moslikni tekshirgach SMBv1 ni administrator orqali o‘chiring va SMB2/3 ishlating."),
+    ),
+    "bitlocker": (
+        ("ProtectionStatus", "WIN-BITLOCKER-PROTECTION", "BitLocker disk himoyasi holati",
+         "BitLocker volume himoyasi yoqilmagan", "O‘rta",
+         "Disk shifrlash siyosati va ProtectionStatus qiymatini tekshiring; kalitlar ushbu auditda olinmaydi."),
+    ),
+}
+
+
+def _windows_control_state(key: str, value: object) -> bool | None:
+    if key in ("firewall", "bitlocker") and type(value) is int and value in (0, 1):
+        return value == 1
+    if key != "bitlocker" and isinstance(value, bool):
+        return not value if key == "smb" else value
+    return None
+
+
+def _windows_complete_control_rows(key: str, rows: list[dict]) -> bool:
+    if key in ("defender", "smb"):
+        return len(rows) == 1
+    if key == "firewall":
+        names = [row.get("Name") for row in rows]
+        profiles = {name.casefold() for name in names if isinstance(name, str)}
+        return len(rows) == 3 and profiles == {"domain", "private", "public"}
+    return bool(rows)
+
+
+def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
+    result = _result()
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        key = record.get("key")
+        if not isinstance(key, str) or key not in WINDOWS_CIM_TITLES:
+            continue
+
+        outcome = record.get("status")
+        proof = None
+        rows = []
+        reason = "Ma’lumotga kirish yoki CIM klassi mavjud emas."
+        if outcome == "observed":
+            raw_rows = record.get("data")
+            if not isinstance(raw_rows, list):
+                outcome = "not_checked"
+                reason = "CIM yozuvlari ro‘yxati noto‘g‘ri."
+            else:
+                rows = [row for row in raw_rows[:WINDOWS_CIM_ROW_LIMIT] if isinstance(row, dict)]
+                marker = record.get("truncated")
+                truncated = True if len(raw_rows) > WINDOWS_CIM_ROW_LIMIT else marker
+                if truncated is True:
+                    reason = "CIM yozuvlari chegarasi sababli ro‘yxat kesilgan."
+                elif len(rows) != len(raw_rows):
+                    reason = "CIM ro‘yxatida noto‘g‘ri yozuvlar bor."
+                elif truncated is not False:
+                    reason = "CIM ro‘yxatining to‘liqligi tasdiqlanmadi."
+                else:
+                    reason = ""
+                proof = evidence("winrm_https_cim", ip, {
+                    "query": key, "records": rows, "truncated": truncated if isinstance(truncated, bool) else None,
+                })
+                result["inventory"][key] = rows
+        elif outcome != "permission_denied":
+            outcome = "error"
+
+        result["checks"].append(check("WIN-" + key.upper(), WINDOWS_CIM_TITLES[key], outcome, proof, reason))
+        if key == "os" and rows:
+            result["inventory"]["osName"] = rows[0].get("Caption")
+            result["inventory"]["osVersion"] = rows[0].get("Version")
+        if key == "computer" and rows:
+            computer = rows[0]
+            result["inventory"]["hostname"] = computer.get("Name")
+            result["inventory"]["vendor"] = computer.get("Manufacturer")
+            result["inventory"]["category"] = "server" if computer.get("DomainRole", 0) in (2, 3, 4, 5) else "workstation"
+
+        for field, identifier, title, finding_title, severity, recommendation in WINDOWS_CIM_CONTROLS.get(key, ()):
+            control_outcome, control_reason = outcome, reason
+            if outcome == "observed":
+                states = [_windows_control_state(key, row.get(field)) for row in rows]
+                if False in states:
+                    control_outcome = "finding"
+                    result["findings"].append(finding(ip, port, identifier, finding_title, severity, proof, recommendation))
+                elif not reason and _windows_complete_control_rows(key, rows) and all(state is True for state in states):
+                    control_outcome = "pass"
+                else:
+                    control_outcome = "not_checked"
+                    control_reason = reason or "Nazorat uchun to‘liq va aniq CIM dalili yetishmaydi."
+            result["checks"].append(check(identifier, title, control_outcome, proof, control_reason))
+
+    result["limitations"].append("CIM inventari barcha Windows talablarini qamramaydi; yangilanishlar ro‘yxati missing patch yoki CVE tasdig‘i emas.")
+    return result
 
 
 def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
@@ -156,54 +278,12 @@ def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
         return _unavailable("WIN-CONNECT", "Windows CIM", _safe_error(error, credential), "error")
     finally:
         payload.clear()
-    result = _result()
-    if not records.get("connected"):
+    if not isinstance(records, dict) or records.get("connected") is not True:
         return _unavailable("WIN-CONNECT", "Windows CIM", "WinRM HTTPS ulanishi tasdiqlanmadi: TLS, tarmoq yoki hisob ruxsatlarini tekshiring.", "error")
-    titles = {"os": "Windows OS va build", "computer": "Kompyuter va domen", "updates": "O‘rnatilgan yangilanishlar",
-              "defender": "Microsoft Defender holati", "firewall": "Windows Firewall profillari", "bitlocker": "BitLocker holati",
-              "localAccounts": "Lokal hisoblar metama’lumoti", "shares": "SMB share inventari", "services": "Windows xizmatlari",
-              "smb": "SMB server konfiguratsiyasi"}
-    for record in records.get("records", []):
-        key = record.get("key", "unknown")
-        rows = record.get("data") or []
-        outcome = record.get("status", "error")
-        proof = evidence("winrm_https_cim", ip, {"query": key, "records": rows}) if outcome == "observed" else None
-        result["checks"].append(check("WIN-" + key.upper(), titles.get(key, key), outcome, proof,
-                                      "Ma’lumotga kirish yoki CIM klassi mavjud emas." if proof is None else ""))
-        if proof is None:
-            continue
-        result["inventory"][key] = rows
-        if key == "os" and rows:
-            result["inventory"]["osName"] = rows[0].get("Caption")
-            result["inventory"]["osVersion"] = rows[0].get("Version")
-        if key == "computer" and rows:
-            computer = rows[0]
-            result["inventory"]["hostname"] = computer.get("Name")
-            result["inventory"]["vendor"] = computer.get("Manufacturer")
-            result["inventory"]["category"] = "server" if computer.get("DomainRole", 0) in (2, 3, 4, 5) else "workstation"
-        if key == "defender" and rows:
-            for field, title in (("AntivirusEnabled", "Microsoft Defender antivirusi o‘chirilgan"),
-                                 ("RealTimeProtectionEnabled", "Defender real-time himoyasi o‘chirilgan")):
-                value = rows[0].get(field)
-                if isinstance(value, bool):
-                    result["checks"].append(check("WIN-" + field.upper(), title.replace("o‘chirilgan", "holati"), "pass" if value else "finding", proof))
-                    if not value:
-                        result["findings"].append(finding(ip, target_port, "WIN-" + field.upper(), title,
-                            "O‘rta", proof, "Boshqa antivirus/EDR mavjudligi va tasdiqlangan himoya siyosatini tekshiring; bu natija boshqa mahsulotlar yo‘qligini isbotlamaydi."))
-        if key == "firewall":
-            disabled = [row.get("Name", "unknown") for row in rows if row.get("Enabled") in (False, 0)]
-            if disabled:
-                result["findings"].append(finding(ip, target_port, "WIN-FIREWALL-PROFILE", "Windows Firewall profillaridan biri o‘chirilgan", "O‘rta", proof,
-                    "Profillar konfiguratsiyasini tasdiqlangan siyosat bilan solishtiring. Ushbu kuzatuv profil hozir faol ekanini tasdiqlamaydi."))
-        if key == "smb" and rows and rows[0].get("EnableSMB1Protocol") is True:
-            result["findings"].append(finding(ip, target_port, "WIN-SMB1", "SMBv1 server protokoli yoqilgan", "Yuqori", proof,
-                "Moslikni tekshirgach SMBv1 ni administrator orqali o‘chiring va SMB2/3 ishlating."))
-        if key == "bitlocker":
-            if any(row.get("ProtectionStatus") == 0 for row in rows):
-                result["findings"].append(finding(ip, target_port, "WIN-BITLOCKER-PROTECTION", "BitLocker volume himoyasi yoqilmagan", "O‘rta", proof,
-                    "Disk shifrlash siyosati va ProtectionStatus qiymatini tekshiring; kalitlar ushbu auditda olinmaydi."))
-    result["limitations"].append("CIM inventari barcha Windows talablarini qamramaydi; yangilanishlar ro‘yxati missing patch yoki CVE tasdig‘i emas.")
-    return result
+    observations = records.get("records")
+    if not isinstance(observations, list):
+        return _unavailable("WIN-CONNECT", "Windows CIM", "CIM javobida yozuvlar ro‘yxati yo‘q.", "error")
+    return _interpret_windows_records(ip, target_port, observations)
 
 
 SSH_COMMANDS = (

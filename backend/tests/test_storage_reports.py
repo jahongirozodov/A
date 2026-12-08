@@ -442,9 +442,12 @@ class SignedKnowledgeTests(unittest.TestCase):
             KnowledgeStore(Path(target_dir) / "knowledge", self.public).install_bundle(self.bundle())
             script = '''import os,sys,base64
 from pathlib import Path
-from arkon.storage import Store
+sys.path.insert(0, sys.argv[5])
+from arkon import storage
 from arkon.knowledge import KnowledgeStore
-s=Store(sys.argv[1]); k=KnowledgeStore(Path(sys.argv[1])/'knowledge',base64.b64decode(sys.argv[3]))
+if Path(storage.__file__).resolve() != Path(sys.argv[5]) / 'arkon' / 'storage.py':
+ raise RuntimeError(f'Restore child loaded {storage.__file__}')
+s=storage.Store(sys.argv[1]); k=KnowledgeStore(Path(sys.argv[1])/'knowledge',base64.b64decode(sys.argv[3]))
 sync=s._sync_directory
 def fail(directory):
  if Path(directory).name=='knowledge': os._exit(77)
@@ -452,10 +455,11 @@ def fail(directory):
 s._sync_directory=fail
 s.restore(sys.argv[4],Path(sys.argv[2]).read_bytes(),knowledge_validator=k.validate_restore)
 '''
-            environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
-            result = subprocess.run([sys.executable, "-c", script, target_dir, str(backup_path), base64.b64encode(self.public).decode(), PASSWORD],
-                                    env=environment, capture_output=True, timeout=30)
-            self.assertEqual(result.returncode, 77, result.stderr.decode())
+            source_backend = str(Path(__file__).resolve().parents[1])
+            result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", script, target_dir, str(backup_path),
+                                     base64.b64encode(self.public).decode(), PASSWORD, source_backend],
+                                    capture_output=True, encoding="utf-8", timeout=30)
+            self.assertEqual(result.returncode, 77, result.stderr)
             recovered = Store(target_dir)
             try:
                 self.assertEqual(recovered.get_settings()["organization"], "Original organization")
@@ -492,7 +496,7 @@ class OfflineAdminTests(unittest.TestCase):
             root = Path(temporary)
             private, public = root / "issuer-private.pem", root / "issuer-public.pem"
             def command(*args):
-                result = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, timeout=30,
+                result = subprocess.run([sys.executable, "-B", str(script), *map(str, args)], capture_output=True, encoding="utf-8", timeout=30,
                                         env={**os.environ, "ARKON_TEST_KEY_PASSPHRASE": "Test-only-issuer-passphrase-93"})
                 self.assertEqual(result.returncode, 0, result.stderr)
                 return json.loads(result.stdout)
@@ -512,7 +516,7 @@ class OfflineAdminTests(unittest.TestCase):
             command("issue-license", "--private-key", private, "--password-env", "ARKON_TEST_KEY_PASSPHRASE", "--organization", "Test organization", "--device-id", "device-test", "--expires-at", expires, "--output", license_path)
             verified = command("verify-license", "--public-key", public, "--input", license_path, "--organization", "Test organization", "--device-id", "device-test")
             self.assertTrue(verified["valid"])
-            repeat = subprocess.run([sys.executable, str(script), "keygen", "--private-key", str(private), "--public-key", str(public), "--unencrypted"], capture_output=True, timeout=30)
+            repeat = subprocess.run([sys.executable, "-B", str(script), "keygen", "--private-key", str(private), "--public-key", str(public), "--unencrypted"], capture_output=True, timeout=30)
             self.assertEqual(repeat.returncode, 2)
 
 
