@@ -1,0 +1,29 @@
+# ARKON Desktop — to‘liq ishlab chiqish yo‘l xaritasi
+
+Asos: TZ v1.2, 2026-11-26. Ish joyi: `D:/ARKON-Desktop/source`. Boshlangan sana: 2026-12-08.
+
+`implemented` — kod borligi, `validated` — tegishli qabul sinovi dalili. Ular alohida yuritiladi. Har bosqichda katalogdagi band, kod, avtomatik test va real laboratoriya dalili bog‘lanadi. To‘liq mahsulot barcha tegishli mezonlar bajarilgandan keyin qabul qilinadi.
+
+| Bosqich | Yetkaziladigan natija | Kod/soha | Tugash mezoni |
+|---|---|---|---|
+| 1. Windows asosi | Takrorlanadigan source ish muhiti, to‘liq katalog, boshlang‘ich Windows xatolari tuzatilgan | `scripts/`, `network.py`, `collectors.py`, testlar, katalog | Mahalliy gate yashil; source importlari aniq; DPAPI/native holati dalilda |
+| 2. Tarqatish va yangilash | Hashed dependency lock, portable/compiled installer yo‘llari, offline WebView2, update/rollback, DB migratsiya | package/build skriptlari, `storage.py`, installer | Toza Windows VMda internet uzilgan install/start/update/rollback/uninstall; ma’lumot saqlanadi |
+| 3. Discovery va inventar | Adapter/route/DNS preflight, ruxsatli ARP/ICMP/TCP/UDP discovery, barqaror aktiv identifikatori va import | `scope.py`, `network.py`, `engine.py`, `imports.py`, UI | Ma’lum laboratoriya inventari bilan QA-06; scope tashqarisiga 0 faol so‘rov; noma’lumlar ochiq |
+| 4. Windows/Linux/AD | Katalog bo‘yicha dalilli, applicability va huquq holati aniq nazorat paketlari | `collectors.py`dan ajratiladigan platforma modullari, rule testlari | Ijobiy/salbiy/noma’lum testlar; real WinRM, distro va AD moslik matritsasi |
+| 5. Tarmoq va qurilmalar | SNMPv3/vendor, VLAN/ACL, LLDP/CDP, printer/IoT, kamera/NVR/retention | `snmp.py`, `onvif.py`, yangi vendor adapterlari | Qo‘llab-quvvatlangan model/firmware ro‘yxati; har modelda o‘qish dalili; sezgir qurilmaga yozish yo‘q |
+| 6. Zaiflik bilimlari | Feed builder, CPE/version range/backport, MSRC/vendor/KEV/EPSS, qayta tekshiruv va dedup | `knowledge.py`, `analysis.py`, offline tools | Imzo/rollback testlari; versiya mosligi candidate; tasdiq darajasi dalil bilan; V2 uchun alohida ruxsat |
+| 7. Operator va hisobot | Siyosat/hisobot konstruktori, risk kalibrlash, normativ xarita, uz/ru, dalilli topologiya | UI, `analysis.py`, `reports.py` | 6 maqsad va barcha eksport formatlari; qamrovdan ajratilgan compliance; foydalanuvchi oqimi sinovlari |
+| 8. Ishlab chiqarish qabuli | Imzolangan dastur/update, threat model, SBOM/litsenziya ko‘rigi, yuklama, pilot | Butun tizim | Toza VM matritsasi, 250/1000/5000 aktiv va 24 soat sinovi, mustaqil xavfsizlik ko‘rigi, kelishilgan pilot |
+
+## Amalga oshirish tartibi
+
+1-bosqichning aniq vazifalari `superpowers/plans/2026-12-08-windows-foundation.md`da. Qolgan bosqichlar shu tartibda alohida, sinab bo‘ladigan paketlarga ajratiladi. Har keyingi paket oldidan tegishli kod va laboratoriya resurslariga qarab aniq reja yoziladi; bu jadval bajarilmagan funksiyani tayyor deb belgilamaydi.
+
+## Mahsulot bo‘yicha ochiq qarorlar
+
+- Python 3.14.10 paketining Windows mosligini isbotlash; TZdagi 3.12/3.13 dastlabki tanlovidan farqni yozib borish.
+- AES-GCM recordlar bilan ochiq qoladigan SQLite indeks metama’lumotining SEC-05ga muvofiqligi va to‘liq DB shifrlash ehtiyoji.
+- Offline WebView2 runtime tarqatish, qo‘llab-quvvatlangan Windows versiyalari va signing manbasi.
+- Real pilot scope/vendorlar, tashkilot siyosatlari va rasmiy normativ mapping manbasi.
+
+Bu qarorlar laboratoriya tekshiruvlarini to‘liq mahsulot qabuli deb talqin qilishga asos bermaydi.

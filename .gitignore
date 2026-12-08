@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+runtime/
+.work/
+.superpowers/
+dist/
+build/
+*.log
+*.arkbackup
+*.arkreq
