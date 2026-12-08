@@ -82,7 +82,8 @@
         var radius = R * (band[0] + hash('r' + seed) * (band[1] - band[0])), pt = polar(cx, cy, radius, angle);
         var size = device.worst === 0 ? 8 : device.worst < 4 ? 6.5 : 3.4;
         if (device.worst < 4) dots += '<circle class="radar-halo sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + (size + 6) + '"/>';
-        dots += '<circle class="atlas-dot sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + size + '"' + (device.attrs || '') + '><title>' +
+        var dotLabel = [device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ');
+        dots += '<circle class="atlas-dot sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + size + '"' + (device.worst < 4 && device.attrs ? ' tabindex="0" role="button" data-atlas-key aria-label="' + esc(dotLabel) + '"' : '') + (device.attrs || '') + '><title>' +
           esc([device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ')) + '</title></circle>';
         if (device.worst <= 1 && labelled < 6 && device.name) {
           labelled++;
@@ -203,7 +204,7 @@
     root.addEventListener('mouseover', function (event) { show(event.target); });
     root.addEventListener('focusin', function (event) { show(event.target); });
     root.addEventListener('keydown', function (event) {
-      var cluster = event.target && event.target.closest && event.target.closest('g[data-atlas-group]');
+      var cluster = event.target && event.target.closest && event.target.closest('[data-atlas-key], g[data-atlas-group]');
       if (!cluster || (event.key !== 'Enter' && event.key !== ' ')) return;
       event.preventDefault();
       cluster.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));

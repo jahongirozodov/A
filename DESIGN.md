@@ -50,7 +50,8 @@ The dark theme is the "Radar" identity: a near-black field with a faint grid, on
 - **Device details:** a 760px right drawer with tabs — Umumiy, Port va xizmatlar, Tekshiruvlar, CVE nomzodlari, Topilmalar, Kuzatuv tarixi — and grouped key-value lists.
 - **Topology:** a pan/zoom map. Devices sit in dashed logical groups (by type or by /24 address prefix). Links are dashed and mean "logical group"; the legend states that cables, switch ports and routes are not drawn because they are not verified. Search, type filters, zoom, fit, fullscreen, keyboard panning, selection card.
 - **Findings:** severity is text plus shape plus colour; sortable table; detail drawer with evidence, recommendation, contextual risk and workflow.
-- **Login:** full-window two-pane screen with factual local-service details and a password reveal button.
+- **Login:** full-window two-pane screen. Left: statement, factual local-service details and a decorative radar motif (rings and sweep only, `aria-hidden`, no data points). Right: bracketed form frame with password reveal, Caps Lock warning, inline error and a busy state on submit.
+- **Targets and keyboard:** checkboxes are at least 24 × 24 px; radar dots that carry findings are focusable buttons (Enter/Space opens the device).
 
 ## Motion
 

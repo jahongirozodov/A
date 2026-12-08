@@ -169,7 +169,7 @@ select option{background:var(--surface);color:var(--text)}
 .menu-head strong{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
 .menu-pop label{display:flex;align-items:center;gap:9px;min-height:30px;padding:0 9px;border-radius:6px;font-size:13.5px;cursor:pointer}
 .menu-pop label:hover{background:var(--hover)}
-.menu-pop input[type=checkbox]{width:15px;height:15px;min-height:0;padding:0;accent-color:var(--accent)}
+.menu-pop input[type=checkbox]{width:26px;height:26px;min-width:26px;min-height:26px;flex:none;padding:0;accent-color:var(--accent)}
 .avatar{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--surface-3);color:var(--text);font-size:12px;font-weight:600;text-transform:uppercase}
 
 .workspace{grid-column:2;grid-row:2;position:relative;min-width:0;min-height:0;overflow:hidden}
@@ -708,3 +708,42 @@ h1,h2,.atlas-kpi-main>strong,.atlas-stat strong,.atlas-source-count{font-family:
 .atlas-source-label{font-size:13px}
 .skip-link{position:fixed;left:12px;top:-60px;z-index:1000;padding:10px 16px;border-radius:var(--radius);background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
 .skip-link:focus{top:12px}
+.atlas-dot:focus-visible{outline:2px solid var(--text);outline-offset:3px;stroke:var(--text);stroke-width:2}
+/* Shorter radar below 1500px so the home page needs less scrolling and the side column lines up. */
+@media(max-width:1499px){.atlas-stage{min-height:0}.atlas-svg{min-height:300px;max-height:400px}.atlas-under{padding-bottom:12px}.atlas-card,.atlas-coverage{padding:9px 12px}.atlas-queue{flex:0 1 auto}.atlas-kpi-main>strong{font-size:68px}}
+/* Sign-in: the radar motif is decoration only and carries no data. */
+.auth-brand{background:radial-gradient(900px 620px at 72% 58%,var(--surface-2),var(--bg-rail) 70%)}
+.auth-radar{position:absolute!important;right:-170px;bottom:-190px;width:680px;height:680px;opacity:.9;pointer-events:none}
+.auth-radar svg{width:100%;height:100%}
+.auth-sweep{transform-origin:300px 300px;animation:radar-sweep 9s linear infinite}
+.auth-sweep line{stroke:var(--accent-text);stroke-width:1.5}
+.auth-core{fill:var(--accent-text)}
+:root:not([data-theme="light"]) .auth-core{filter:drop-shadow(0 0 10px var(--accent-text))}
+:root[data-theme="light"] .auth-sweep{display:none}
+:root[data-theme="light"] .auth-radar{opacity:.55}
+@media(prefers-reduced-motion:reduce){.auth-sweep{animation:none}}
+.auth-eyebrow{margin:0 0 14px!important;font-family:var(--mono);font-size:12.5px!important;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)!important}
+.auth-statement h1{font-family:var(--display);font-size:54px;line-height:56px;font-weight:700;letter-spacing:0}
+.auth-statement h1 em{font-style:normal;color:var(--accent-text)}
+:root:not([data-theme="light"]) .auth-statement h1 em{text-shadow:0 0 26px rgba(18,230,255,.45)}
+.auth-scope span{border-radius:var(--radius)}
+dialog.auth-dialog #modalContent{grid-template-columns:minmax(0,1fr) minmax(420px,520px);row-gap:0}
+.auth-form>.auth-lead{margin-top:8px}
+dialog.auth-dialog .modal-head,.auth-form{position:relative;margin:0 44px;background:var(--surface);border:1px solid var(--border)}
+dialog.auth-dialog .modal-head{top:0;padding:34px 36px 6px;border-bottom:0;animation:none}
+.auth-form{padding:0 36px 30px;border-top:0;animation:none}
+dialog.auth-dialog .modal-head h2{font-size:30px;line-height:34px;font-weight:700;letter-spacing:.01em}
+dialog.auth-dialog .modal-head::before,.auth-form::after{content:"";position:absolute;width:14px;height:14px;pointer-events:none}
+dialog.auth-dialog .modal-head::before{left:-1px;top:-1px;border-left:2px solid var(--accent-text);border-top:2px solid var(--accent-text)}
+.auth-form::after{right:-1px;bottom:-1px;border-right:2px solid var(--accent-text);border-bottom:2px solid var(--accent-text)}
+.auth-lead{margin:0 0 22px;color:var(--text-2)}
+.auth-form .runtime-field input{min-height:44px;font-size:15px}
+.auth-form .runtime-field label{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+dialog.auth-dialog form>.buttons>button{min-height:46px;font-size:15px;font-weight:600;letter-spacing:.04em}
+dialog.auth-dialog form>.buttons>button[aria-busy="true"]{opacity:.75;cursor:progress}
+.auth-caps{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:8px 12px;border:1px solid var(--warn);border-radius:var(--radius);background:var(--warn-soft);color:var(--warn-text);font-size:13px}
+.auth-caps[hidden]{display:none}
+.auth-caps .ico{width:16px;height:16px}
+.auth-form .form-error:not([hidden]){margin-top:12px;padding:10px 12px;border:1px solid var(--critical);border-radius:var(--radius);background:var(--critical-soft);color:var(--critical-text);font-size:13.5px}
+.auth-form .runtime-auth-note{margin-top:22px;padding-top:16px;border-top:1px solid var(--border)}
+dialog.auth-dialog[open]{animation:none}
