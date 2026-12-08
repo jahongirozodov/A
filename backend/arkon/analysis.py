@@ -65,6 +65,8 @@ def risk_for(finding, device=None, policy=None):
 def check_metrics(snapshot):
     checks = [check for device in snapshot.get("devices", []) for check in device.get("checks", [])]
     states = [str(c.get("status", c.get("outcome", "not_checked"))).lower() for c in checks]
+    if snapshot.get("source") == "import":
+        states = ["not_checked"] * len(states)
     not_applicable = states.count("not_applicable")
     applicable = len(states) - not_applicable
     known_names = {"compliant", "passed", "pass", "finding", "failed", "fail", "non_compliant"}

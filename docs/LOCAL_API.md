@@ -86,6 +86,32 @@ Administrator **Sozlamalar → Siyosat va mezonlar → Audit siyosati** oynasida
 
 Mezon kiritilmagan nazorat yaroqli sonni `observed` sifatida ko‘rsatadi. SSH autentifikatsiya muddati yoki AD bloklash chegarasidagi nol cheklov o‘chirilganini bildiradi. Musbat yuqori chegara belgilansa, shunday dalil topilma bo‘ladi. Audit boshlanishda amaldagi mezonlarni oladi. `policyCriterion` tekshiruvda va topilmada mezon qiymati, birligi, solishtirish turi va siyosat versiyasini saqlaydi.
 
+### Platforma konfiguratsiyasi dalilini import qilish
+
+Administrator yoki auditor **Auditlar → Import** orqali `arkon-platform-evidence-v1` formatidagi UTF-8 JSON faylini yuklaydi. `POST /api/import` shu faylni `filename`, `contentBase64` va ixtiyoriy raqamli `scope` bilan qabul qiladi. Faylda 500 tagacha qurilma bo‘lishi mumkin. Har bir qurilma uchun `ip`, ixtiyoriy `mac` va kamida bitta platforma bo‘limi beriladi. Quyidagi qiymatlar format namunasi.
+
+```json
+{
+  "format": "arkon-platform-evidence-v1",
+  "devices": [
+    {"ip": "192.0.2.10", "windows": {"enableLua": 1, "consentPromptBehaviorAdmin": 2, "secureBoot": "enabled"}},
+    {"ip": "192.0.2.20", "linux": {"appArmorEnabled": true, "appArmorEnforceProfiles": 8, "appArmorComplainProfiles": 2}},
+    {"ip": "192.0.2.30", "activeDirectory": {"complete": true, "policies": [
+      {"minPasswordLength": 16, "passwordHistoryCount": 12, "complexityEnabled": true,
+       "reversibleEncryptionEnabled": false, "lockoutThreshold": 5}
+    ]}}
+  ]
+}
+```
+
+| Bo‘lim | Qabul qilinadigan dalil | Natijaning doirasi |
+|---|---|---|
+| `windows` | `enableLua` uchun `true`/`false` yoki `1`/`0`, `consentPromptBehaviorAdmin` uchun 0–5, `secureBoot` uchun `enabled`, `disabled`, `unsupported` yoki `unknown` | UAC konfiguratsiyasi, administrator so‘rovi siyosati va taqdim etilgan Secure Boot holati |
+| `linux` | `appArmorEnabled` mantiqiy qiymat, `appArmorEnforceProfiles` va `appArmorComplainProfiles` uchun 0–1 000 000 oralig‘idagi butun son | AppArmor yoqilganligi va profil rejimlarining umumiy soni |
+| `activeDirectory` | Ta’riflar to‘liqligi uchun `complete`, 100 tagacha anonim `policies`. Minimal uzunlik uchun 0–255, tarix uchun 0–1024, bloklash chegarasi uchun 0–65535 va ikki mantiqiy sozlama | Taqdim etilgan maxsus parol siyosati ta’riflari |
+
+Faqat ruxsat etilgan, yaroqli qiymatlar saqlanadi. Yetishmagan nazorat `not_checked` bo‘ladi. Qurilma yozuvi takrorlansa, uning konfiguratsiyasi baholanmaydi. `assessment` fayldagi dalilga chiqarilgan bahoni, `evidence.provenance` esa fayl nomi, qator raqami va SHA-256 qiymatini bildiradi. Natijalar **Auditlar → Qurilma tafsilotlari** va texnik hisobotda ko‘rinadi. Ushbu format inventarning jonli kuzatuvlariga va muvofiqlik foiziga qo‘shilmaydi. AD bo‘yicha baho siyosat ta’riflariga tegishli. Hisobga amalda tatbiq etilgan siyosat uchun alohida dalil kerak.
+
 ## Exclusive mutatsiyalar
 
 Restore, knowledge update va retention audit aktiv yoki workerlar hali tugayotgan bo‘lsa409 qaytaradi. Restore bilan bir vaqtda navbatga tushgan start eski session bilan davom eta olmaydi. Account role/password/disabled o‘zgarishi sessionlarni bekor qiladi; frontend qayta loginni ochadi.

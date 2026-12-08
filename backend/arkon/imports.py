@@ -13,6 +13,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 from uuid import uuid4
 
+from .configuration_evidence import (CONFIGURATION_FORMAT, MAX_CONFIGURATION_ROWS, configuration_checks,
+                                     configuration_sections, decode_import_json)
 from .inventory_identity import inventory_id, normalize_mac
 from .storage import canonical, utcnow
 
@@ -272,17 +274,23 @@ def parse_import(filename, blob, scope=None):
     extension = Path(filename).suffix.casefold()
     findings = []
     windows_neighbor = False
+    platform_configuration = False
     if extension == ".xlsx":
         rows, findings = _spreadsheet(blob)
     elif extension == ".xml":
         rows, findings = _nmap(_text(blob))
     elif extension == ".json":
         try:
-            parsed = json.loads(_text(blob))
+            parsed, platform_configuration = decode_import_json(_text(blob))
         except (json.JSONDecodeError, RecursionError) as exc:
             raise ValueError("JSON o‘qilmadi.") from exc
-        rows = parsed.get("devices", parsed.get("assets")) if isinstance(parsed, dict) else parsed
-        findings = parsed.get("findings", []) if isinstance(parsed, dict) else []
+        if platform_configuration:
+            rows = parsed.get("devices")
+            if not isinstance(rows, list) or len(rows) > MAX_CONFIGURATION_ROWS:
+                raise ValueError(f"Platforma dalili {MAX_CONFIGURATION_ROWS} tagacha qurilma yozuvi ro‘yxati bo‘lishi kerak.")
+        else:
+            rows = parsed.get("devices", parsed.get("assets")) if isinstance(parsed, dict) else parsed
+            findings = parsed.get("findings", []) if isinstance(parsed, dict) else []
         if not isinstance(rows, list) or not isinstance(findings, list):
             raise ValueError("JSON qurilmalar ro‘yxati yoki {devices:[...]} bo‘lishi kerak.")
     elif extension == ".csv":
@@ -315,6 +323,8 @@ def parse_import(filename, blob, scope=None):
     if not rows:
         raise ValueError("Importda qurilma yozuvlari yo‘q.")
     from .scope import address_in_scope, _tokens, _interval
+    if platform_configuration and scope is not None and not isinstance(scope, str):
+        raise ValueError("Platforma dalili doirasi IP, CIDR yoki IP oralig‘i ko‘rinishida bo‘lishi kerak.")
     if scope:
         tokens = _tokens(scope)
         if not tokens or any(_interval(token, usable_hosts=False) is None for token in tokens):
@@ -322,19 +332,34 @@ def parse_import(filename, blob, scope=None):
     accepted, invalid, duplicates, out_of_scope = {}, [], 0, 0
     source_hash = hashlib.sha256(blob).hexdigest()
     format_provenance = {"format": NEIGHBOR_CSV_FORMAT} if windows_neighbor else {}
+    if platform_configuration:
+        format_provenance = {"format": CONFIGURATION_FORMAT}
     keys_by_source_id = defaultdict(set)
     declared_keys_by_id = defaultdict(set)
     row_findings = []
+    configurations = defaultdict(dict)
+    ambiguous_configurations = set()
     for position, original in enumerate(rows, 1):
         source_id, source_key = None, None
         try:
             if not isinstance(original, dict) or len(canonical(original)) > 256 * 1024:
                 raise ValueError("Qator obyekt emas yoki juda katta.")
             raw_id = original.get("id")
-            if isinstance(raw_id, str) and raw_id.strip():
+            if not platform_configuration and isinstance(raw_id, str) and raw_id.strip():
                 source_id = raw_id
-            row, evidence = normalize_neighbor_row(original) if windows_neighbor else (_row(original), {})
-            address = str(_device_address(row.get("ip", "")))
+            if platform_configuration:
+                raw_address = original.get("ip")
+                if not isinstance(raw_address, str) or "%" in raw_address:
+                    raise ValueError("Platforma dalilida raqamli IP manzil kerak.")
+                try:
+                    address = str(_device_address(raw_address))
+                except ValueError:
+                    raise ValueError("Platforma dalilidagi IP manzil yaroqsiz.") from None
+                row, evidence = {"mac": original.get("mac")}, {}
+                sections = configuration_sections(original)
+            else:
+                row, evidence = normalize_neighbor_row(original) if windows_neighbor else (_row(original), {})
+                address = str(_device_address(row.get("ip", "")))
             if scope and not address_in_scope(address, scope):
                 out_of_scope += 1
                 continue
@@ -348,6 +373,8 @@ def parse_import(filename, blob, scope=None):
                 value = accepted[key]
                 merged = {(s["protocol"], s["port"]): s for s in value["services"] + services}
                 value["services"] = list(merged.values())
+                if platform_configuration:
+                    ambiguous_configurations.add(key)
             else:
                 value = {"id": inventory_id(address, mac), "ip": address,
                          "name": str(row.get("name") or address)[:253], "mac": mac, "vendor": None,
@@ -364,6 +391,8 @@ def parse_import(filename, blob, scope=None):
                 keys_by_source_id[value["id"]].add(key)
             if windows_neighbor:
                 append_neighbor_observation(value["provenance"], {"row": position, **evidence})
+            if platform_configuration:
+                configurations[key].update(sections)
             for item in row.get("findings", []) if isinstance(row.get("findings"), list) else []:
                 if isinstance(item, dict):
                     row_findings.append((item, key, position))
@@ -375,6 +404,10 @@ def parse_import(filename, blob, scope=None):
                 declared_keys_by_id[source_id].add(source_key)
     if not accepted:
         raise ValueError(f"Yaroqli qurilma topilmadi: {len(invalid)} xato, {out_of_scope} scope tashqarisida.")
+    for key, sections in configurations.items():
+        device = accepted[key]
+        device["checks"] = configuration_checks(device["ip"], sections, device["provenance"], key in ambiguous_configurations)
+        device["coverageReason"] = "Operator taqdim etgan konfiguratsiya dalili. Jonli tekshiruv bajarilmagan."
     if len(findings) + len(row_findings) > 50000:
         raise ValueError("Import topilmalari 50000 dan katta.")
     # Even a rejected row's declared ID shadows a generated ID for another device.
@@ -411,6 +444,12 @@ def parse_import(filename, blob, scope=None):
     now = utcnow()
     devices = list(accepted.values())
     unreachable = sum(item["status"] == "unreachable" for item in devices)
+    limitations = ["Import skan yoki xavfsizlik muvofiqligi isboti emas.", "Qurilmalar va topilmalar tashqi manbadan olingan; import topilmalari tasdiqlanmagan."]
+    if platform_configuration:
+        limitations = ["Nazorat bahosi faqat operator taqdim etgan platforma konfiguratsiyasi daliliga taalluqli.",
+                       "Import jonli qamrov va muvofiqlik natijalariga qo‘shilmaydi."]
+        if any("activeDirectory" in sections for sections in configurations.values()):
+            limitations.append("AD maxsus parol siyosatlari uchun hisobga tatbiq etilgan siyosat baholanmagan.")
     return {"schemaVersion": "2.0", "auditId": "import-" + uuid4().hex, "scope": scope or ", ".join(unique_by_address),
             "source": "import", "demo": False, "networkRequests": False, "startedAt": now, "finishedAt": now,
             "elapsedMs": 0, "progress": 100, "phase": {"key": "imported", "label": "Import yakunlandi", "index": 7},
@@ -422,4 +461,4 @@ def parse_import(filename, blob, scope=None):
                            "verifiedByScanner": False, **format_provenance},
             "importSummary": {"totalRows": len(rows), "imported": len(devices), "invalid": len(invalid), "duplicates": duplicates,
                               "outOfScope": out_of_scope, "errors": invalid[:200], "errorsTruncated": len(invalid) > 200},
-            "limitations": ["Import skan yoki xavfsizlik muvofiqligi isboti emas.", "Qurilmalar va topilmalar tashqi manbadan olingan; import topilmalari tasdiqlanmagan."]}
+            "limitations": limitations}

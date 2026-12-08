@@ -467,9 +467,9 @@
     {
       "id": "AD-031",
       "title": "Maxsus (Fine-Grained) parol siyosatlari va amaldagi tatbiqi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Import qilingan anonim maxsus siyosat ta’riflari bo‘yicha murakkablik, qaytariladigan shaklda saqlash, uzunlik, tarix va bloklash qiymatlari ko‘rsatiladi. Hisobga amalda tatbiq etilgan siyosat va jonli AD qabuli ochiq."
     },
     {
       "id": "AD-032",
@@ -628,9 +628,9 @@
     {
       "id": "WIN-22",
       "title": "UAC sozlamalari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Taqdim etilgan EnableLUA va administrator tasdiqlash so‘rovi siyosati baholanadi. Amaldagi sessiya holati va jonli Windows qabuli ochiq."
     },
     {
       "id": "WIN-06",
@@ -684,9 +684,9 @@
     {
       "id": "WIN-26",
       "title": "Secure Boot holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Taqdim etilgan dalildagi Secure Boot yoqilgan, o‘chirilgan, qo‘llanmaydigan va noma’lum holatlari ajratiladi. Jonli firmware tekshiruvi ochiq."
     },
     {
       "id": "WIN-10",
@@ -896,7 +896,7 @@
       "title": "SELinux/AppArmor holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "LIN-SELINUX tizim rejimini baholaydi. AppArmor holati va real distributivlar qabuli alohida."
+      "acceptanceNote": "LIN-SELINUX tizim rejimini baholaydi. Taqdim etilgan AppArmor dalili yoqilganlikni hamda enforce va complain profil sonlarini ko‘rsatadi. Distributivlararo jonli qabul sinovi ochiq."
     },
     {
       "id": "LNX-16",

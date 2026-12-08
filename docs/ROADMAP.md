@@ -27,6 +27,8 @@ Asos: TZ v1.2, 2026-11-26. Ish joyi: `D:/ARKON-Desktop/source`. Boshlangan sana:
 
 4-bosqichning navbatdagi paketida Defender bazasi yoshi, Windows Firewall va SMB konfiguratsiyasi, SSH va NTP sozlamalari, AD funksional darajalari va LDAPS ulanishi baholanadi. Ayrim o‘lchovlarga tashkilot mezonlari qo‘llanadi. [Nazoratlar rejasi](superpowers/plans/2026-12-08-platform-policy-controls.md) · [Tashkilot mezonlarini sozlash](LOCAL_API.md#platforma-nazoratlari-mezonlari)
 
+UAC, Secure Boot, AppArmor va AD maxsus parol siyosati ta’riflari uchun oflayn konfiguratsiya nazorati qo‘shildi. Import natijasi audit tarixida saqlanadi. [Oflayn nazoratlar rejasi](superpowers/plans/2026-12-08-platform-configuration-evidence.md) · [Import formati](LOCAL_API.md#platforma-konfiguratsiyasi-dalilini-import-qilish)
+
 ## Mahsulot bo‘yicha ochiq qarorlar
 
 - Python 3.14.10 paketining Windows mosligini isbotlash; TZdagi 3.12/3.13 dastlabki tanlovidan farqni yozib borish.

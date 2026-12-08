@@ -293,6 +293,30 @@ class ApiTest(unittest.TestCase):
             self.assertIn('x-content-sha256', r.headers)
         html = self.client.get('/api/audits/' + run['auditId'] + '/report?format=html').text
         self.assertNotIn('<script>bad</script>', html)
+
+    def test_platform_configuration_import_persists_audit_without_inventing_inventory_presence(self):
+        existing = self.import_fixture()
+        before = self.client.get('/api/inventory').json()['items']
+        data = canonical({'format': 'arkon-platform-evidence-v1', 'devices': [
+            {'ip': '192.0.2.10', 'windows': {'enableLua': True, 'secureBoot': 'enabled'}},
+        ]})
+        payload = {'filename': 'configuration.json', 'contentBase64': base64.b64encode(data).decode()}
+        with patch.object(self.app.state.arkon.engine, 'start', side_effect=AssertionError('Audit started by configuration import')):
+            response = self.post('/api/import', payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        evidence_run = response.json()
+        audit_id = evidence_run['auditId']
+        stored = self.client.get('/api/audits/' + audit_id).json()
+        assessments = {check['id']: check['assessment'] for check in stored['devices'][0]['checks']}
+        self.assertEqual(assessments['WIN-SECURE-BOOT'], 'pass')
+        self.assertEqual(stored['snapshotIntegrity']['sha256'], evidence_run['snapshotIntegrity']['sha256'])
+        audits = self.client.get('/api/audits').json()['items']
+        formatted = {run['auditId']: run.get('evidenceFormat') for run in audits}
+        self.assertEqual(formatted[audit_id], 'arkon-platform-evidence-v1')
+        self.assertIsNone(formatted[existing['auditId']])
+        self.assertEqual(self.client.get('/api/inventory').json()['items'], before)
+        report = self.client.get('/api/audits/' + audit_id + '/report?format=html')
+        self.assertIn('Platforma konfiguratsiyasi', report.text)
         self.assertEqual(self.client.get('/api/logs').json()['integrity']['valid'], True)
 
     def test_backup_restore_revokes_sessions(self):

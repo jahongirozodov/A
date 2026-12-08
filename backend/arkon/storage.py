@@ -642,6 +642,7 @@ class Store:
             return value
 
     def get_inventory(self):
+        from .configuration_evidence import is_configuration_snapshot
         from .scope import address_in_scope
         with self._lock:
             runs = sorted(self._all("runs"), key=lambda item: item.get("finishedAt") or item.get("startedAt") or "")
@@ -649,6 +650,8 @@ class Store:
         no_response_states = {"unreachable", "no_response", "not_responding"}
         inconclusive_states = {"pending", "checking", "error", "failed"}
         for run in runs:
+            if is_configuration_snapshot(run):
+                continue
             at = run.get("finishedAt") or run.get("startedAt") or ""
             network = run.get("source") == "network"
             seen_or_inconclusive = set()
