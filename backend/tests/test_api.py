@@ -1,5 +1,7 @@
 """End-to-end local API tests. Network tests connect only to a loopback listener."""
 import base64
+import hashlib
+import ipaddress
 import json
 import socketserver
 import sys
@@ -15,6 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
 from arkon.api import create_app
 from arkon.analysis import check_metrics, compare_runs, risk_for, compliance_for, validate_compliance
+from arkon.storage import canonical
+from arkon.windows_neighbors import NeighborTableError
 
 
 class Listener(socketserver.ThreadingTCPServer):
@@ -79,6 +83,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/inventory').status_code, 200)
         self.assertEqual(self.post('/api/audits', {}).status_code, 403)
         self.assertEqual(self.post('/api/import', {}).status_code, 403)
+        self.assertEqual(self.post('/api/inventory/discover', {'scope': '192.0.2.0/24'}).status_code, 403)
         self.assertEqual(self.post('/api/vault', {}).status_code, 403)
         self.assertEqual(self.client.get('/api/users').status_code, 403)
         self.assertEqual(self.client.get('/api/logs').status_code, 403)
@@ -153,6 +158,104 @@ class ApiTest(unittest.TestCase):
         self.assertEqual({item['provenance']['format'] for item in inventory}, {'windows_neighbor_csv'})
         self.assertEqual({item['provenance']['interfaceIndex'] for item in inventory}, {8})
         self.assertTrue(all(item['lastAuditId'] == run['auditId'] for item in inventory))
+
+    def test_automatic_inventory_persists_scoped_windows_evidence_without_an_audit(self):
+        rows = [
+            {'IPAddress': '192.0.2.7', 'LinkLayerAddress': '02-10-20-30-40-50', 'State': 'Stale', 'InterfaceIndex': '8'},
+            {'IPAddress': '192.0.2.7', 'LinkLayerAddress': '02-10-20-30-40-51', 'State': 'Reachable', 'InterfaceIndex': '8'},
+            {'IPAddress': '192.0.2.7', 'LinkLayerAddress': '02-10-20-30-40-51', 'State': 'Stale', 'InterfaceIndex': '9'},
+            {'IPAddress': '198.51.100.7', 'LinkLayerAddress': '02-10-20-30-40-52', 'InterfaceIndex': '8'},
+            {'IPAddress': '192.0.2.9', 'LinkLayerAddress': '00-00-00-00-00-00', 'State': 'Incomplete'},
+        ]
+        with (patch('arkon.api.read_windows_neighbors', create=True, return_value=rows),
+              patch('socket.getaddrinfo', side_effect=AssertionError('DNS during cache read')),
+              patch.object(self.app.state.arkon.engine, 'start', side_effect=AssertionError('Audit started by cache read'))):
+            response = self.post('/api/inventory/discover', {'scope': '192.0.2.0/24'})
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual({k: result[k] for k in ('observed', 'ignored', 'duplicates', 'saved')},
+                         {'observed': 2, 'ignored': 2, 'duplicates': 1, 'saved': True})
+        scope_start = int(ipaddress.ip_address('192.0.2.0'))
+        plain_scope_hash = hashlib.sha256(canonical([(4, scope_start, scope_start + 255)])).hexdigest()[:20]
+        self.assertNotIn(plain_scope_hash, result['auditId'])
+        run = self.client.get('/api/audits/' + result['auditId']).json()
+        self.assertEqual(run['source'], 'neighbor_cache')
+        self.assertFalse(run['networkRequests'])
+        self.assertFalse(run['coverageComplete'])
+        self.assertEqual(run['coverage']['checked'], 0)
+        self.assertEqual(run['coverage']['planned'], 1)
+        self.assertIsNone(run['checkMetrics']['compliancePercent'])
+        inventory = self.client.get('/api/inventory').json()['items']
+        self.assertEqual({item['mac'] for item in inventory}, {'02:10:20:30:40:50', '02:10:20:30:40:51'})
+        self.assertEqual({item['provenance']['format'] for item in inventory}, {'windows_neighbor_cache'})
+        self.assertTrue(all('filename' not in item['provenance'] for item in inventory))
+        second = next(item for item in inventory if item['mac'].endswith(':51'))
+        self.assertEqual({obs['interfaceIndex'] for obs in second['provenance']['observations']}, {8, 9})
+        report = self.client.get('/api/audits/' + result['auditId'] + '/report?format=html&type=inventory')
+        self.assertEqual(report.status_code, 200)
+        self.assertIn('<dt>Manba</dt><dd>Windows qo‘shnilar jadvali</dd>', report.text)
+
+    def test_automatic_inventory_requires_numeric_scope_and_csrf_before_reading(self):
+        with patch('arkon.api.read_windows_neighbors', create=True, side_effect=AssertionError('Local table read before validation')):
+            for invalid in (None, [], '', 'server.example', '192.0.2.7,server.example'):
+                with self.subTest(invalid=invalid):
+                    self.assertEqual(self.post('/api/inventory/discover', {'scope': invalid}).status_code, 400)
+            denied = self.client.post('/api/inventory/discover', json={'scope': '192.0.2.0/24'})
+            self.assertEqual(denied.status_code, 403)
+        self.assertEqual(self.client.get('/api/inventory').json()['items'], [])
+
+    def test_automatic_inventory_deduplicates_polls_and_keeps_entries_on_empty_reads(self):
+        ordinary_audit = self.import_fixture()['auditId']
+        first = {'IPAddress': '192.0.2.7', 'LinkLayerAddress': '02-10-20-30-40-50', 'State': 'Stale', 'InterfaceIndex': '8'}
+        other = {'IPAddress': '192.0.2.8', 'LinkLayerAddress': '02-10-20-30-40-51', 'State': 'Reachable', 'InterfaceIndex': '9'}
+        readings = [[first, other], [other, dict(first, State='Reachable')], [], [first, other,
+                    dict(other, IPAddress='192.0.2.9')]]
+        with patch('arkon.api.read_windows_neighbors', create=True, side_effect=readings):
+            results = [self.post('/api/inventory/discover', {'scope': scope}) for scope in
+                       ('192.0.2.0/24', '192.0.2.7/24', '192.0.2.0/24', '192.0.2.0/24')]
+        self.assertEqual([r.status_code for r in results], [200] * 4)
+        initial, repeated, empty, updated = [r.json() for r in results]
+        self.assertEqual(repeated['auditId'], initial['auditId'])
+        self.assertEqual([r['saved'] for r in (initial, repeated, empty, updated)], [True, False, False, True])
+        self.assertEqual(empty, {'auditId': None, 'observed': 0, 'ignored': 0, 'duplicates': 0, 'saved': False})
+        self.assertNotEqual(initial['auditId'], updated['auditId'])
+        self.assertEqual([run['auditId'] for run in self.client.get('/api/audits').json()['items']], [ordinary_audit])
+        self.assertEqual({d['ip'] for d in self.client.get('/api/inventory').json()['items']},
+                         {'192.0.2.7', '192.0.2.8', '192.0.2.9', '192.0.2.10'})
+
+    def test_automatic_inventory_keeps_known_labels_and_prior_evidence(self):
+        evidence = {'devices': [{'ip': '192.0.2.7', 'mac': '02:10:20:30:40:50', 'name': 'Saqlash serveri',
+                                 'type': 'Server', 'vendor': 'Ishlab chiqaruvchi', 'services': [{'port': 443}]}]}
+        imported = self.post('/api/import', {'filename': 'inventory.json', 'contentBase64': base64.b64encode(canonical(evidence)).decode()}).json()
+        rows = [{'IPAddress': '192.0.2.7', 'LinkLayerAddress': '02-10-20-30-40-50', 'State': 'Stale'}]
+        with patch('arkon.api.read_windows_neighbors', return_value=rows):
+            result = self.post('/api/inventory/discover', {'scope': '192.0.2.7'}).json()
+        record, = self.client.get('/api/inventory').json()['items']
+        self.assertEqual((record['name'], record['type'], record['vendor']), ('Saqlash serveri', 'Server', 'Ishlab chiqaruvchi'))
+        self.assertEqual(record['source'], 'neighbor_cache')
+        self.assertEqual(record['services'], [])
+        previous = record['earlierEvidence']
+        self.assertEqual(previous, {'auditId': imported['auditId'], 'deviceId': imported['devices'][0]['id']})
+        capture = self.client.get('/api/audits/' + result['auditId']).json()
+        self.assertEqual(capture['devices'][0]['name'], '192.0.2.7')
+
+    def test_automatic_inventory_rejects_an_expired_session_after_reading(self):
+        def expire_during_read():
+            self.app.state.arkon.sessions.revoke_all()
+            return []
+
+        with patch('arkon.api.read_windows_neighbors', side_effect=expire_during_read):
+            response = self.post('/api/inventory/discover', {'scope': '192.0.2.0/24'})
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(self.app.state.arkon.store.list_runs(), [])
+
+    def test_automatic_inventory_reports_provider_failure_without_overwriting_history(self):
+        existing = self.import_fixture()['auditId']
+        with patch('arkon.api.read_windows_neighbors', side_effect=NeighborTableError('Windows qo‘shnilar jadvalini o‘qib bo‘lmadi.')):
+            response = self.post('/api/inventory/discover', {'scope': '192.0.2.0/24'})
+        self.assertEqual(response.status_code, 503, response.text)
+        self.assertIn('Windows qo‘shnilar jadvalini', response.json()['detail'])
+        self.assertEqual([r['auditId'] for r in self.client.get('/api/audits').json()['items']], [existing])
 
     def test_import_exports_and_preserves_coverage(self):
         run = self.import_fixture()

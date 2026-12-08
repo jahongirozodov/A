@@ -7,19 +7,21 @@
     enabled: false, connected: false, authenticated: false, setupRequired: false,
     version: '', user: null, capabilities: {}, page: 'home', settingsTab: 'general',
     settings: {}, audits: [], activeId: null, selectedId: null, snapshot: null, latest: null,
-    inventory: [], findings: [], vault: [], users: [], logs: [], logIntegrity: null,
+    inventory: [], inventoryVersion: 0, findings: [], vault: [], users: [], logs: [], logIntegrity: null,
     license: null, knowledge: null, policy: null, compliance: null, catalog: null,
     query: '', category: '', severity: '', findingStatus: '', errors: {},
     reportType: 'technical', pollTimer: null, pollBusy: false, loadToken: 0,
     returnFocus: null, authBusy: false, bootBusy: false, bootError: '', lastRefresh: null, lastActivitySent: 0
   };
+  var discovery = {scope: '', automatic: false, busy: false, message: '', error: false, timer: null, generation: 0};
+  var discoveryInterval = 60000;
   var roleNames = {admin: 'Administrator', auditor: 'Auditor', viewer: 'Ko‘ruvchi'};
   var runNames = {running: 'Bajarilmoqda', paused: 'Pauzada', complete: 'Yakunlangan', stopped: 'To‘xtatilgan', interrupted: 'Uzilgan', failed: 'Xatolik'};
   var deviceNames = {waiting: 'Navbatda', checking: 'Tekshirilmoqda', checked: 'Tekshirildi', limited: 'Cheklangan', unreachable: 'Javob olinmadi'};
   var findingNames = {discovered: 'Aniqlandi', reviewed: 'Ko‘rib chiqildi', remediation: 'Tuzatilmoqda', retest: 'Qayta tekshiruv', resolved: 'Bartaraf etildi', false_positive: 'Noto‘g‘ri ijobiy', risk_accepted: 'Risk qabul qilindi', reappeared: 'Qayta aniqlandi', insufficient_evidence: 'Dalil yetarli emas'};
   var lifecycleNames = {new: 'Yangi', observed: 'Kuzatilgan', reappeared: 'Qayta paydo bo‘lgan', missing: 'Oxirgi auditda ko‘rinmagan'};
   var identityNames = {ip_only: 'Faqat IP', ip_mac: 'Kuzatilgan IP va MAC'};
-  var windowsNeighborSource = 'Windows qo‘shnilar keshi';
+  var windowsNeighborSource = 'Windows qo‘shnilar jadvali';
   var checkNames = {observed: 'Kuzatuv', finding: 'Talabga mos emas', failed: 'Talabga mos emas', fail: 'Talabga mos emas', non_compliant: 'Talabga mos emas', not_checked: 'Tekshirilmagan', permission_denied: 'Ruxsat yetarli emas', unreachable: 'Javob olinmadi', not_applicable: 'Tatbiq etilmaydi', error: 'Xatolik', pass: 'Talabga mos', compliant: 'Talabga mos', passed: 'Talabga mos'};
   var categories = [['', 'Barcha turlar'], ['server', 'Serverlar'], ['workstation', 'Ishchi stansiyalar'], ['network', 'Tarmoq qurilmalari'], ['camera', 'Kamera / NVR'], ['printer', 'Printer / IoT'], ['other', 'Turi aniqlanmagan']];
   var severityList = [['Kritik', 'critical'], ['Yuqori', 'high'], ['O‘rta', 'medium'], ['Past', 'low']];
@@ -37,8 +39,16 @@
   function runId(value) { return value && (value.auditId || value.id); }
   function outcome(value) { return value && (value.resultStatus || value.status) || 'interrupted'; }
   function isActive(value) { return ['running', 'paused'].indexOf(outcome(value)) !== -1; }
-  function sourceLabel(value) { return value && value.source === 'import' ? 'Import' : 'Tarmoq auditi'; }
-  function isWindowsNeighbor(device) { return device.provenance && device.provenance.format === 'windows_neighbor_csv'; }
+  function sourceLabel(value) {
+    var source = value && value.source, format = value && value.provenance && value.provenance.format;
+    if (source === 'neighbor_cache' || format === 'windows_neighbor_cache') return windowsNeighborSource;
+    if (format === 'windows_neighbor_csv') return 'Windows qo‘shnilar keshi · Import';
+    return source === 'import' ? 'Import' : 'Tarmoq auditi';
+  }
+  function isWindowsNeighbor(device) {
+    var format = device.provenance && device.provenance.format;
+    return device.source === 'neighbor_cache' || format === 'windows_neighbor_csv' || format === 'windows_neighbor_cache';
+  }
   function deviceStatus(device) { return isWindowsNeighbor(device) ? status('not_checked', checkNames) : status(device.status, deviceNames); }
   function date(value) {
     if (!value) return '—';
@@ -188,10 +198,12 @@
 
   async function refreshOverview() {
     var requests = [['settings', '/api/settings'], ['audits', '/api/audits'], ['inventory', '/api/inventory'], ['findings', '/api/findings'], ['license', '/api/license']];
+    var inventoryVersion = S.inventoryVersion;
     var results = await Promise.allSettled(requests.map(function (item) { return api.get(item[1]); }));
     if (!S.authenticated) return;
     results.forEach(function (result, index) {
       var key = requests[index][0];
+      if (key === 'inventory' && inventoryVersion !== S.inventoryVersion) return;
       if (result.status !== 'fulfilled') { S.errors[key] = result.reason.message; return; }
       delete S.errors[key];
       if (key === 'audits') { S.audits = list(result.value).filter(function (a) { return a.demo !== true; }); S.activeId = result.value.activeId || null; }
@@ -227,23 +239,34 @@
     }), 'Hali saqlangan audit yo‘q. Yangi audit boshlang yoki mavjud natijani import qiling.') + '</section>';
   }
   function queryMatches(values) { return !S.query || values.join(' ').toLocaleLowerCase().includes(S.query.toLocaleLowerCase()); }
+  function canDiscover() { return S.page === 'devices' && canWrite() && S.capabilities.windows === true; }
   function renderDevices() {
     var rows = S.inventory.filter(function (d) { return (!S.category || (d.category || 'other') === S.category) && queryMatches([d.name, d.ip, d.type, d.mac, d.vendor]); });
     var actions = button(glyph('refresh') + 'Yangilash', 'refresh');
     if (canWrite()) actions += button(glyph('download') + 'Qurilmalarni import qilish', 'import');
-    el('detail').innerHTML = pageHeader('Qurilmalar inventari', S.inventory.length + ' ta inventar yozuvi', actions) + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section class="panel"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + '<span class="runtime-result-count">' + rows.length + ' ta natija</span></div>' + table(['Qurilma / IP', 'Turi', 'MAC / ishlab chiqaruvchi', 'Tekshiruv / manba', 'Inventar holati', 'Oxirgi kuzatuv', ''], rows.map(function (d) {
+    var notice = '';
+    if (canDiscover()) {
+      actions += discovery.automatic
+        ? button('Avtomatik yangilashni to‘xtatish', 'discovery-stop', ' id="inventoryDiscoveryButton"')
+        : button(glyph('devices') + 'Qurilmalarni aniqlash', 'discovery-open', ' id="inventoryDiscoveryButton"' + (discovery.busy ? ' disabled' : ''), 'primary');
+      if (discovery.message) {
+        var detail = discovery.automatic ? ' ' + discovery.scope + ' har 60 soniyada yangilanadi.' : '';
+        notice = '<div id="inventoryDiscoveryStatus" class="runtime-banner' + (discovery.error ? ' error' : '') + '" role="status">' +
+          glyph(discovery.error ? 'warning' : 'info') + '<span>' + esc(discovery.message + detail) + '</span></div>';
+      }
+    }
+    el('detail').innerHTML = pageHeader('Qurilmalar inventari', S.inventory.length + ' ta inventar yozuvi', actions) + notice + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section class="panel"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + '<span class="runtime-result-count">' + rows.length + ' ta natija</span></div>' + table(['Qurilma / IP', 'Turi', 'MAC / ishlab chiqaruvchi', 'Tekshiruv / manba', 'Inventar holati', 'Oxirgi kuzatuv', ''], rows.map(function (d) {
       var mac = d.identityBasis === 'ip_only' ? identityNames.ip_only : d.mac || '—';
-      var source = isWindowsNeighbor(d) ? windowsNeighborSource : sourceLabel(d);
       return [
         '<strong>' + esc(d.name || d.ip) + '</strong><small class="runtime-cell-note">' + esc(d.ip) + '</small>',
         esc(d.type || 'Noma’lum'),
         esc(mac) + '<small class="runtime-cell-note">' + esc(d.vendor || 'Aniqlanmagan') + '</small>',
-        deviceStatus(d) + '<small class="runtime-cell-note">' + esc(source) + '</small>',
+        deviceStatus(d) + '<small class="runtime-cell-note">' + esc(sourceLabel(d)) + '</small>',
         esc(lifecycleNames[d.lifecycle || d.inventoryStatus] || d.lifecycle || 'Kuzatilgan'),
         esc(date(d.lastSeen || d.observedAt)),
         button('Tafsilot', 'inventory-device', attr('id', d.id || d.ip), 'text-button')
       ];
-    }), S.inventory.length ? 'Filtrga mos qurilma topilmadi.' : 'Audit yoki importdan keyin kuzatilgan qurilmalar shu yerda saqlanadi.') + '</section>';
+    }), S.inventory.length ? 'Filtrga mos qurilma topilmadi.' : 'Kuzatilgan qurilmalar shu yerda saqlanadi.') + '</section>';
   }
   function renderFindings() {
     var rows = orderedFindings(S.findings.filter(function (f) { return (!S.severity || f.severity === S.severity) && (!S.findingStatus || findingState(f) === S.findingStatus) && queryMatches([f.title, f.device, f.ip, f.owner, f.id]); }));
@@ -364,6 +387,10 @@
     if (page === 'risk') page = 'findings';
     if (!['home', 'history', 'audit', 'devices', 'findings', 'topology', 'compliance', 'reports', 'settings'].includes(page)) page = 'home';
     var changed = S.page !== page;
+    if (changed && S.page === 'devices') {
+      stopDiscovery(true);
+      if (el('inventoryDiscoveryScope')) closeDialog();
+    }
     S.page = page;
     if (changed) { S.query = ''; S.category = ''; S.severity = ''; S.findingStatus = ''; }
     renderCurrent();
@@ -410,12 +437,16 @@
     renderShell();
   }
   async function lockSession() {
+    stopDiscovery(true);
+    if (canDiscover()) preserveRender();
     await api.post('/api/logout', {});
     await sessionExpired();
   }
   async function sessionExpired() {
     if (!S.enabled || S.authBusy) return;
     host.clearTimeout(S.pollTimer); S.pollTimer = null;
+    stopDiscovery(true);
+    S.inventoryVersion += 1;
     S.authenticated = false; S.user = null; S.audits = []; S.inventory = []; S.findings = []; S.vault = []; S.users = []; S.logs = [];
     S.snapshot = S.latest = null; S.selectedId = S.activeId = null;
     S.settings = {}; S.license = S.knowledge = S.policy = S.compliance = S.catalog = S.logIntegrity = null;
@@ -460,7 +491,7 @@
     var snapshot = prepareSnapshot(await api.post('/api/audits', payload));
     if (!snapshot) throw new Error('Xizmat audit identifikatorini qaytarmadi. Auditlar ro‘yxatini yangilang.');
     closeDialog(); S.snapshot = S.latest = snapshot; S.selectedId = snapshot.auditId; S.activeId = isActive(snapshot) ? snapshot.auditId : null;
-    S.audits.unshift(snapshot); S.page = 'audit'; renderCurrent(); renderHome(); schedulePoll();
+    S.audits.unshift(snapshot); await navigate('audit'); renderHome(); schedulePoll();
     notify('Audit boshlandi. Natijalar kelishi bilan ko‘rsatiladi.');
   }
   async function controlAudit(action) {
@@ -491,20 +522,34 @@
       ['MAC manzil', d.mac || 'Aniqlanmagan'],
       ['Ishlab chiqaruvchi', d.vendor || 'Aniqlanmagan'],
       ['Operatsion tizim', str(d.os, 'Aniqlanmagan')],
-      ['Manba', neighbor ? windowsNeighborSource : sourceLabel(d)]
+      ['Manba', sourceLabel(d)]
     ];
     if (d.identityBasis === 'ip_only' || d.identityBasis === 'ip_mac') details.push(['Yozuv asosi', identityNames[d.identityBasis]]);
     if (neighbor && neighbor.neighborState) details.push(['Kesh holati', neighbor.neighborState]);
     if (neighbor && neighbor.interfaceIndex != null) details.push(['Interfeys indeksi', neighbor.interfaceIndex]);
     if (d.firstSeen) details.push(['Birinchi kuzatuv', date(d.firstSeen)], ['Oxirgi kuzatuv', date(d.lastSeen)]);
+    var actions = button('Yopish', 'close');
+    if (d.earlierEvidence && d.earlierEvidence.auditId && d.earlierEvidence.deviceId) {
+      actions += button('Oldingi dalil', 'earlier-device-evidence', attr('audit-id', d.earlierEvidence.auditId) + attr('device-id', d.earlierEvidence.deviceId));
+    }
+    if (canWrite() && d.ip && d.source !== 'neighbor_cache') {
+      actions += button('Shu manzilni qayta tekshirish', 'recheck-device', attr('scope', d.ip), 'primary');
+    }
     var html = '<div class="runtime-device-heading">' + glyph(({server: 'server', network: 'router', camera: 'camera', printer: 'printer'}[d.category]) || 'devices') + '<div><strong>' + esc(d.ip || '—') + '</strong><span>' + esc(d.type || 'Noma’lum') + '</span></div>' + deviceStatus(d) + '</div><dl class="runtime-kv">' + details.map(function (pair) {
       return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(pair[1]) + '</dd></div>';
     }).join('') + '</dl>' + (d.coverageReason ? banner(d.coverageReason) : '') + '<h3>Kuzatilgan xizmatlar</h3>' + table(['Port', 'Xizmat', 'Dalil'], services.map(function (service) {
       var url = safeServiceUrl(service.url);
       return [esc(service.port + '/' + (service.transport || 'tcp')), (url ? '<a class="service-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(service.name || 'Veb xizmat') + '</a>' : esc(service.name || 'Noma’lum')) + '<small class="runtime-cell-note">' + (service.protocolConfirmed ? 'Protokol kuzatilgan' : 'Port bo‘yicha taxmin') + '</small>', '<div class="runtime-inline-evidence">' + esc(str(service.evidence)) + '</div>'];
-    }), 'Ochiq xizmat qayd etilmagan.') + '<h3>Tekshiruv natijalari</h3>' + table(['Tekshiruv', 'Holat', 'Dalil / sabab'], checks.map(function (c) { return [esc(c.title || c.id), status(c.outcome || c.status, checkNames), '<div class="runtime-inline-evidence">' + esc(str(c.evidence || c.reason)) + '</div>']; }), 'Bu qurilma uchun tekshiruv dalili qayd etilmagan.') + (list(d.findings).length ? '<h3>Topilmalar</h3><div class="runtime-device-findings">' + list(d.findings).map(function (finding) { var id = typeof finding === 'string' ? finding : finding.id; return button(esc(typeof finding === 'string' ? finding : finding.title || finding.id) + glyph('arrow'), 'finding', attr('id', id) + attr('audit-id', auditId || d.lastAuditId || ''), 'text-button'); }).join('') + '</div>' : '') + (list(d.history).length ? '<details class="runtime-details"><summary>Inventar kuzatuvlari</summary>' + evidence(d.history) + '</details>' : '') + '<div class="buttons">' + button('Yopish', 'close') + (canWrite() && d.ip ? button('Shu manzilni qayta tekshirish', 'recheck-device', attr('scope', d.ip), 'primary') : '') + '</div>';
+    }), 'Ochiq xizmat qayd etilmagan.') + '<h3>Tekshiruv natijalari</h3>' + table(['Tekshiruv', 'Holat', 'Dalil / sabab'], checks.map(function (c) { return [esc(c.title || c.id), status(c.outcome || c.status, checkNames), '<div class="runtime-inline-evidence">' + esc(str(c.evidence || c.reason)) + '</div>']; }), 'Bu qurilma uchun tekshiruv dalili qayd etilmagan.') + (list(d.findings).length ? '<h3>Topilmalar</h3><div class="runtime-device-findings">' + list(d.findings).map(function (finding) { var id = typeof finding === 'string' ? finding : finding.id; return button(esc(typeof finding === 'string' ? finding : finding.title || finding.id) + glyph('arrow'), 'finding', attr('id', id) + attr('audit-id', auditId || d.lastAuditId || ''), 'text-button'); }).join('') + '</div>' : '') + (list(d.history).length ? '<details class="runtime-details"><summary>Inventar kuzatuvlari</summary>' + evidence(d.history) + '</details>' : '') + '<div class="buttons">' + actions + '</div>';
     setDialog(d.name || d.ip || 'Qurilma', html);
     el('modal').classList.add('runtime-dialog-wide');
+  }
+  async function openEarlierDevice(node) {
+    var snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(node.dataset.auditId)));
+    if (!S.authenticated || !node.isConnected || !el('modal').open) return;
+    var device = snapshot && snapshot.devices.find(function (item) { return String(item.id) === node.dataset.deviceId; });
+    if (!device) { notify('Oldingi qurilma dalili topilmadi.'); return; }
+    showDevice(device, snapshot.auditId);
   }
   async function openInventoryDevice(id) {
     var record = S.inventory.find(function (d) { return String(d.id || d.ip) === String(id); });
@@ -725,6 +770,73 @@
     var events = S.latest ? S.latest.events.slice(-30).reverse() : [];
     setDialog('Hodisalar', Object.keys(S.errors).map(function (key) { return banner(S.errors[key], 'error'); }).join('') + (events.length ? '<ol class="runtime-event-list">' + events.map(function (event) { return '<li><time>' + esc(duration(event.atMs)) + '</time><span>' + esc(event.message) + '</span></li>'; }).join('') + '</ol>' : '<p>Hozircha audit hodisasi yo‘q.</p>') + '<div class="buttons">' + button('Yopish', 'close') + (canWrite() ? button('Amallar jurnali', 'manage-logs') : '') + '</div>');
   }
+  function showDiscovery() {
+    if (!canDiscover() || discovery.busy || discovery.automatic) return;
+    var scope = input('inventoryDiscoveryScope', discovery.scope, ' required maxlength="2048" autocomplete="off" spellcheck="false" aria-describedby="inventoryDiscoveryHelp" autofocus');
+    setDialog('Qurilmalarni aniqlash',
+      '<p>Windows shu kompyuterdan kuzatgan qurilmalar inventarga yoziladi.</p>' +
+      '<form data-real-form="discover-inventory">' + field('IP doirasi', 'inventoryDiscoveryScope', scope) +
+      '<p id="inventoryDiscoveryHelp" class="runtime-muted">IP, CIDR yoki IP oralig‘ini kiriting. Masalan, 192.0.2.0/24. Avtomatik yangilash bu sahifa ochiq turganda har 60 soniyada ishlaydi.</p>' +
+      formError() + '<div class="buttons">' +
+      '<button type="submit" value="once">Hozir aniqlash</button>' +
+      '<button type="submit" value="automatic" class="primary">Avtomatik yangilashni boshlash</button></div></form>');
+  }
+  function stopDiscovery(clear) {
+    discovery.generation += 1;
+    host.clearTimeout(discovery.timer);
+    discovery.timer = null;
+    discovery.automatic = false;
+    discovery.message = clear ? '' : 'Avtomatik yangilash to‘xtatildi.';
+    discovery.error = false;
+    if (clear) discovery.scope = '';
+  }
+  async function discoverInventory(generation) {
+    function isCurrent() { return generation === discovery.generation && canDiscover(); }
+    if (!isCurrent() || discovery.busy) return;
+    discovery.busy = true;
+    discovery.message = 'Windows qo‘shnilar jadvali o‘qilmoqda…';
+    discovery.error = false;
+    preserveRender();
+    var result;
+    try {
+      result = await api.post('/api/inventory/discover', {scope: discovery.scope});
+      if (!isCurrent()) return;
+      if (result.saved || (result.auditId && !S.inventory.some(function (device) { return device.lastAuditId === result.auditId; }))) {
+        var records = await api.get('/api/inventory');
+        if (!isCurrent()) return;
+        S.inventoryVersion += 1;
+        S.inventory = list(records).filter(function (device) { return device.demo !== true; });
+        delete S.errors.inventory;
+      }
+      discovery.message = result.observed
+        ? result.observed + ' ta qurilma kuzatildi. ' + (result.saved ? 'Inventar yangilandi.' : 'Inventar o‘zgarmadi.')
+        : 'Bu doirada kuzatilgan qurilma yo‘q.';
+    } catch (error) {
+      if (!isCurrent()) return;
+      discovery.automatic = false;
+      discovery.error = true;
+      discovery.message = (result && result.saved ? 'Kuzatuv saqlandi. Inventarni yangilab ko‘ring. ' : '') + error.message;
+    } finally {
+      discovery.busy = false;
+      if (canDiscover()) preserveRender();
+      if (isCurrent() && discovery.automatic) {
+        discovery.timer = host.setTimeout(function () { discoverInventory(generation); }, discoveryInterval);
+      }
+    }
+  }
+  async function startDiscovery(form, automatic) {
+    if (!canDiscover() || discovery.automatic || discovery.busy) return;
+    var scope = String(new FormData(form).get('inventoryDiscoveryScope') || '').trim();
+    if (!scope) throw new Error('IP doirasini kiriting.');
+    discovery.scope = scope;
+    discovery.automatic = automatic;
+    var generation = ++discovery.generation;
+    closeDialog();
+    var run = discoverInventory(generation);
+    var focus = automatic ? el('inventoryDiscoveryButton') : el('detail').querySelector('h1');
+    if (focus) focus.focus({preventScroll: true});
+    await run;
+  }
   function showImportSummary(summary, fromInventory) {
     setDialog('Import natijasi', '<dl class="runtime-kv"><div><dt>Fayldagi qatorlar</dt><dd>' + esc(summary.totalRows || 0) + '</dd></div><div><dt>Import qilingan</dt><dd>' + esc(summary.imported || 0) + '</dd></div><div><dt>Noto‘g‘ri qatorlar</dt><dd>' + esc(summary.invalid || 0) + '</dd></div><div><dt>Takroriy qatorlar</dt><dd>' + esc(summary.duplicates || 0) + '</dd></div><div><dt>Doiradan tashqari</dt><dd>' + esc(summary.outOfScope || 0) + '</dd></div></dl>' + (list(summary.errors).length ? table(['Qator', 'Sabab'], list(summary.errors).map(function (row) { return [esc(row.row), esc(row.reason)]; })) : '<p>Barcha qabul qilingan yozuvlar import manbasi bilan saqlandi.</p>') + (summary.errorsTruncated ? banner('Xatolar ro‘yxatining dastlabki qismi ko‘rsatilgan. To‘liq manba faylini tekshiring.') : '') + '<div class="buttons">' + button(fromInventory ? 'Inventarni ko‘rish' : 'Natijani ko‘rish', 'close', '', 'primary') + '</div>');
   }
@@ -761,7 +873,10 @@
       case 'refresh': await refreshAction(); break;
       case 'new-audit': await openAuditDialog(); break;
       case 'view-audit': await viewAudit(node.dataset.id); break;
+      case 'discovery-open': showDiscovery(); break;
+      case 'discovery-stop': stopDiscovery(false); preserveRender(); break;
       case 'inventory-device': await openInventoryDevice(node.dataset.id); break;
+      case 'earlier-device-evidence': await openEarlierDevice(node); break;
       case 'snapshot-device': openSnapshotDevice(node.dataset.id); break;
       case 'finding': await openFinding(node.dataset.id, node.dataset.auditId); break;
       case 'recheck-device': closeDialog(); await openAuditDialog(node.dataset.scope); break;
@@ -784,10 +899,11 @@
       case 'download-report': await downloadReport(node.dataset.id, node.dataset.format, 'technical'); break;
     }
   }
-  async function doSubmit(form) {
+  async function doSubmit(form, submit) {
     switch (form.dataset.realForm) {
       case 'auth': await authenticate(form); break;
       case 'audit': await startAudit(form); break;
+      case 'discover-inventory': await startDiscovery(form, submit && submit.value === 'automatic'); break;
       case 'settings': await saveSettings(form); break;
       case 'credential': await saveCredential(form); break;
       case 'delete-credential': await api.remove('/api/vault/' + enc(form.dataset.id)); closeDialog(); await loadSettingsTab('vault'); notify('Hisob ombordan o‘chirildi.'); break;
@@ -829,9 +945,9 @@
       event.preventDefault(); if (form.dataset.busy === 'true') return;
       if (!form.reportValidity()) return;
       var errorNode = form.querySelector('.form-error'); if (errorNode) errorNode.hidden = true;
-      var submit = form.querySelector('[type="submit"]'); form.dataset.busy = 'true';
+      var submit = event.submitter || form.querySelector('[type="submit"]'); form.dataset.busy = 'true';
       if (submit) { submit.disabled = true; submit.setAttribute('aria-busy', 'true'); }
-      try { await doSubmit(form); } catch (error) {
+      try { await doSubmit(form, submit); } catch (error) {
         if ((error.status !== 401 || form.dataset.realForm === 'auth') && errorNode && errorNode.isConnected) { errorNode.textContent = error.message || 'Amal bajarilmadi.'; errorNode.hidden = false; }
         else showError(error, true);
       } finally { form.dataset.busy = 'false'; if (submit && submit.isConnected) { submit.disabled = false; submit.removeAttribute('aria-busy'); } }
@@ -855,7 +971,7 @@
     el('modal').addEventListener('cancel', function (event) { if (!S.enabled) return; if (el('modal').dataset.locked === 'true') event.preventDefault(); });
     el('modal').addEventListener('close', function () { if (S.enabled) el('modal').classList.remove('runtime-dialog-wide'); });
     host.addEventListener('arkon:sessionexpired', function () { if (S.enabled && S.authenticated) sessionExpired().catch(function (error) { showError(error); }); });
-    host.addEventListener('beforeunload', function () { host.clearTimeout(S.pollTimer); });
+    host.addEventListener('beforeunload', function () { host.clearTimeout(S.pollTimer); stopDiscovery(true); });
   }
   function caught(fn) { return function () { try { var result = fn.apply(null, arguments); if (result && typeof result.catch === 'function') result.catch(function (error) { showError(error, !!el('modal').open); }); return result; } catch (error) { showError(error, !!el('modal').open); } }; }
   function installGlobals() {

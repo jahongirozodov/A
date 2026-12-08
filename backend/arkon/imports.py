@@ -44,7 +44,7 @@ def _device_address(value):
     return address
 
 
-def _neighbor_row(original):
+def normalize_neighbor_row(original):
     fields = {_key(name): value for name, value in original.items()}
     address = _device_address(fields.get("ipaddress", ""))
     if address.version == 6 and (address.scope_id or address.is_link_local):
@@ -68,6 +68,14 @@ def _neighbor_row(original):
         if 1 <= index <= 0xFFFFFFFF:
             evidence["interfaceIndex"] = index
     return {"ip": str(address), "mac": mac}, evidence
+
+
+def append_neighbor_observation(provenance, observation):
+    observations = provenance.setdefault("observations", [])
+    if len(observations) < MAX_NEIGHBOR_OBSERVATIONS:
+        observations.append(observation)
+    else:
+        provenance["observationsTruncated"] = True
 
 
 def _finding_claims(item):
@@ -325,7 +333,7 @@ def parse_import(filename, blob, scope=None):
             raw_id = original.get("id")
             if isinstance(raw_id, str) and raw_id.strip():
                 source_id = raw_id
-            row, evidence = _neighbor_row(original) if windows_neighbor else (_row(original), {})
+            row, evidence = normalize_neighbor_row(original) if windows_neighbor else (_row(original), {})
             address = str(_device_address(row.get("ip", "")))
             if scope and not address_in_scope(address, scope):
                 out_of_scope += 1
@@ -355,12 +363,7 @@ def parse_import(filename, blob, scope=None):
                 accepted[key] = value
                 keys_by_source_id[value["id"]].add(key)
             if windows_neighbor:
-                provenance = value["provenance"]
-                observations = provenance.setdefault("observations", [])
-                if len(observations) < MAX_NEIGHBOR_OBSERVATIONS:
-                    observations.append({"row": position, **evidence})
-                else:
-                    provenance["observationsTruncated"] = True
+                append_neighbor_observation(value["provenance"], {"row": position, **evidence})
             for item in row.get("findings", []) if isinstance(row.get("findings"), list) else []:
                 if isinstance(item, dict):
                     row_findings.append((item, key, position))

@@ -567,9 +567,28 @@ class Store:
             value["snapshotIntegrity"] = {"algorithm": "SHA-256", "sha256": digest, "encryptedRecordAuthenticated": True}
             return value
 
+    def save_neighbor_capture(self, snapshot, scope_intervals, actor):
+        # Record IDs are visible in the SQLite index. Use a keyed scope tag to protect the IP range.
+        scope_key = hmac.new(self._key, b"neighbor-scope\0" + canonical(scope_intervals), hashlib.sha256).hexdigest()[:20]
+        prefix = f"neighbor-{scope_key}-"
+        fingerprint = snapshot["provenance"]["inventoryFingerprint"]
+        with self._lock:
+            latest = self._db.execute(
+                "SELECT id,payload FROM records WHERE collection='runs' AND id GLOB ? ORDER BY updated_at DESC,rowid DESC LIMIT 1",
+                (prefix + "*",),
+            ).fetchone()
+            if latest:
+                previous = self._decode("runs", latest[0], latest[1])
+                if previous.get("provenance", {}).get("inventoryFingerprint") == fingerprint:
+                    return latest[0], False
+            ident = prefix + uuid4().hex
+            self.save_run({**snapshot, "auditId": ident}, actor=actor)
+            return ident, True
+
     def list_runs(self, limit=100):
         with self._lock:
-            rows = self._db.execute("SELECT id FROM records WHERE collection='runs' ORDER BY updated_at DESC,id LIMIT ?", (max(1, min(int(limit), 10000)),)).fetchall()
+            rows = self._db.execute("SELECT id FROM records WHERE collection='runs' AND id NOT GLOB 'neighbor-*' "
+                                    "ORDER BY updated_at DESC,id LIMIT ?", (max(1, min(int(limit), 10000)),)).fetchall()
             return [self.get_run(row[0]) for row in rows]
 
     def update_finding(self, run_id, finding_id, patch, actor="system"):
@@ -662,6 +681,15 @@ class Store:
                                  "history": history[-200:]}
                 if keep_missing:
                     assets[ident]["observationNote"] = previous["observationNote"]
+                if previous and run.get("source") == "neighbor_cache":
+                    earlier = previous.get("earlierEvidence") if previous.get("source") == "neighbor_cache" else {
+                        "auditId": previous["lastAuditId"], "deviceId": previous["lastDeviceId"],
+                    }
+                    if earlier and earlier.get("deviceId"):
+                        assets[ident]["earlierEvidence"] = earlier
+                        for field in ("name", "type", "category", "vendor", "os", "model", "owner", "location"):
+                            if previous.get(field):
+                                assets[ident][field] = previous[field]
             # Imported/partial runs cannot prove another asset disappeared.
             if not network or run.get("complete") is not True or run.get("partial") or run.get("resultStatus") not in (None, "complete"):
                 continue

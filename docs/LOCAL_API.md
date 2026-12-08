@@ -61,6 +61,16 @@ Get-NetNeighbor |
 
 `GET /api/inventory` bir xil IP/MAC dalilini bitta yozuv tarixiga bog‘laydi, turli MAC manzillarini alohida qaytaradi. `identityBasis=ip_only` MACsiz vaqtinchalik yozuvni anglatadi. MAC boshqa IPda uchrasa, jismoniy qurilmalar avtomatik birlashtirilmaydi. `lastSeen` importning saqlangan vaqtini ko‘rsatadi. Kesh dalili oldingi «Yo‘qolgan» holatini saqlaydi. «Qayta paydo bo‘lgan» holatini keyingi ijobiy tarmoq kuzatuvi belgilaydi. Taqqoslash hisobotlari qurilma dalilidagi MAC manzilini ham hisobga oladi. Eski audit snapshotlari va ularning xeshlari asl holida qoladi.
 
+### Inventarni avtomatik yangilash
+
+Windowsda **Qurilmalar → Qurilmalarni aniqlash** oynasida IP, CIDR yoki IP oralig‘ini kiriting. «Hozir aniqlash» bitta o‘qishni bajaradi. «Avtomatik yangilashni boshlash» avval darhol, keyin har 60 soniyada yangilaydi. Yangilashni sahifada to‘xtatish mumkin. Sahifadan chiqish va sessiyaning tugashi ham yangilashni to‘xtatadi.
+
+`POST /api/inventory/discover` admin yoki auditor sessiyasini, CSRF tokenini va `{ "scope": "192.0.2.0/24" }` shaklidagi raqamli doirani talab qiladi. Javob `{auditId, observed, ignored, duplicates, saved}`. `observed` noyob IP/MAC juftliklari soni, `ignored` filtrdan o‘tmagan yozuvlar soni, `duplicates` bir juftlikning qo‘shimcha qatorlari soni. Bo‘sh natijada `auditId=null`. Xuddi shu qurilmalar va interfeyslar qayta kuzatilsa, avvalgi `auditId` va `saved=false` qaytadi. Avtomatik so‘rov sessiya muddatini uzaytirmaydi.
+
+Windows IP Helper qo‘shnilar jadvali mavjud kuzatuvlardan o‘qiladi. Yozuvlar `source=neighbor_cache` hamda `provenance.format=windows_neighbor_cache` bilan saqlanadi. Qo‘shnilar jadvali ushbu kompyuter kuzatgan IPv4 va interfeysga bog‘lanmagan IPv6 qurilmalarini qamrab oladi. Tekshirilgan qurilmalar soni nol, tarmoqning to‘liq qamrovi aniqlanmagan. Inventar saqlangan tavsiflarni va «Oldingi dalil» havolasini ko‘rsatadi. Oxirgi kesh kuzatuvi oldingi tekshiruv natijasidan alohida ko‘rsatiladi. [Microsoft IP Helper hujjati](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-getipnettable2)
+
+Dalil `GET /api/audits/{auditId}` orqali ID bo‘yicha ochiladi. «Auditlar» bosh ro‘yxati va xavfsizlik ko‘rsatkichlari audit natijalarini tanlashda shu passiv kuzatuvlarni hisobga olmaydi.
+
 ## Exclusive mutatsiyalar
 
 Restore, knowledge update va retention audit aktiv yoki workerlar hali tugayotgan bo‘lsa409 qaytaradi. Restore bilan bir vaqtda navbatga tushgan start eski session bilan davom eta olmaydi. Account role/password/disabled o‘zgarishi sessionlarni bekor qiladi; frontend qayta loginni ochadi.

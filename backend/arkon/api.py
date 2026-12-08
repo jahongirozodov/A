@@ -19,13 +19,15 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.concurrency import run_in_threadpool
 
 from . import __version__
-from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, compare_runs, enrich, validate_compliance, validate_policy
+from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
 from .engine import AuditEngine
 from .imports import parse_import
 from .knowledge import KnowledgeStore, verify_license
+from .neighbor_inventory import capture_neighbors
 from .reports import render_report
 from .security import COOKIE, LocalBoundary, Sessions, attach_cookie
 from .storage import Store, utcnow
+from .windows_neighbors import NeighborTableError, read_windows_neighbors
 
 REPORT_TYPES = {"management", "technical", "inventory", "compliance", "comparison", "action_plan"}
 
@@ -93,6 +95,7 @@ class Application:
         self.native = native
         self.enforce_license = enforce_license
         self.lock = threading.RLock()
+        self.inventory_lock = threading.Lock()
         self.run_context: dict[str, dict] = {}
         self.next_context = None
         self.persistence_error = None
@@ -192,8 +195,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     async def internal_error(request, exc):
         return JSONResponse({"detail": "Amal yakunlanmadi. Lokal xizmat holati va diskni tekshiring.", "code": "internal_error"}, 500)
 
-    def session_for(request, *, roles=None, write=False, anonymous=False):
-        session = context.sessions.get(request.cookies.get(COOKIE), touch=write)
+    def session_for(request, *, roles=None, write=False, anonymous=False, renew=True):
+        session = context.sessions.get(request.cookies.get(COOKIE), touch=write and renew)
         if not session:
             raise HTTPException(401, "Sessiya tugagan. Qayta kiring.")
         if write:
@@ -377,6 +380,30 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     def inventory(request: Request):
         session_for(request)
         return {"items": context.store.get_inventory()}
+
+    @app.post("/api/inventory/discover")
+    async def discover_inventory(request: Request):
+        roles = {"admin", "auditor"}
+        session_for(request, roles=roles, write=True, renew=False)
+        payload = await body(request)
+
+        def collect():
+            with context.inventory_lock:
+                session_for(request, roles=roles, write=True, renew=False)
+                try:
+                    snapshot, summary, intervals = capture_neighbors(payload.get("scope"), read_windows_neighbors)
+                except NeighborTableError as exc:
+                    raise HTTPException(503, str(exc)) from exc
+                with context.lock:
+                    session = session_for(request, roles=roles, write=True, renew=False)
+                    if snapshot is None:
+                        return {"auditId": None, "saved": False, **summary}
+                    snapshot.update(operator=session.user["username"], applicationVersion=__version__,
+                                    checkMetrics=check_metrics(snapshot))
+                    audit_id, saved = context.store.save_neighbor_capture(snapshot, intervals, actor=session.user["username"])
+            return {"auditId": audit_id, "saved": saved, **summary}
+
+        return await run_in_threadpool(collect)
 
     @app.get("/api/findings")
     def findings(request: Request):

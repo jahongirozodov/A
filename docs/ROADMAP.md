@@ -21,7 +21,7 @@ Asos: TZ v1.2, 2026-11-26. Ish joyi: `D:/ARKON-Desktop/source`. Boshlangan sana:
 
 2-bosqichda 2.0.1 portable ZIP va WebView2 bilan oflayn installer yig‘ildi. Shu Windowsda o‘rnatish, yangilash, 2.0.0 ga qaytish va o‘chirish saqlangan profil bilan tekshirildi. Toza VMda internet uzilgan holda yangi WebView2 o‘rnatilishi va imzolangan tarqatish qabuli ochiq. [Paketlash](WINDOWS_PACKAGING.md) · [2-bosqich dalili](WINDOWS_PACKAGING_VERIFICATION_2026-12-08.md)
 
-3-bosqich Windows qo‘shnilar keshidan inventarga dalil yuklash va IP/MAC kuzatuvlarini ajratishdan boshlandi. To‘liq tarmoq qamrovi bo‘yicha QA-06 o‘lchovi ochiq. [Joriy reja](superpowers/plans/2026-12-08-device-inventory.md) · [Import qo‘llanmasi](LOCAL_API.md#windows-qoshnilar-keshidan-inventar)
+3-bosqichda Windows qo‘shnilar keshidan import, IP/MAC kuzatuvlarini ajratish va «Qurilmalar» sahifasidan mahalliy jadvalni bevosita avtomatik o‘qish ishlaydi. To‘liq tarmoq qamrovi bo‘yicha QA-06 o‘lchovi ochiq. [Import bosqichi](superpowers/plans/2026-12-08-device-inventory.md) · [Avtomatik yangilash rejasi](superpowers/plans/2026-12-08-automatic-inventory.md) · [Foydalanish yo‘li](LOCAL_API.md#inventarni-avtomatik-yangilash)
 
 ## Mahsulot bo‘yicha ochiq qarorlar
 

@@ -141,9 +141,10 @@ def _context(snapshot, settings):
 
 def _summary(ctx):
     run, coverage = ctx["snapshot"], ctx["coverage"]
+    source = run.get("source", "unknown")
     return [
         ("Tashkilot", ctx["organization"]), ("Audit ID", run.get("auditId") or run.get("id")),
-        ("Manba", run.get("source", "unknown")), ("Holat", run.get("resultStatus") or "unknown"),
+        ("Manba", "Windows qo‘shnilar jadvali" if source == "neighbor_cache" else source), ("Holat", run.get("resultStatus") or "unknown"),
         ("Scope", run.get("scope")), ("Boshlangan", run.get("startedAt")), ("Yakunlangan", run.get("finishedAt")),
         ("Qisman natija", "Ha" if run.get("partial") or not run.get("complete") else "Yo‘q"),
         ("Rejadagi manzillar", coverage.get("planned", "—")), ("Kuzatilgan qurilmalar", coverage.get("discovered", len(ctx["devices"]))),
