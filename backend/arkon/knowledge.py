@@ -32,6 +32,8 @@ MAX_EXPANDED = 64 * 1024 * 1024
 LEGACY_DATA_SCHEMA = "1.0"
 CVE_DATA_SCHEMA = "1.1"
 PUBLISHED_DATA_SCHEMA = "1.2"
+DISTRIBUTION_DATA_SCHEMA = "1.3"
+PUBLISHED_DATA_SCHEMAS = (PUBLISHED_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA)
 
 
 def decode_knowledge_json(content):
@@ -179,7 +181,7 @@ class KnowledgeStore:
                 if not isinstance(manifest, dict) or manifest.get("schemaVersion") != "1.0":
                     raise ValueError("Bilim paketi sxemasi qo‘llanmaydi.")
                 data_schema = manifest.get("dataSchemaVersion")
-                if data_schema not in (LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA):
+                if data_schema not in (LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, *PUBLISHED_DATA_SCHEMAS):
                     raise ValueError("Advisory dataSchemaVersion qo‘llanmaydi.")
                 minimum, maximum = _version(manifest.get("minAppVersion")), _version(manifest.get("maxAppVersion"))
                 if minimum > maximum or not minimum <= _version(self.app_version) <= maximum:
@@ -203,7 +205,8 @@ class KnowledgeStore:
         index = {}
         ranges = {}
         identities = set()
-        published = PublishedCatalogue() if data_schema == PUBLISHED_DATA_SCHEMA else None
+        published = (PublishedCatalogue(distribution_fixes=data_schema == DISTRIBUTION_DATA_SCHEMA)
+                     if data_schema in PUBLISHED_DATA_SCHEMAS else None)
         binding_count = 0
         for record in advisories:
             limit = 1024 * 1024 if isinstance(record, dict) and record.get("kind") == "nvd" else 65536

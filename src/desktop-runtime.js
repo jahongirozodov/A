@@ -679,7 +679,8 @@
 
   function safeServiceUrl(value) { try { var url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch (_) { return null; } }
   var advisoryBasis = {cpe_configuration: 'NVD CPE sharti', msrc_affected_product: 'MSRC mahsuloti',
-    debian_package_version: 'Debian tuzatish chegarasidan past'};
+    msrc_build_below_fix: 'MSRC tuzatish buildidan past', debian_package_version: 'Debian tuzatish chegarasidan past',
+    ubuntu_package_version: 'Ubuntu tuzatish chegarasidan past', rpm_package_version: 'RPM tuzatish chegarasidan past'};
   function deviceAdvisories(device) {
     var matches = list(device.advisories).filter(function (item) {
       return item && item.source === 'offline_knowledge' && item.matchStatus === 'candidate';
@@ -693,19 +694,23 @@
         var packageNote = item.knowledgeSequence == null ? '' : '<small class="runtime-cell-note">Paket ketma-ketligi ' + esc(item.knowledgeSequence) + '</small>';
         var fix = item.fixedVersion || item.fixedBuild;
         var fixNote = fix ? '<small class="runtime-cell-note">Manbadagi tuzatish versiyasi ' + esc(fix) + '</small>' : '';
-        return [esc(item.advisoryId || item.id), esc(item.observedProduct || item.product), esc(item.observedVersion), esc(basis) + fixNote + packageNote];
+        var buildNote = item.installedBuild ? '<small class="runtime-cell-note">UBR bilan build ' + esc(item.installedBuild) + '</small>' : '';
+        return [esc(item.advisoryId || item.id), esc(item.observedProduct || item.product), esc(item.observedVersion) + buildNote, esc(basis) + fixNote + packageNote];
       }));
   }
   function deviceBackports(checks) {
     var control = checks.find(function (record) { return record.id === 'KNOWLEDGE-MATCH'; });
     var details = control && control.evidence && control.evidence.details;
-    var rows = list(details && details.debianFixThresholds);
+    var legacy = details && !details.fixThresholds;
+    var rows = list(details && (legacy ? details.debianFixThresholds : details.fixThresholds));
+    var count = details && (legacy ? details.debianFixThresholdCount : details.fixThresholdCount);
     if (!rows.length) return '';
-    return '<h3>Debian tuzatish chegarasiga yetgan paketlar</h3>' +
-      table(['CVE', 'Manba paketi', 'Reliz', 'Kuzatilgan versiya', 'Tuzatish versiyasi'], rows.map(function (item) {
-        return [esc(item.id), esc(item.sourcePackage), esc(item.distributionRelease),
-          esc(item.installedSourceVersion), esc(item.fixedVersion)];
-      })) + (details.debianFixThresholdCount > rows.length ? '<p class="runtime-muted">Jadvalda dastlabki 50 ta natija ko‘rsatilgan.</p>' : '');
+    return '<h3>Tuzatish chegarasiga yetgan paket va buildlar</h3>' +
+      table(['CVE', 'Manba', 'Paket yoki mahsulot', 'Reliz yoki hujjat', 'Kuzatilgan versiya', 'Tuzatish versiyasi'], rows.map(function (item) {
+        return [esc(item.id), esc(item.provider || 'Debian'), esc(item.sourcePackage || item.providerProduct),
+          esc(item.distributionRelease || item.documentId), esc(item.installedSourceVersion || item.installedBuild),
+          esc(item.fixedVersion || item.fixedBuild)];
+      })) + (count > rows.length ? '<p class="runtime-muted">Jadvalda dastlabki 50 ta natija ko‘rsatilgan.</p>' : '');
   }
   function showDevice(device, auditId, trigger) {
     if (!device) { notify('Qurilma topilmadi. Ro‘yxatni yangilang.'); return; }

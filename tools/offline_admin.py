@@ -27,7 +27,7 @@ sys.path[:0] = [str(_ROOT / "backend"), str(_ROOT)]
 from arkon import __version__
 from arkon.advisory_versions import compile_advisory
 from arkon.debian_backports import gather_debian
-from arkon.knowledge import (CVE_DATA_SCHEMA, LEGACY_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA, KnowledgeStore,
+from arkon.knowledge import (CVE_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LEGACY_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA, KnowledgeStore,
                              decode_knowledge_json, verify_license)
 from arkon.knowledge_catalog import PublishedCatalogue
 from arkon.storage import canonical, utcnow
@@ -124,24 +124,25 @@ def _collect_cve(args):
     nvd = args.nvd_cve is not None or args.nvd_start is not None or args.nvd_end is not None
     msrc = args.msrc_year is not None or args.msrc_document is not None
     debian = args.debian_release is not None or args.debian_package is not None
-    if not (nvd or msrc or debian):
-        raise ValueError("NVD, MSRC yoki Debian uchun ma’lumot doirasini tanlang.")
+    if not (nvd or msrc or debian or args.distribution_fixes):
+        raise ValueError("NVD, MSRC, Debian yoki Ubuntu/RPM tuzatish fayli uchun ma’lumot doirasini tanlang.")
     if ((args.nvd_start is None) != (args.nvd_end is None) or
             (args.nvd_cve and args.nvd_start) or (nvd and args.nvd_key_env and not os.environ.get(args.nvd_key_env))):
         raise ValueError("NVD uchun CVE yoki ikkala vaqt chegarasini va mavjud API kaliti o‘zgaruvchisini bering.")
     if debian and not (args.debian_release and args.debian_package):
         raise ValueError("Debian relizi va manba paketlarini birga bering.")
     records = []
-    for path, bindings in ((args.bindings, True), (args.curated, False)):
+    local_kinds = {"bindings": ("binding",), "fixes": ("ubuntu", "rpm")}
+    for path, local in ((args.bindings, "bindings"), (args.distribution_fixes, "fixes"), (args.curated, None)):
         if not path:
             continue
         data = decode_knowledge_json(_read(path))
         if not isinstance(data, list):
             raise ValueError("Mahalliy yozuvlar JSON ro‘yxati bo‘lishi kerak.")
         for record in data:
-            if bindings:
-                if not isinstance(record, dict) or record.get("kind") != "binding":
-                    raise ValueError("Bog‘lanish faylida faqat kind=binding yozuvlari bo‘lishi kerak.")
+            if local:
+                if not isinstance(record, dict) or record.get("kind") not in local_kinds[local]:
+                    raise ValueError("Mahalliy faylda faqat " + ", ".join(local_kinds[local]) + " turidagi yozuvlar bo‘lishi kerak.")
             else:
                 if not isinstance(record, dict) or "kind" in record:
                     raise ValueError("Qo‘lda tayyorlangan yozuv 1.1 advisory shaklida bo‘lishi kerak.")
@@ -164,9 +165,10 @@ def _collect_cve(args):
         rows = gather_debian(fetch_json, release=args.debian_release, packages=args.debian_package)
         counts["Debian"] = len(rows)
         records.extend(rows)
-    if len(records) == prior_count:
+    if not records or (nvd or msrc or debian) and len(records) == prior_count:
         raise ValueError("Tanlangan manbalarda imzolash uchun yaroqli yozuv topilmadi.")
-    compiled = PublishedCatalogue()
+    schema = DISTRIBUTION_DATA_SCHEMA if args.distribution_fixes else PUBLISHED_DATA_SCHEMA
+    compiled = PublishedCatalogue(distribution_fixes=schema == DISTRIBUTION_DATA_SCHEMA)
     for record in records:
         if "kind" in record:
             compiled.add(record)
@@ -174,7 +176,7 @@ def _collect_cve(args):
     if len(content) > 32 * 1024 * 1024 or len(records) > 100000:
         raise ValueError("Yig‘ilgan ma’lumotlar paket chegarasidan katta. Doirani qisqartiring.")
     return {"output": _write(args.output, content), "sha256": hashlib.sha256(content).hexdigest(),
-            "dataSchemaVersion": PUBLISHED_DATA_SCHEMA, "sourceRecordCounts": counts}
+            "dataSchemaVersion": schema, "sourceRecordCounts": counts}
 
 
 def _issue_license(args):
@@ -224,8 +226,10 @@ def parser():
     update.add_argument("--private-key", required=True)
     update.add_argument("--password-env")
     update.add_argument("--advisories", required=True, help="Emitent tekshirgan advisory yozuvlarining JSON ro‘yxati.")
-    update.add_argument("--data-schema-version", choices=(LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA),
-                        default=LEGACY_DATA_SCHEMA, help="1.2 NVD, MSRC va Debian yozuvlarini qabul qiladi.")
+    update.add_argument("--data-schema-version", choices=(LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA,
+                                                          DISTRIBUTION_DATA_SCHEMA),
+                        default=LEGACY_DATA_SCHEMA,
+                        help="1.2 NVD, MSRC va Debian yozuvlarini, 1.3 qo‘shimcha Ubuntu va RPM tuzatish yozuvlarini qabul qiladi.")
     update.add_argument("--sequence", type=int, required=True)
     update.add_argument("--min-app-version", default=__version__)
     update.add_argument("--max-app-version", default=__version__)
@@ -246,6 +250,8 @@ def parser():
     collect.add_argument("--debian-package", action="append")
     collect.add_argument("--bindings", help="Inventar bog‘lanishlarining mahalliy JSON ro‘yxati.")
     collect.add_argument("--curated", help="Qo‘lda tayyorlangan 1.1 yozuvlarining mahalliy JSON ro‘yxati.")
+    collect.add_argument("--distribution-fixes",
+                         help="Emitent tekshirgan Ubuntu va RPM tuzatish yozuvlarining mahalliy JSON ro‘yxati. Natija 1.3 sxemasida bo‘ladi.")
     collect.add_argument("--output", required=True)
     collect.set_defaults(handler=_collect_cve)
     license_parser = sub.add_parser("issue-license", help="Sign an explicitly requested offline license (.arklic).")

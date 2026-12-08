@@ -217,13 +217,19 @@ def _tables(ctx):
         for item in ctx["candidates"]:
             bounds = item.get("matchedRange")
             basis = {"cpe_configuration": "NVD CPE sharti", "msrc_affected_product": "MSRC mahsuloti",
-                     "debian_package_version": "Debian tuzatish chegarasidan past"}.get(item.get("matchBasis"), "Aniq versiya")
+                     "msrc_build_below_fix": "MSRC tuzatish buildidan past",
+                     "debian_package_version": "Debian tuzatish chegarasidan past",
+                     "ubuntu_package_version": "Ubuntu tuzatish chegarasidan past",
+                     "rpm_package_version": "RPM tuzatish chegarasidan past"}.get(item.get("matchBasis"), "Aniq versiya")
             if item.get("matchBasis") == "numeric_version_range" and isinstance(bounds, dict):
                 lower, upper = bounds.get("minInclusive"), bounds.get("maxExclusive")
                 if lower and upper:
                     basis = f"≥ {lower}, < {upper}"
+            observed = item.get("observedVersion")
+            if item.get("installedBuild"):
+                observed = f"{observed} (UBR bilan {item['installedBuild']})"
             candidates.append([item.get("ip"), item.get("advisoryId"), item.get("observedProduct"),
-                               item.get("observedVersion"), basis, item.get("fixedVersion") or item.get("fixedBuild"),
+                               observed, basis, item.get("fixedVersion") or item.get("fixedBuild"),
                                item.get("knowledgeSequence")])
         selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi",
                                           "Tuzatish versiyasi", "Paket ketma-ketligi"], candidates))

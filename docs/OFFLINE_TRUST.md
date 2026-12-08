@@ -15,6 +15,7 @@ Emitent yozuvlarni qo‘lda tayyorlashi yoki rasmiy manbalardan `collect-cve` or
 - `1.0` standart tanlov. Mavjud `id`, `product` va aniq `versions` ro‘yxati ishlaydi.
 - `1.1` yozuvida `CVE-` bilan boshlangan identifikator, `product` va `evidenceKind` talab etiladi. CVE identifikatorida to‘rt xonali yildan keyin 4–19 ta ASCII raqam keladi. Dalil turi `linux-package` yoki `operating-system` bo‘ladi. Kamida bitta aniq `versions` qiymati yoki bitta `affectedRanges` oralig‘i beriladi. Bir mahsulot va dalil turi uchun CVE yozuvi bitta bo‘ladi.
 - `1.2` sxemasi 1.1 yozuvlari bilan birga `nvd`, `msrc`, `debian` manba yozuvlarini va `binding` inventar bog‘lanishlarini qabul qiladi.
+- `1.3` sxemasi 1.2 yozuvlariga qo‘shimcha `ubuntu` va `rpm` tuzatish yozuvlarini qabul qiladi. 1.2 paketidagi bunday yozuv rad etiladi.
 - Oraliqdagi `minInclusive` qiymati kiradi, `maxExclusive` qiymati kirmaydi. Ikkala chegara ham `x.y.z` shaklida bo‘ladi. Har bo‘lak 1–6 ta ASCII raqamdan iborat. `0` qabul qilinadi, `01` kabi boshidagi nollar qabul qilinmaydi. Quyi chegara yuqori chegaradan kichik bo‘lishi kerak.
 - `excludedVersions` aniq versiya satrlarini o‘z ichiga oladi. Istisno aniq versiya va oraliq mosligini bekor qiladi. Distributiv suffiksi, epoch yoki boshqa qo‘shimchasi bo‘lgan kuzatilgan versiya faqat aniq satr orqali solishtiriladi. Har bir yozuvda ko‘pi bilan 64 ta oraliq, `versions` va `excludedVersions` ro‘yxatlarining har birida 10 000 tagacha 128 belgili satr beriladi.
 - Paket 32 MiB, ochilgan tarkib 64 MiB va ro‘yxat 100 000 ta yozuv bilan chegaralangan. Bitta NVD yozuvi uchun 1 MiB, qolgan yozuvlar uchun 64 KiB chegara qo‘llanadi.
@@ -86,9 +87,33 @@ Emitent `--bindings` orqali inventardagi aniq mahsulot nomini CPE 2.3 nomi yoki 
 
 CPE nomida mahsulot identifikatori aniq, versiya maydoni `*` bo‘ladi. Audit bu maydonga kuzatilgan to‘liq versiyani qo‘yadi. CPE shartlari `AND`, `OR`, inkor, zarur mahsulotlar va ochiq yoki yopiq versiya chegaralarini baholaydi. Qisman inventardagi yetishmagan dalil noma’lum deb olinadi. Oraliqlar teng bo‘lakli raqamli versiyalar uchun ishlaydi. Ichki wildcard va vendorning maxsus versiya tartibi tasdiqlanmagan shart sifatida qoladi. [NIST CPE 2.3](https://csrc.nist.gov/pubs/ir/7696/final)
 
-MSRC bog‘lanishi Windows nomi, `x64`, `arm64` yoki `x86` arxitekturasi va aniq build prefiksi bilan chegaralanadi. Nomzodning tuzatish buildi alohida ko‘rsatiladi. Amaldagi yig‘uvchi Windows kumulyativ yangilanish raqami (UBR) dalilini alohida tekshirmaydi.
+MSRC bog‘lanishi Windows nomi, `x64`, `arm64` yoki `x86` arxitekturasi va aniq build prefiksi bilan chegaralanadi. Windows yig‘uvchisi `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` kalitidagi `CurrentBuildNumber` va `UBR` qiymatlarini `StdRegProv`ning faqat `GetStringValue` va `GetDWORDValue` metodlari bilan o‘qiydi. Registrydagi build raqami `Win32_OperatingSystem` versiyasi va `BuildNumber` qiymatiga teng bo‘lsa, to‘liq build `10.0.22631.3155` shaklida tuziladi. MSRC tuzatish buildining dastlabki uch bo‘lagi shu buildga teng bo‘lganda UBR solishtiriladi. Teng yoki katta UBR tuzatish chegarasi dalili sifatida ko‘rsatiladi va MSRC nomzodi yaratilmaydi. Kichik UBR `MSRC tuzatish buildidan past` nomzodini beradi. UBR o‘qilmasa, build qatori boshqa bo‘lsa yoki tuzatish buildi berilmagan bo‘lsa, MSRC mahsuloti mosligi avvalgidek tasdiqlanmagan nomzod bo‘lib qoladi. To‘liq build ma’lum bo‘lganda NVD CPE nomiga ham shu build qo‘yiladi va registry dalilining xeshi kontekstga qo‘shiladi.
 
 Debian chegarasi `os-release` kod nomi, `dpkg` tasdiqlagan o‘rnatilgan paket va to‘liq manba versiyasiga tayanadi. Epoch, distributiv reviziyasi va `~` belgisi Debian tartibida baholanadi. `~bpo` belgisi relizga mos kelganda shu relizning alohida backports qoidasini tanlaydi. Chegaraga yetgan paket dalil sifatida ko‘rsatiladi. Mustaqil NVD nomzodi paketning kelib chiqishini auditor tekshirishi uchun saqlanadi. [Debian versiya qoidalari](https://www.debian.org/doc/debian-policy/ch-controlfields.html#version)
+
+### Ubuntu va RPM tuzatish yozuvlari
+
+Emitent tekshirgan yozuvlarni `collect-cve --distribution-fixes` yoki `build-update --data-schema-version 1.3` orqali imzolaydi. Har yozuvda faqat `kind`, `id`, `package`, `release` va `fixedVersion` maydonlari bo‘ladi. Quyidagi nomlar faqat format namunasi.
+
+```json
+[
+  {"kind": "ubuntu", "id": "CVE-2026-99997", "package": "fixture-src", "release": "noble", "fixedVersion": "1.2-3ubuntu0.24.04.1"},
+  {"kind": "rpm", "id": "CVE-2026-99997", "package": "fixture", "release": "rhel-9", "fixedVersion": "1:1.2-4.el9_5"}
+]
+```
+
+```powershell
+python tools/offline_admin.py collect-cve --distribution-fixes C:/issuer/fixes.json --output C:/issuer/fixes-collected.json
+python tools/offline_admin.py build-update --data-schema-version 1.3 --advisories C:/issuer/fixes-collected.json --private-key C:/issuer/private.pem --sequence 9 --output C:/issuer/fixes.arkupd
+```
+
+- Ubuntu yozuvida manba paketi va `xenial`, `bionic`, `focal`, `jammy`, `noble`, `plucky`, `questing` yoki `resolute` kod nomi bo‘ladi. Audit `os-release`dagi `ID=ubuntu` va `VERSION_CODENAME`, `dpkg` tasdiqlagan o‘rnatilgan paket va to‘liq manba versiyasiga tayanadi. Versiyalar Debian tartibida solishtiriladi. `ubuntu0.22.04.1`, `~22.04.1` yoki `~ubuntu22.04.1` kabi boshqa reliz belgisi bo‘lgan versiya solishtirilmaydi.
+- RPM yozuvida manba RPM nomi va `rhel-9`, `almalinux-9`, `rocky-9`, `centos-9`, `ol-9`, `fedora-41` yoki `amzn-2023` kabi `os-release` `ID` va asosiy `VERSION_ID` juftligi bo‘ladi. Tuzatish versiyasi `[epoch:]versiya-reliz` shaklida beriladi va relizda distributivga mos `el`, `fc` yoki `amzn` tegi bo‘lishi kerak. Har bir distributiv o‘z yozuvini oladi, Red Hat chegarasi qayta yig‘ilgan distributivlarga avtomatik qo‘llanmaydi.
+- RPM yig‘uvchisi `%{SOURCERPM}` qiymatini o‘qiydi. Manba RPM fayl nomida epoch bo‘lmagani uchun o‘rnatilgan binar paketning epoch qiymati qo‘llanadi. Taqqoslash rpm 4.15 va keyingi tartibiga mos: epoch, keyin versiya va reliz bo‘laklari, `~` oldin, `^` keyin keladi.
+- Boshqa reliz tegi, tegsiz reliz yoki modul oqimi (`module`) belgisi bo‘lgan o‘rnatilgan versiya noma’lum bo‘lib qoladi. Modul oqimlari uchun alohida dalil kerak.
+- Chegaraga yetgan paket qurilma oynasidagi «Tuzatish chegarasiga yetgan paket va buildlar» jadvalida ko‘rsatiladi. Chegaradan past paket nomzod bo‘ladi. Bir xil CVE uchun NVD nomzodi saqlanadi va unga `fixThreshold` dalili biriktiriladi.
+
+Ubuntu CVE Tracker va Red Hat Security Data ma’lumotlarini avtomatik yig‘ish hali qo‘shilmagan. Emitent yozuvlarni rasmiy manbadan tekshirib tayyorlaydi.
 
 ## Litsenziya
 

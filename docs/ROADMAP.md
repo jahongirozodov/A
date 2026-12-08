@@ -37,6 +37,8 @@ UAC, Secure Boot, AppArmor va AD maxsus parol siyosati ta’riflari uchun oflayn
 
 Navbatdagi paketda emitent NVD va MSRC ma’lumotlarini rasmiy API’lardan yig‘adi. Imzolangan bog‘lanishlar asosida CPE shartlari baholanadi. Debian Security Tracker tuzatish chegaralari to‘liq Debian manba versiyasi va reliz dalili bilan solishtiriladi. Ubuntu/RPM tuzatish qoidalari, to‘liq vendor versiya tartiblari va Windows UBR bo‘yicha tasdiq ochiq. [Manbalar va qoidalar rejasi](superpowers/plans/2026-12-08-cve-publishers-cpe-backports.md) · [Emitent yo‘riqnomasi](OFFLINE_TRUST.md#rasmiy-manbalardan-yigish)
 
+Keyingi paketda 1.3 sxemasi emitent tekshirgan Ubuntu va RPM tuzatish yozuvlarini qabul qiladi. Ubuntu chegarasi dpkg tartibida, RPM chegarasi epoch, `~` va `^` qoidalari bilan rpm tartibida baholanadi. RPM manba paketi `%{SOURCERPM}` va `os-release` relizidan olinadi. Windows yig‘uvchisi build raqami va UBR qiymatini registrydan faqat o‘qiydi. MSRC tuzatish buildi shu build qatori bilan solishtiriladi. Ubuntu va Red Hat ma’lumotlarini rasmiy manbadan yig‘ish, real WinRM, RHEL va Ubuntu laboratoriyasidagi qabul ochiq. [Tuzatish chegaralari rejasi](superpowers/plans/2026-12-08-distribution-fixes-windows-ubr.md) · [Yozuv formati](OFFLINE_TRUST.md#ubuntu-va-rpm-tuzatish-yozuvlari)
+
 ## Mahsulot bo‘yicha ochiq qarorlar
 
 - Python 3.14.10 paketining Windows mosligini isbotlash; TZdagi 3.12/3.13 dastlabki tanlovidan farqni yozib borish.

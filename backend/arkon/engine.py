@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from typing import Callable
 
 from .collectors import capabilities, collect_for_host
+from .distribution_fixes import parse_source_rpm
 from .knowledge_catalog import InventoryMatches, InventoryVersion
 from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, stable_id, utc_now
 from .scope import ScopePlan, address_in_scope, parse_scope
@@ -120,20 +121,24 @@ def _installed_package_versions(output):
     # Both package commands emit newline-delimited rows. A terminal fragment is not a version observation.
     for line in output.split("\n")[:-1][:2000]:
         fields = line.split("\t")
-        if len(fields) not in (4, 6):
+        if len(fields) not in (4, 5, 6):
             continue
         manager, product, qualifier, version = fields[:4]
-        if manager == "dpkg" and qualifier == "installed":
+        if manager == "dpkg" and qualifier == "installed" and len(fields) != 5:
             source, source_version = fields[4:] or (None, None)
             yield product, version, manager, source, source_version
-        elif manager == "rpm" and len(fields) == 4:
+        elif manager == "rpm" and len(fields) in (4, 5):
             release_version, separator, release = version.strip().partition("-")
             if not separator or not release_version or not release or "(none)" in (release_version, release):
                 continue
             if qualifier in {"(none)", "0"}:
-                yield product, version, manager, None, None
+                epoch = None
             elif len(qualifier) <= 10 and qualifier.isascii() and qualifier.isdecimal() and not qualifier.startswith("0"):
-                yield product, f"{qualifier}:{version.strip()}", manager, None, None
+                epoch = qualifier
+            else:
+                continue
+            source = parse_source_rpm(fields[4], epoch) if len(fields) == 5 else None
+            yield (product, f"{epoch}:{version.strip()}" if epoch else version, manager, *(source or (None, None)))
 
 
 def _single_cim(checks, key):
@@ -152,6 +157,19 @@ def _windows_architecture(os_architecture, system_type):
     key = os_architecture.strip().casefold(), system_type.strip().casefold()
     return {("64-bit", "x64-based pc"): "x64", ("64-bit", "arm64-based pc"): "arm64",
             ("32-bit", "x86-based pc"): "x86", ("32-bit", "x64-based pc"): "x86"}.get(key)
+
+
+def _windows_full_build(windows, build, digest):
+    """Join the CIM version with the registry UBR only when both report the same build number."""
+    version, number = windows.get("Version"), windows.get("BuildNumber")
+    current, revision = build.get("CurrentBuildNumber"), build.get("UBR")
+    if not digest or not isinstance(version, str) or not isinstance(number, str) or type(revision) is not int:
+        return None, None
+    parts = version.strip().split(".")
+    if (len(parts) != 3 or not all(part.isascii() and part.isdecimal() for part in parts)
+            or parts[2] != number.strip() or current != parts[2] or not 0 <= revision <= 999_999):
+        return None, None
+    return f"{version.strip()}.{revision}", digest
 
 
 def _knowledge_observations(checks):
@@ -173,6 +191,7 @@ def _knowledge_observations(checks):
         for product, version, manager, source, source_version in _installed_package_versions(packages["details"]["output"]):
             add(product, version, "linux-package", "LIN-PACKAGES", packages.get("sha256"), package_manager=manager,
                 distro_id=release.get("ID"), distro_release=release.get("VERSION_CODENAME"),
+                distro_version=release.get("VERSION_ID"),
                 distro_evidence_sha256=linux.get("sha256") if linux else None,
                 source_package=source, source_version=source_version)
 
@@ -183,9 +202,10 @@ def _knowledge_observations(checks):
     windows, windows_digest = _single_cim(checks, "os")
     if windows:
         system, system_digest = _single_cim(checks, "computer")
+        full_build, build_digest = _windows_full_build(windows, *_single_cim(checks, "osBuild"))
         add(windows.get("Caption"), windows.get("Version"), "operating-system", "WIN-OS", windows_digest,
             architecture=_windows_architecture(windows.get("OSArchitecture"), system.get("SystemType")),
-            architecture_evidence_sha256=system_digest)
+            architecture_evidence_sha256=system_digest, full_build=full_build, build_evidence_sha256=build_digest)
     return list(products.values())
 
 
@@ -519,7 +539,7 @@ class AuditEngine:
                         details["packageManager"] = observed.package_manager
                     for field in ("matchedRange", "providers", "cpe", "documentId", "providerProductId", "fixedBuild",
                                   "fixedVersion", "sourcePackage", "installedSourceVersion", "distributionRelease",
-                                  "contextEvidenceSha256", "debianFixThreshold"):
+                                  "contextEvidenceSha256", "installedBuild", "fixThreshold"):
                         if field in advisory and advisory[field] is not None:
                             details[field] = copy.deepcopy(advisory[field])
                     proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
@@ -543,7 +563,7 @@ class AuditEngine:
                 return
             proof = evidence("offline_knowledge_lookup", device["ip"],
                 {"queriedProductVersions": len(matched.checked), "candidateCount": len(device["advisories"]),
-                 "debianFixThresholdCount": len(matched.backports), "debianFixThresholds": matched.backports[:50],
+                 "fixThresholdCount": len(matched.backports), "fixThresholds": matched.backports[:50],
                  "confirmedVulnerabilities": 0}, source="offline_knowledge")
             reason = ("Nomzodlar ishlab chiqaruvchi va patch dalili bilan tasdiqlanishi kerak." if device["advisories"] else
                       "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")

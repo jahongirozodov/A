@@ -107,12 +107,30 @@ function Collect-ReadOnly($key, $namespace, $class, $properties, $filter) {
         $records.Add(@{key=$key;status=$(if($denied){'permission_denied'}else{'error'});errorType=$_.Exception.GetType().Name})
     }
 }
+# Registry values are read only through StdRegProv Get* methods on one fixed HKLM key.
+function Read-RegistryValue($method, $name) {
+    if (@('GetStringValue','GetDWORDValue') -notcontains $method) {throw 'Registry method is not allowed.'}
+    $arguments = @{hDefKey=[uint32]2147483650;sSubKeyName='SOFTWARE\Microsoft\Windows NT\CurrentVersion';sValueName=$name}
+    Invoke-CimMethod -CimSession $session -Namespace 'root/cimv2' -ClassName 'StdRegProv' -MethodName $method -Arguments $arguments -OperationTimeoutSec 5 -ErrorAction Stop
+}
+function Collect-WindowsBuild($key) {
+    try {
+        $build = Read-RegistryValue 'GetStringValue' 'CurrentBuildNumber'
+        $revision = Read-RegistryValue 'GetDWORDValue' 'UBR'
+        $row = @{CurrentBuildNumber=$build.sValue;CurrentBuildNumberResult=$build.ReturnValue;UBR=$revision.uValue;UBRResult=$revision.ReturnValue}
+        $records.Add(@{key=$key;status='observed';data=@($row);truncated=$false})
+    } catch {
+        $denied = ($_.Exception.StatusCode -eq 2) -or ($_.Exception.HResult -eq -2147024891) -or ($_.Exception.HResult -eq -2147217405)
+        $records.Add(@{key=$key;status=$(if($denied){'permission_denied'}else{'error'});errorType=$_.Exception.GetType().Name})
+    }
+}
 try {
     $secure = ConvertTo-SecureString -String ([string]$payload.password) -AsPlainText -Force
     $credential = [System.Management.Automation.PSCredential]::new([string]$payload.username, $secure)
     $option = New-CimSessionOption -Protocol Wsman -UseSsl
     $session = New-CimSession -ComputerName ([string]$payload.ip) -Port ([int]$payload.port) -Credential $credential -SessionOption $option -OperationTimeoutSec 5
     Collect-ReadOnly 'os' 'root/cimv2' 'Win32_OperatingSystem' @('Caption','Version','BuildNumber','LastBootUpTime','CSName','OSArchitecture') $null
+    Collect-WindowsBuild 'osBuild'
     Collect-ReadOnly 'computer' 'root/cimv2' 'Win32_ComputerSystem' @('Name','Domain','PartOfDomain','Manufacturer','Model','DomainRole','SystemType') $null
     Collect-ReadOnly 'updates' 'root/cimv2' 'Win32_QuickFixEngineering' @('HotFixID','InstalledOn','Description') $null
     Collect-ReadOnly 'defender' 'root/Microsoft/Windows/Defender' 'MSFT_MpComputerStatus' @('AntivirusEnabled','AMServiceEnabled','RealTimeProtectionEnabled','AntivirusSignatureLastUpdated') $null
@@ -133,7 +151,7 @@ try {
 
 
 WINDOWS_CIM_TITLES = {
-    "os": "Windows OS va build", "computer": "Kompyuter va domen", "updates": "O‘rnatilgan yangilanishlar",
+    "os": "Windows OS va build", "osBuild": "Windows kumulyativ yangilanish raqami (UBR)", "computer": "Kompyuter va domen", "updates": "O‘rnatilgan yangilanishlar",
     "defender": "Microsoft Defender holati", "firewall": "Windows Firewall profillari", "bitlocker": "BitLocker holati",
     "localAccounts": "Lokal hisoblar metama’lumoti", "shares": "SMB share inventari", "services": "Windows xizmatlari",
     "smb": "SMB server konfiguratsiyasi",
@@ -208,6 +226,14 @@ def _windows_usable_value(value: object) -> bool:
     return isinstance(value, (bool, int, float))
 
 
+def _windows_build_row(row: dict) -> bool:
+    build, revision = row.get("CurrentBuildNumber"), row.get("UBR")
+    return (type(row.get("CurrentBuildNumberResult")) is int and row["CurrentBuildNumberResult"] == 0
+            and type(row.get("UBRResult")) is int and row["UBRResult"] == 0
+            and isinstance(build, str) and build.isascii() and build.isdecimal() and 1 <= len(build) <= 6
+            and not build.startswith("0") and type(revision) is int and 0 <= revision <= 999_999)
+
+
 def _windows_observation(ip: str, key: str, record: dict) -> tuple[str, list[dict], dict | None, str]:
     status = record.get("status")
     if status != "observed":
@@ -227,12 +253,19 @@ def _windows_observation(ip: str, key: str, record: dict) -> tuple[str, list[dic
             isinstance(value, str) and value.strip()
             for value in (row.get("Caption"), row.get("Version"))
         )]
+    if key == "osBuild":
+        results = [row.get(field) for row in rows for field in ("CurrentBuildNumberResult", "UBRResult")]
+        if any(type(value) is int and value == 5 for value in results):
+            return "permission_denied", [], None, "Windows build qiymatlarini o‘qishga ruxsat berilmadi."
+        rows = [row for row in rows if _windows_build_row(row)]
     truncated = True if len(raw_rows) > WINDOWS_CIM_ROW_LIMIT else record.get("truncated")
     proof = evidence("winrm_https_cim", ip, {
         "query": key, "records": rows, "truncated": truncated if isinstance(truncated, bool) else None,
     })
     if key == "os" and not rows:
         return "not_checked", rows, proof, "Windows nomi va versiyasini ko‘rsatadigan yaroqli CIM yozuvi topilmadi."
+    if key == "osBuild" and len(rows) != 1:
+        return "not_checked", rows, proof, "Windows build raqami va UBR qiymati to‘liq o‘qilmadi."
     if raw_rows and not rows:
         return "not_checked", rows, proof, "CIM ro‘yxatida yaroqli yozuvlar yo‘q."
     if truncated is True:
@@ -462,7 +495,7 @@ SSH_COMMANDS = (
      "if command -v dpkg-query >/dev/null 2>&1; then "
      "LC_ALL=C dpkg-query -W -f='dpkg\\t${binary:Package}\\t${db:Status-Status}\\t${Version}\\t${source:Package}\\t${source:Version}\\n'; "
      "elif command -v rpm >/dev/null 2>&1; then "
-     "LC_ALL=C rpm -qa --queryformat 'rpm\\t%{NAME}\\t%{EPOCH}\\t%{VERSION}-%{RELEASE}\\n'; "
+     "LC_ALL=C rpm -qa --queryformat 'rpm\\t%{NAME}\\t%{EPOCH}\\t%{VERSION}-%{RELEASE}\\t%{SOURCERPM}\\n'; "
      "else exit 127; fi", 262144),
 )
 

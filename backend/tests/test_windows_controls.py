@@ -114,6 +114,22 @@ class WindowsControlTests(unittest.TestCase):
             self.assert_outcome(checks, "WIN-" + key.upper(), "observed")
             self.assertEqual(result["inventory"][key], [])
 
+    def test_build_revision_requires_successful_registry_reads(self):
+        valid = {"CurrentBuildNumber": "22631", "CurrentBuildNumberResult": 0, "UBR": 3155, "UBRResult": 0}
+        checks = checks_by_id(collect_records(observed("osBuild", [valid])))
+        self.assert_outcome(checks, "WIN-OSBUILD", "observed")
+        self.assertEqual(checks["WIN-OSBUILD"]["evidence"]["details"]["records"], [valid])
+        for changes, outcome in (({"UBRResult": 5}, "permission_denied"), ({"CurrentBuildNumberResult": 5}, "permission_denied"),
+                                 ({"UBRResult": 2}, "not_checked"), ({"UBR": None}, "not_checked"),
+                                 ({"UBR": "3155"}, "not_checked"), ({"UBR": -1}, "not_checked"),
+                                 ({"UBR": True}, "not_checked"), ({"CurrentBuildNumber": "022631"}, "not_checked"),
+                                 ({"CurrentBuildNumber": "22631a"}, "not_checked"), ({"UBRResult": "0"}, "not_checked")):
+            with self.subTest(changes=changes):
+                checks = checks_by_id(collect_records(observed("osBuild", [{**valid, **changes}])))
+                self.assert_outcome(checks, "WIN-OSBUILD", outcome)
+        checks = checks_by_id(collect_records(observed("osBuild", [valid, valid])))
+        self.assert_outcome(checks, "WIN-OSBUILD", "not_checked")
+
     def test_inventory_rows_require_usable_values(self):
         cases = (
             ("updates", [7], "not_checked", None),
