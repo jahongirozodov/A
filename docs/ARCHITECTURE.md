@@ -17,6 +17,7 @@ Native oynani yopish audit dvigatelini xavfsiz to‘xtatish va checkpointni saql
 | Dvigatel | `engine.py` | Bir aktiv audit; cheklangan workerlar; pauza/stop; expiry; checkpoint |
 | Collector | `network.py`, `collectors.py`, `snmp.py`, `onvif.py` | Read-only, belgilangan IP, ishonchli TLS/SSH, bounded response |
 | Platforma nazoratlari | `collectors.py`dagi Windows qoidalari, `linux_controls.py`, `ad_policy.py` | Mavjud CIM, SSH va LDAPS dalillaridan natija chiqarish |
+| Veb nazoratlari | `web_http.py`, `tls_versions.py`, `web_controls.py`, `web_policy.py` | `network.inspect_host` o‘qigan HEAD javobi, TLS qo‘l siqishi va protokol matritsasidan WEB-01…12 natijasi; modul o‘zi ulanish ochmaydi, siyosat `analysis.enrich` ichida nusxaga tatbiq etiladi |
 | Tahlil | `analysis.py` | CVSSdan alohida deterministik risk, qamrov, compliance, konservativ taqqoslash |
 | Saqlash | `storage.py` | AES-GCM recordlar, DPAPI, immutable evidence, workflow, audit chain |
 | Hisobot/import | `reports.py`, `imports.py` | Haqiqiy formatlar, provenance, xavfsiz parser/escaping |
@@ -33,6 +34,8 @@ IP doirasi hostlarni belgilaydi. TCP ulanishi faqat xizmat borligini ko‘rsatad
 | AD | LDAPS, ishonchli sertifikat, scope ichidagi DC, ruxsatli hisob | RootDSE/parol siyosati; Domain Admin yoki delegated advanced opt-in bilan bounded katalog metadata |
 | Network/printer | SNMPv3 authPriv, SHA-2/AES, scopega tegishli user/kalitlar | System va interface metadata; to‘liq VLAN/firmware/policy auditi emas |
 | Kamera/NVR | ONVIF HTTPS, tasdiqlangan cert, ruxsatli hisob | Device/time/protocol/NTP/capabilities; video/audio/PTZ yoki yozuvlarga kirish yo‘q |
+
+Veb-xizmatlar (WEB-01…12) uchun audit belgilangan veb-portga bitta `HEAD /` so‘rovi yuboradi: oddiy HTTP portda to‘g‘ridan-to‘g‘ri, HTTPS portda esa faqat sertifikat audit kompyuterida tekshiruvdan o‘tgan bo‘lsa. Ishonchsiz (masalan, o‘z-o‘zidan imzolangan) sertifikatli xizmatdan faqat ochiq sertifikat o‘qiladi, HTTP so‘rovi yuborilmaydi va sarlavha, cookie, banner nazoratlari `not_checked` bo‘lib qoladi. Har bir HTTPS portda SSLv2, SSLv3, TLS 1.0, 1.1, 1.2 va 1.3 uchun bittadan qo‘l siqish bajariladi; eski versiyalar qo‘lda tuzilgan ClientHello bilan sinaladi, shuning uchun natija audit kompyuteridagi OpenSSL imkoniyatiga bog‘liq emas va ilova ma’lumoti yuborilmaydi. Sinab bo‘lmagan, noaniq yoki to‘xtatilgan versiya hech qachon rad etilgan deb hisoblanmaydi. Ogohlantirishsiz yopilgan ulanish rad etish deb hisoblanadi, lekin `silent` deb belgilanib, natija sababida aytiladi. Yo‘naltirish manzili faqat dalil sifatida saqlanadi, unga ergashilmaydi; cookie qiymati va autentifikatsiya nonce‘lari saqlanmaydi.
 
 Hisob yo‘q yoki huquq yetishmasa audit boshqa host/modullarda davom etadi. Domain Admin endpointlarga uzatilmaydi. Portlarni ochish, WinRMni yoqish, TrustedHostsni o‘zgartirish, sertifikat tekshiruvini o‘chirish va qurilma konfiguratsiyasini yozish dastur tomonidan bajarilmaydi.
 

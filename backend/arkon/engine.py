@@ -209,6 +209,32 @@ def _knowledge_observations(checks):
     return list(products.values())
 
 
+def _web_banner_observations(checks):
+    """Product and version a web server announced in a response header (WEB-02), numeric versions only.
+
+    A header read as ambiguous (duplicate Server header) is not ``observed`` and is skipped, as is any
+    banner whose version is not a plain dotted number: such a value would be guessed, not compared.
+    """
+    products = {}
+    for item in checks:
+        proof = item.get("evidence") if item.get("id") == "WEB-02" and item.get("outcome") == "observed" else None
+        details = proof.get("details") if isinstance(proof, dict) else None
+        if (not isinstance(details, dict) or proof.get("method") != "web_response_analysis"
+                or proof.get("source") != "network" or details.get("basis") != "response_header"
+                or not isinstance(details.get("products"), list)):
+            continue
+        for banner in details["products"]:
+            if (not isinstance(banner, dict) or banner.get("numeric") is not True
+                    or not isinstance(banner.get("product"), str) or not isinstance(banner.get("version"), str)
+                    or not banner["product"].strip() or not banner["version"].strip()
+                    or not banner["product"].strip().isprintable() or "\ufffd" in banner["product"]):
+                continue
+            product, version = banner["product"].strip(), banner["version"].strip()
+            products.setdefault((product.casefold(), version),
+                                InventoryVersion(product, version, "web-banner", "WEB-02", proof.get("sha256")))
+    return list(products.values())
+
+
 class _Run:
     def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
@@ -503,6 +529,56 @@ class AuditEngine:
     def _match_knowledge(self, run: _Run, device: dict):
         """Compare observed versions against the catalogue pinned for this audit."""
         device["advisories"] = []
+        self._match_inventory(run, device)
+        self._match_web_banners(run, device)
+
+    def _add_candidates(self, run: _Run, device: dict, products, matched, candidate_ids) -> bool:
+        """Turn catalogue matches into reviewable candidates. False when the audit was stopped meanwhile."""
+        for index, advisories in matched.candidates.items():
+            if not self._gate(run):
+                return False
+            observed = products[index]
+            product, version, kind = observed.product, observed.version, observed.kind
+            for advisory in advisories:
+                if len(device["advisories"]) >= 500:
+                    break
+                advisory_id = advisory.get("id")
+                candidate_id = stable_id(device["id"], kind, product.casefold(), version, advisory_id)
+                if candidate_id in candidate_ids:
+                    continue
+                candidate_ids.add(candidate_id)
+                details = {"product": product, "version": version, "inventoryCheckId": observed.check_id,
+                           "evidenceKind": kind, "advisoryId": advisory_id, "matchBasis": advisory.get("matchBasis"),
+                           "knowledgeSequence": advisory.get("knowledgeSequence"), "knowledgeSha256": advisory.get("knowledgeSha256"),
+                           "dataSchemaVersion": advisory.get("dataSchemaVersion"), "patchOrBackportValidated": False}
+                if observed.sha256:
+                    details["inventoryEvidenceSha256"] = observed.sha256
+                if observed.package_manager:
+                    details["packageManager"] = observed.package_manager
+                for field in ("matchedRange", "providers", "cpe", "documentId", "providerProductId", "fixedBuild",
+                              "fixedVersion", "sourcePackage", "installedSourceVersion", "distributionRelease",
+                              "contextEvidenceSha256", "installedBuild", "fixThreshold"):
+                    if field in advisory and advisory[field] is not None:
+                        details[field] = copy.deepcopy(advisory[field])
+                proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
+                limitation = ("Versiya veb-serverning o‘zi e’lon qilgan sarlavhasidan olingan: u soxtalashtirilgan yoki yashirilgan bo‘lishi mumkin, "
+                              "patch/backport va aniq build holatini isbotlamaydi."
+                              if kind == "web-banner" else
+                              "Versiya mosligi patch/backport, aniq build yoki real ekspluatatsiya holatini isbotlamaydi.")
+                candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
+                    "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
+                    "observedVersion": version, "evidenceKind": kind, "matchStatus": "candidate",
+                    "confidence": "tentative", "manualValidationRequired": True, "evidence": proof,
+                    "source": "offline_knowledge", "demo": False, "limitation": limitation}
+                device["advisories"].append(candidate)
+            if len(device["advisories"]) >= 500:
+                notice = "Advisory nomzodlari 500 yozuv chegarasiga yetdi; qolgan mosliklar ko‘rsatilmagan."
+                if notice not in device["limitations"]:
+                    device["limitations"].append(notice)
+                break
+        return True
+
+    def _match_inventory(self, run: _Run, device: dict):
         products = _knowledge_observations(device["checks"])
         if not products:
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "not_checked",
@@ -518,43 +594,8 @@ class AuditEngine:
         candidate_ids = set()
         try:
             matched = matcher(products)
-            for index, advisories in matched.candidates.items():
-                if not self._gate(run):
-                    return
-                observed = products[index]
-                product, version, kind = observed.product, observed.version, observed.kind
-                for advisory in advisories:
-                    advisory_id = advisory.get("id")
-                    candidate_id = stable_id(device["id"], kind, product.casefold(), version, advisory_id)
-                    if candidate_id in candidate_ids:
-                        continue
-                    candidate_ids.add(candidate_id)
-                    details = {"product": product, "version": version, "inventoryCheckId": observed.check_id,
-                               "evidenceKind": kind, "advisoryId": advisory_id, "matchBasis": advisory.get("matchBasis"),
-                               "knowledgeSequence": advisory.get("knowledgeSequence"), "knowledgeSha256": advisory.get("knowledgeSha256"),
-                               "dataSchemaVersion": advisory.get("dataSchemaVersion"), "patchOrBackportValidated": False}
-                    if observed.sha256:
-                        details["inventoryEvidenceSha256"] = observed.sha256
-                    if observed.package_manager:
-                        details["packageManager"] = observed.package_manager
-                    for field in ("matchedRange", "providers", "cpe", "documentId", "providerProductId", "fixedBuild",
-                                  "fixedVersion", "sourcePackage", "installedSourceVersion", "distributionRelease",
-                                  "contextEvidenceSha256", "installedBuild", "fixThreshold"):
-                        if field in advisory and advisory[field] is not None:
-                            details[field] = copy.deepcopy(advisory[field])
-                    proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
-                    candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
-                        "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
-                        "observedVersion": version, "evidenceKind": kind, "matchStatus": "candidate",
-                        "confidence": "tentative", "manualValidationRequired": True, "evidence": proof,
-                        "source": "offline_knowledge", "demo": False,
-                        "limitation": "Versiya mosligi patch/backport, aniq build yoki real ekspluatatsiya holatini isbotlamaydi."}
-                    device["advisories"].append(candidate)
-                    if len(device["advisories"]) >= 500:
-                        device["limitations"].append("Advisory nomzodlari 500 yozuv chegarasiga yetdi; qolgan mosliklar ko‘rsatilmagan.")
-                        break
-                if len(device["advisories"]) >= 500:
-                    break
+            if not self._add_candidates(run, device, products, matched, candidate_ids):
+                return
             if not self._gate(run):
                 return
             if not matched.checked:
@@ -571,6 +612,53 @@ class AuditEngine:
         except Exception:
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "error",
                 reason="Bilim bazasini tekshirishda xato; CVE holati tasdiqlanmadi."))
+
+    def _match_web_banners(self, run: _Run, device: dict):
+        """WEB-08: CVE candidates for the versions web servers announced about themselves.
+
+        The result is never a pass and never a confirmed vulnerability: a banner can be forged or hidden and
+        says nothing about backported fixes, so every match stays a candidate that needs manual validation.
+        """
+        if not any(item.get("id") == "WEB-02" for item in device["checks"]):
+            return
+        title = "Veb-server CVE tahlili"
+        products = _web_banner_observations(device["checks"])
+        if not products:
+            device["checks"].append(check("WEB-08", title, "not_checked",
+                reason="Veb-server versiyasi aniq va yagona raqamli qiymat sifatida o‘qilmadi (javob olinmagan, sarlavha noaniq yoki versiya e’lon qilinmagan); CVE bilan solishtirib bo‘lmadi."))
+            return
+        matcher = run.knowledge_matcher
+        if matcher is None:
+            device["checks"].append(check("WEB-08", title, "not_checked",
+                reason="Faol imzolangan oflayn bilim bazasi mavjud emas; veb-server versiyasi CVE bilan solishtirilmadi."))
+            return
+        if not self._gate(run):
+            return
+        before = len(device["advisories"])
+        try:
+            matched = matcher(products)
+            if not self._add_candidates(run, device, products, matched, {item["id"] for item in device["advisories"]}):
+                return
+            if not self._gate(run):
+                return
+            candidates = len(device["advisories"]) - before
+            if not matched.checked:
+                device["checks"].append(check("WEB-08", title, "not_checked",
+                    reason="Imzolangan bazada e’lon qilingan veb-dastur uchun qoida yo‘q; zaiflik yo‘qligi tasdiqlanmadi."))
+                return
+            proof = evidence("offline_knowledge_lookup", device["ip"],
+                {"evidenceKind": "web-banner", "queriedProductVersions": len(products), "coveredByKnowledge": len(matched.checked),
+                 "products": [{"product": item.product, "version": item.version} for item in products[:20]],
+                 "candidateCount": candidates, "confirmedVulnerabilities": 0}, source="offline_knowledge")
+            reason = (f"{candidates} ta CVE nomzodi topildi: bu versiya moslik, zaiflik tasdig‘i emas. Banner soxta bo‘lishi, tuzatish esa "
+                      "versiyani o‘zgartirmasdan kiritilgan bo‘lishi mumkin; qo‘lda tekshiring."
+                      if candidates else "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            if len(matched.checked) < len(products):
+                reason += " Ba’zi veb-dasturlar uchun bazada qoida yo‘q."
+            device["checks"].append(check("WEB-08", title, "observed", proof, reason))
+        except Exception:
+            device["checks"].append(check("WEB-08", title, "error",
+                reason="Bilim bazasini tekshirishda xato; veb-server CVE holati tasdiqlanmadi."))
 
     def _worker(self, run: _Run):
         try:

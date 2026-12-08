@@ -23,7 +23,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from . import __version__
-from .advisory_versions import compile_advisory
+from .advisory_versions import EVIDENCE_KINDS, compile_advisory
 from .knowledge_catalog import InventoryMatches, PublishedCatalogue
 from .storage import canonical
 
@@ -341,7 +341,7 @@ class _PinnedKnowledge:
             return []
         current = self._catalogue
         legacy = current["manifest"]["dataSchemaVersion"] == LEGACY_DATA_SCHEMA
-        if not legacy and evidence_kind not in ("linux-package", "operating-system"):
+        if not legacy and evidence_kind not in EVIDENCE_KINDS:
             return []
         kind = None if legacy else evidence_kind
         product_key = (kind, product.strip().casefold())

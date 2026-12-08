@@ -97,8 +97,55 @@ Administrator **Sozlamalar → Siyosat va mezonlar → Audit siyosati** oynasida
 | `adPasswordLengthMin` | Asosiy domen siyosatidagi eng kichik parol uzunligi | 1–65535 belgi |
 | `adPasswordHistoryMin` | Asosiy domen siyosatida saqlanadigan oldingi parollarning eng kichik soni | 0–65535 ta |
 | `adLockoutThresholdMax` | Asosiy domen siyosatida hisob bloklanishidan oldingi eng katta urinish soni | 1–65535 ta |
+| `webCertificateExpiryMinDays` | Veb-xizmat sertifikati tugashiga qolishi kerak bo‘lgan eng kam muddat | 1–3650 kun |
+| `webHstsMaxAgeMinDays` | `Strict-Transport-Security` `max-age` qiymatining eng kam muddati | 1–3650 kun |
 
 Mezon kiritilmagan nazorat yaroqli sonni `observed` sifatida ko‘rsatadi. SSH autentifikatsiya muddati yoki AD bloklash chegarasidagi nol cheklov o‘chirilganini bildiradi. Musbat yuqori chegara belgilansa, shunday dalil topilma bo‘ladi. Audit boshlanishda amaldagi mezonlarni oladi. `policyCriterion` tekshiruvda va topilmada mezon qiymati, birligi, solishtirish turi va siyosat versiyasini saqlaydi.
+
+Veb mezonlari har bir veb-port uchun alohida baholanadi. `webHstsMaxAgeMinDays` kunlarda beriladi, `WEB-HSTS-MAX-AGE` o‘lchovi esa soniyada saqlanadi.
+
+## Veb-xizmat nazoratlari
+
+Audit TZ 12.2-bo‘limdagi nazoratlarni (WEB-01…12) faqat audit doirasidagi hostlarning veb-portlarida, o‘qish rejimida bajaradi. Har bir veb-portga bitta `HEAD /` so‘rovi yuboriladi. HTTPS portda so‘rov faqat sertifikat audit kompyuterida tekshiruvdan o‘tganda yuboriladi. Ishonchsiz sertifikatli xizmatda faqat sertifikat o‘qiladi va sarlavha, cookie, banner nazoratlari `not_checked` bo‘lib, sababi ichki CA ni audit kompyuteriga o‘rnatish zarurligini ko‘rsatadi. Yo‘naltirish manzili faqat dalil sifatida saqlanadi va unga ergashilmaydi. Cookie qiymati hamda autentifikatsiya nonce‘lari saqlanmaydi.
+
+| Nazorat | Mazmun | Dalil usuli |
+|---|---|---|
+| `WEB-01` | Veb-xizmatlarni aniqlash va tekshirilgan portlar to‘liqligi | `web_service_discovery` |
+| `WEB-02` | Server turi va versiyasi (`Server` va shunga o‘xshash sarlavhalar) | `web_response_analysis` |
+| `WEB-03` | TLS sertifikati: ishonch, nom, muddat, kalit va imzo algoritmi, `WEB-CERT-EXPIRY` muddat o‘lchovi | `tls_handshake` |
+| `WEB-04` | SSLv2, SSLv3, TLS 1.0 va 1.1 qabul qilinishi (TLS 1.2 va 1.3 nazorat sifatida) | `tls_version_matrix` |
+| `WEB-05` | HTTP xavfsizlik sarlavhalari, `WEB-HSTS-MAX-AGE` o‘lchovi | `web_response_analysis` (`https_head`, `http_head` dan) |
+| `WEB-06` | Himoyalanmagan HTTP va shifrlanmagan kanaldagi Basic autentifikatsiya | `web_response_analysis` (`http_head` dan) |
+| `WEB-07` | Boshqaruv interfeysi belgilari (faqat `observed`, ochiqlik baholanmaydi) | `web_response_analysis` |
+| `WEB-08` | Veb-server CVE nomzodlari (imzolangan bilim paketi bo‘lsa) | `offline_knowledge_lookup` |
+| `WEB-09` | Veb-xizmat konfiguratsiyasi: ortiqcha ma’lumot va xavfli sozlama belgilari | `web_response_analysis` |
+| `WEB-10` | Tashkilot siyosatidagi ruxsat etilgan veb-portlar va HTTP qoidasi | `web_policy_facts` |
+| `WEB-11` | Taqiqlangan veb-dasturlar | `web_policy_facts` |
+| `WEB-12` | Cookie xavfsizlik atributlari (`Secure`, `HttpOnly`, `SameSite`) | `web_response_analysis` |
+
+Topilma kodlari: `WEB-HEADERS`, `WEB-COOKIE`, `WEB-DISCLOSURE`, `WEB-HTTP-BASIC-AUTH`, `WEB-TLS-LEGACY`, `WEB-CERT-WEAK-KEY`, `WEB-CERT-WEAK-SIGNATURE`, `WEB-POLICY-PORT`, `WEB-POLICY-HTTP`, `WEB-POLICY-SOFTWARE`. Sinab bo‘lmagan, noaniq, kesilgan yoki yaroqsiz dalil hech qachon `pass` bo‘lmaydi. Tekshirilmagan holat sababi bilan `not_checked` bo‘ladi.
+
+Dalil to‘liq o‘qilgan bo‘lsagina baholanadi:
+
+- Sarlavha qiymati saqlanadigan uzunlikdan (CSP uchun 8192, `Permissions-Policy` uchun 1024, boshqalar uchun 512 belgi) uzun bo‘lsa, u `truncatedHeaders` ro‘yxatiga yoziladi va shu sarlavhaga tegishli qoida (HSTS, `X-Content-Type-Options`, clickjacking, CSP) `not_checked` bo‘ladi. Kesilgan `Server` sarlavhasidan versiya olinmaydi.
+- Bir necha marta berilgan sarlavha noaniq hisoblanadi. `Content-Type` takrorlansa, javob HTML ekani noma’lum bo‘ladi va clickjacking hamda CSP qoidalari `not_checked` bo‘ladi. Takrorlangan `X-Powered-By`, `X-AspNet-Version` va `X-AspNetMvc-Version` dan mahsulot yoki versiya olinmaydi. Oraliq `1xx` javoblar (masalan, `103 Early Hints`) o‘qib o‘tiladi va sarlavhalar yakuniy javobdan olinadi; yakuniy javob kelmasa yoki `101` bo‘lsa, sarlavha va cookie nazoratlari `not_checked` bo‘ladi.
+- `WEB-06` da yo‘naltirish faqat bitta, to‘liq `Location` bo‘lib, u `https://` bilan boshlanib host nomini ko‘rsatgandagina `pass` bo‘ladi. `Location` takrorlangan, kesilgan, hostsiz (`https://`, `https:///x`) yoki yaroqsiz bo‘lsa, manzil noaniq: `WEB-06` `not_checked` bo‘ladi, `NET-HTTP-CLEARTEXT` topilmasi qoladi va `WEB-10` dagi `redirect_only` qoidasi shu port uchun baholanmaydi. Yo‘naltirishga hech qachon ergashilmaydi.
+- Sertifikat kaliti yoki imzo algoritmi o‘qilmasa (`signatureReadable: false`, kalit o‘lchami yo‘q), `WEB-03` `pass` bo‘lmaydi, `not_checked` qoladi. `signatureHash` bo‘sh bo‘lishi faqat Ed25519 va Ed448 kabi alohida xesh ishlatmaydigan imzo uchun, o‘qish aniq muvaffaqiyatli bo‘lganda qabul qilinadi.
+- `WEB-04` da eski versiyaga ogohlantirishsiz yopilgan ulanish rad etish deb hisoblanadi, lekin dalilda `silent` deb belgilanadi va sababda aytiladi: xavfsizlik devori ham shunday yopishi mumkin. Javobsiz qolgan, vaqti tugagan yoki OpenSSL sinay olmagan versiya rad etilgan hisoblanmaydi.
+- `WEB-10` da HTTPS ro‘yxatidagi port sertifikat bilan (`tlsConfirmed`) yoki HTTP javobi bilan tasdiqlanmasa, `forbid` va `redirect_only` qoidalari u uchun baholanmaydi: port shifrlanmagan HTTP berayotgan bo‘lishi mumkin. Ishonchsiz sertifikatli port TLS bilan javob bergani uchun tasdiqlangan hisoblanadi.
+- Anti-forgery cookie (`XSRF-TOKEN`, `csrftoken` va shunga o‘xshash nomlar) sahifa skripti o‘qishi uchun mo‘ljallangani sababli `HttpOnly` talab qilinmaydi; `Secure` va `SameSite` baribir tekshiriladi.
+
+`PUT /api/policy` quyidagi maydonlar orqali veb-qoidalarni qabul qiladi.
+
+| Maydon | Qiymat | Ma’nosi |
+|---|---|---|
+| `webAccess.allowedPorts` | 1–200 ta noyob port (1–65535) | Shundan tashqari veb-portlar `WEB-POLICY-PORT` topilmasini beradi |
+| `webAccess.httpPolicy` | `allow`, `redirect_only` yoki `forbid` | Shifrlanmagan HTTP uchun qoida. `redirect_only` HTTPS ga yo‘naltirmaydigan HTTP xizmatni, `forbid` har qanday HTTP xizmatni topilma qiladi |
+| `forbiddenSoftware` | `mahsulot` yoki `mahsulot/versiya-prefiksi` | Bannerda e’lon qilingan mahsulot mos kelsa, `WEB-POLICY-SOFTWARE` topilmasi `suspected` ishonchlilik bilan chiqadi. Versiya prefiksi nuqta chegarasida solishtiriladi |
+
+`webAccess` bo‘sh bo‘lsa, WEB-10 baholanmaydi. Taqiqlangan dasturga mos kelmaslik, bannerlar o‘qilgan bo‘lsa ham, dastur yo‘qligini isbotlamaydi va `observed` bo‘lib qoladi. Bannerlar umuman o‘qilmasa, WEB-11 `not_checked` bo‘ladi. Siyosat audit boshlanishida olinadi va natija o‘qilganda eski dalil yangi siyosat bilan qayta baholanadi, jonli audit dalili o‘zgarmaydi.
+
+`WEB-08` faqat imzolangan bilim paketida `web-banner` dalil turidagi yozuvlar bo‘lsa nomzod beradi. Moslik doim `candidate` bo‘lib, qo‘lda tasdiqlashni talab qiladi, chunki versiya veb-serverning o‘zi e’lon qilgan sarlavhadan olinadi va soxtalashtirilgan yoki yashirilgan bo‘lishi mumkin.
 
 ### Platforma konfiguratsiyasi dalilini import qilish
 

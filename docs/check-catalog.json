@@ -1258,7 +1258,7 @@
     {
       "id": "WEB-07",
       "title": "Boshqaruv interfeysi ochiqligi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1279,7 +1279,7 @@
     {
       "id": "WEB-03",
       "title": "SSL/TLS sertifikati.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1293,42 +1293,42 @@
     {
       "id": "WEB-04",
       "title": "Eskirgan TLS.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "WEB-10",
       "title": "Kirish siyosatiga muvofiqlik.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "WEB-05",
       "title": "HTTP xavfsizlik sarlavhalari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "WEB-11",
       "title": "Qo‘llab-quvvatlash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "WEB-06",
       "title": "Himoyalanmagan HTTP.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "WEB-12",
       "title": "Cookie xavfsizlik atributlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

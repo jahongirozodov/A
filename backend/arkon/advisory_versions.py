@@ -5,6 +5,9 @@ from dataclasses import dataclass
 import re
 
 
+# Inventory evidence an advisory can be bound to. ``web-banner`` is the product and version a web server
+# announced about itself in a response header; it is only ever a candidate that needs manual validation.
+EVIDENCE_KINDS = ("linux-package", "operating-system", "web-banner")
 _CVE_IDENTIFIER = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}")
 _COMPONENT = r"(?:0|[1-9][0-9]{0,5})"
 _NUMERIC_VERSION = re.compile(rf"{_COMPONENT}\.{_COMPONENT}\.{_COMPONENT}")
@@ -94,8 +97,8 @@ def compile_advisory(record: object) -> CompiledAdvisory:
     if not product or len(product) > 256 or not product.isprintable():
         raise ValueError("Advisory mahsulot nomi yaroqsiz.")
     evidence_kind = record.get("evidenceKind")
-    if evidence_kind not in ("linux-package", "operating-system"):
-        raise ValueError("Advisory dalil turi linux-package yoki operating-system bo‘lishi kerak.")
+    if evidence_kind not in EVIDENCE_KINDS:
+        raise ValueError("Advisory dalil turi linux-package, operating-system yoki web-banner bo‘lishi kerak.")
     versions, ranges = _literal_versions(record, "versions"), _ranges(record)
     excluded = _literal_versions(record, "excludedVersions")
     if not versions and not ranges:

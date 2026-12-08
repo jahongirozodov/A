@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 import re
 
+from .advisory_versions import EVIDENCE_KINDS
 from .cpe import compile_binding, compile_configurations, index_observations
 from .debian_backports import compile_backport
 from .distribution_fixes import compile_distribution_fix, rpm_release_key
@@ -121,7 +122,7 @@ class PublishedCatalogue:
     def _add_binding(self, record):
         product = _text(record.get("product"), "product").casefold()
         kind = record.get("evidenceKind")
-        if kind not in ("linux-package", "operating-system"):
+        if kind not in EVIDENCE_KINDS:
             raise ValueError("Inventar bog‘lanishida evidenceKind yaroqsiz.")
         cpe = msrc = architecture = prefix = None
         if "cpe" in record:

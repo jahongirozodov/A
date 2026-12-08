@@ -33,7 +33,7 @@ const api = context.api;
 const base = () => ({
   version: 3, name: 'ARKON asosiy siyosati', remediationDays: { Kritik: 3, Yuqori: 7, 'O‘rta': 30, Past: 90 },
   assetCriticality: { 'dev-1': 4 }, allowedServices: ['ssh'], forbiddenSoftware: ['x'], platformThresholds: { adPasswordLengthMin: 12 },
-  exclusions: ['10.0.0.1'], notes: 'eski izoh', futureField: { keep: true }
+  webAccess: { allowedPorts: [443], httpPolicy: 'redirect_only' }, exclusions: ['10.0.0.1'], notes: 'eski izoh', futureField: { keep: true }
 });
 const values = (over = {}) => ({ version: '4', name: ' Yangi nom ', notes: '', days: { Kritik: '2', Yuqori: '7', 'O‘rta': '30', Past: '90' }, thresholds: {}, ...over });
 
@@ -43,6 +43,7 @@ test('policy form keeps every field it does not show', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(doc.allowedServices)), ['ssh']);
   assert.deepEqual(JSON.parse(JSON.stringify(doc.forbiddenSoftware)), ['x']);
   assert.deepEqual(JSON.parse(JSON.stringify(doc.exclusions)), ['10.0.0.1']);
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.webAccess)), { allowedPorts: [443], httpPolicy: 'redirect_only' });
   assert.deepEqual(JSON.parse(JSON.stringify(doc.futureField)), { keep: true });
   assert.equal(doc.version, 4);
   assert.equal(doc.name, 'Yangi nom');
@@ -75,7 +76,8 @@ test('form ranges equal the ranges the service enforces', () => {
   const ranges = Object.fromEntries(api.policyThresholds.map(rule => [rule[0], [rule[2], rule[3]]]));
   assert.deepEqual(ranges, {
     windowsDefenderSignatureAgeMaxDays: [1, 3650], linuxSshAuthTriesMax: [1, 65535], linuxSshLoginGraceMaxSeconds: [1, 2147483647],
-    adPasswordLengthMin: [1, 65535], adPasswordHistoryMin: [0, 65535], adLockoutThresholdMax: [1, 65535]
+    adPasswordLengthMin: [1, 65535], adPasswordHistoryMin: [0, 65535], adLockoutThresholdMax: [1, 65535],
+    webCertificateExpiryMinDays: [1, 3650], webHstsMaxAgeMinDays: [1, 3650]
   });
   assert.deepEqual(Array.from(api.remediationLevels), ['Kritik', 'Yuqori', 'O‘rta', 'Past']);
 });
