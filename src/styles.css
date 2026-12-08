@@ -614,3 +614,4 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .atlas-stat{display:block;height:auto}
 .atlas-kpi-main{justify-content:flex-start;height:auto}
 .atlas-list>.atlas-type-row{line-height:1.35;row-gap:2px}
+.atlas-step-copy{min-width:0}

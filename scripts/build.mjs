@@ -21,20 +21,20 @@ const demoDevices=[];
 for(const g of demoGroups){let i=0;g.sev.forEach((n,worst)=>{for(let k=0;k<n;k++){i++;demoDevices.push({name:`${prefixes[g.key]}-${String(i).padStart(3,'0')}`,ip:'',worst,attrs:call('showDeviceGroup',g.key)});}});}
 demoDevices.sort((a,b)=>a.worst-b.worst);
 const demoTotal=demoGroups.reduce((n,g)=>n+g.count,0);
-for(const g of demoGroups)g.summary=`${g.count} ta qurilma · ${g.count-g.sev[4]} tasida faol topilma`;
+for(const g of demoGroups)g.summary=`${g.count} ta qurilma · ${g.count-g.sev[4]} tasida topilma bor`;
 const atlas=globalThis.ARKONAtlas.render({
-  eyebrow:'Namunaviy tashkilot · 192.168.0.0/24',source:{label:'Audit',count:demoTotal},groups:demoGroups,
-  chips:[`${demoTotal} qurilma`,'5 tur','1 quyi tarmoq'],coverage:{percent:93,note:'236 / 254 manzil tekshirildi'},
+  eyebrow:'Namunaviy tashkilot · 192.168.0.0/24',source:{label:'Tekshiruv',count:demoTotal},groups:demoGroups,
+  chips:[`${demoTotal} ta qurilma`,'5 xil tur','1 ta quyi tarmoq'],coverage:{percent:93,note:'254 ta manzildan 236 tasi tekshirildi'},
   kpi:{active:167,note:'12 tasi kritik',sev:[12,36,57,62],attrs:call('navigate','risk'),stats:[
     {value:demoTotal,label:'Qurilmalar',attrs:call('showDeviceGroup','')},{value:236,label:'Tekshirilgan',attrs:call('navigate','history')},
-    {value:'93%',label:'Qamrov',attrs:call('navigate','history')},{value:'82%',label:'Muvofiqlik',attrs:call('navigate','compliance')}]},
+    {value:'93%',label:'Qamrov',attrs:call('navigate','history')},{value:'82%',label:'Talablarga moslik',attrs:call('navigate','compliance')}]},
   queue:[['Ortiqcha administrator huquqi','DC-01',0],['Antivirus faol emas','WS-118',1],['Xavfsizlik yangilanishlari eskirgan','FILE-SRV',2]].map(([title,meta,sev],i)=>({title,meta,sev,attrs:` onclick="openFinding(${i})"`})),
   heat:{devices:demoDevices},
-  steps:[{label:'Inventar',note:`${demoTotal} ta qurilma`,state:'done'},{label:'Jonli audit',note:'93% qamrov bilan yakunlangan',state:'done'},
-    {label:'Topilmalarni ko‘rib chiqish',note:'167 ta faol topilma',state:'current',attrs:call('navigate','findings')},{label:'Hisobot',note:'Topilmalar ko‘rib chiqilgach',state:'todo',attrs:call('navigate','reports')}],
-  todo:[{title:'12 ta kritik topilma',text:'Avval shularni ko‘rib chiqing',attrs:call('navigate','risk')},{title:'18 ta manzil tekshirilmagan',text:'Qamrov cheklovlarini ko‘ring',attrs:call('navigate','history')},{title:'Hisobot tayyorlash',text:'Texnik yoki rahbariyat uchun',attrs:call('navigate','reports')}],
-  types:demoGroups.map(g=>({label:g.label,count:g.count,sev:g.sev,summary:`${g.count-g.sev[4]} tasida topilma`,attrs:g.attrs})),
-  risky:[['DC-01','Server · 4 ta faol topilma',[2,1,1,0],4,0],['FILE-SRV','Server · 3 ta faol topilma',[1,1,1,0],3,0],['WS-118','Ishchi stansiya · 3 ta faol topilma',[0,2,1,0],3,1],['CORE-SW1','Tarmoq qurilmasi · 2 ta faol topilma',[1,0,1,0],2,0],['NVR-01','Kamera / NVR · 2 ta faol topilma',[0,1,1,0],2,1]].map(([name,meta,sev,count,worst])=>({name,meta,sev,count,worst,attrs:call('navigate','devices')}))
+  steps:[{label:'Qurilmalar ro‘yxati',note:`${demoTotal} ta qurilma`,state:'done'},{label:'Tarmoqni tekshirish',note:'93% qamrov bilan yakunlangan',state:'done'},
+    {label:'Topilmalarni ko‘rib chiqish',note:'167 tasi hali ko‘rilmagan',state:'current',attrs:call('navigate','findings')},{label:'Hisobot tayyorlash',note:'Topilmalar ko‘rib chiqilgach',state:'todo',attrs:call('navigate','reports')}],
+  todo:[{title:'12 ta kritik topilma',text:'Eng avval shularni hal qiling',attrs:call('navigate','risk')},{title:'18 ta qurilma to‘liq tekshirilmadi',text:'Sababini tekshiruv tafsilotida ko‘ring',attrs:call('navigate','history')},{title:'Hisobot tayyorlash',text:'Texnik yoki rahbariyat uchun',attrs:call('navigate','reports')}],
+  types:demoGroups.map(g=>({label:g.label,count:g.count,sev:g.sev,summary:`${g.count-g.sev[4]} tasida topilma bor`,attrs:g.attrs})),
+  risky:[['DC-01','Server · 4 ta topilma',[2,1,1,0],4,0],['FILE-SRV','Server · 3 ta topilma',[1,1,1,0],3,0],['WS-118','Ishchi stansiya · 3 ta topilma',[0,2,1,0],3,1],['CORE-SW1','Tarmoq qurilmasi · 2 ta topilma',[1,0,1,0],2,0],['NVR-01','Kamera / NVR · 2 ta topilma',[0,1,1,0],2,1]].map(([name,meta,sev,count,worst])=>({name,meta,sev,count,worst,attrs:call('navigate','devices')}))
 });
 const atlasTokens=Object.fromEntries(Object.entries(atlas).map(([key,value])=>[key.replace(/^atlas/,'ATLAS_').toUpperCase(),value]));
 let css=read('src/styles.css')+'\n'+read('src/audit-workspace.css')+'\n'+read('src/desktop-runtime.css');

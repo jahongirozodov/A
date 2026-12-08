@@ -4,7 +4,7 @@ Foydalanuvchi tasdiqlangan desktop dizaynini saqlab, GitHub bo‘lmasdan shu ish
 
 ## Tasdiqlangan kompozitsiya
 
-Interfeys `DESIGN.md` v3 dizayn tizimiga asoslanadi: to‘q ko‘k (navy) va yorug‘ mavzular, mahalliy Inter va JetBrains Mono, guruhlangan yig‘iladigan navigatsiya, bosh sahifadagi “Tarmoq atlasi” (mantiqiy guruhlar xaritasi, qurilmalar to‘ri, jarayon va qolgan ishlar), saralanadigan zich jadvallar, tabli qurilma paneli va pan/zoom topologiya xaritasi. Xaritada faqat kuzatuv va mantiqiy guruhlar ko‘rsatiladi; fizik ulanish chizilmaydi. Shell CSS grid bilan oyna o‘lchamiga moslashadi; `design/approved-reference.png` (v1.3, 1672 × 941) tarixiy namuna sifatida saqlanadi. Animatsiyalar qisqa, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
+Interfeys `DESIGN.md` v3 dizayn tizimiga asoslanadi: to‘q ko‘k (navy) va yorug‘ mavzular, mahalliy Inter va JetBrains Mono, guruhlangan yig‘iladigan navigatsiya, bosh sahifadagi “Qurilmalar xaritasi” (mantiqiy guruhlar xaritasi, qurilmalar to‘ri, jarayon va qolgan ishlar), saralanadigan zich jadvallar, tabli qurilma paneli va pan/zoom topologiya xaritasi. Xaritada faqat kuzatuv va mantiqiy guruhlar ko‘rsatiladi; fizik ulanish chizilmaydi. Shell CSS grid bilan oyna o‘lchamiga moslashadi; `design/approved-reference.png` (v1.3, 1672 × 941) tarixiy namuna sifatida saqlanadi. Animatsiyalar qisqa, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
 
 ## Haqiqiy audit
 

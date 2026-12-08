@@ -44,39 +44,39 @@
   <main class="workspace">
     <section id="home" class="page active dashboard atlas" aria-label="Bosh sahifa">
       <div class="atlas-top">
-        <section class="panel atlas-map" id="atlasMap" aria-label="Tarmoq atlasi">{{ATLAS_MAP}}</section>
+        <section class="panel atlas-map" id="atlasMap" aria-label="Qurilmalar xaritasi">{{ATLAS_MAP}}</section>
         <div class="atlas-side">
           <div class="header-actions atlas-actions"><button class="report-button" onclick="navigate('reports')">{{icon:file}}Hisobot</button><button class="primary new-audit" onclick="openAudit()">{{icon:plus}}Yangi audit</button></div>
           <section class="panel atlas-kpi" id="atlasKpi" aria-label="Asosiy ko‘rsatkichlar">{{ATLAS_KPI}}</section>
           <section class="panel atlas-queue" aria-labelledby="queueTitle">
-            <div class="panel-heading"><h2 id="queueTitle">Avval shular</h2><button class="panel-link" onclick="navigate('findings')">Barchasi {{icon:arrow}}</button></div>
+            <div class="panel-heading"><h2 id="queueTitle">Birinchi navbatda</h2><button class="panel-link" onclick="navigate('findings')">Barchasi {{icon:arrow}}</button></div>
             <div class="atlas-list" id="atlasQueue">{{ATLAS_QUEUE}}</div>
           </section>
         </div>
       </div>
       <div class="atlas-row atlas-row-2">
         <section class="panel atlas-heat-panel" aria-labelledby="heatTitle">
-          <div class="panel-heading"><h2 id="heatTitle">Qurilmalar to‘ri</h2><p>Har bir katak — bitta qurilma, rangi eng og‘ir faol topilma</p></div>
+          <div class="panel-heading"><h2 id="heatTitle">Qurilmalar holati</h2><p>Har bir katak — bitta qurilma. Rangi eng jiddiy topilmasini bildiradi</p></div>
           <div id="atlasHeat">{{ATLAS_HEAT}}</div>
         </section>
         <section class="panel audits-panel atlas-process" aria-labelledby="auditsTitle">
-          <div class="panel-heading"><h2 id="auditsTitle">Jarayon</h2><button class="panel-link" onclick="navigate('history')">Auditlar {{icon:arrow}}</button></div>
+          <div class="panel-heading"><h2 id="auditsTitle">Ish bosqichlari</h2><button class="panel-link" onclick="navigate('history')">Auditlar {{icon:arrow}}</button></div>
           <div class="latest-audit"><div class="latest-icon">{{icon:clipboard}}</div><div class="latest-copy"><h3 id="latestAuditTitle">Oxirgi audit yakunlandi</h3><div class="latest-meta"><span id="latestAuditScope">192.168.0.0/24</span><span id="latestAuditDate">07.12.2026 · 14:20</span><span id="latestAuditDuration">04:32</span></div></div></div>
           <div class="latest-progress progress" role="progressbar" aria-label="Oxirgi audit qamrovi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="93"><span id="latestAuditProgress" style="transform:scaleX(.93)"></span></div>
           <div id="atlasSteps">{{ATLAS_STEPS}}</div>
         </section>
         <section class="panel atlas-todo" aria-labelledby="todoTitle">
-          <div class="panel-heading"><h2 id="todoTitle">Qolgan ish</h2></div>
+          <div class="panel-heading"><h2 id="todoTitle">Navbatdagi ishlar</h2></div>
           <div class="atlas-list" id="atlasTodo">{{ATLAS_TODO}}</div>
         </section>
       </div>
       <div class="atlas-row atlas-row-3">
         <section class="panel atlas-types" aria-labelledby="networkTitle">
-          <div class="panel-heading"><h2 id="networkTitle">Turlar bo‘yicha topilmalar</h2><p id="typesSummary">254 qurilma</p></div>
+          <div class="panel-heading"><h2 id="networkTitle">Qurilma turlari bo‘yicha</h2><p id="typesSummary">254 qurilma</p></div>
           <div class="atlas-list" id="atlasTypes">{{ATLAS_TYPES}}</div>
         </section>
         <section class="panel atlas-risky" aria-labelledby="riskyTitle">
-          <div class="panel-heading"><h2 id="riskyTitle">Eng xavfli qurilmalar</h2><button class="panel-link" onclick="navigate('devices')">Inventar {{icon:arrow}}</button></div>
+          <div class="panel-heading"><h2 id="riskyTitle">Eng xavfli qurilmalar</h2><button class="panel-link" onclick="navigate('devices')">Barcha qurilmalar {{icon:arrow}}</button></div>
           <div class="atlas-list" id="atlasRisky">{{ATLAS_RISKY}}</div>
         </section>
         <section class="panel atlas-recent" aria-labelledby="recentTitle">

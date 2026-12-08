@@ -78,7 +78,7 @@
     out += '<text class="atlas-cluster-label" x="' + fx(p.x) + '" y="' + fx(p.y + p.r + 22) + '">' + esc(group.label) + '</text>';
     out += '<text class="atlas-cluster-meta" x="' + fx(p.x) + '" y="' + fx(p.y + p.r + 40) + '">' + esc(count + ' ta' + (worst < 4 ? ' · ' + sevText(group.sev) : '')) + '</text>';
     if (group.callout) out += '<text class="atlas-callout sv-' + SEV[worst] + '" x="' + fx(p.x) + '" y="' + fx(p.y - p.r - 10) + '">' + esc(group.callout) + '</text>';
-    var label = group.label + ': ' + count + ' ta qurilma' + (worst < 4 ? ', ' + sevText(group.sev) : ', faol topilma yo‘q');
+    var label = group.label + ': ' + count + ' ta qurilma' + (worst < 4 ? ', ' + sevText(group.sev) : ', topilma yo‘q');
     return '<g class="atlas-cluster w-' + SEV[worst] + '" tabindex="0" role="button" data-atlas-group="' + index + '" aria-label="' + esc(label) + '"' + (group.attrs || '') + '>' + out + '</g>';
   }
 
@@ -87,9 +87,9 @@
     var modes = model.groupModes ? '<div class="atlas-modes" role="group" aria-label="Guruhlash">' + model.groupModes.map(function (mode) {
       return '<button type="button" class="' + (mode[0] === model.groupMode ? 'active' : '') + '" aria-pressed="' + (mode[0] === model.groupMode) + '"' + (mode[2] || '') + '>' + esc(mode[1]) + '</button>';
     }).join('') + '</div>' : '';
-    var head = '<header class="atlas-map-head"><div><p class="atlas-eyebrow">' + esc(model.eyebrow || '') + '</p><h1>Tarmoq atlasi</h1></div>' + modes + '</header>';
+    var head = '<header class="atlas-map-head"><div><p class="atlas-eyebrow">' + esc(model.eyebrow || '') + '</p><h1>Qurilmalar xaritasi</h1></div>' + modes + '</header>';
     if (!groups.length) {
-      return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Inventar hozircha bo‘sh', model.emptyText || 'Audit o‘tkazilgach yoki dalil import qilingach qurilmalar shu yerda guruhlanadi.') + '</div>';
+      return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Qurilmalar ro‘yxati hozircha bo‘sh', model.emptyText || 'Tarmoq tekshirilgach yoki fayl yuklangach qurilmalar shu yerda guruhlanib ko‘rinadi.') + '</div>';
     }
     var L = layout(groups), svg = '', cards = '', selected = 0, best = 5;
     groups.forEach(function (group, i) {
@@ -107,11 +107,11 @@
     var coverage = model.coverage || {}, pct = coverage.percent, c = 2 * Math.PI * 22;
     var ring = '<div class="atlas-coverage"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="track" cx="28" cy="28" r="22"/>' +
       (pct ? '<circle class="value" cx="28" cy="28" r="22" transform="rotate(-90 28 28)" style="stroke-dasharray:' + fx(pct / 100 * c) + ' ' + fx(c) + '"/>' : '') +
-      '</svg><div><span>Jonli qamrov</span><strong>' + (pct == null ? '—' : pct + '%') + '</strong><small>' + esc(coverage.note || '') + '</small></div></div>';
+      '</svg><div><span>Tekshirilgan qismi</span><strong>' + (pct == null ? '—' : pct + '%') + '</strong><small>' + esc(coverage.note || '') + '</small></div></div>';
     var chips = (model.chips || []).map(function (chip) { return '<span>' + esc(chip) + '</span>'; }).join('');
     var legend = '<div class="atlas-legend"><span class="atlas-key sv-critical">Kritik</span><span class="atlas-key sv-high">Yuqori</span><span class="atlas-key sv-medium">O‘rta</span><span class="atlas-key sv-low">Past</span><span class="atlas-key sv-none">Topilma yo‘q</span>' +
-      '<span class="atlas-note">Chiziqlar mantiqiy guruhni bildiradi — fizik ulanish chizilmaydi.</span></div>';
-    return head + '<div class="atlas-stage"><svg class="atlas-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" role="group" aria-label="Qurilmalar guruhlari xaritasi">' + svg + '</svg>' +
+      '<span class="atlas-note">Chiziqlar faqat guruhni ko‘rsatadi — kabel ulanishini emas.</span></div>';
+    return head + '<div class="atlas-stage"><svg class="atlas-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" role="group" aria-label="Qurilmalar xaritasi">' + svg + '</svg>' +
       '<div class="atlas-under"><div class="atlas-info" aria-live="polite">' + cards + '</div><div class="atlas-chips">' + chips + '</div>' + ring + '</div></div>' + legend;
   }
 
@@ -120,7 +120,7 @@
     var stats = (kpi.stats || []).map(function (stat) {
       return '<button type="button" class="atlas-stat"' + (stat.attrs || '') + '><strong>' + esc(stat.value) + '</strong><span>' + esc(stat.label) + '</span>' + (stat.note ? '<small>' + esc(stat.note) + '</small>' : '') + '</button>';
     }).join('');
-    return '<button type="button" class="atlas-kpi-main' + (num(sev[0]) > 0 ? ' has-critical' : '') + '"' + (kpi.attrs || '') + '><strong>' + esc(kpi.active) + '</strong><span><b>faol topilma</b><small>' + esc(kpi.note || '') + '</small></span></button>' +
+    return '<button type="button" class="atlas-kpi-main' + (num(sev[0]) > 0 ? ' has-critical' : '') + '"' + (kpi.attrs || '') + '><strong>' + esc(kpi.active) + '</strong><span><b>hal qilinmagan topilma</b><small>' + esc(kpi.note || '') + '</small></span></button>' +
       stack(sev, 'tall') + '<div class="atlas-stats">' + stats + '</div>';
   }
 
@@ -134,7 +134,7 @@
 
   function renderHeat(model) {
     var heat = model.heat || {}, devices = heat.devices || [];
-    if (!devices.length) return emptyBlock('Qurilma yo‘q', 'Inventarga qurilma qo‘shilgach har biri shu yerda bitta katak bo‘ladi.');
+    if (!devices.length) return emptyBlock('Qurilma yo‘q', 'Qurilma qo‘shilgach har biri shu yerda bitta katak bo‘lib ko‘rinadi.');
     var shown = devices.slice(0, HEAT_LIMIT), counts = [0, 0, 0, 0, 0];
     devices.forEach(function (d) { counts[d.worst]++; });
     var size = shown.length <= 28 ? 'l' : shown.length <= 90 ? 'm' : 's';
@@ -156,7 +156,7 @@
 
   function renderTodo(model) {
     var rows = model.todo || [];
-    if (!rows.length) return emptyBlock('Navbatda ish yo‘q', 'Saqlangan ma’lumot bo‘yicha kutilayotgan qadam topilmadi.');
+    if (!rows.length) return emptyBlock('Hozircha ish yo‘q', 'Bajarilishi kerak bo‘lgan qadam qolmadi.');
     return rows.map(function (row, i) {
       return '<button type="button" class="atlas-todo-row"' + (row.attrs || '') + '><span class="atlas-todo-n">' + (i + 1) + '</span><span><strong>' + esc(row.title) + '</strong><small>' + esc(row.text || '') + '</small></span></button>';
     }).join('');
@@ -164,7 +164,7 @@
 
   function renderTypes(model) {
     var rows = model.types || [];
-    if (!rows.length) return emptyBlock('Qurilma turi yo‘q', 'Inventar bo‘sh.');
+    if (!rows.length) return emptyBlock('Qurilma yo‘q', 'Ro‘yxat hozircha bo‘sh.');
     var max = Math.max.apply(null, rows.map(function (r) { return num(r.count); }).concat([1]));
     return rows.map(function (row) {
       var sev = (row.sev || []).slice(0, 4), none = Math.max(0, num(row.sev && row.sev[4]));
@@ -174,7 +174,7 @@
 
   function renderRisky(model) {
     var rows = model.risky || [];
-    if (!rows.length) return emptyBlock('Xavfli qurilma yo‘q', 'Faol topilmasi bor qurilma topilmadi.');
+    if (!rows.length) return emptyBlock('Xavfli qurilma yo‘q', 'Hal qilinmagan topilmasi bor qurilma yo‘q.');
     return rows.map(function (row) {
       return '<button type="button" class="atlas-risky-row w-' + SEV[row.worst] + '"' + (row.attrs || '') + '><span class="atlas-risky-mark" aria-hidden="true"></span><span class="atlas-risky-copy"><strong>' + esc(row.name) + '</strong><small>' + esc(row.meta || '') + '</small></span>' + stack(row.sev || [], 'mini') + '<b>' + esc(row.count) + '</b></button>';
     }).join('');

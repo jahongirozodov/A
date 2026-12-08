@@ -20,12 +20,12 @@
   var roleNames = {admin: 'Administrator', auditor: 'Auditor', viewer: 'Ko‘ruvchi'};
   var runNames = {running: 'Bajarilmoqda', paused: 'Pauzada', complete: 'Yakunlangan', stopped: 'To‘xtatilgan', interrupted: 'Uzilgan', failed: 'Xatolik'};
   var deviceNames = {waiting: 'Navbatda', checking: 'Tekshirilmoqda', checked: 'Tekshirildi', limited: 'Cheklangan', unreachable: 'Javob olinmadi'};
-  var findingNames = {discovered: 'Aniqlandi', reviewed: 'Ko‘rib chiqildi', remediation: 'Tuzatilmoqda', retest: 'Qayta tekshiruv', resolved: 'Bartaraf etildi', false_positive: 'Noto‘g‘ri ijobiy', risk_accepted: 'Risk qabul qilindi', reappeared: 'Qayta aniqlandi', insufficient_evidence: 'Dalil yetarli emas'};
+  var findingNames = {discovered: 'Aniqlandi', reviewed: 'Ko‘rib chiqildi', remediation: 'Tuzatilmoqda', retest: 'Qayta tekshiruv', resolved: 'Bartaraf etildi', false_positive: 'Yolg‘on signal', risk_accepted: 'Xavf qabul qilindi', reappeared: 'Qayta aniqlandi', insufficient_evidence: 'Dalil yetarli emas'};
   var findingLabels = Object.assign({suspected: 'Tekshirish kerak'}, findingNames);
   var lifecycleNames = {new: 'Yangi', observed: 'Kuzatilgan', reappeared: 'Qayta paydo bo‘lgan', missing: 'Oxirgi auditda ko‘rinmagan'};
   var identityNames = {ip_only: 'Faqat IP', ip_mac: 'Kuzatilgan IP va MAC'};
   var windowsNeighborSource = 'Windows qo‘shnilar jadvali';
-  var checkNames = {observed: 'Kuzatuv', finding: 'Talabga mos emas', failed: 'Talabga mos emas', fail: 'Talabga mos emas', non_compliant: 'Talabga mos emas', not_checked: 'Tekshirilmagan', permission_denied: 'Ruxsat yetarli emas', unreachable: 'Javob olinmadi', not_applicable: 'Tatbiq etilmaydi', error: 'Xatolik', pass: 'Talabga mos', compliant: 'Talabga mos', passed: 'Talabga mos'};
+  var checkNames = {observed: 'Kuzatuv', finding: 'Talabga mos emas', failed: 'Talabga mos emas', fail: 'Talabga mos emas', non_compliant: 'Talabga mos emas', not_checked: 'Tekshirilmagan', permission_denied: 'Ruxsat yetarli emas', unreachable: 'Javob olinmadi', not_applicable: 'Qo‘llanilmaydi', error: 'Xatolik', pass: 'Talabga mos', compliant: 'Talabga mos', passed: 'Talabga mos'};
   var categories = [['', 'Barcha turlar'], ['server', 'Serverlar'], ['workstation', 'Ishchi stansiyalar'], ['network', 'Tarmoq qurilmalari'], ['camera', 'Kamera / NVR'], ['printer', 'Printer / IoT'], ['other', 'Turi aniqlanmagan']];
   var pageTitles = {home: 'Bosh sahifa', history: 'Auditlar', audit: 'Audit', devices: 'Qurilmalar', findings: 'Topilmalar', topology: 'Topologiya', compliance: 'Muvofiqlik', reports: 'Hisobotlar', settings: 'Sozlamalar'};
   var categoryIcons = {server: 'server', network: 'router', camera: 'camera', printer: 'printer', workstation: 'devices', other: 'devices'};
@@ -324,7 +324,7 @@
       order.slice(7).forEach(function (key) { rest = rest.concat(buckets[key]); delete buckets[key]; });
       order = order.slice(0, 7).concat(['__rest']); buckets.__rest = rest;
     }
-    var severityGroupNames = ['Kritik topilmali', 'Yuqori darajali', 'O‘rta darajali', 'Past darajali', 'Topilmasiz'];
+    var severityGroupNames = ['Kritik xavfli', 'Yuqori xavfli', 'O‘rta xavfli', 'Past xavfli', 'Topilmasi yo‘q'];
     var groups = order.map(function (key) {
       var list = buckets[key], sev = [0, 0, 0, 0, 0], affected = 0;
       list.forEach(function (d) { sev[d.worst]++; if (d.worst < 4) affected++; });
@@ -334,7 +334,7 @@
         key.indexOf('/24') > 0 ? act('atlas-query', attr('query', key.replace('0/24', ''))) : call('showDeviceGroup', '');
       return {key: key, label: label, count: list.length, sev: sev, devices: list, attrs: attrs,
         callout: mode !== 'severity' && list[0].worst <= 1 ? list[0].name : '',
-        summary: list.length + ' ta qurilma · ' + (affected ? affected + ' tasida faol topilma' : 'faol topilma yo‘q')};
+        summary: list.length + ' ta qurilma · ' + (affected ? affected + ' tasida topilma bor' : 'topilma yo‘q')};
     });
     var typesPresent = {}, subnets = {};
     devices.forEach(function (d) { typesPresent[d.category] = 1; subnets[topoPrefix(d.ip)] = 1; });
@@ -344,45 +344,45 @@
     var liveDone = liveAudits.find(function (a) { return outcome(a) === 'complete'; });
     var pending = findings.filter(function (f) { return ['discovered', 'suspected', 'reappeared'].includes(findingState(f)); }).length;
     var steps = [
-      {label: 'Inventar', note: devices.length ? devices.length + ' ta yozuv saqlangan' : 'Audit yoki import bilan to‘ldiriladi', state: devices.length ? 'done' : 'current'},
-      liveDone ? {label: 'Jonli audit', note: 'Oxirgisi: ' + date(liveDone.startedAt), state: 'done', attrs: act('view-audit', attr('id', runId(liveDone)))} :
-        liveRunning ? {label: 'Jonli audit', note: 'Hozir bajarilmoqda', state: 'current', attrs: call('navigate', 'history')} :
-        {label: 'Jonli audit', note: 'Hali o‘tkazilmagan · faqat o‘qish rejimida', state: devices.length ? 'current' : 'todo', attrs: act('new-audit')},
+      {label: 'Qurilmalar ro‘yxati', note: devices.length ? devices.length + ' ta qurilma saqlangan' : 'Tekshiruv yoki fayl yuklash bilan to‘ldiriladi', state: devices.length ? 'done' : 'current'},
+      liveDone ? {label: 'Tarmoqni tekshirish', note: 'Oxirgisi: ' + date(liveDone.startedAt), state: 'done', attrs: act('view-audit', attr('id', runId(liveDone)))} :
+        liveRunning ? {label: 'Tarmoqni tekshirish', note: 'Hozir bajarilmoqda', state: 'current', attrs: call('navigate', 'history')} :
+        {label: 'Tarmoqni tekshirish', note: 'Hali o‘tkazilmagan', state: devices.length ? 'current' : 'todo', attrs: act('new-audit')},
       findingsUnavailable ? {label: 'Topilmalarni ko‘rib chiqish', note: 'Topilmalarni yuklab bo‘lmadi', state: 'todo', attrs: call('navigate', 'findings')} :
         !S.findings.length ? {label: 'Topilmalarni ko‘rib chiqish', note: 'Hozircha topilma yo‘q', state: 'todo'} :
-        pending ? {label: 'Topilmalarni ko‘rib chiqish', note: pending + ' tasi hali ko‘rib chiqilmagan', state: 'current', attrs: call('navigate', 'findings')} :
+        pending ? {label: 'Topilmalarni ko‘rib chiqish', note: pending + ' tasi hali ko‘rilmagan', state: 'current', attrs: call('navigate', 'findings')} :
         {label: 'Topilmalarni ko‘rib chiqish', note: 'Barchasi ko‘rib chiqilgan', state: 'done', attrs: call('navigate', 'findings')},
-      {label: 'Hisobot', note: latest ? 'Saqlangan natijadan tayyorlanadi' : 'Audit natijasi kerak', state: 'todo', attrs: call('navigate', 'reports')}
+      {label: 'Hisobot tayyorlash', note: latest ? 'Saqlangan natijalardan tuziladi' : 'Avval tekshiruv natijasi kerak', state: 'todo', attrs: call('navigate', 'reports')}
     ];
     var todo = [];
-    if (!devices.length && !latest) todo.push({title: 'Birinchi auditni boshlang', text: 'Ruxsat berilgan doirani kiriting', attrs: act('new-audit')});
-    if (critical) todo.push({title: critical + ' ta kritik topilma', text: 'Avval shularni ko‘rib chiqing', attrs: call('navigate', 'risk')});
-    if (pending) todo.push({title: pending + ' ta topilma ko‘rib chiqilmagan', text: 'Holatini belgilang yoki mas’ul tayinlang', attrs: call('navigate', 'findings')});
-    if (devices.length && !liveDone && !liveRunning) todo.push({title: 'Jonli audit o‘tkazilmagan', text: offline ? 'Hozirgi yozuvlar faqat import dalili' : 'Qamrov hali hisoblanmagan', attrs: act('new-audit')});
-    if (latest && !offline && limited + unreachable > 0) todo.push({title: (limited + unreachable) + ' ta manzil cheklangan yoki javobsiz', text: 'Sabablarini audit tafsilotida ko‘ring', attrs: act('view-audit', attr('id', runId(latest)))});
+    if (!devices.length && !latest) todo.push({title: 'Birinchi auditni boshlang', text: 'Tekshirishga ruxsat berilgan manzillarni kiriting', attrs: act('new-audit')});
+    if (critical) todo.push({title: critical + ' ta kritik topilma', text: 'Eng avval shularni hal qiling', attrs: call('navigate', 'risk')});
+    if (pending) todo.push({title: pending + ' ta topilma hali ko‘rilmagan', text: 'Holatini belgilang va mas’ul tayinlang', attrs: call('navigate', 'findings')});
+    if (devices.length && !liveDone && !liveRunning) todo.push({title: 'Tarmoq hali tekshirilmagan', text: offline ? 'Hozirgi ma’lumot faqat fayldan yuklangan' : 'Tekshiruv hali boshlanmagan', attrs: act('new-audit')});
+    if (latest && !offline && limited + unreachable > 0) todo.push({title: (limited + unreachable) + ' ta qurilma to‘liq tekshirilmadi', text: 'Sababini tekshiruv tafsilotida ko‘ring', attrs: act('view-audit', attr('id', runId(latest)))});
     var typeRows = categories.slice(1).filter(function (c) { return devices.some(function (d) { return d.category === c[0]; }); }).map(function (c) {
       var sev = [0, 0, 0, 0, 0], affected = 0;
       devices.forEach(function (d) { if (d.category === c[0]) { sev[d.worst]++; if (d.worst < 4) affected++; } });
-      return {label: c[1], count: sum(sev) + sev[4], sev: sev, summary: affected ? affected + ' tasida topilma' : 'Topilma yo‘q', attrs: call('showDeviceGroup', c[0])};
+      return {label: c[1], count: sum(sev) + sev[4], sev: sev, summary: affected ? affected + ' tasida topilma bor' : 'Topilma yo‘q', attrs: call('showDeviceGroup', c[0])};
     });
     var model = {
       eyebrow: latest ? sourceLabel(latest) + ' · ' + date(latest.startedAt) : 'Saqlangan inventar',
-      groupMode: mode, groupModes: [['type', 'Turi'], ['subnet', 'Quyi tarmoq'], ['severity', 'Daraja']].map(function (m) { return [m[0], m[1], act('atlas-group', attr('mode', m[0]) + attr('focus-key', 'atlas-mode-' + m[0]))]; }),
-      source: {label: !latest ? 'Inventar' : offline ? 'Import' : 'Audit', count: devices.length}, groups: groups,
-      chips: devices.length ? [devices.length + ' qurilma', Object.keys(typesPresent).length + ' tur', Object.keys(subnets).length + ' quyi tarmoq'] : [],
+      groupMode: mode, groupModes: [['type', 'Turi bo‘yicha'], ['subnet', 'Quyi tarmoq bo‘yicha'], ['severity', 'Xavf bo‘yicha']].map(function (m) { return [m[0], m[1], act('atlas-group', attr('mode', m[0]) + attr('focus-key', 'atlas-mode-' + m[0]))]; }),
+      source: {label: !latest ? 'Jami' : offline ? 'Fayldan' : 'Tekshiruv', count: devices.length}, groups: groups,
+      chips: devices.length ? [devices.length + ' ta qurilma', Object.keys(typesPresent).length + ' xil tur', Object.keys(subnets).length + ' ta quyi tarmoq'] : [],
       coverage: {percent: latest && !offline ? coveragePercent : null,
-        note: !latest ? 'Audit hali o‘tkazilmagan' : offline ? (latest.deviceCount || devices.length) + ' ta yozuv faqat import dalili' : coveragePercent == null ? 'Qamrov hali hisoblanmagan' : checked + ' / ' + planned + ' manzil tekshirildi'},
+        note: !latest ? 'Audit hali o‘tkazilmagan' : offline ? (latest.deviceCount || devices.length) + ' ta qurilma faqat fayldan yuklangan' : coveragePercent == null ? 'Hali hisoblanmagan' : planned + ' ta manzildan ' + checked + ' tasi tekshirildi'},
       kpi: {active: findingsUnavailable ? '—' : findings.length, sev: findingsUnavailable ? [] : riskCounts, attrs: call('navigate', critical ? 'risk' : 'findings'),
-        note: findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? critical + ' tasi kritik' : findings.length ? 'Kritik topilma yo‘q' : 'Faol topilma yo‘q',
+        note: findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? critical + ' tasi kritik' : findings.length ? 'Kritigi yo‘q' : 'Hammasi joyida',
         stats: [
           {value: devices.length, label: 'Qurilmalar', attrs: call('showDeviceGroup', '')},
-          {value: offline ? 0 : checked, label: 'Jonli tekshirilgan', attrs: call('navigate', 'history')},
+          {value: offline ? 0 : checked, label: 'Tekshirilgan', attrs: call('navigate', 'history')},
           {value: latest && !offline && coveragePercent != null ? coveragePercent + '%' : '—', label: 'Qamrov', attrs: call('navigate', 'history')},
-          {value: totals.percent == null ? '—' : totals.percent + '%', label: 'Muvofiqlik', attrs: call('navigate', 'compliance')}]},
+          {value: totals.percent == null ? '—' : totals.percent + '%', label: 'Talablarga moslik', attrs: call('navigate', 'compliance')}]},
       queue: orderedFindings(findings).slice(0, 5).map(function (f) {
         return {title: f.title, meta: [f.device, f.ip].filter(Boolean).join(' · ') || '—', sev: rank(f), attrs: act('finding', attr('id', f.id) + attr('audit-id', f.auditId) + attr('focus-key', 'queue-' + f.id))};
       }),
-      queueEmpty: findingsUnavailable ? ['Topilmalar yuklanmadi', 'Topilmalar bo‘limida qayta urinib ko‘ring.'] : ['Faol topilma yo‘q', latest ? 'Qamrov va cheklovlarni audit tafsilotida ko‘ring.' : 'Saqlangan topilmalar shu yerda ko‘rinadi.'],
+      queueEmpty: findingsUnavailable ? ['Topilmalar yuklanmadi', 'Topilmalar bo‘limida qayta urinib ko‘ring.'] : ['Hal qilinmagan topilma yo‘q', latest ? 'Nimalar tekshirilganini tekshiruv tafsilotida ko‘ring.' : 'Saqlangan topilmalar shu yerda ko‘rinadi.'],
       heat: {devices: devices}, steps: steps, todo: todo, types: typeRows,
       risky: devices.filter(function (d) { return d.total; }).slice(0, 5).map(function (d) {
         return {name: d.name, meta: categoryLabel(d.category) + (d.ip && d.ip !== d.name ? ' · ' + d.ip : ''), sev: d.sev, count: d.total, worst: d.worst, attrs: d.attrs};
@@ -397,14 +397,14 @@
       });
       host.ARKONAtlas.bind(home);
     }
-    text('typesSummary', devices.length + ' ta yozuv');
+    text('typesSummary', devices.length + ' ta qurilma');
     var recent = el('recentAudits');
     if (recent) {
       var recentRows = S.audits.slice(1, 5).map(function (a) {
         var c = a.coverage || {};
         var note = offlineEvidenceLabel(a) ? (a.deviceCount || 0) + ' ta import yozuvi' : (c.checked || 0) + ' / ' + (c.planned || 0) + ' tekshirildi';
         return button('<span><strong class="runtime-ellipsis">' + esc(shortScope(a.scope)) + '</strong><small>' + esc(sourceLabel(a) + ' · ' + date(a.startedAt) + ' · ' + note) + '</small></span>' + status(outcome(a)), 'view-audit', attr('id', runId(a)) + attr('focus-key', 'recent-' + runId(a)), 'recent-row');
-      }).join('') || '<p class="atlas-quiet">' + (S.audits.length ? 'Bundan oldingi audit yo‘q.' : 'Auditlar tarixi shu yerda ko‘rinadi.') + '</p>';
+      }).join('') || '<p class="atlas-quiet">' + (S.audits.length ? 'Bundan oldin tekshiruv bo‘lmagan.' : 'Tekshiruvlar tarixi shu yerda ko‘rinadi.') + '</p>';
       if (homeMarkup.recentAudits !== recentRows) { homeMarkup.recentAudits = recentRows; preserveInteraction(recent, function () { recent.innerHTML = recentRows; }); }
     }
     text('latestAuditTitle', latest ? (latest.source === 'import' ? 'Oxirgi import: ' : 'Oxirgi audit: ') + (runNames[outcome(latest)] || 'saqlangan') : 'Birinchi auditni boshlang');
@@ -1136,7 +1136,7 @@
       field('Mas’ul', 'workflowOwner', input('workflowOwner', wf.owner || '', ' maxlength="120" placeholder="F.I.Sh. yoki bo‘lim"')) +
       field('Bajarish muddati', 'workflowDue', input('workflowDue', wf.dueDate ? String(wf.dueDate).slice(0, 10) : '', ' type="date"')) +
       '<div id="riskExpiryField"' + (currentStatus === 'risk_accepted' ? '' : ' hidden') + '>' + field('Riskni qabul qilish muddati', 'workflowRiskExpiry', input('workflowRiskExpiry', localInputDate(wf.riskExpiresAt || undefined), ' type="datetime-local"')) + '</div></div>' +
-      field('Izoh', 'workflowNote', textarea('workflowNote', wf.note || '', ' rows="3" maxlength="10000"'), 'Risk qabul qilinganda sabab majburiy.') +
+      field('Izoh', 'workflowNote', textarea('workflowNote', wf.note || '', ' rows="3" maxlength="10000"'), 'Xavf qabul qilinganda sabab majburiy.') +
       field('Tuzatish yoki qaror dalili', 'workflowEvidence', textarea('workflowEvidence', wf.evidence && typeof wf.evidence === 'string' ? wf.evidence : '', ' rows="3" maxlength="20000"'), 'Bartaraf etildi va noto‘g‘ri ijobiy holatlari uchun dalil majburiy. Dastlabki audit dalili o‘zgartirilmaydi.') + formError() + (canWrite() ? '<div class="buttons"><button type="submit" class="primary">Holatni saqlash</button></div>' : '') + '</fieldset></form>' + (!canWrite() ? banner('Ko‘ruvchi roli topilma holatini o‘zgartirmaydi.') : '') + (list(wf.history).length ? '<details class="runtime-details"><summary>O‘zgarishlar tarixi</summary>' + evidence(wf.history) + '</details>' : '') + '<div class="buttons">' + button('Yopish', 'close') + (canWrite() && finding.ip ? button('Qayta audit', 'recheck-device', attr('scope', finding.ip)) : '') + '</div>';
     setDialog(finding.title || 'Topilma', body, false, trigger); el('modal').classList.add('runtime-dialog-wide');
   }
