@@ -338,6 +338,61 @@ class ApiTest(unittest.TestCase):
         self.assertIn('Platforma konfiguratsiyasi', report.text)
         self.assertEqual(self.client.get('/api/logs').json()['integrity']['valid'], True)
 
+    def test_device_configuration_import_persists_evidence_without_live_inventory_or_findings(self):
+        existing = self.import_fixture()
+        inventory_before = self.client.get('/api/inventory').json()['items']
+        findings_before = self.client.get('/api/findings').json()['items']
+        evidence_format = 'arkon-device-evidence-v1'
+        filename = 'device-configuration.json'
+        data = canonical({'format': evidence_format, 'devices': [
+            {'ip': '192.0.2.12', 'network': {'managementVlanId': 237, 'managementAclBound': False}},
+        ]})
+        payload = {'filename': filename, 'scope': '192.0.2.0/24',
+                   'contentBase64': base64.b64encode(data).decode()}
+        with patch.object(self.app.state.arkon.engine, 'start',
+                          side_effect=AssertionError('Audit started by device configuration import')):
+            response = self.post('/api/import', payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        evidence_run = response.json()
+        audit_id = evidence_run['auditId']
+        detail = self.client.get('/api/audits/' + audit_id)
+        self.assertEqual(detail.status_code, 200, detail.text)
+        stored = detail.json()
+        self.assertEqual(stored['provenance'].get('format'), evidence_format)
+        source_hash = hashlib.sha256(data).hexdigest()
+        self.assertEqual(stored['provenance']['filename'], filename)
+        self.assertEqual(stored['provenance']['sha256'], source_hash)
+        self.assertFalse(stored['provenance']['verifiedByScanner'])
+        self.assertEqual(stored['snapshotIntegrity']['sha256'], evidence_run['snapshotIntegrity']['sha256'])
+        self.assertEqual(stored['scope'], '192.0.2.0/24')
+        self.assertEqual(stored['source'], 'import')
+        self.assertFalse(stored['networkRequests'])
+        self.assertEqual(stored['coverage']['checked'], 0)
+        self.assertEqual(stored['checkMetrics']['executed'], 0)
+        self.assertIsNone(stored['checkMetrics']['compliancePercent'])
+        self.assertEqual(stored['findings'], [])
+        self.assertEqual([device['ip'] for device in stored['devices']], ['192.0.2.12'])
+        stored_device = stored['devices'][0]
+        self.assertEqual(stored_device['provenance']['sha256'], source_hash)
+        checks = {check['id']: check for check in stored_device['checks']}
+        self.assertEqual(checks['NET-MGMT-VLAN']['outcome'], 'observed')
+        self.assertEqual(checks['NET-MGMT-ACL']['outcome'], 'observed')
+        self.assertEqual(checks['NET-MGMT-VLAN']['evidence']['details']['managementVlanId'], 237)
+        self.assertIs(checks['NET-MGMT-ACL']['evidence']['details']['managementAclBound'], False)
+
+        audits = self.client.get('/api/audits').json()
+        self.assertIsNone(audits['activeId'])
+        evidence_formats = {run['auditId']: run.get('evidenceFormat') for run in audits['items']}
+        self.assertEqual(evidence_formats, {existing['auditId']: None, audit_id: evidence_format})
+        self.assertEqual(self.client.get('/api/inventory').json()['items'], inventory_before)
+        self.assertEqual(self.client.get('/api/findings').json()['items'], findings_before)
+
+        report = self.client.get('/api/audits/' + audit_id + '/report?format=html&type=technical')
+        self.assertEqual(report.status_code, 200, report.text)
+        self.assertIn('Qurilma konfiguratsiyasi', report.text)
+        self.assertIn('NET-MGMT-VLAN', report.text)
+        self.assertIn('managementVlanId&quot;: 237', report.text)
+
     def test_backup_restore_revokes_sessions(self):
         self.import_fixture()
         saved = self.post('/api/backup', {'password': 'Backup-test-password-42!'})

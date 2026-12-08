@@ -20,7 +20,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from . import __version__
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
-from .configuration_evidence import CONFIGURATION_FORMAT, is_configuration_snapshot
+from .configuration_evidence import configuration_snapshot_format
 from .engine import AuditEngine
 from .imports import parse_import
 from .knowledge import KnowledgeStore, verify_license
@@ -325,8 +325,9 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         for run in context.store.list_runs():
             summary = {**{key: run.get(key) for key in keys}, "id": run["auditId"],
                        "findingCount": len(run.get("findings", [])), "deviceCount": len(run.get("devices", []))}
-            if is_configuration_snapshot(run):
-                summary["evidenceFormat"] = CONFIGURATION_FORMAT
+            evidence_format = configuration_snapshot_format(run)
+            if evidence_format:
+                summary["evidenceFormat"] = evidence_format
             items.append(summary)
         return {"items": items, "activeId": active.get("auditId") if active else None, "persistenceWarning": bool(context.persistence_error)}
 

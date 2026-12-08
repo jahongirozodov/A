@@ -16,12 +16,12 @@ Mahalliy hisob → scope/ruxsat → real audit → pause/resume/stop → shifrla
 |---|---|---|
 | CON-01…12 | Agent o‘rnatmasdan ishlash, qamrovga bog‘langan shifrlangan hisoblar, WinRM/CIM/SSH va AD orqali cheklangan o‘qish, ulanish xatosidan keyin auditni davom ettirish | Real WinRM, SSH, domenli va domensiz muhitlarda qabul sinovlari, hisob vakolatlarini to‘liq baholash. Imzolangan dalil eksporti bilan ixtiyoriy Local Collector keyingi versiya uchun. |
 | LAN-01…09 | IP/CIDR/range/explicit IPv6, hostname pinning, exclusions, TCP, jonli natija, import, tarix | ARP/DHCP/router vendor inventari va keng UDP discovery; 95% real-lab discovery qabul mezoni |
-| NET-01…15 | Xizmat/TLS dalillari, SNMPv3 system/interface o‘qish | Vendor konfiguratsiyasi, VLAN/ACL/segmentatsiya siyosati, firmware/EOL, LLDP/CDP fizik xarita |
+| NET-01…15 | Xizmat/TLS dalillari, SNMPv3 system/interface o‘qish, oflayn boshqaruv VLAN identifikatori va ACL bog‘lanishi | Vendor konfiguratsiyasi, to‘liq VLAN/ACL/segmentatsiya siyosati, firmware/EOL, LLDP/CDP fizik xarita |
 | AD-001…044 | RootDSE funksional darajalari, tekshirilgan LDAPS ulanishi, asosiy domen siyosati va oflayn maxsus parol siyosati ta’riflari | Hisobga tatbiq etilgan maxsus siyosat, GPO, LDAP imzolash talabi va laboratoriya mosligi |
 | WIN-01…33 | CIM OS/build/hotfix, Defender, firewall, SMB, BitLocker va oflayn UAC hamda Secure Boot nazoratlari | Keng Windows katalogi, yangilanishlar tatbiqi, jonli UAC, firmware va WinRM qabuli |
 | LNX-01…20 | Distro, kernel, paket va xizmatlar dalillari. SSH, NTP, SELinux va oflayn AppArmor nazoratlari | SSH Match konteksti, jonli AppArmor, qolgan katalog va distributivlararo qabul sinovi |
-| CAM-01…23 | ONVIF HTTPS device/time/protocol/NTP/capabilities | NVR kanallari, ichki PoE/analog korrelyatsiya, disk/yozuv/retention/vendor API, apparat mosligi |
-| PRN/IOT | Umumiy xizmat/TLS/SNMP dalillari | To‘liq Printer MIB/vendor xavfsizlik, hujjat saqlash siyosati, IoT vendor katalogi |
+| CAM-01…23 | ONVIF HTTPS device/time/protocol/NTP/capabilities va oflayn NVR saqlash sozlamasi | NVR kanallari, ichki PoE/analog korrelyatsiya, disk, yozuv va amaldagi saqlash muddati, vendor API, apparat mosligi |
+| PRN/IOT | Umumiy xizmat/TLS/SNMP dalillari, oflayn printer ishlarini saqlash va IoT bulut xizmati sozlamasi | To‘liq Printer MIB, hujjat saqlanishining amaldagi holati, IoT vendor katalogi |
 | WEB-01…12 | HTTP/HTTPS identifikatsiya, sertifikat, shifrlanmagan kanal | Eski TLS versiyalarini to‘liq matritsa, kontekstli header/cookie siyosati va web CVE/vendorga moslik |
 | VUL-01…20 | Signed offline knowledge, exact version candidate, dalil/provenance | To‘liq NVD/MSRC/vendor feed builder, CPE range/backport engine, KEV/EPSS ingestion, reviewed Nuclei/V2 va to‘liq uz/ru tavsiyalar |
 | Risk | Deterministik matritsa, CVSS alohida, criticality parametri, sabab/priority/deadline, acceptance tarix | Barcha biznes/segmentatsiya/himoya signallarini dalillar bilan avtomatik yig‘ish va pilot kalibrlash |

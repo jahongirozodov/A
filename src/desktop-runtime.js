@@ -42,13 +42,18 @@
   function runId(value) { return value && (value.auditId || value.id); }
   function outcome(value) { return value && (value.resultStatus || value.status) || 'interrupted'; }
   function isActive(value) { return ['running', 'paused'].indexOf(outcome(value)) !== -1; }
-  function isPlatformConfiguration(value) {
-    return value && (value.evidenceFormat === 'arkon-platform-evidence-v1' ||
-      (value.provenance && value.provenance.format === 'arkon-platform-evidence-v1'));
+  var offlineEvidenceLabels = new Map([
+    ['arkon-platform-evidence-v1', 'Platforma konfiguratsiyasi'],
+    ['arkon-device-evidence-v1', 'Qurilma konfiguratsiyasi']
+  ]);
+  function offlineEvidenceLabel(value) {
+    if (!value || value.source !== 'import') return;
+    return offlineEvidenceLabels.get(value.evidenceFormat || (value.provenance && value.provenance.format));
   }
   function sourceLabel(value) {
     var source = value && value.source, format = value && value.provenance && value.provenance.format;
-    if (isPlatformConfiguration(value)) return 'Platforma konfiguratsiyasi · Import';
+    var label = offlineEvidenceLabel(value);
+    if (label) return label + ' · Import';
     if (source === 'neighbor_cache' || format === 'windows_neighbor_cache') return windowsNeighborSource;
     if (format === 'windows_neighbor_csv') return 'Windows qo‘shnilar keshi · Import';
     return source === 'import' ? 'Import' : 'Tarmoq auditi';
@@ -57,7 +62,7 @@
     var format = device.provenance && device.provenance.format;
     return device.source === 'neighbor_cache' || format === 'windows_neighbor_csv' || format === 'windows_neighbor_cache';
   }
-  function deviceStatus(device) { return isWindowsNeighbor(device) ? status('not_checked', checkNames) : status(device.status, deviceNames); }
+  function deviceStatus(device) { return isWindowsNeighbor(device) || offlineEvidenceLabel(device) ? status('not_checked', checkNames) : status(device.status, deviceNames); }
   function date(value) {
     if (!value) return '—';
     var d = new Date(value); if (Number.isNaN(d.getTime())) return String(value);
@@ -101,7 +106,7 @@
   function evidence(value) { return '<pre class="runtime-evidence">' + esc(str(value, 'Dalil qayd etilmagan.')) + '</pre>'; }
   function checkEvidence(control) {
     var proof = control.evidence;
-    if (proof && proof.method === 'offline_platform_configuration') {
+    if (proof && ['offline_platform_configuration', 'offline_device_configuration'].includes(proof.method)) {
       return '<div>' + esc(control.reason) + '</div><details class="runtime-details"><summary>Manba dalili</summary>' + evidence(proof) + '</details>';
     }
     return '<div class="runtime-inline-evidence">' + esc(str(proof || control.reason, 'Dalil taqdim etilmagan')) + '</div>';
@@ -274,7 +279,7 @@
       else if (key === 'inventory' || key === 'findings') S[key] = list(result.value).filter(function (a) { return a.demo !== true; });
       else S[key] = result.value || {};
     });
-    var latestId = S.activeId || runId(S.audits.find(function (run) { return !isPlatformConfiguration(run); }));
+    var latestId = S.activeId || runId(S.audits.find(function (run) { return !offlineEvidenceLabel(run); }));
     if (latestId) {
       try { S.latest = prepareSnapshot(await api.get('/api/audits/' + enc(latestId))); delete S.errors.latest; }
       catch (error) { S.errors.latest = error.message; }
@@ -287,19 +292,23 @@
   function applyRole() {
     ['auditStart', 'auditPause', 'auditStop'].forEach(function (id) { var node = el(id); if (node) { node.disabled = !canWrite(); node.title = canWrite() ? '' : 'Bu rol faqat natijalarni ko‘radi'; } });
   }
-  function auditOptions(snapshot) { return {record: snapshot, running: isActive(snapshot), paused: outcome(snapshot) === 'paused', elapsed: snapshot && snapshot.elapsedMs || 0, outcome: outcome(snapshot), viewingHistory: !snapshot || snapshot.auditId !== S.activeId, storageAvailable: true, demo: false, source: snapshot && snapshot.source}; }
+  function auditOptions(snapshot) { return {record: snapshot, running: isActive(snapshot), paused: outcome(snapshot) === 'paused', elapsed: snapshot && snapshot.elapsedMs || 0, outcome: outcome(snapshot), viewingHistory: !snapshot || snapshot.auditId !== S.activeId, storageAvailable: true, demo: false, source: snapshot && snapshot.source, offlineEvidence: offlineEvidenceLabel(snapshot)}; }
   function renderAudit() {
     var detail = el('detail');
     if (!S.snapshot) { detail.innerHTML = pageHeader('Audit', 'Aniqlash, tekshirish va natijalarni saqlash — bitta oqim') + '<section class="panel">' + empty('Audit hali tanlanmagan', 'Yangi audit boshlang yoki saqlangan natijani auditlar ro‘yxatidan oching.', canWrite() ? button(glyph('plus') + 'Yangi audit', 'new-audit', '', 'primary') : button('Auditlar', 'page', attr('page', 'history'))) + '</section>'; return; }
+    var options = auditOptions(S.snapshot);
+    var title = options.offlineEvidence ? 'Konfiguratsiya dalili' : 'Audit jarayoni';
     detail.classList.add('audit-detail');
-    detail.innerHTML = pageHeader('Audit jarayoni', sourceLabel(S.snapshot) + ' · ' + S.snapshot.auditId, button('Barcha auditlar', 'page', attr('page', 'history'))) + host.ARKONAuditView.markup(S.snapshot, auditOptions(S.snapshot));
-    host.ARKONAuditView.update(S.snapshot, auditOptions(S.snapshot)); applyRole();
+    detail.innerHTML = pageHeader(title, sourceLabel(S.snapshot) + ' · ' + S.snapshot.auditId, button('Barcha auditlar', 'page', attr('page', 'history'))) + host.ARKONAuditView.markup(S.snapshot, options);
+    host.ARKONAuditView.update(S.snapshot, options); applyRole();
   }
   function renderHistory() {
     var actions = button(glyph('refresh') + 'Yangilash', 'refresh');
     if (canWrite()) actions += button(glyph('download') + 'Import', 'import') + button(glyph('plus') + 'Yangi audit', 'new-audit', '', 'primary');
-    el('detail').innerHTML = pageHeader('Auditlar', 'Har bir natija o‘z doirasi, vaqti va kelib chiqishi bilan saqlanadi.', actions) + (S.errors.audits ? banner(S.errors.audits, 'error') : '') + '<section class="panel">' + table(['Audit / doira', 'Manba', 'Boshlangan', 'Qamrov', 'Holat', ''], S.audits.map(function (a) {
-      var coverage = a.coverage || {}; return ['<strong>' + esc(a.scope) + '</strong><small class="runtime-cell-note">' + esc(runId(a)) + '</small>', esc(sourceLabel(a)), esc(date(a.startedAt)), esc((coverage.checked || 0) + ' tekshirildi / ' + (coverage.planned || 0) + ' manzil'), status(outcome(a)), button('Ochish ' + glyph('arrow'), 'view-audit', attr('id', runId(a)), 'text-button')];
+    el('detail').innerHTML = pageHeader('Auditlar', 'Har bir natija o‘z doirasi, vaqti va kelib chiqishi bilan saqlanadi.', actions) + (S.errors.audits ? banner(S.errors.audits, 'error') : '') + '<section class="panel">' + table(['Audit / doira', 'Manba', 'Boshlangan', 'Qamrov / import', 'Holat', ''], S.audits.map(function (a) {
+      var coverage = a.coverage || {};
+      var count = offlineEvidenceLabel(a) ? (a.deviceCount || 0) + ' ta import yozuvi' : (coverage.checked || 0) + ' tekshirildi / ' + (coverage.planned || 0) + ' manzil';
+      return ['<strong>' + esc(a.scope) + '</strong><small class="runtime-cell-note">' + esc(runId(a)) + '</small>', esc(sourceLabel(a)), esc(date(a.startedAt)), esc(count), status(outcome(a)), button('Ochish ' + glyph('arrow'), 'view-audit', attr('id', runId(a)), 'text-button')];
     }), 'Hali saqlangan audit yo‘q. Yangi audit boshlang yoki mavjud natijani import qiling.') + '</section>';
   }
   function queryMatches(values) { return !S.query || values.join(' ').toLocaleLowerCase().includes(S.query.toLocaleLowerCase()); }
@@ -388,6 +397,11 @@
 
   function renderTopology() {
     var snapshot = S.snapshot || S.latest;
+    if (offlineEvidenceLabel(snapshot)) {
+      el('detail').innerHTML = pageHeader('Kuzatilgan tarmoq', sourceLabel(snapshot), button('Auditni tanlash', 'page', attr('page', 'history'))) +
+        '<section class="panel runtime-topology-panel">' + empty('Bu auditda tarmoq kuzatuvi yo‘q', 'Oflayn konfiguratsiya dalili tarmoq topologiyasini tuzish uchun ishlatilmaydi.') + '</section>';
+      return;
+    }
     var devices = snapshot ? snapshot.devices.filter(function (d) { return d.responsive !== false && d.status !== 'unreachable' && d.status !== 'waiting'; }) : [];
     var summary = snapshot ? snapshot.scope + ' · ' + devices.length + ' ta kuzatilgan qurilma' : 'Tanlangan auditdagi kuzatuvlar';
     el('detail').innerHTML = pageHeader('Kuzatilgan tarmoq', summary, button('Auditni tanlash', 'page', attr('page', 'history')) + (snapshot ? button(glyph('download') + 'SVG', 'download-report', attr('id', snapshot.auditId) + attr('format', 'svg')) : '')) + banner('Chiziqlar audit nuqtasidan kuzatuvni bildiradi. Fizik kabel, switch porti yoki marshrut tasdiqlanmagan bo‘lsa, u chizilmaydi.') + '<section class="panel runtime-topology-panel">' + (snapshot && devices.length ? '<div class="runtime-topology-source">' + glyph(snapshot.source === 'import' ? 'file' : 'devices') + '<div><strong>' + esc(sourceLabel(snapshot)) + '</strong><span>' + esc(snapshot.scope) + '</span></div><span>' + esc(date(snapshot.startedAt)) + '</span></div><div class="runtime-observed-grid">' + devices.map(function (d) { return '<button type="button" class="runtime-observed-device" data-real-action="snapshot-device"' + attr('id', d.id) + '><span class="runtime-observation-line" aria-hidden="true"></span>' + glyph(({server: 'server', network: 'router', camera: 'camera', printer: 'printer'}[d.category]) || 'devices') + '<span><strong>' + esc(d.name || d.ip) + '</strong><small>' + esc(d.ip) + ' · ' + esc(d.type || 'Noma’lum') + '</small><small>' + esc((d.services || []).map(function (s) { return s.port + '/' + (s.transport || 'tcp'); }).join(', ') || 'Ochiq xizmat qayd etilmagan') + '</small></span>' + status(d.status, deviceNames) + '</button>'; }).join('') + '</div>' : empty('Chizish uchun kuzatuv yo‘q', 'Audit natijasi yoki import qilingan inventarni tanlang. Javob olinmagan manzillar fizik qurilma sifatida tasvirlanmaydi.', canWrite() ? button('Yangi audit', 'new-audit', '', 'primary') : '')) + '</section>';
@@ -401,9 +415,15 @@
     }
   }
 
+  function reportFormatsFor(id) {
+    var selected = runId(S.snapshot) === id ? S.snapshot : S.audits.find(function (audit) { return runId(audit) === id; });
+    return offlineEvidenceLabel(selected) ? reportFormats.filter(function (format) {
+      return format[0] !== 'svg' && format[0] !== 'png';
+    }) : reportFormats;
+  }
   function renderReports() {
     var selected = S.selectedId || runId(S.audits[0]);
-    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormats, 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><p class="runtime-muted">PDF, Word, Excel, HTML, CSV va JSON — backend yaratgan fayllar. SVG/PNG tanlangan auditning kuzatuv sxemasini chiqaradi. Hisob parollari hisobotga kiritilmaydi.</p>' + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
+    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><p class="runtime-muted">PDF, Word, Excel, HTML, CSV va JSON — backend yaratgan fayllar. SVG/PNG tanlangan auditning kuzatuv sxemasini chiqaradi. Hisob parollari hisobotga kiritilmaydi.</p>' + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
   }
 
   function settingsGeneral() {
@@ -653,7 +673,7 @@
   function showDevice(device, auditId, trigger) {
     if (!device) { notify('Qurilma topilmadi. Ro‘yxatni yangilang.'); return; }
     var d = device;
-    var checks = list(d.checks), platformConfiguration = isPlatformConfiguration(d);
+    var checks = list(d.checks), offlineEvidence = offlineEvidenceLabel(d);
     var neighbor = isWindowsNeighbor(d) ? d.provenance : null;
     var details = [
       ['MAC manzil', d.mac || 'Aniqlanmagan'],
@@ -669,11 +689,11 @@
     if (d.earlierEvidence && d.earlierEvidence.auditId && d.earlierEvidence.deviceId) {
       actions += button('Oldingi dalil', 'earlier-device-evidence', attr('audit-id', d.earlierEvidence.auditId) + attr('device-id', d.earlierEvidence.deviceId));
     }
-    if (canWrite() && d.ip && d.source !== 'neighbor_cache' && !platformConfiguration) {
+    if (canWrite() && d.ip && d.source !== 'neighbor_cache' && !offlineEvidence) {
       actions += button('Shu manzilni qayta tekshirish', 'recheck-device', attr('scope', d.ip), 'primary');
     }
     var results;
-    if (platformConfiguration) {
+    if (offlineEvidence) {
       results = '<h3>Konfiguratsiya nazoratlari</h3><dl class="runtime-kv">' + checks.map(function (c) {
         return '<div><dt>' + esc(c.title || c.id) + '</dt><dd>' + checkEvidence(c) + '</dd></div>';
       }).join('') + '</dl>';
@@ -856,8 +876,8 @@
     var inventoryPage = S.page === 'devices';
     var formats = inventoryPage
       ? 'Windows qo‘shnilar keshi eksport qilingan CSV faylini tanlang. Nmap XML, boshqa CSV, JSON, XLSX va IP manzillari ro‘yxati (TXT) ham qabul qilinadi.'
-      : 'Nmap XML, CSV, JSON, XLSX yoki IP manzillari ro‘yxati (TXT) faylini tanlang. Platforma konfiguratsiyasi dalili JSON orqali yuklanadi.';
-    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Import faqat fayldagi ma’lumotdan foydalanadi.'], knowledge: ['Bilim bazasini yuklash', '.json,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
+      : 'Nmap XML, CSV, JSON, XLSX yoki IP manzillari ro‘yxati (TXT) faylini tanlang.';
+    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.json,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
     if (!meta) return;
     setDialog(meta[0], '<p>' + esc(meta[2]) + '</p><form data-real-form="file-import" data-import-type="' + esc(type) + '">' + field('Fayl', 'importFile', '<input id="importFile" name="importFile" type="file" accept="' + meta[1] + '" required>') + (type === 'audit' ? field('Manba doirasi · ixtiyoriy', 'importScope', input('importScope', '', ' maxlength="4096" placeholder="Faylda doira bo‘lmasa kiriting"')) : '') + formError() + formButtons('Tekshirib import qilish') + '</form>');
   }
@@ -870,8 +890,8 @@
     closeDialog();
     if (type === 'audit') {
       var snapshot = prepareSnapshot(result);
-      var platformConfiguration = isPlatformConfiguration(snapshot);
-      if (platformConfiguration) fromInventory = false;
+      var offlineEvidence = offlineEvidenceLabel(snapshot);
+      if (offlineEvidence) fromInventory = false;
       await refreshOverview();
       if (fromInventory) {
         S.query = ''; S.category = '';
@@ -880,7 +900,7 @@
         S.snapshot = snapshot; S.selectedId = snapshot.auditId;
         await navigate('audit');
       } else await navigate('history');
-      notify(platformConfiguration ? 'Platforma konfiguratsiyasi dalili import qilindi.' : fromInventory ? 'Qurilmalar inventarga yuklandi.' : 'Natija import qilindi. Manba: import.');
+      notify(offlineEvidence ? offlineEvidence + ' dalili import qilindi.' : fromInventory ? 'Qurilmalar inventarga yuklandi.' : 'Natija import qilindi. Manba: import.');
       if (snapshot && snapshot.importSummary) showImportSummary(snapshot.importSummary, fromInventory);
     } else { await loadSettingsTab('knowledge'); renderShell(); notify(type === 'knowledge' ? 'Bilim paketi tekshirilib qabul qilindi.' : 'Litsenziya fayli tekshirilib qabul qilindi.'); }
   }
@@ -906,7 +926,7 @@
   function showReportDialog(id) {
     id = id || S.selectedId || runId(S.audits[0]);
     if (!id) { navigate('reports'); return; }
-    setDialog('Audit natijasini eksport qilish', '<form data-real-form="report"><input type="hidden" name="reportAudit" value="' + esc(id) + '">' + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormats, 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.filter(function (a) { return runId(a) !== id; }).map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div><p class="runtime-muted">Hisobot aynan tanlangan auditga tegishli. Qamrov cheklovlari, manba va qisman natija holati saqlanadi.</p>' + formError() + formButtons('Faylni yuklab olish') + '</form>');
+    setDialog('Audit natijasini eksport qilish', '<form data-real-form="report"><input type="hidden" name="reportAudit" value="' + esc(id) + '">' + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(id), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.filter(function (a) { return runId(a) !== id; }).map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div><p class="runtime-muted">Hisobot aynan tanlangan auditga tegishli. Qamrov cheklovlari, manba va qisman natija holati saqlanadi.</p>' + formError() + formButtons('Faylni yuklab olish') + '</form>');
   }
   async function downloadReport(id, format, type, compareId) {
     if (!id) throw new Error('Hisobot uchun auditni tanlang.');
@@ -1195,6 +1215,11 @@
         case 'category': S.category = node.value; preserveRender(); break;
         case 'severity': S.severity = node.value; preserveRender(); break;
         case 'finding-status': S.findingStatus = node.value; preserveRender(); break;
+        case 'report-audit': {
+          var formatNode = node.form && node.form.querySelector('#reportFormat');
+          if (formatNode) formatNode.innerHTML = options(reportFormatsFor(node.value), formatNode.value);
+          break;
+        }
         case 'report-type': S.reportType = node.value; { var fieldNode = node.form && node.form.querySelector('#comparisonField'); if (fieldNode) fieldNode.hidden = node.value !== 'comparison'; } break;
         case 'workflow-status': if (el('riskExpiryField')) el('riskExpiryField').hidden = node.value !== 'risk_accepted'; break;
         case 'credential-kind': changeCredentialKind(node.value); break;

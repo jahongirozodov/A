@@ -1,23 +1,28 @@
-"""Assessment of operator-supplied platform evidence, isolated from live audit verdicts."""
+"""Assessment of operator-supplied configuration, isolated from live audit verdicts."""
 from __future__ import annotations
 
 import hashlib
 import json
 
 from .apparmor_configuration import evaluate_apparmor_configuration
+from .device_configuration import DEVICE_EVALUATORS
 from .fgpp_configuration import evaluate_fgpp_configuration
 from .network import check
 from .storage import canonical
 from .windows_configuration import evaluate_windows_configuration
 
 
-_CONFIGURATION_FORMAT_PREFIX = "arkon-platform-evidence-"
-CONFIGURATION_FORMAT = _CONFIGURATION_FORMAT_PREFIX + "v1"
+_CONFIGURATION_FORMAT_PREFIXES = ("arkon-platform-evidence-", "arkon-device-evidence-")
+PLATFORM_CONFIGURATION_FORMAT = "arkon-platform-evidence-v1"
+DEVICE_CONFIGURATION_FORMAT = "arkon-device-evidence-v1"
 MAX_CONFIGURATION_ROWS = 500
 _EVALUATORS = {
-    "windows": evaluate_windows_configuration,
-    "linux": evaluate_apparmor_configuration,
-    "activeDirectory": evaluate_fgpp_configuration,
+    PLATFORM_CONFIGURATION_FORMAT: {
+        "windows": evaluate_windows_configuration,
+        "linux": evaluate_apparmor_configuration,
+        "activeDirectory": evaluate_fgpp_configuration,
+    },
+    DEVICE_CONFIGURATION_FORMAT: DEVICE_EVALUATORS,
 }
 _ASSESSMENT_TEXT = {
     "pass": "Taqdim etilgan dalilda sozlama mezonga mos.",
@@ -33,53 +38,74 @@ def _without_duplicate_fields(pairs):
     for key, value in pairs:
         folded = key.casefold()
         if folded in seen:
-            raise ValueError("Platforma dalili JSON faylida maydon takrorlangan.")
+            raise ValueError("Konfiguratsiya dalili JSON faylida maydon takrorlangan.")
         seen.add(folded)
         result[key] = value
     return result
 
 
 def decode_import_json(text):
-    configuration_objects = []
+    marked_objects, derived_objects = {}, {}
+
+    def has_derived_rows(value):
+        return isinstance(value, list) and any(id(row) in derived_objects for row in value)
 
     def keep_marker(pairs):
         result = dict(pairs)
-        if any(key.casefold() == "format" and isinstance(value, str) and value.startswith(_CONFIGURATION_FORMAT_PREFIX)
-               for key, value in pairs):
-            configuration_objects.append(result)
+        for key, value in pairs:
+            name = key.casefold()
+            if name == "format" and isinstance(value, str) and value.strip().casefold().startswith(_CONFIGURATION_FORMAT_PREFIXES):
+                marked_objects[id(result)] = result
+            if ((name == "provenance" and id(value) in marked_objects) or
+                    (name == "snapshot" and id(value) in derived_objects) or
+                    (name in {"devices", "assets"} and has_derived_rows(value))):
+                derived_objects[id(result)] = result
         return result
 
     payload = json.loads(text, object_pairs_hook=keep_marker)
-    configuration = any(payload is candidate for candidate in configuration_objects)
-    if configuration:
-        payload = json.loads(text, object_pairs_hook=_without_duplicate_fields)
-        if payload.get("format") != CONFIGURATION_FORMAT:
-            raise ValueError("Platforma dalilining format maydoni yaroqsiz.")
-    return payload, configuration
+    if id(payload) in derived_objects or has_derived_rows(payload):
+        raise ValueError("Saqlangan konfiguratsiya natijasi o‘rniga asl JSON dalil faylini tanlang.")
+    if id(payload) not in marked_objects:
+        return payload, None
+    payload = json.loads(text, object_pairs_hook=_without_duplicate_fields)
+    evidence_format = payload.get("format")
+    if not isinstance(evidence_format, str) or evidence_format not in _EVALUATORS:
+        raise ValueError("Konfiguratsiya dalilining format maydoni yaroqsiz.")
+    return payload, evidence_format
+
+
+def configuration_snapshot_format(snapshot):
+    source = snapshot.get("provenance")
+    if snapshot.get("source") != "import" or not isinstance(source, dict):
+        return None
+    evidence_format = source.get("format")
+    return evidence_format if isinstance(evidence_format, str) and evidence_format in _EVALUATORS else None
 
 
 def is_configuration_snapshot(snapshot):
-    source = snapshot.get("provenance")
-    return snapshot.get("source") == "import" and isinstance(source, dict) and source.get("format") == CONFIGURATION_FORMAT
+    return configuration_snapshot_format(snapshot) is not None
 
 
-def configuration_sections(row):
-    sections = {key: row[key] for key in _EVALUATORS if key in row}
+def configuration_sections(row, evidence_format):
+    evaluators = _EVALUATORS[evidence_format]
+    sections = {key: row[key] for key in evaluators if key in row}
     if not sections:
-        raise ValueError("Platforma dalili uchun windows, linux yoki activeDirectory bo‘limi kerak.")
+        raise ValueError("Konfiguratsiya dalilida quyidagi bo‘limlardan biri kerak: " + ", ".join(evaluators) + ".")
     return sections
 
 
 def configuration_checks(address, sections, provenance, duplicate=False):
     results = []
-    for platform, evaluator in _EVALUATORS.items():
-        if platform not in sections:
+    evidence_format = provenance["format"]
+    method = "offline_device_configuration" if evidence_format == DEVICE_CONFIGURATION_FORMAT else "offline_platform_configuration"
+    for section, evaluator in _EVALUATORS[evidence_format].items():
+        if section not in sections:
             continue
-        for identifier, title, assessment, details, reason in evaluator(None if duplicate else sections[platform]):
+        for identifier, title, assessment, details, reason in evaluator(None if duplicate else sections[section]):
             if duplicate:
                 reason = "Bu qurilma yozuvi faylda takrorlangan."
             text = f"{_ASSESSMENT_TEXT[assessment]} {reason}"
-            proof = {"method": "offline_platform_configuration", "source": "import", "target": address,
+            proof = {"method": method, "source": "import", "target": address,
                      "provenance": provenance, "details": {"assessment": assessment, "izoh": text, **details}}
             proof["sha256"] = hashlib.sha256(canonical(proof)).hexdigest()
             outcome = "not_checked" if assessment == "not_checked" else "observed"

@@ -13,8 +13,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 from uuid import uuid4
 
-from .configuration_evidence import (CONFIGURATION_FORMAT, MAX_CONFIGURATION_ROWS, configuration_checks,
-                                     configuration_sections, decode_import_json)
+from .configuration_evidence import (DEVICE_CONFIGURATION_FORMAT, MAX_CONFIGURATION_ROWS, PLATFORM_CONFIGURATION_FORMAT,
+                                     configuration_checks, configuration_sections, decode_import_json)
 from .inventory_identity import inventory_id, normalize_mac
 from .storage import canonical, utcnow
 
@@ -274,20 +274,20 @@ def parse_import(filename, blob, scope=None):
     extension = Path(filename).suffix.casefold()
     findings = []
     windows_neighbor = False
-    platform_configuration = False
+    configuration_format = None
     if extension == ".xlsx":
         rows, findings = _spreadsheet(blob)
     elif extension == ".xml":
         rows, findings = _nmap(_text(blob))
     elif extension == ".json":
         try:
-            parsed, platform_configuration = decode_import_json(_text(blob))
+            parsed, configuration_format = decode_import_json(_text(blob))
         except (json.JSONDecodeError, RecursionError) as exc:
             raise ValueError("JSON o‘qilmadi.") from exc
-        if platform_configuration:
+        if configuration_format:
             rows = parsed.get("devices")
             if not isinstance(rows, list) or len(rows) > MAX_CONFIGURATION_ROWS:
-                raise ValueError(f"Platforma dalili {MAX_CONFIGURATION_ROWS} tagacha qurilma yozuvi ro‘yxati bo‘lishi kerak.")
+                raise ValueError(f"Konfiguratsiya dalili {MAX_CONFIGURATION_ROWS} tagacha qurilma yozuvi ro‘yxati bo‘lishi kerak.")
         else:
             rows = parsed.get("devices", parsed.get("assets")) if isinstance(parsed, dict) else parsed
             findings = parsed.get("findings", []) if isinstance(parsed, dict) else []
@@ -323,8 +323,8 @@ def parse_import(filename, blob, scope=None):
     if not rows:
         raise ValueError("Importda qurilma yozuvlari yo‘q.")
     from .scope import address_in_scope, _tokens, _interval
-    if platform_configuration and scope is not None and not isinstance(scope, str):
-        raise ValueError("Platforma dalili doirasi IP, CIDR yoki IP oralig‘i ko‘rinishida bo‘lishi kerak.")
+    if configuration_format and scope is not None and not isinstance(scope, str):
+        raise ValueError("Konfiguratsiya dalili doirasi IP, CIDR yoki IP oralig‘i ko‘rinishida bo‘lishi kerak.")
     if scope:
         tokens = _tokens(scope)
         if not tokens or any(_interval(token, usable_hosts=False) is None for token in tokens):
@@ -332,8 +332,8 @@ def parse_import(filename, blob, scope=None):
     accepted, invalid, duplicates, out_of_scope = {}, [], 0, 0
     source_hash = hashlib.sha256(blob).hexdigest()
     format_provenance = {"format": NEIGHBOR_CSV_FORMAT} if windows_neighbor else {}
-    if platform_configuration:
-        format_provenance = {"format": CONFIGURATION_FORMAT}
+    if configuration_format:
+        format_provenance = {"format": configuration_format}
     keys_by_source_id = defaultdict(set)
     declared_keys_by_id = defaultdict(set)
     row_findings = []
@@ -345,18 +345,18 @@ def parse_import(filename, blob, scope=None):
             if not isinstance(original, dict) or len(canonical(original)) > 256 * 1024:
                 raise ValueError("Qator obyekt emas yoki juda katta.")
             raw_id = original.get("id")
-            if not platform_configuration and isinstance(raw_id, str) and raw_id.strip():
+            if not configuration_format and isinstance(raw_id, str) and raw_id.strip():
                 source_id = raw_id
-            if platform_configuration:
+            if configuration_format:
                 raw_address = original.get("ip")
                 if not isinstance(raw_address, str) or "%" in raw_address:
-                    raise ValueError("Platforma dalilida raqamli IP manzil kerak.")
+                    raise ValueError("Konfiguratsiya dalilida raqamli IP manzil kerak.")
                 try:
                     address = str(_device_address(raw_address))
                 except ValueError:
-                    raise ValueError("Platforma dalilidagi IP manzil yaroqsiz.") from None
+                    raise ValueError("Konfiguratsiya dalilidagi IP manzil yaroqsiz.") from None
                 row, evidence = {"mac": original.get("mac")}, {}
-                sections = configuration_sections(original)
+                sections = configuration_sections(original, configuration_format)
             else:
                 row, evidence = normalize_neighbor_row(original) if windows_neighbor else (_row(original), {})
                 address = str(_device_address(row.get("ip", "")))
@@ -373,7 +373,7 @@ def parse_import(filename, blob, scope=None):
                 value = accepted[key]
                 merged = {(s["protocol"], s["port"]): s for s in value["services"] + services}
                 value["services"] = list(merged.values())
-                if platform_configuration:
+                if configuration_format:
                     ambiguous_configurations.add(key)
             else:
                 value = {"id": inventory_id(address, mac), "ip": address,
@@ -391,7 +391,7 @@ def parse_import(filename, blob, scope=None):
                 keys_by_source_id[value["id"]].add(key)
             if windows_neighbor:
                 append_neighbor_observation(value["provenance"], {"row": position, **evidence})
-            if platform_configuration:
+            if configuration_format:
                 configurations[key].update(sections)
             for item in row.get("findings", []) if isinstance(row.get("findings"), list) else []:
                 if isinstance(item, dict):
@@ -444,18 +444,23 @@ def parse_import(filename, blob, scope=None):
     now = utcnow()
     devices = list(accepted.values())
     unreachable = sum(item["status"] == "unreachable" for item in devices)
+    coverage = {"planned": len(unique_by_address), "discovered": len(devices) - unreachable, "checked": 0,
+                "limited": len(devices) - unreachable, "unreachable": unreachable, "pending": 0}
     limitations = ["Import skan yoki xavfsizlik muvofiqligi isboti emas.", "Qurilmalar va topilmalar tashqi manbadan olingan; import topilmalari tasdiqlanmagan."]
-    if platform_configuration:
+    if configuration_format == PLATFORM_CONFIGURATION_FORMAT:
         limitations = ["Nazorat bahosi faqat operator taqdim etgan platforma konfiguratsiyasi daliliga taalluqli.",
                        "Import jonli qamrov va muvofiqlik natijalariga qo‘shilmaydi."]
         if any("activeDirectory" in sections for sections in configurations.values()):
             limitations.append("AD maxsus parol siyosatlari uchun hisobga tatbiq etilgan siyosat baholanmagan.")
+    elif configuration_format == DEVICE_CONFIGURATION_FORMAT:
+        coverage = dict.fromkeys(coverage, 0)
+        limitations = ["Sozlamalar operator taqdim etgan qurilma konfiguratsiyasi faylidan olingan.",
+                       "Fayl dalili jonli qamrov, muvofiqlik, topologiya yoki yozuvlarning amaldagi saqlash muddatini tasdiqlamaydi."]
     return {"schemaVersion": "2.0", "auditId": "import-" + uuid4().hex, "scope": scope or ", ".join(unique_by_address),
             "source": "import", "demo": False, "networkRequests": False, "startedAt": now, "finishedAt": now,
             "elapsedMs": 0, "progress": 100, "phase": {"key": "imported", "label": "Import yakunlandi", "index": 7},
             "devices": devices, "findings": normalized_findings, "events": [{"at": now, "level": "info", "message": f"{len(devices)} qurilma import qilindi; real vaqt auditi bajarilmadi."}],
-            "coverage": {"planned": len(unique_by_address), "discovered": len(devices) - unreachable, "checked": 0,
-                         "limited": len(devices) - unreachable, "unreachable": unreachable, "pending": 0},
+            "coverage": coverage,
             "modules": [], "partial": False, "complete": True, "coverageComplete": False, "resultStatus": "complete",
             "provenance": {"filename": filename, "sha256": source_hash, "importedAt": now,
                            "verifiedByScanner": False, **format_provenance},

@@ -201,7 +201,7 @@
     {
       "id": "NET-08",
       "title": "VLAN konfiguratsiyalari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1062,7 +1062,7 @@
     {
       "id": "CAM-20",
       "title": "Yozuvlarni saqlash muddati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1223,7 +1223,7 @@
     {
       "id": "IOT-10",
       "title": "Tashqi xizmatlar konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1237,7 +1237,7 @@
     {
       "id": "PRN-12",
       "title": "Hujjat saqlash xavfsizlik siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

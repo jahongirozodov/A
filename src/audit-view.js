@@ -28,6 +28,7 @@
     return '<span class="severity '+(classes[name]||'low')+'">'+escape(name)+'</span>';
   }
   function deviceStatus(status) {
+    if(options.offlineEvidence) return '<span class="audit-device-status"><i></i>Oflayn dalil</span>';
     var label=deviceLabels[status]||'Baholanmagan';
     var unfinished=options.outcome==='stopped'||options.outcome==='interrupted';
     if(status==='checking'&&options.paused)label='Pauzada';
@@ -39,7 +40,7 @@
   function getRows() {
     var all=current ? (selectedTab==='devices' ? current.devices : current.findings) : [];
     return all.filter(function(row){
-      return (selectedTab!=='devices'||!statusFilter||row.status===statusFilter) &&
+      return (options.offlineEvidence||selectedTab!=='devices'||!statusFilter||row.status===statusFilter) &&
         matches([row.name,row.title,row.ip,row.type,row.device].join(' '));
     });
   }
@@ -55,24 +56,25 @@
     }).join('')+'</tbody></table>';
   }
   function renderRows() {
-    var rows=getRows(), hasFilters=!!query||!!statusFilter;
+    var rows=getRows(), hasFilters=!!query||(!options.offlineEvidence&&!!statusFilter);
     text('auditDeviceCount',current?current.devices.length:0);
     text('auditFindingCount',current?current.findings.length:0);
     var emptyTitle,emptyBody;
     if(!current){emptyTitle='Auditni boshlashga tayyor';emptyBody='Yangi auditni boshlang. Aniqlangan qurilmalar shu yerda ketma-ket paydo bo‘ladi.';}
     else if(hasFilters){emptyTitle='Mos yozuv topilmadi';emptyBody='Qidiruv matni yoki holat filtrini o‘zgartiring.';}
+    else if(options.offlineEvidence&&selectedTab==='findings'){emptyTitle='Topilmalar yo‘q';emptyBody='Fayldagi nazorat dalillarini qurilma tafsilotlarida ko‘ring.';}
     else if(selectedTab==='findings'){emptyTitle='Hozircha topilma yo‘q';emptyBody=real()?'Olingan dalillarda topilma qayd etilmadi. Tekshirilmagan va cheklangan tekshiruvlarni qamrovda ko‘ring.':current.partial?'Tekshiruv davomida aniqlangan namunaviy topilmalar shu yerda chiqadi.':'Tanlangan namuna doirasida topilma qayd etilmadi. Bu haqiqiy xavfsizlik xulosasi emas.';}
     else{emptyTitle='Qurilmalar kutilmoqda';emptyBody=real()?'Tanlangan doirada javob bergan qurilmalar shu yerda paydo bo‘ladi. Javob yo‘qligi qurilma mavjud emasligini isbotlamaydi.':'Tayyorlik tekshiruvidan so‘ng tanlangan doiradagi namunaviy yozuvlar paydo bo‘ladi.';}
     paint('auditRows',rows.length?(selectedTab==='devices'?deviceRows(rows):findingRows(rows)):
       '<div class="audit-empty">'+glyph(selectedTab==='devices'?'devices':'shield')+'<h3>'+escape(emptyTitle)+'</h3><p>'+escape(emptyBody)+'</p></div>');
-    var filters=byId('auditStatusFilter'); if(filters){filters.hidden=selectedTab!=='devices';filters.value=statusFilter;}
+    var filters=byId('auditStatusFilter'); if(filters){filters.hidden=selectedTab!=='devices'||!!options.offlineEvidence;filters.value=statusFilter;}
     var tabs=byId('auditTabs');
     if(tabs) Array.prototype.forEach.call(tabs.querySelectorAll('[data-audit-tab]'),function(button){
       var active=button.getAttribute('data-audit-tab')===selectedTab;
       button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));button.setAttribute('tabindex',active?'0':'-1');
     });
     if(byId('auditRows'))byId('auditRows').setAttribute('aria-labelledby',selectedTab==='devices'?'auditDevicesTab':'auditFindingsTab');
-    text('auditTableNote',current?(real()?'Qamrov: ':'Namuna: ')+current.coverage.planned+' ta manzil · faqat shu audit natijalari':'Bir audit: aniqlash → tekshirish → natijalar');
+    text('auditTableNote',options.offlineEvidence?'Fayldagi yozuvlar · jonli tekshiruv bajarilmagan':current?(real()?'Qamrov: ':'Namuna: ')+current.coverage.planned+' ta manzil · faqat shu audit natijalari':'Bir audit: aniqlash → tekshirish → natijalar');
   }
   function renderSteps(snapshot) {
     var phase=snapshot?snapshot.phase.index:-1;
@@ -89,7 +91,7 @@
     var outcome=options.outcome||'ready';
     var status=options.paused?'Audit pauzada':outcome==='interrupted'?'Oldingi audit uzilgan':outcome==='stopped'?'Audit to‘xtatilgan':current?current.phase.label:'Auditni boshlashga tayyor';
     text('auditPhase',status);
-    text('auditScope',current?'Qamrov: '+current.scope:'IPv4 manzil, tarmoq yoki manzillar oralig‘i');
+    text('auditScope',current?(options.offlineEvidence?'Manba doirasi: ':'Qamrov: ')+current.scope:'IPv4 manzil, tarmoq yoki manzillar oralig‘i');
     text('auditDuration',stamp(options.elapsed==null?(current?current.elapsedMs:0):options.elapsed));
     text('auditPct',(current?current.progress:0)+'%');
     var progress=byId('auditProgress');
@@ -100,9 +102,10 @@
     if(byId('auditStart'))byId('auditStart').hidden=!!options.running;
     if(byId('auditResults'))byId('auditResults').hidden=!current||!current.findings.length;
     if(byId('auditExport'))byId('auditExport').disabled=!current;
-    text('auditSourceLabel',real()?(current&&current.source==='import'?'Import qilingan dalil':options.viewingHistory?'Saqlangan audit':'Lokal tarmoq auditi'):options.viewingHistory?'Saqlangan demo':'Demo · 24 soniya');
+    text('auditSourceLabel',options.offlineEvidence?options.offlineEvidence+' · Import':real()?(current&&current.source==='import'?'Import qilingan dalil':options.viewingHistory?'Saqlangan audit':'Lokal tarmoq auditi'):options.viewingHistory?'Saqlangan demo':'Demo · 24 soniya');
     paint('auditSteps',renderSteps(current));
-    paint('auditCoverage',[['discovered','Aniqlandi'],['checked','Tekshirildi'],['limited','Cheklangan'],['unreachable','Javob yo‘q'],['pending','Tugamagan']].map(function(item){
+    var importedCount=current?current.devices.length:0;
+    paint('auditCoverage',options.offlineEvidence?'<span class="coverage-item"><strong>'+importedCount+'</strong><span>Import yozuvlari</span></span>':[['discovered','Aniqlandi'],['checked','Tekshirildi'],['limited','Cheklangan'],['unreachable','Javob yo‘q'],['pending','Tugamagan']].map(function(item){
       return '<span class="coverage-item '+item[0]+'"><strong>'+coverage[item[0]]+'</strong><span>'+item[1]+'</span></span>';
     }).join(''));
     var modules=current?current.modules:[{id:'preflight',label:'Tayyorlik',status:'waiting'},{id:'discovery',label:'Qurilmalarni aniqlash',status:'waiting'},{id:'device-checks',label:'Qurilmalarni tekshirish',status:'waiting'},{id:'advanced-ad',label:'Kengaytirilgan AD',status:'waiting'},{id:'report',label:'Natijalarni jamlash',status:'waiting'}];
@@ -116,11 +119,12 @@
     text('auditEventCount',current?current.events.length:0);
     var notice=!current?'Haqiqiy tarmoqqa so‘rov yuborilmaydi.':outcome==='interrupted'?'Oldingi sessiya uzilgan. Qisman natijalar tiklandi.':outcome==='stopped'?'Audit to‘xtatilgan. Shu paytgacha olingan namuna natijalari saqlandi.':options.paused?'Jarayon pauzada. Qurilmalar va natijalar o‘zgarmaydi.':current.complete?'Namuna tugadi. Qamrov cheklovlari alohida ko‘rsatilgan.':'Namuna ma’lumotlari · haqiqiy qurilmalar tekshirilmaydi.';
     if(real()) notice=!current?'Auditni boshlash uchun doira va ruxsat muddatini kiriting.':current.persistenceWarning?current.persistenceWarning:outcome==='interrupted'?'Sessiya uzilgan. Saqlangan qisman dalillar tiklandi.':outcome==='stopped'?'Audit to‘xtatilgan. Olingan qisman dalillar saqlandi.':options.paused?'Audit pauzada. Yangi tekshiruvlar boshlanmaydi.':current.complete?'Audit yakunlandi. Tekshirilmagan va kirish cheklangan bandlar xavfsiz deb baholanmaydi.':'Faqat tasdiqlangan doirada, qurilma konfiguratsiyasini o‘zgartirmasdan tekshirilmoqda.';
+    if(options.offlineEvidence&&!current.persistenceWarning)notice='Dalillar fayldan olindi. Jonli tekshiruv bajarilmadi va muvofiqlik baholanmadi.';
     if(options.storageAvailable===false)notice+=' Brauzer tarixni saqlay olmadi. Natijani Eksport orqali yuklab oling.';
     text('auditRunNote',notice);
     byId('auditOverview').classList.toggle('is-paused',!!options.paused);
     renderRows();
-    var announcementText=status+'. '+coverage.discovered+' ta qurilma, '+(current?current.findings.length:0)+' ta topilma.';
+    var announcementText=status+'. '+(options.offlineEvidence?importedCount+' ta import yozuvi.':coverage.discovered+' ta qurilma, '+(current?current.findings.length:0)+' ta topilma.');
     if(announcement!==announcementText){announcement=announcementText;text('auditAnnouncement',announcementText);}
   }
   function markup(snapshot,context) {

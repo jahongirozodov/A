@@ -112,6 +112,33 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-platform-eviden
 
 Faqat ruxsat etilgan, yaroqli qiymatlar saqlanadi. Yetishmagan nazorat `not_checked` bo‘ladi. Qurilma yozuvi takrorlansa, uning konfiguratsiyasi baholanmaydi. `assessment` fayldagi dalilga chiqarilgan bahoni, `evidence.provenance` esa fayl nomi, qator raqami va SHA-256 qiymatini bildiradi. Natijalar **Auditlar → Qurilma tafsilotlari** va texnik hisobotda ko‘rinadi. Ushbu format inventarning jonli kuzatuvlariga va muvofiqlik foiziga qo‘shilmaydi. AD bo‘yicha baho siyosat ta’riflariga tegishli. Hisobga amalda tatbiq etilgan siyosat uchun alohida dalil kerak.
 
+## Qurilma konfiguratsiyasi dalilini import qilish
+
+Administrator yoki auditor **Auditlar → Import** orqali `arkon-device-evidence-v1` formatidagi UTF-8 JSON faylini yuklaydi. Faylda 500 tagacha qurilma bo‘lishi mumkin. Har qatorga raqamli `ip`, ixtiyoriy `mac` va kamida bitta quyidagi bo‘lim beriladi.
+
+```json
+{
+  "format": "arkon-device-evidence-v1",
+  "devices": [
+    {"ip": "192.0.2.11", "network": {"managementVlanId": 101, "managementAclBound": true}},
+    {"ip": "192.0.2.12", "printer": {"retainCompletedJobs": false}},
+    {"ip": "192.0.2.13", "iot": {"cloudServiceEnabled": true}},
+    {"ip": "192.0.2.14", "nvr": {"retentionMode": "fixed_days", "configuredRetentionDays": 30}}
+  ]
+}
+```
+
+| Bo‘lim | Qabul qilinadigan qiymat | Dalilning doirasi |
+| --- | --- | --- |
+| `network` | `managementVlanId` butun son, 1–4094. `managementAclBound` mantiqiy qiymat | Boshqaruv VLAN identifikatori va boshqaruv interfeysiga ACL biriktirilishi |
+| `printer` | `retainCompletedJobs` mantiqiy qiymat | Yakunlangan chop etish ishlarini qurilmada saqlash sozlamasi |
+| `iot` | `cloudServiceEnabled` mantiqiy qiymat | Bulut xizmati sozlamasi |
+| `nvr` | `fixed_days` rejimida `configuredRetentionDays` 1–2 147 483 647 oralig‘idagi butun son. `capacity_based` rejimida kun qiymati berilmaydi. `unknown` noma’lum holatni bildiradi | Yozuvni saqlash rejimi va sozlangan muddat |
+
+Natijalar audit tarixida, qurilma tafsilotlarida va texnik hisobotda **Qurilma konfiguratsiyasi · Import** manbasi bilan ko‘rinadi. Taqdim etilgan sozlama `observed`, yetishmagan, zid yoki takrorlangan dalil `not_checked` bo‘ladi. Dalil bilan fayl nomi, qator raqami va SHA-256 xeshi saqlanadi. Jonli inventar, muvofiqlik hisobi va tekshirilgan qurilmalar soni uchun alohida kuzatuv talab qilinadi.
+
+Qurilma va platforma konfiguratsiyasi uchun qayta importda asl dalil faylini tanlang. Ularning JSON hisobotlari va saqlangan natija obyektlari alohida ko‘rib chiqish uchun mo‘ljallangan. Topologiya eksporti kuzatilgan tarmoq dalilini talab qiladi.
+
 ## Exclusive mutatsiyalar
 
 Restore, knowledge update va retention audit aktiv yoki workerlar hali tugayotgan bo‘lsa409 qaytaradi. Restore bilan bir vaqtda navbatga tushgan start eski session bilan davom eta olmaydi. Account role/password/disabled o‘zgarishi sessionlarni bekor qiladi; frontend qayta loginni ochadi.

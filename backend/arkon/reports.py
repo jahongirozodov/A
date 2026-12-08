@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import threading
 
-from .configuration_evidence import is_configuration_snapshot
+from .configuration_evidence import DEVICE_CONFIGURATION_FORMAT, configuration_snapshot_format, is_configuration_snapshot
 from .inventory_identity import normalize_mac
 from .storage import canonical, utcnow
 
@@ -142,16 +142,21 @@ def _context(snapshot, settings):
 
 def _summary(ctx):
     run, coverage = ctx["snapshot"], ctx["coverage"]
+    evidence_format = configuration_snapshot_format(run)
     source = run.get("source", "unknown")
     if source == "neighbor_cache":
         source = "Windows qo‘shnilar jadvali"
-    elif is_configuration_snapshot(run):
+    elif evidence_format == DEVICE_CONFIGURATION_FORMAT:
+        source = "Qurilma konfiguratsiyasi · Import"
+    elif evidence_format:
         source = "Platforma konfiguratsiyasi · Import"
+    imported_rows = [("Fayldagi qurilmalar", len(ctx["devices"]))] if evidence_format else []
     return [
         ("Tashkilot", ctx["organization"]), ("Audit ID", run.get("auditId") or run.get("id")),
         ("Manba", source), ("Holat", run.get("resultStatus") or "unknown"),
         ("Scope", run.get("scope")), ("Boshlangan", run.get("startedAt")), ("Yakunlangan", run.get("finishedAt")),
         ("Qisman natija", "Ha" if run.get("partial") or not run.get("complete") else "Yo‘q"),
+        *imported_rows,
         ("Rejadagi manzillar", coverage.get("planned", "—")), ("Kuzatilgan qurilmalar", coverage.get("discovered", len(ctx["devices"]))),
         ("Tekshirilgan", coverage.get("checked", "—")), ("Cheklangan", coverage.get("limited", "—")),
         ("Javobsiz", coverage.get("unreachable", "—")), ("Kutilayotgan", coverage.get("pending", "—")),
@@ -164,10 +169,12 @@ def _summary(ctx):
 
 def _tables(ctx):
     assets = []
+    offline = is_configuration_snapshot(ctx["snapshot"])
     for item in ctx["devices"]:
         services = ", ".join(f"{s.get('protocol', 'tcp')}/{s.get('port', '?')} {s.get('name', '')}" for s in item.get("services", []) if isinstance(s, dict))
         assets.append([item.get("ip"), item.get("name"), item.get("type"), item.get("mac"), item.get("vendor"),
-                       item.get("status"), services or "—", item.get("coverageReason"), item.get("owner"), item.get("location")])
+                       "Oflayn dalil" if offline else item.get("status"), services or "—", item.get("coverageReason"),
+                       item.get("owner"), item.get("location")])
     findings, actions = [], []
     for item in ctx["findings"]:
         workflow = item.get("workflow", {})
@@ -478,6 +485,8 @@ def render_report(snapshot, fmt, settings=None):
     if fmt not in FORMATS:
         raise ValueError("Hisobot formati qo‘llanmaydi.")
     ctx = _context(snapshot, settings or {})
+    if fmt in {"svg", "png"} and is_configuration_snapshot(snapshot):
+        raise ValueError("Oflayn konfiguratsiya dalilidan tarmoq topologiyasi shakllanmaydi.")
     if fmt == "json":
         content = json.dumps({"reportSchemaVersion": "1.0", "reportType": ctx["kind"], "title": ctx["title"],
                               "generatedAt": ctx["generatedAt"], "organization": ctx["organization"],
