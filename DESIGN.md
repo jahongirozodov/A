@@ -51,6 +51,7 @@ The dark theme is the "Radar" identity: a near-black field with a faint grid, on
 - **Topology:** a pan/zoom map. Devices sit in dashed logical groups (by type or by /24 address prefix). Links are dashed and mean "logical group"; the legend states that cables, switch ports and routes are not drawn because they are not verified. Search, type filters, zoom, fit, fullscreen, keyboard panning, selection card.
 - **Findings:** severity is text plus shape plus colour; sortable table; detail drawer with evidence, recommendation, contextual risk and workflow.
 - **Login:** full-window two-pane screen. Left: statement, factual local-service details and a decorative radar motif (rings and sweep only, `aria-hidden`, no data points). Right: bracketed form frame with password reveal, Caps Lock warning, inline error and a busy state on submit.
+- **Working pages:** every page head carries a mono area eyebrow (`// AUDIT`, `// TARMOQ`, `// NATIJA`, `// TIZIM`); panels use the corner brackets in the dark theme; table headers are small uppercase labels; compliance totals use the display numerals. Structured check evidence opens from a "Dalilni ko‘rish" disclosure instead of filling the table; long audit scopes are shortened with the full value in the tooltip.
 - **Targets and keyboard:** checkboxes are at least 24 × 24 px; radar dots that carry findings are focusable buttons (Enter/Space opens the device).
 
 ## Motion
