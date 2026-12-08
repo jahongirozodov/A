@@ -281,91 +281,138 @@
     donut.dataset.label = unavailable ? 'ma’lumot yo‘q' : 'faol topilma';
     if (!donut.classList.contains('has-focus')) { text('riskDonutValue', donut.dataset.total); text('riskDonutLabel', donut.dataset.label); }
   }
+  var homeMarkup = {};
   function renderHome() {
     var home = el('home'); if (home) home.classList.toggle('is-loading', S.authenticated && !S.lastRefresh);
     var latest = S.latest, coverage = latest && latest.coverage || {}, totals = checkTotals(latest);
     var findings = S.findings.filter(isActiveFinding);
     var findingsUnavailable = !!S.errors.findings && !S.findings.length;
-    var riskCounts = severityList.map(function (pair) {
-      return findings.filter(function (f) { return hasSeverity(f.severity, pair); }).length;
+    var rank = function (f) { var index = severityList.findIndex(function (pair) { return hasSeverity(f.severity, pair); }); return index === -1 ? 3 : index; };
+    var riskCounts = [0, 0, 0, 0], byIp = {}, byName = {};
+    findings.forEach(function (f) {
+      var level = rank(f); riskCounts[level]++;
+      var ip = String(f.ip || '').trim(), name = String(f.device || '').trim().toLocaleLowerCase();
+      if (ip) (byIp[ip] = byIp[ip] || [0, 0, 0, 0])[level]++;
+      else if (name) (byName[name] = byName[name] || [0, 0, 0, 0])[level]++;
     });
     var critical = riskCounts[0];
-    var coveragePercent = coverage.planned > 0 ? Math.round((coverage.checked || 0) / coverage.planned * 100) : null;
-    var typeCounts = categories.slice(1).map(function (pair) {
-      return [pair[0], pair[1], S.inventory.filter(function (d) { return (d.category || 'other') === pair[0]; }).length];
+    var planned = Number(coverage.planned) || 0, checked = Number(coverage.checked) || 0, limited = Number(coverage.limited) || 0, unreachable = Number(coverage.unreachable) || 0;
+    var coveragePercent = planned > 0 ? Math.round(checked / planned * 100) : null;
+    var categoryLabel = function (key) { var pair = categories.find(function (c) { return c[0] === key; }); return pair ? pair[1] : 'Turi aniqlanmagan'; };
+    var worstOf = function (sev) { for (var i = 0; i < 4; i++) if (sev[i]) return i; return 4; };
+    var sum = function (sev) { return sev[0] + sev[1] + sev[2] + sev[3]; };
+    var call = function (fn, value) { return ' onclick="' + fn + '(\'' + esc(value) + '\')"'; };
+    var act = function (action, extra) { return ' data-real-action="' + esc(action) + '"' + (extra || ''); };
+    var devices = S.inventory.map(function (d) {
+      var sev = byIp[String(d.ip || '').trim()] || byName[String(d.name || '').trim().toLocaleLowerCase()] || [0, 0, 0, 0];
+      var octet = String(d.ip || '').split('.');
+      return {record: d, name: d.name || d.ip || '—', ip: d.ip || '', category: d.category || 'other', sev: sev, worst: worstOf(sev), total: sum(sev),
+        short: octet.length === 4 ? '.' + octet[3] : String(d.name || '').slice(0, 4), attrs: act('inventory-device', attr('id', d.id || d.ip))};
+    }).sort(function (a, b) { return a.worst - b.worst || b.total - a.total || ipKey(a.ip) - ipKey(b.ip); });
+    var mode = S.atlasGroup === 'subnet' || S.atlasGroup === 'severity' ? S.atlasGroup : 'type';
+    var buckets = {}, order = [];
+    devices.forEach(function (d) {
+      var key = mode === 'subnet' ? topoPrefix(d.ip) : mode === 'severity' ? String(d.worst) : d.category;
+      if (!buckets[key]) { buckets[key] = []; order.push(key); }
+      buckets[key].push(d);
     });
-    var typesPresent = typeCounts.filter(function (row) { return row[2]; }).length;
-    var limited = Number(coverage.limited) || 0, unreachable = Number(coverage.unreachable) || 0, planned = Number(coverage.planned) || 0, checked = Number(coverage.checked) || 0;
-    metric('.metric-total', S.inventory.length, 'Qurilmalar', S.inventory.length ? typesPresent + ' turdagi qurilma inventarda' : 'Inventar hozircha bo‘sh');
-    metric('.metric-coverage', checked, 'Tekshirilgan', coveragePercent == null ? 'Qamrov hali hisoblanmagan' : planned + ' manzildan · ' + coveragePercent + '% qamrov');
-    metric('.metric-critical', findingsUnavailable ? '—' : critical, 'Kritik topilmalar', findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : findings.length ? findings.length + ' ta faol topilmadan' : 'Faol topilma yo‘q');
-    metric('.metric-compliance', totals.percent == null ? '—' : totals.percent + '%', 'Muvofiqlik', totals.percent == null ? 'Baholash uchun dalil yo‘q' : totals.passed + ' mos · ' + totals.failed + ' mos emas');
-    var criticalCard = document.querySelector('.metric-critical'); if (criticalCard) criticalCard.classList.toggle('has-critical', !findingsUnavailable && critical > 0);
-    var segments = function (id, parts) {
-      var node = el(id); if (!node) return;
-      var markup = parts.filter(function (part) { return part[1] > 0; }).map(function (part) { return '<i class="' + part[0] + '" style="flex-grow:' + part[1] + '" title="' + esc(part[2] + ': ' + part[1]) + '"></i>'; }).join('');
-      if (node.innerHTML !== markup) node.innerHTML = markup;
-    };
-    segments('kpiTypes', typeCounts.map(function (row, index) { return ['c' + index, row[2], row[1]]; }));
-    segments('kpiCoverage', planned ? [['ok', checked, 'Tekshirilgan'], ['warn', limited, 'Cheklangan'], ['', unreachable, 'Javob olinmadi'], ['rest', Math.max(0, planned - checked - limited - unreachable), 'Qolgan']] : []);
-    segments('kpiSeverity', findingsUnavailable ? [] : severityList.map(function (pair, index) { return [index === 0 ? 'bad' : index === 1 ? 'c3' : index === 2 ? 'warn' : 'c0', riskCounts[index], pair[0]]; }));
-    segments('kpiCompliance', totals.percent == null ? [] : [['ok', totals.passed, 'Talabga mos'], ['bad', totals.failed, 'Talabga mos emas']]);
-    var metrics = document.querySelector('.metrics'); if (metrics) metrics.setAttribute('aria-label', 'Saqlangan inventar va oxirgi audit ko‘rsatkichlari');
-    text('typesSummary', S.inventory.length + ' ta yozuv');
-    var typeList = document.querySelector('#home .type-list');
-    if (typeList) {
-      var typeMax = Math.max.apply(null, typeCounts.map(function (row) { return row[2]; }).concat([1]));
-      var typeRows = typeCounts.map(function (row) {
-        return '<button type="button" class="type-row' + (row[2] ? '' : ' is-empty') + '" data-category="' + esc(row[0]) + '" onclick="showDeviceGroup(\'' + esc(row[0]) + '\')" aria-label="' + esc(row[1] + ': ' + row[2]) + '">' + glyph(categoryIcons[row[0]] || 'devices') + '<span>' + esc(row[1]) + '</span><span class="type-track" aria-hidden="true"><i style="width:' + (row[2] / typeMax * 100).toFixed(1) + '%"></i></span><strong>' + row[2] + '</strong></button>';
-      }).join('');
-      if (typeList.innerHTML !== typeRows) preserveInteraction(typeList, function () { typeList.innerHTML = typeRows; });
+    if (mode === 'type') order = categories.slice(1).map(function (c) { return c[0]; }).filter(function (key) { return buckets[key]; }).concat(order.filter(function (key) { return !categories.some(function (c) { return c[0] === key; }); }));
+    else if (mode === 'severity') order.sort();
+    else order.sort(function (a, b) { return buckets[b].length - buckets[a].length; });
+    if (order.length > 8) {
+      var rest = [];
+      order.slice(7).forEach(function (key) { rest = rest.concat(buckets[key]); delete buckets[key]; });
+      order = order.slice(0, 7).concat(['__rest']); buckets.__rest = rest;
     }
+    var severityGroupNames = ['Kritik topilmali', 'Yuqori darajali', 'O‘rta darajali', 'Past darajali', 'Topilmasiz'];
+    var groups = order.map(function (key) {
+      var list = buckets[key], sev = [0, 0, 0, 0, 0], affected = 0;
+      list.forEach(function (d) { sev[d.worst]++; if (d.worst < 4) affected++; });
+      var label = key === '__rest' ? 'Boshqa guruhlar' : mode === 'type' ? categoryLabel(key) : mode === 'severity' ? severityGroupNames[Number(key)] : key;
+      var attrs = key === '__rest' ? call('showDeviceGroup', '') : mode === 'type' ? call('showDeviceGroup', key) :
+        mode === 'severity' ? (Number(key) < 4 ? act('risk-filter', attr('risk-severity', severityList[Number(key)][0])) : call('showDeviceGroup', '')) :
+        key.indexOf('/24') > 0 ? act('atlas-query', attr('query', key.replace('0/24', ''))) : call('showDeviceGroup', '');
+      return {key: key, label: label, count: list.length, sev: sev, devices: list, attrs: attrs,
+        callout: mode !== 'severity' && list[0].worst <= 1 ? list[0].name : '',
+        summary: list.length + ' ta qurilma · ' + (affected ? affected + ' tasida faol topilma' : 'faol topilma yo‘q')};
+    });
+    var typesPresent = {}, subnets = {};
+    devices.forEach(function (d) { typesPresent[d.category] = 1; subnets[topoPrefix(d.ip)] = 1; });
+    var offline = !!latest && latest.source === 'import';
+    var liveAudits = S.audits.filter(function (a) { return a.source !== 'import'; });
+    var liveRunning = liveAudits.some(function (a) { return ['running', 'paused'].includes(outcome(a)); });
+    var liveDone = liveAudits.find(function (a) { return outcome(a) === 'complete'; });
+    var pending = findings.filter(function (f) { return ['discovered', 'suspected', 'reappeared'].includes(findingState(f)); }).length;
+    var steps = [
+      {label: 'Inventar', note: devices.length ? devices.length + ' ta yozuv saqlangan' : 'Audit yoki import bilan to‘ldiriladi', state: devices.length ? 'done' : 'current'},
+      liveDone ? {label: 'Jonli audit', note: 'Oxirgisi: ' + date(liveDone.startedAt), state: 'done', attrs: act('view-audit', attr('id', runId(liveDone)))} :
+        liveRunning ? {label: 'Jonli audit', note: 'Hozir bajarilmoqda', state: 'current', attrs: call('navigate', 'history')} :
+        {label: 'Jonli audit', note: 'Hali o‘tkazilmagan · faqat o‘qish rejimida', state: devices.length ? 'current' : 'todo', attrs: act('new-audit')},
+      findingsUnavailable ? {label: 'Topilmalarni ko‘rib chiqish', note: 'Topilmalarni yuklab bo‘lmadi', state: 'todo', attrs: call('navigate', 'findings')} :
+        !S.findings.length ? {label: 'Topilmalarni ko‘rib chiqish', note: 'Hozircha topilma yo‘q', state: 'todo'} :
+        pending ? {label: 'Topilmalarni ko‘rib chiqish', note: pending + ' tasi hali ko‘rib chiqilmagan', state: 'current', attrs: call('navigate', 'findings')} :
+        {label: 'Topilmalarni ko‘rib chiqish', note: 'Barchasi ko‘rib chiqilgan', state: 'done', attrs: call('navigate', 'findings')},
+      {label: 'Hisobot', note: latest ? 'Saqlangan natijadan tayyorlanadi' : 'Audit natijasi kerak', state: 'todo', attrs: call('navigate', 'reports')}
+    ];
+    var todo = [];
+    if (!devices.length && !latest) todo.push({title: 'Birinchi auditni boshlang', text: 'Ruxsat berilgan doirani kiriting', attrs: act('new-audit')});
+    if (critical) todo.push({title: critical + ' ta kritik topilma', text: 'Avval shularni ko‘rib chiqing', attrs: call('navigate', 'risk')});
+    if (pending) todo.push({title: pending + ' ta topilma ko‘rib chiqilmagan', text: 'Holatini belgilang yoki mas’ul tayinlang', attrs: call('navigate', 'findings')});
+    if (devices.length && !liveDone && !liveRunning) todo.push({title: 'Jonli audit o‘tkazilmagan', text: offline ? 'Hozirgi yozuvlar faqat import dalili' : 'Qamrov hali hisoblanmagan', attrs: act('new-audit')});
+    if (latest && !offline && limited + unreachable > 0) todo.push({title: (limited + unreachable) + ' ta manzil cheklangan yoki javobsiz', text: 'Sabablarini audit tafsilotida ko‘ring', attrs: act('view-audit', attr('id', runId(latest)))});
+    var typeRows = categories.slice(1).filter(function (c) { return devices.some(function (d) { return d.category === c[0]; }); }).map(function (c) {
+      var sev = [0, 0, 0, 0, 0], affected = 0;
+      devices.forEach(function (d) { if (d.category === c[0]) { sev[d.worst]++; if (d.worst < 4) affected++; } });
+      return {label: c[1], count: sum(sev) + sev[4], sev: sev, summary: affected ? affected + ' tasida topilma' : 'Topilma yo‘q', attrs: call('showDeviceGroup', c[0])};
+    });
+    var model = {
+      eyebrow: latest ? sourceLabel(latest) + ' · ' + date(latest.startedAt) : 'Saqlangan inventar',
+      groupMode: mode, groupModes: [['type', 'Turi'], ['subnet', 'Quyi tarmoq'], ['severity', 'Daraja']].map(function (m) { return [m[0], m[1], act('atlas-group', attr('mode', m[0]) + attr('focus-key', 'atlas-mode-' + m[0]))]; }),
+      source: {label: !latest ? 'Inventar' : offline ? 'Import' : 'Audit', count: devices.length}, groups: groups,
+      chips: devices.length ? [devices.length + ' qurilma', Object.keys(typesPresent).length + ' tur', Object.keys(subnets).length + ' quyi tarmoq'] : [],
+      coverage: {percent: latest && !offline ? coveragePercent : null,
+        note: !latest ? 'Audit hali o‘tkazilmagan' : offline ? (latest.deviceCount || devices.length) + ' ta yozuv faqat import dalili' : coveragePercent == null ? 'Qamrov hali hisoblanmagan' : checked + ' / ' + planned + ' manzil tekshirildi'},
+      kpi: {active: findingsUnavailable ? '—' : findings.length, sev: findingsUnavailable ? [] : riskCounts, attrs: call('navigate', critical ? 'risk' : 'findings'),
+        note: findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? critical + ' tasi kritik' : findings.length ? 'Kritik topilma yo‘q' : 'Faol topilma yo‘q',
+        stats: [
+          {value: devices.length, label: 'Qurilmalar', attrs: call('showDeviceGroup', '')},
+          {value: offline ? 0 : checked, label: 'Jonli tekshirilgan', attrs: call('navigate', 'history')},
+          {value: latest && !offline && coveragePercent != null ? coveragePercent + '%' : '—', label: 'Qamrov', attrs: call('navigate', 'history')},
+          {value: totals.percent == null ? '—' : totals.percent + '%', label: 'Muvofiqlik', attrs: call('navigate', 'compliance')}]},
+      queue: orderedFindings(findings).slice(0, 5).map(function (f) {
+        return {title: f.title, meta: [f.device, f.ip].filter(Boolean).join(' · ') || '—', sev: rank(f), attrs: act('finding', attr('id', f.id) + attr('audit-id', f.auditId) + attr('focus-key', 'queue-' + f.id))};
+      }),
+      queueEmpty: findingsUnavailable ? ['Topilmalar yuklanmadi', 'Topilmalar bo‘limida qayta urinib ko‘ring.'] : ['Faol topilma yo‘q', latest ? 'Qamrov va cheklovlarni audit tafsilotida ko‘ring.' : 'Saqlangan topilmalar shu yerda ko‘rinadi.'],
+      heat: {devices: devices}, steps: steps, todo: todo, types: typeRows,
+      risky: devices.filter(function (d) { return d.total; }).slice(0, 5).map(function (d) {
+        return {name: d.name, meta: categoryLabel(d.category) + (d.ip && d.ip !== d.name ? ' · ' + d.ip : ''), sev: d.sev, count: d.total, worst: d.worst, attrs: d.attrs};
+      })
+    };
+    if (host.ARKONAtlas) {
+      var parts = host.ARKONAtlas.render(model);
+      Object.keys(parts).forEach(function (id) {
+        var node = el(id); if (!node || homeMarkup[id] === parts[id]) return;
+        homeMarkup[id] = parts[id];
+        preserveInteraction(node, function () { node.innerHTML = parts[id]; });
+      });
+      host.ARKONAtlas.bind(home);
+    }
+    text('typesSummary', devices.length + ' ta yozuv');
     var recent = el('recentAudits');
     if (recent) {
       var recentRows = S.audits.slice(1, 5).map(function (a) {
         var c = a.coverage || {};
         var note = offlineEvidenceLabel(a) ? (a.deviceCount || 0) + ' ta import yozuvi' : (c.checked || 0) + ' / ' + (c.planned || 0) + ' tekshirildi';
         return button('<span><strong class="runtime-ellipsis">' + esc(shortScope(a.scope)) + '</strong><small>' + esc(sourceLabel(a) + ' · ' + date(a.startedAt) + ' · ' + note) + '</small></span>' + status(outcome(a)), 'view-audit', attr('id', runId(a)) + attr('focus-key', 'recent-' + runId(a)), 'recent-row');
-      }).join('');
-      if (recent.innerHTML !== recentRows) preserveInteraction(recent, function () { recent.innerHTML = recentRows; });
+      }).join('') || '<p class="atlas-quiet">' + (S.audits.length ? 'Bundan oldingi audit yo‘q.' : 'Auditlar tarixi shu yerda ko‘rinadi.') + '</p>';
+      if (homeMarkup.recentAudits !== recentRows) { homeMarkup.recentAudits = recentRows; preserveInteraction(recent, function () { recent.innerHTML = recentRows; }); }
     }
-    var riskP = document.querySelector('.risk-panel .panel-heading p'); if (riskP) riskP.textContent = findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : findings.length + ' ta faol topilma';
-    var riskBars = document.querySelector('#home .risk-bars');
-    if (riskBars) {
-      var riskRows = severityList.map(function (pair, index) {
-        var count = riskCounts[index], width = findings.length ? count / findings.length * 100 : 0;
-        var label = pair[0] + (findingsUnavailable ? ', soni noma’lum' : ', ' + count + ' ta faol topilma');
-        return button('<span>' + esc(pair[0]) + '</span><span class="risk-track" aria-hidden="true"><span class="risk-fill ' + pair[1] + '" style="width:' + width + '%"></span></span><strong>' + (findingsUnavailable ? '—' : count) + '</strong>',
-          'risk-filter', attr('risk-severity', pair[0]) + attr('risk-key', pair[1]) + attr('focus-key', 'risk-' + pair[1]) + ' aria-label="' + esc(label) + '"', 'risk-row');
-      }).join('');
-      if (riskBars.innerHTML !== riskRows) preserveInteraction(riskBars, function () { riskBars.innerHTML = riskRows; });
-    }
-    renderRiskDonut(riskCounts, findings.length, findingsUnavailable);
     text('latestAuditTitle', latest ? (latest.source === 'import' ? 'Oxirgi import: ' : 'Oxirgi audit: ') + (runNames[outcome(latest)] || 'saqlangan') : 'Birinchi auditni boshlang');
     text('latestAuditScope', latest ? shortScope(latest.scope) : 'Ruxsat berilgan doira');
     text('latestAuditDate', latest ? date(latest.startedAt) : '');
     text('latestAuditDuration', latest ? duration(latest.elapsedMs) : '');
     var progress = el('latestAuditProgress'); if (progress) progress.style.transform = 'scaleX(' + (latest ? latest.progress / 100 : 0) + ')';
     var progressWrap = document.querySelector('.latest-progress'); if (progressWrap) { progressWrap.setAttribute('aria-label', 'Audit jarayoni'); progressWrap.setAttribute('aria-valuenow', latest ? latest.progress : 0); progressWrap.setAttribute('aria-valuetext', latest ? latest.progress + '% — ' + (runNames[outcome(latest)] || outcome(latest)) : 'Audit boshlanmagan'); }
-    var tableNode = document.querySelector('#home .findings-table');
-    if (tableNode) {
-      var head = '<div class="finding-head" role="row"><span role="columnheader">Daraja</span><span role="columnheader">Topilma</span><span role="columnheader">Qurilma</span><span role="columnheader">Holat</span><span class="sr-only" role="columnheader">Tafsilotlar</span></div>';
-      var rows = orderedFindings(findings).slice(0, 5);
-      tableNode.setAttribute('aria-label', 'Ustuvor faol topilmalar');
-      var content = head + (rows.length ? rows.map(function (f) {
-        var action = button(glyph('arrow'), 'finding', attr('id', f.id) + attr('audit-id', f.auditId) +
-          ' aria-label="' + esc(f.title + ' · Tafsilot') + '"', 'runtime-finding-open');
-        return '<div class="finding-row runtime-finding-row" role="row"><span role="cell">' + severity(f.severity) +
-          '</span><span role="cell" class="runtime-ellipsis" title="' + esc(f.title) + '">' + esc(f.title) +
-          '</span><span role="cell" class="device-cell">' + glyph('devices') + '<span class="runtime-ellipsis">' + esc(f.device || f.ip || '—') +
-          '</span></span><span role="cell" class="runtime-ellipsis">' + esc(findingLabels[findingState(f)] || findingState(f)) +
-          '</span><span role="cell">' + action + '</span></div>';
-      }).join('') : '<div role="row"><div class="runtime-home-empty" role="cell" aria-colspan="5">' + glyph('shield') +
-        '<div><strong>' + (findingsUnavailable ? 'Topilmalar yuklanmadi' : 'Faol topilma yo‘q') + '</strong><span>' +
-        (findingsUnavailable ? 'Topilmalar bo‘limida qayta urinib ko‘ring.' : latest ? 'Qamrov va cheklovlarni audit tafsilotida ko‘ring.' : 'Saqlangan topilmalar shu yerda ko‘rinadi.') +
-        '</span></div></div></div>');
-      if (tableNode.innerHTML !== content) preserveInteraction(tableNode, function () { tableNode.innerHTML = content; });
-    }
     if (typeof host.fitNetwork === 'function') host.fitNetwork();
   }
 
@@ -1465,6 +1512,8 @@
       case 'topo-select': topo.selected = topo.selected === node.dataset.id ? '' : node.dataset.id || ''; applyTopology(false); break;
       case 'topo-zoom': zoomTopology(node.dataset.dir === 'in' ? 1.25 : 0.8, null, null, true); break;
       case 'topo-fit': fitTopology(true); break;
+      case 'atlas-group': S.atlasGroup = node.dataset.mode; renderHome(); break;
+      case 'atlas-query': await navigate('devices'); if (S.page === 'devices') { S.category = ''; S.query = node.dataset.query || ''; preserveRender(); } break;
       case 'topo-group': topo.group = node.dataset.group === 'subnet' ? 'subnet' : 'type'; preserveRender(); break;
       case 'topo-filter': topo.hidden[node.dataset.category] = !topo.hidden[node.dataset.category]; preserveRender(); break;
       case 'topo-fullscreen': {

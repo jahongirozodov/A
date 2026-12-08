@@ -17,18 +17,19 @@
 
 :root{
   color-scheme:dark;
-  --bg:#0d0e10;--bg-rail:#0a0b0c;--surface:#141618;--surface-2:#1a1d20;--surface-3:#23272b;--field:#0f1113;
-  --border:#23262a;--border-strong:#30353b;--border-hover:#474e57;
-  --text:#eceef1;--text-2:#a3aab4;--text-3:#7f8791;
-  --accent:#2b6de0;--accent-hover:#3f82f5;--accent-text:#7fb2ff;--accent-soft:rgba(63,130,245,.14);--accent-ring:rgba(95,155,255,.6);--on-accent:#fff;
-  --cyan:#35bfd6;--cyan-soft:rgba(53,191,214,.13);
-  --critical:#ef5a72;--critical-text:#ff97a8;--critical-soft:rgba(239,90,114,.13);
-  --high:#f0954a;--high-text:#ffbb85;--high-soft:rgba(240,149,74,.13);
-  --medium:#dcb640;--medium-text:#edd27a;--medium-soft:rgba(220,182,64,.13);
-  --low:#4b97f5;--low-text:#93c1ff;--low-soft:rgba(75,151,245,.13);
-  --ok:#2fbf77;--ok-text:#6fdba3;--ok-soft:rgba(47,191,119,.13);
-  --neutral:#6f7782;--neutral-text:#b4bac3;--neutral-soft:rgba(125,133,144,.16);
-  --scrim:rgba(4,5,6,.66);--hover:rgba(255,255,255,.045);--grid-line:rgba(255,255,255,.035);
+  --bg:#111a2c;--bg-rail:#0d1424;--surface:#18233b;--surface-2:#1e2b46;--surface-3:#2a3856;--field:#0f1728;
+  --border:#2a3a57;--border-strong:#3a4c6e;--border-hover:#5a6d92;
+  --text:#d9e5f5;--text-2:#b0bdd5;--text-3:#96a7c0;
+  --accent:#5566df;--accent-hover:#6f80f0;--accent-text:#a9b6ff;--accent-soft:rgba(111,128,240,.16);--accent-ring:rgba(147,163,244,.7);--on-accent:#fff;
+  --cyan:#6fc7d9;--cyan-soft:rgba(111,199,217,.13);
+  --critical:#e8869d;--critical-text:#efb0c0;--critical-soft:rgba(232,134,157,.15);
+  --high:#f0a07a;--high-text:#f6c0a4;--high-soft:rgba(240,160,122,.14);
+  --medium:#8fa6f2;--medium-text:#b4c7ff;--medium-soft:rgba(143,166,242,.15);
+  --low:#6fc3a0;--low-text:#9bd7bd;--low-soft:rgba(111,195,160,.14);
+  --ok:#4fc08d;--ok-text:#9bd7bd;--ok-soft:rgba(79,192,141,.14);
+  --warn:#d9b56c;--warn-text:#e0c18a;--warn-soft:rgba(217,181,108,.14);
+  --neutral:#5d6f8f;--neutral-text:#b0bdd5;--neutral-soft:rgba(125,143,178,.18);
+  --scrim:rgba(6,10,20,.68);--hover:rgba(190,210,255,.06);--grid-line:rgba(170,195,255,.05);
   --radius-sm:5px;--radius:8px;--radius-lg:12px;
   --shadow-overlay:0 24px 60px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35);
   --shadow-pop:0 12px 32px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.4);
@@ -39,18 +40,19 @@
 }
 :root[data-theme="light"]{
   color-scheme:light;
-  --bg:#f4f5f6;--bg-rail:#ecedef;--surface:#fff;--surface-2:#f3f4f6;--surface-3:#e6e8eb;--field:#fff;
-  --border:#e1e4e8;--border-strong:#cdd2d8;--border-hover:#a3abb5;
-  --text:#14171a;--text-2:#4a525c;--text-3:#68707b;
-  --accent:#2360d4;--accent-hover:#1b50b8;--accent-text:#1d55c4;--accent-soft:rgba(35,96,212,.1);--accent-ring:rgba(35,96,212,.45);
-  --cyan:#0e8fa6;--cyan-soft:rgba(14,143,166,.1);
-  --critical:#d93651;--critical-text:#b01f3a;--critical-soft:rgba(217,54,81,.09);
-  --high:#dc7a1c;--high-text:#9a4d08;--high-soft:rgba(220,122,28,.1);
-  --medium:#c29410;--medium-text:#755800;--medium-soft:rgba(194,148,16,.12);
-  --low:#2f7fe0;--low-text:#1a5cb4;--low-soft:rgba(47,127,224,.1);
-  --ok:#1c9a5c;--ok-text:#14734a;--ok-soft:rgba(28,154,92,.1);
-  --neutral:#8b939d;--neutral-text:#4f5761;--neutral-soft:rgba(110,118,129,.13);
-  --scrim:rgba(20,23,26,.4);--hover:rgba(15,20,25,.045);--grid-line:rgba(15,20,25,.05);
+  --bg:#f3f5f9;--bg-rail:#e9edf5;--surface:#fff;--surface-2:#f6f8fc;--surface-3:#e8ecf5;--field:#fff;
+  --border:#e0e6ef;--border-strong:#cad1df;--border-hover:#9aa6bd;
+  --text:#1d2b44;--text-2:#4f5c73;--text-3:#65718a;
+  --accent:#4161e4;--accent-hover:#3350cc;--accent-text:#3552cf;--accent-soft:rgba(65,97,228,.1);--accent-ring:rgba(65,97,228,.5);
+  --cyan:#1c8298;--cyan-soft:rgba(28,130,152,.1);
+  --critical:#c2506a;--critical-text:#a53a53;--critical-soft:#ffedf1;
+  --high:#c8693d;--high-text:#a04a26;--high-soft:#fdeee5;
+  --medium:#5d76cf;--medium-text:#4358ad;--medium-soft:#e9edfb;
+  --low:#3d9a7c;--low-text:#1f6f58;--low-soft:#e7f6f0;
+  --ok:#2c9470;--ok-text:#1f6f58;--ok-soft:#e7f6f0;
+  --warn:#b98a2b;--warn-text:#85600f;--warn-soft:#fff5df;
+  --neutral:#8792a8;--neutral-text:#4f5c73;--neutral-soft:rgba(110,125,155,.14);
+  --scrim:rgba(23,30,50,.45);--hover:rgba(40,60,110,.05);--grid-line:rgba(40,60,110,.06);
   --shadow-overlay:0 24px 60px rgba(20,25,35,.2),0 2px 8px rgba(20,25,35,.1);
   --shadow-pop:0 12px 32px rgba(20,25,35,.16),0 1px 3px rgba(20,25,35,.1)
 }
@@ -214,7 +216,7 @@ select option{background:var(--surface);color:var(--text)}
 .micro-progress{display:none}
 .kpi-viz{display:flex;gap:2px;height:6px;margin-top:12px;border-radius:3px;overflow:hidden;background:var(--surface-3)}
 .kpi-viz>i{display:block;height:100%;min-width:2px;background:var(--neutral);transition:flex-grow .5s var(--ease),width .5s var(--ease)}
-.kpi-viz>i.ok{background:var(--ok)}.kpi-viz>i.warn{background:var(--medium)}.kpi-viz>i.bad{background:var(--critical)}.kpi-viz>i.rest{background:transparent}
+.kpi-viz>i.ok{background:var(--ok)}.kpi-viz>i.warn{background:var(--warn)}.kpi-viz>i.bad{background:var(--critical)}.kpi-viz>i.rest{background:transparent}
 .kpi-viz>i.c0{background:var(--accent-hover)}.kpi-viz>i.c1{background:var(--cyan)}.kpi-viz>i.c2{background:#8f7cf0}.kpi-viz>i.c3{background:var(--high)}.kpi-viz>i.c4{background:var(--ok)}.kpi-viz>i.c5{background:var(--neutral)}
 .kpi-viz:empty{visibility:hidden}
 
@@ -331,7 +333,7 @@ select option{background:var(--surface);color:var(--text)}
 .status-badge.stopped{background:var(--neutral-soft);color:var(--neutral-text)}
 .status-badge.running{background:var(--accent-soft);color:var(--accent-text)}
 .status-badge.running::before{animation:pulse-dot 1.6s ease-in-out infinite}
-.status-badge.paused{background:var(--medium-soft);color:var(--medium-text)}
+.status-badge.paused{background:var(--warn-soft);color:var(--warn-text)}
 @keyframes pulse-dot{50%{opacity:.35}}
 
 /* Detail pages */
@@ -493,6 +495,135 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 
 @media (max-width:1500px){.finding-head,.finding-row{grid-template-columns:96px minmax(0,1fr) minmax(0,140px) 26px}.finding-head>:nth-child(4),.finding-row>:nth-child(4){display:none}}
 
+/* Atlas home — a logical map of the inventory. Severity colours are read-only signals. */
+.atlas{--side:340px;display:flex;flex-direction:column;gap:16px}
+.atlas .panel{min-width:0;margin:0}
+.atlas-top{display:grid;grid-template-columns:minmax(0,1fr) var(--side);gap:16px;align-items:stretch}
+.atlas-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.atlas-actions{display:flex;gap:8px;justify-content:flex-end}
+.atlas-actions button{flex:1;justify-content:center}
+.atlas-row{display:grid;gap:16px;align-items:stretch}
+.atlas-row-2{grid-template-columns:minmax(0,1fr) 300px var(--side)}
+.atlas-row-3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) var(--side)}
+.atlas-map{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.atlas-map-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:18px 20px 0}
+.atlas-map-head h1{margin:2px 0 0;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.atlas-eyebrow{margin:0;font-size:12.5px;color:var(--text-3)}
+.atlas-modes{display:flex;padding:3px;border:1px solid var(--border);border-radius:var(--radius);background:var(--field)}
+.atlas-modes button{height:28px;padding:0 12px;border:0;border-radius:5px;background:none;color:var(--text-2);font-size:13px;cursor:pointer}
+.atlas-modes button:hover{color:var(--text)}
+.atlas-modes button.active{background:var(--surface-3);color:var(--text);font-weight:500}
+.atlas-stage{position:relative;display:flex;flex-direction:column;flex:1;min-height:420px;margin:14px 20px 0;border:1px solid var(--border);border-radius:var(--radius-lg);background-color:var(--field);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:22px 22px;overflow:hidden}
+.atlas-stage.is-empty{display:grid;place-items:center}
+.atlas-svg{flex:1;width:100%;min-height:340px}
+.atlas-under{display:flex;align-items:stretch;gap:10px;padding:0 12px 12px}
+.atlas-link{stroke:var(--border-strong);stroke-width:1.2;stroke-dasharray:3 5}
+.atlas-source circle{fill:var(--surface);stroke:var(--accent);stroke-width:1.5}
+.atlas-source-count{fill:var(--text);font-size:26px;font-weight:600;text-anchor:middle}
+.atlas-source-label{fill:var(--text-3);font-size:13px;text-anchor:middle}
+.atlas-cluster{cursor:pointer;outline:none}
+.atlas-cluster-ring{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.2;transition:stroke var(--fast),fill var(--fast)}
+.atlas-cluster:hover .atlas-cluster-ring,.atlas-cluster.is-active .atlas-cluster-ring{fill:var(--surface-2);stroke:var(--accent-hover)}
+.atlas-cluster:focus-visible .atlas-cluster-ring{stroke:var(--accent-text);stroke-width:2.5}
+.atlas-cluster-count{fill:var(--text);font-size:24px;font-weight:600;text-anchor:middle}
+.atlas-cluster-label{fill:var(--text);font-size:15px;font-weight:500;text-anchor:middle}
+.atlas-cluster-meta{fill:var(--text-3);font-size:13px;text-anchor:middle}
+.atlas-callout{font-size:13px;font-weight:500;text-anchor:middle}
+.atlas-arc{fill:none;stroke-width:5}
+.atlas-dot.sv-critical,.atlas-callout.sv-critical{fill:var(--critical)}.atlas-dot.sv-high,.atlas-callout.sv-high{fill:var(--high)}
+.atlas-dot.sv-medium{fill:var(--medium)}.atlas-dot.sv-low{fill:var(--low)}.atlas-dot.sv-none{fill:var(--neutral)}
+.atlas-dot:hover{stroke:var(--text);stroke-width:1.5}
+.atlas-arc.sv-critical{stroke:var(--critical)}.atlas-arc.sv-high{stroke:var(--high)}.atlas-arc.sv-medium{stroke:var(--medium)}.atlas-arc.sv-low{stroke:var(--low)}.atlas-arc.sv-none{stroke:var(--neutral)}
+.atlas-info{flex:1;min-width:0}
+.atlas-card{padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);height:100%}
+.atlas-card[hidden]{display:none}
+.atlas-card-eyebrow{display:block;font-size:12px;color:var(--text-3)}
+.atlas-card strong{display:block;margin:0 0 8px;font-size:15px;font-weight:600}
+.atlas-card p{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-2)}
+.atlas-chips{display:flex;flex-direction:column;justify-content:center;gap:5px}
+.atlas-chips span{padding:2px 10px;white-space:nowrap;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-size:12.5px;color:var(--text-2)}
+.atlas-coverage{display:flex;flex:1;min-width:0;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.atlas-coverage svg{flex:none;width:48px;height:48px}
+.atlas-coverage circle{fill:none;stroke-width:5}.atlas-coverage .track{stroke:var(--surface-3)}.atlas-coverage .value{stroke:var(--ok);stroke-linecap:round}
+.atlas-coverage span,.atlas-coverage small{display:block;font-size:12px;color:var(--text-3);line-height:1.35}
+.atlas-coverage strong{display:block;font-size:19px;font-weight:600;line-height:1.25}
+.atlas-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 20px 16px;font-size:12.5px;color:var(--text-2)}
+.atlas-legend.compact{padding:12px 0 0}
+.atlas-key{display:inline-flex;align-items:center;gap:6px}
+.atlas-key::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--neutral)}
+.atlas-key.sv-critical::before{background:var(--critical)}.atlas-key.sv-high::before{background:var(--high)}.atlas-key.sv-medium::before{background:var(--medium)}.atlas-key.sv-low::before{background:var(--low)}
+.atlas-key b{font-weight:600;color:var(--text)}
+.atlas-note{margin-left:auto;color:var(--text-3)}
+.atlas-stack{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden;background:var(--surface-3)}
+.atlas-stack.tall{height:8px;margin:14px 0 4px}.atlas-stack.mini{flex:none;width:56px}
+.atlas-stack i{min-width:3px;background:var(--neutral)}
+.atlas-stack i.sv-critical{background:var(--critical)}.atlas-stack i.sv-high{background:var(--high)}.atlas-stack i.sv-medium{background:var(--medium)}.atlas-stack i.sv-low{background:var(--low)}
+.atlas-kpi{padding:16px 18px}
+.atlas-kpi-main{display:flex;align-items:center;gap:14px;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.atlas-kpi-main>strong{font-size:52px;line-height:1;font-weight:600;letter-spacing:-.03em}
+.atlas-kpi-main.has-critical>strong{color:var(--critical-text)}
+.atlas-kpi-main b{display:block;font-size:15px;font-weight:500}
+.atlas-kpi-main small{display:block;margin-top:2px;font-size:13px;color:var(--text-3)}
+.atlas-kpi-main:hover b{color:var(--accent-text)}
+.atlas-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.atlas-stat{padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2);color:inherit;text-align:left;cursor:pointer;transition:border-color var(--fast)}
+.atlas-stat:hover{border-color:var(--border-hover)}
+.atlas-stat strong{display:block;font-size:19px;font-weight:600;line-height:1.25}
+.atlas-stat span{display:block;font-size:12.5px;color:var(--text-3)}
+.atlas-queue{display:flex;flex:1;flex-direction:column}
+.atlas-list{display:flex;flex-direction:column}
+.atlas-list>button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:8px 6px;border:0;border-top:1px solid var(--border);background:none;color:inherit;text-align:left;cursor:pointer}
+.atlas-list>button:first-child{border-top:0}
+.atlas-list>button:hover{background:var(--hover)}
+.atlas-list strong{display:block;font-size:13.5px;font-weight:500;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atlas-list small{display:block;font-size:12.5px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atlas-queue-copy,.atlas-risky-copy,.atlas-todo-row>span:last-child{flex:1;min-width:0}
+.atlas-queue-row{padding-left:12px!important;box-shadow:inset 3px 0 0 var(--neutral)}
+.atlas-queue-row.w-critical{box-shadow:inset 3px 0 0 var(--critical)}.atlas-queue-row.w-high{box-shadow:inset 3px 0 0 var(--high)}.atlas-queue-row.w-medium{box-shadow:inset 3px 0 0 var(--medium)}.atlas-queue-row.w-low{box-shadow:inset 3px 0 0 var(--low)}
+.atlas-empty{display:flex;flex-direction:column;gap:4px;padding:22px 8px;text-align:center}
+.atlas-empty strong{font-size:14px;font-weight:500}.atlas-empty span,.atlas-quiet,.atlas-more{font-size:13px;color:var(--text-3);line-height:1.5}
+.atlas-quiet,.atlas-more{margin:10px 0 0}
+.atlas-heat{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(52px,1fr))}
+.atlas-heat.size-m{grid-template-columns:repeat(auto-fill,minmax(26px,1fr));gap:4px}
+.atlas-heat.size-s{grid-template-columns:repeat(auto-fill,minmax(16px,1fr));gap:3px}
+.atlas-cell{display:grid;place-items:center;aspect-ratio:1.5;min-height:0;padding:0;border:1px solid transparent;border-radius:6px;background:var(--neutral-soft);color:var(--text-2);font:500 12px/1 var(--mono);cursor:pointer}
+.atlas-heat.size-m .atlas-cell,.atlas-heat.size-s .atlas-cell{aspect-ratio:1;border-radius:4px}
+.atlas-cell.sv-critical{background:var(--critical);color:#2b0f18}.atlas-cell.sv-high{background:var(--high);color:#33160a}.atlas-cell.sv-medium{background:var(--medium);color:#101a3c}.atlas-cell.sv-low{background:var(--low);color:#0b2a1f}
+:root[data-theme="light"] .atlas-cell:not(.sv-none){color:#fff}
+.atlas-cell:hover{border-color:var(--text)}
+.atlas-process .latest-audit{margin-bottom:10px}
+.atlas-steps{margin:14px 0 0;padding:0;list-style:none}
+.atlas-steps li{position:relative}
+.atlas-steps li>*{display:flex;align-items:flex-start;gap:12px;width:100%;padding:7px 4px;border:0;border-radius:var(--radius-sm);background:none;color:inherit;text-align:left}
+.atlas-steps button{cursor:pointer}.atlas-steps button:hover{background:var(--hover)}
+.atlas-steps li:not(:last-child)::before{content:"";position:absolute;left:12px;top:28px;bottom:-8px;width:1px;background:var(--border-strong)}
+.atlas-step-mark{flex:none;width:17px;height:17px;margin-top:1px;border:1.5px solid var(--border-hover);border-radius:50%;background:var(--surface)}
+.is-done>* .atlas-step-mark{border-color:var(--ok);background:var(--ok);box-shadow:inset 0 0 0 3px var(--surface)}
+.is-current>* .atlas-step-mark{border-color:var(--accent-hover);box-shadow:0 0 0 4px var(--accent-soft)}
+.atlas-step-copy strong{display:block;font-size:13.5px;font-weight:500}
+.atlas-step-copy small{display:block;font-size:12.5px;color:var(--text-3);line-height:1.4}
+.is-todo .atlas-step-copy strong{color:var(--text-2)}
+.atlas-todo-n{display:grid;flex:none;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);font-size:12.5px;font-weight:600}
+.atlas-type-row{display:grid!important;grid-template-columns:minmax(110px,150px) minmax(0,1fr) 36px;column-gap:12px;row-gap:0;align-items:center}
+.atlas-type-name{font-size:13.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atlas-type-track{display:block}.atlas-type-track>span{display:block}.atlas-type-track .atlas-stack{height:8px}
+.atlas-type-row>strong{text-align:right;font-size:14px;font-weight:600}
+.atlas-type-row>small{grid-column:2/4}
+.atlas-risky-mark{flex:none;width:9px;height:9px;border-radius:50%;background:var(--neutral)}
+.w-critical>.atlas-risky-mark{background:var(--critical)}.w-high>.atlas-risky-mark{background:var(--high)}.w-medium>.atlas-risky-mark{background:var(--medium)}.w-low>.atlas-risky-mark{background:var(--low)}
+.atlas-risky-row>b{flex:none;min-width:20px;text-align:right;font-size:14px;font-weight:600}
+@media(min-width:1500px){.atlas{--side:400px}.atlas-row-2{grid-template-columns:minmax(0,1fr) 340px var(--side)}.atlas-stage{min-height:520px}}
+@media(max-width:1180px){.atlas-top,.atlas-row{grid-template-columns:minmax(0,1fr)}}
+.atlas-map-head h1:focus{outline:none}
+#atlasHeat,.atlas .atlas-list,.atlas-recent .recent-audits,#atlasSteps{padding:0 14px 14px}
+.atlas-process .latest-audit,.atlas-process .latest-progress{margin-left:20px;margin-right:20px}
+.atlas-steps li>*{justify-content:flex-start;height:auto;min-height:0;margin:0;font:inherit}
+.atlas-list>button{justify-content:flex-start;height:auto;font:inherit}
+.atlas-type-row{align-content:center}
+.atlas-stat{display:block;height:auto}
+.atlas-kpi-main{justify-content:flex-start;height:auto}
+.atlas-list>.atlas-type-row{line-height:1.35;row-gap:2px}
+
 /* Audit workspace on the v2 design system. */
 .audit-workspace{font-size:14px}
 .audit-detail .detail-head{margin-bottom:16px}
@@ -523,7 +654,7 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .coverage-item{display:flex;align-items:baseline;margin:2px 20px 2px 0;color:var(--text-3);font-size:13px;white-space:nowrap}
 .coverage-item strong{margin-right:6px;font-size:20px;line-height:28px;color:var(--text)}
 .coverage-item.checked strong{color:var(--ok-text)}
-.coverage-item.limited strong{color:var(--medium-text)}
+.coverage-item.limited strong{color:var(--warn-text)}
 .coverage-item.unreachable strong{color:var(--neutral-text)}
 .audit-actions{display:flex;align-items:center;flex-wrap:wrap}
 .audit-actions button{min-height:36px;margin:4px 0 4px 8px;padding:0 12px;font-size:13.5px}
@@ -568,8 +699,8 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .audit-device-status.checking i{background:var(--accent-hover);animation:pulse-dot 1.2s ease-in-out infinite}
 .audit-device-status.checked{color:var(--ok-text)}
 .audit-device-status.checked i{background:var(--ok)}
-.audit-device-status.limited{color:var(--medium-text)}
-.audit-device-status.limited i{background:var(--medium)}
+.audit-device-status.limited{color:var(--warn-text)}
+.audit-device-status.limited i{background:var(--warn)}
 .audit-device-status.unreachable{color:var(--neutral-text)}
 .audit-device-status.unreachable i{background:var(--neutral)}
 .audit-finding-count{min-width:46px;min-height:26px;height:26px;padding:0 9px;border:0;border-radius:999px;background:var(--critical-soft);color:var(--critical-text);font-size:12.5px}
@@ -601,11 +732,11 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .module-indicator .ico{width:11px;height:11px}
 .module-indicator.complete{border-color:var(--ok);background:var(--ok-soft);color:var(--ok-text)}
 .module-indicator.running{border-color:var(--accent-hover);background:var(--accent-soft);animation:pulse-dot 1.4s ease-in-out infinite}
-.module-indicator.limited{border-color:var(--medium);background:var(--medium-soft);color:var(--medium-text)}
+.module-indicator.limited{border-color:var(--warn);background:var(--warn-soft);color:var(--warn-text)}
 .module-name{flex:1;min-width:0;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .audit-modules small{margin-left:6px;font-size:11.5px;color:var(--text-3)}
 .audit-modules small.complete{color:var(--ok-text)}
-.audit-modules small.limited{color:var(--medium-text)}
+.audit-modules small.limited{color:var(--warn-text)}
 .audit-modules small.running{color:var(--accent-text)}
 .audit-events-heading{display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid var(--border)}
 .audit-events-heading>span{padding:1px 8px;border-radius:999px;background:var(--surface-3);color:var(--text-2);font-size:11.5px;font-weight:600}
@@ -614,10 +745,10 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .audit-events li:last-child{border-bottom:0}
 .audit-events time{padding-top:1px;font-size:11px;color:var(--text-3)}
 .audit-events .event-finding span{color:var(--critical-text)}
-.audit-events .event-coverage-limited span,.audit-events .event-device-limited span{color:var(--medium-text)}
+.audit-events .event-coverage-limited span,.audit-events .event-device-limited span{color:var(--warn-text)}
 .audit-events .event-empty{display:block;padding:16px 0;font-size:13px;line-height:20px;color:var(--text-3)}
 .detail .audit-run-note{margin:12px 0 0;font-size:12.5px;line-height:19px;color:var(--text-3)}
-.audit-overview.is-paused .progress>span{background:var(--medium)}
+.audit-overview.is-paused .progress>span{background:var(--warn)}
 .audit-device-detail-grid{display:grid;grid-template-columns:1fr 1fr;grid-column-gap:18px;column-gap:18px}
 .audit-device-detail-grid dt{margin-top:10px}
 .audit-device-detail-grid dd{overflow-wrap:anywhere}
@@ -646,7 +777,7 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .detail .audit-overview-top p{display:block;max-width:90ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .audit-now{display:flex;align-items:center;margin:10px 0 0;font-size:13.5px;color:var(--text)}
 .audit-now::before{content:'';flex:none;width:7px;height:7px;margin-right:9px;border-radius:50%;background:var(--accent-hover)}
-.audit-overview.is-paused .audit-now::before{background:var(--medium)}
+.audit-overview.is-paused .audit-now::before{background:var(--warn)}
 .audit-ip,.audit-live-table small.mono{font-family:var(--mono);font-size:12.5px}
 .audit-reason{display:block;max-width:34ch;margin-top:2px;font-size:12px;line-height:1.4;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .audit-modules li{flex-wrap:wrap}
@@ -656,7 +787,7 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .audit-events li::after{content:'';position:absolute;left:6px;top:0;bottom:0;width:1px;background:var(--border);z-index:-1}
 .audit-events{position:relative;z-index:0}
 .audit-events li.event-finding::before{background:var(--critical)}
-.audit-events li.event-coverage-limited::before,.audit-events li.event-device-limited::before{background:var(--medium)}
+.audit-events li.event-coverage-limited::before,.audit-events li.event-device-limited::before{background:var(--warn)}
 .audit-events li.event-empty{padding-left:0}
 .audit-events li.event-empty::before,.audit-events li.event-empty::after{display:none}
 .audit-modules li.module-empty{display:block;padding:4px 0 8px;font-size:12.5px;line-height:1.5;color:var(--text-3)}
@@ -986,14 +1117,14 @@ button.topo-node.t-server{border-left-color:var(--accent-hover)}
 button.topo-node.t-workstation{border-left-color:var(--neutral)}
 button.topo-node.t-network{border-left-color:var(--cyan);border-radius:8px 16px 16px 8px}
 button.topo-node.t-camera{border-left-color:var(--high)}
-button.topo-node.t-printer{border-left-color:var(--medium)}
+button.topo-node.t-printer{border-left-color:var(--warn)}
 button.topo-node.t-other{border-left-color:var(--border-hover);border-style:dashed;border-left-style:solid}
 button.topo-node.is-selected{border-color:var(--accent-hover);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface-2)}
 .is-searching button.topo-node:not(.is-match){opacity:.25}
 button.topo-node.is-match{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan-soft)}
 .topo-dot{flex:none;width:8px;height:8px;border-radius:50%;background:transparent;border:1.5px solid var(--neutral)}
 .topo-dot.ok{background:var(--ok);border-color:var(--ok)}
-.topo-dot.warn{background:var(--medium);border-color:var(--medium);border-radius:2px}
+.topo-dot.warn{background:var(--warn);border-color:var(--warn);border-radius:2px}
 .topo-info{position:absolute;right:12px;top:12px;width:280px;padding:12px 14px 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);box-shadow:var(--shadow-pop);cursor:default;animation:pop-in .18s var(--ease) both;user-select:text;-webkit-user-select:text}
 .topo-info header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .topo-info header>.ico{width:18px;height:18px;color:var(--text-2)}
@@ -1243,35 +1374,46 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="context-actions"><span class="offline"><i class="status-dot"></i>Lokal rejim</span><button type="button" class="top-button" id="themeToggle" aria-label="Mavzuni almashtirish" title="Yorug‘ / qorong‘i mavzu"><span class="theme-dark-icon"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span><span class="theme-light-icon"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span></button><button class="notification" onclick="showNotifications()" aria-label="Uchta namunaviy bildirishnoma" title="Bildirishnomalar"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2M4 17h16l-2-4V9a6 6 0 0 0-12 0v4Zm5 3a3 3 0 0 0 6 0"/></svg><i></i></button><div id="userMenu" hidden></div></div>
   </div>
   <main class="workspace">
-    <section id="home" class="page active dashboard" aria-label="Bosh sahifa">
-      <div class="dashboard-header"><div><h1>Umumiy ko‘rinish</h1><p>Audit qamrovi, xavf taqsimoti va ustuvor topilmalar</p></div><div class="header-actions"><button class="report-button" onclick="navigate('reports')"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h10l6 6v14H4zM14 2v7h6M8 13h8M8 17h8M8 6h2"/></svg>Hisobot</button><button class="primary new-audit" onclick="openAudit()"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>Yangi audit</button></div></div>
-      <div class="metrics" aria-label="Namunaviy audit ko‘rsatkichlari">
-        <button class="metric metric-total" onclick="showDeviceGroup('')"><span class="metric-icon"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="1.4"/><path d="M12 17v4M7 21h10"/></svg></span><span class="metric-copy"><strong>254</strong><span>Qurilmalar</span><small>5 turdagi qurilma</small></span><span class="kpi-viz" id="kpiTypes" aria-hidden="true"><i class="c0" style="flex-grow:18"></i><i class="c1" style="flex-grow:147"></i><i class="c2" style="flex-grow:27"></i><i class="c3" style="flex-grow:14"></i><i class="c4" style="flex-grow:48"></i></span></button>
-        <button class="metric metric-coverage" onclick="navigate('history')"><span class="metric-icon"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m6 12 4 4 8-8"/></svg></span><span class="metric-copy"><strong>236</strong><span>Tekshirilgan</span><small>93% qamrov</small></span><span class="kpi-viz" id="kpiCoverage" aria-hidden="true"><i class="ok" style="flex-grow:236"></i><i class="warn" style="flex-grow:11"></i><i style="flex-grow:7"></i></span></button>
-        <button class="metric metric-critical has-critical" onclick="navigate('risk')"><span class="metric-icon"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.5a2 2 0 0 1 3.4 0l8.2 16A1.7 1.7 0 0 1 20.4 22H3.6a1.7 1.7 0 0 1-1.5-2.5Z"/><path d="M12 9v5m0 3v.2"/></svg></span><span class="metric-copy"><strong>12</strong><span>Kritik topilmalar</span><small>167 ta topilmadan</small></span><span class="kpi-viz" id="kpiSeverity" aria-hidden="true"><i class="bad" style="flex-grow:12"></i><i class="rest" style="flex-grow:155"></i></span></button>
-        <button class="metric metric-compliance" onclick="navigate('compliance')"><span class="metric-icon"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c2 3 6 4 9 4v7c0 5-7 8-9 9-2-1-9-4-9-9V6c3 0 7-1 9-4Z"/><path d="m7.5 12 3 3 6-6"/></svg></span><span class="metric-copy"><strong>82%</strong><span>Muvofiqlik</span><small>Baholangan tekshiruvlar bo‘yicha</small></span><span class="kpi-viz" id="kpiCompliance" aria-hidden="true"><i class="ok" style="flex-grow:82"></i><i class="bad" style="flex-grow:18"></i></span></button>
+    <section id="home" class="page active dashboard atlas" aria-label="Bosh sahifa">
+      <div class="atlas-top">
+        <section class="panel atlas-map" id="atlasMap" aria-label="Tarmoq atlasi"><header class="atlas-map-head"><div><p class="atlas-eyebrow">Namunaviy tashkilot · 192.168.0.0/24</p><h1>Tarmoq atlasi</h1></div></header><div class="atlas-stage"><svg class="atlas-svg" viewBox="0 0 860 600" role="group" aria-label="Qurilmalar guruhlari xaritasi"><line class="atlas-link" x1="430" y1="238" x2="430" y2="147.3"/><line class="atlas-link" x1="479" y1="278.1" x2="646.7" y2="244.3"/><line class="atlas-link" x1="468" y1="320.5" x2="569.6" y2="407.1"/><line class="atlas-link" x1="392" y1="320.5" x2="286.9" y2="410.1"/><line class="atlas-link" x1="381" y1="278.1" x2="197.3" y2="241.1"/><g class="atlas-source"><circle cx="430" cy="288" r="46"/><text class="atlas-source-count" x="430" y="292">254</text><text class="atlas-source-label" x="430" y="312">Audit</text></g><g class="atlas-cluster w-critical" tabindex="0" role="button" data-atlas-group="0" aria-label="Serverlar: 18 ta qurilma, 3 kritik · 5 yuqori · 4 o‘rta · 2 past" onclick="showDeviceGroup('server')"><circle class="atlas-cluster-ring" cx="430" cy="102" r="41.3"/><circle class="atlas-arc sv-critical" cx="430" cy="102" r="41.3" transform="rotate(-90 430 102)" style="stroke-dasharray:41.2 259.5;stroke-dashoffset:0"/><circle class="atlas-arc sv-high" cx="430" cy="102" r="41.3" transform="rotate(-90 430 102)" style="stroke-dasharray:70.1 259.5;stroke-dashoffset:-43.2"/><circle class="atlas-arc sv-medium" cx="430" cy="102" r="41.3" transform="rotate(-90 430 102)" style="stroke-dasharray:55.7 259.5;stroke-dashoffset:-115.3"/><circle class="atlas-arc sv-low" cx="430" cy="102" r="41.3" transform="rotate(-90 430 102)" style="stroke-dasharray:26.8 259.5;stroke-dashoffset:-173"/><circle class="atlas-arc sv-none" cx="430" cy="102" r="41.3" transform="rotate(-90 430 102)" style="stroke-dasharray:55.7 259.5;stroke-dashoffset:-201.8"/><text class="atlas-cluster-count" x="430" y="110">18</text><text class="atlas-cluster-label" x="430" y="165.3">Serverlar</text><text class="atlas-cluster-meta" x="430" y="183.3">18 ta · 3 kritik · 5 yuqori · 4 o‘rta · 2 past</text></g><g class="atlas-cluster w-critical" tabindex="0" role="button" data-atlas-group="1" aria-label="Ishchi stansiyalar: 147 ta qurilma, 2 kritik · 9 yuqori · 21 o‘rta · 30 past" onclick="showDeviceGroup('workstation')"><circle class="atlas-cluster-ring" cx="715.3" cy="230.5" r="66"/><circle class="atlas-arc sv-critical" cx="715.3" cy="230.5" r="66" transform="rotate(-90 715.3 230.5)" style="stroke-dasharray:3.6 414.7;stroke-dashoffset:0"/><circle class="atlas-arc sv-high" cx="715.3" cy="230.5" r="66" transform="rotate(-90 715.3 230.5)" style="stroke-dasharray:23.4 414.7;stroke-dashoffset:-5.6"/><circle class="atlas-arc sv-medium" cx="715.3" cy="230.5" r="66" transform="rotate(-90 715.3 230.5)" style="stroke-dasharray:57.2 414.7;stroke-dashoffset:-31"/><circle class="atlas-arc sv-low" cx="715.3" cy="230.5" r="66" transform="rotate(-90 715.3 230.5)" style="stroke-dasharray:82.6 414.7;stroke-dashoffset:-90.3"/><circle class="atlas-arc sv-none" cx="715.3" cy="230.5" r="66" transform="rotate(-90 715.3 230.5)" style="stroke-dasharray:237.8 414.7;stroke-dashoffset:-174.9"/><text class="atlas-cluster-count" x="715.3" y="238.5">147</text><text class="atlas-cluster-label" x="715.3" y="318.5">Ishchi stansiyalar</text><text class="atlas-cluster-meta" x="715.3" y="336.5">147 ta · 2 kritik · 9 yuqori · 21 o‘rta · 30 past</text></g><g class="atlas-cluster w-critical" tabindex="0" role="button" data-atlas-group="2" aria-label="Tarmoq qurilmalari: 27 ta qurilma, 1 kritik · 3 yuqori · 5 o‘rta · 6 past" onclick="showDeviceGroup('network')"><circle class="atlas-cluster-ring" cx="606.3" cy="438.5" r="44.3"/><circle class="atlas-arc sv-critical" cx="606.3" cy="438.5" r="44.3" transform="rotate(-90 606.3 438.5)" style="stroke-dasharray:8.3 278.3;stroke-dashoffset:0"/><circle class="atlas-arc sv-high" cx="606.3" cy="438.5" r="44.3" transform="rotate(-90 606.3 438.5)" style="stroke-dasharray:28.9 278.3;stroke-dashoffset:-10.3"/><circle class="atlas-arc sv-medium" cx="606.3" cy="438.5" r="44.3" transform="rotate(-90 606.3 438.5)" style="stroke-dasharray:49.5 278.3;stroke-dashoffset:-41.2"/><circle class="atlas-arc sv-low" cx="606.3" cy="438.5" r="44.3" transform="rotate(-90 606.3 438.5)" style="stroke-dasharray:59.8 278.3;stroke-dashoffset:-92.8"/><circle class="atlas-arc sv-none" cx="606.3" cy="438.5" r="44.3" transform="rotate(-90 606.3 438.5)" style="stroke-dasharray:121.7 278.3;stroke-dashoffset:-154.6"/><text class="atlas-cluster-count" x="606.3" y="446.5">27</text><text class="atlas-cluster-label" x="606.3" y="504.8">Tarmoq qurilmalari</text><text class="atlas-cluster-meta" x="606.3" y="522.8">27 ta · 1 kritik · 3 yuqori · 5 o‘rta · 6 past</text></g><g class="atlas-cluster w-high" tabindex="0" role="button" data-atlas-group="3" aria-label="Kamera / NVR: 14 ta qurilma, 2 yuqori · 3 o‘rta · 2 past" onclick="showDeviceGroup('camera')"><circle class="atlas-cluster-ring" cx="253.7" cy="438.5" r="39.7"/><circle class="atlas-arc sv-high" cx="253.7" cy="438.5" r="39.7" transform="rotate(-90 253.7 438.5)" style="stroke-dasharray:33.7 249.6;stroke-dashoffset:0"/><circle class="atlas-arc sv-medium" cx="253.7" cy="438.5" r="39.7" transform="rotate(-90 253.7 438.5)" style="stroke-dasharray:51.5 249.6;stroke-dashoffset:-35.7"/><circle class="atlas-arc sv-low" cx="253.7" cy="438.5" r="39.7" transform="rotate(-90 253.7 438.5)" style="stroke-dasharray:33.7 249.6;stroke-dashoffset:-89.1"/><circle class="atlas-arc sv-none" cx="253.7" cy="438.5" r="39.7" transform="rotate(-90 253.7 438.5)" style="stroke-dasharray:122.8 249.6;stroke-dashoffset:-124.8"/><text class="atlas-cluster-count" x="253.7" y="446.5">14</text><text class="atlas-cluster-label" x="253.7" y="500.2">Kamera / NVR</text><text class="atlas-cluster-meta" x="253.7" y="518.2">14 ta · 2 yuqori · 3 o‘rta · 2 past</text></g><g class="atlas-cluster w-high" tabindex="0" role="button" data-atlas-group="4" aria-label="Printer / IoT: 48 ta qurilma, 1 yuqori · 6 o‘rta · 9 past" onclick="showDeviceGroup('printer')"><circle class="atlas-cluster-ring" cx="144.7" cy="230.5" r="49.7"/><circle class="atlas-arc sv-high" cx="144.7" cy="230.5" r="49.7" transform="rotate(-90 144.7 230.5)" style="stroke-dasharray:4.5 312.4;stroke-dashoffset:0"/><circle class="atlas-arc sv-medium" cx="144.7" cy="230.5" r="49.7" transform="rotate(-90 144.7 230.5)" style="stroke-dasharray:37 312.4;stroke-dashoffset:-6.5"/><circle class="atlas-arc sv-low" cx="144.7" cy="230.5" r="49.7" transform="rotate(-90 144.7 230.5)" style="stroke-dasharray:56.6 312.4;stroke-dashoffset:-45.6"/><circle class="atlas-arc sv-none" cx="144.7" cy="230.5" r="49.7" transform="rotate(-90 144.7 230.5)" style="stroke-dasharray:206.2 312.4;stroke-dashoffset:-104.1"/><text class="atlas-cluster-count" x="144.7" y="238.5">48</text><text class="atlas-cluster-label" x="144.7" y="302.2">Printer / IoT</text><text class="atlas-cluster-meta" x="144.7" y="320.2">48 ta · 1 yuqori · 6 o‘rta · 9 past</text></g></svg><div class="atlas-under"><div class="atlas-info" aria-live="polite"><div class="atlas-card" data-atlas-card="0"><span class="atlas-card-eyebrow">Guruh</span><strong>Serverlar</strong><span class="atlas-stack wide" aria-hidden="true"><i class="sv-critical" style="flex-grow:3" title="Kritik: 3"></i><i class="sv-high" style="flex-grow:5" title="Yuqori: 5"></i><i class="sv-medium" style="flex-grow:4" title="O‘rta: 4"></i><i class="sv-low" style="flex-grow:2" title="Past: 2"></i><i class="sv-none" style="flex-grow:4" title="Topilma yo‘q: 4"></i></span><p>18 ta qurilma · 14 tasida faol topilma</p></div><div class="atlas-card" data-atlas-card="1" hidden><span class="atlas-card-eyebrow">Guruh</span><strong>Ishchi stansiyalar</strong><span class="atlas-stack wide" aria-hidden="true"><i class="sv-critical" style="flex-grow:2" title="Kritik: 2"></i><i class="sv-high" style="flex-grow:9" title="Yuqori: 9"></i><i class="sv-medium" style="flex-grow:21" title="O‘rta: 21"></i><i class="sv-low" style="flex-grow:30" title="Past: 30"></i><i class="sv-none" style="flex-grow:85" title="Topilma yo‘q: 85"></i></span><p>147 ta qurilma · 62 tasida faol topilma</p></div><div class="atlas-card" data-atlas-card="2" hidden><span class="atlas-card-eyebrow">Guruh</span><strong>Tarmoq qurilmalari</strong><span class="atlas-stack wide" aria-hidden="true"><i class="sv-critical" style="flex-grow:1" title="Kritik: 1"></i><i class="sv-high" style="flex-grow:3" title="Yuqori: 3"></i><i class="sv-medium" style="flex-grow:5" title="O‘rta: 5"></i><i class="sv-low" style="flex-grow:6" title="Past: 6"></i><i class="sv-none" style="flex-grow:12" title="Topilma yo‘q: 12"></i></span><p>27 ta qurilma · 15 tasida faol topilma</p></div><div class="atlas-card" data-atlas-card="3" hidden><span class="atlas-card-eyebrow">Guruh</span><strong>Kamera / NVR</strong><span class="atlas-stack wide" aria-hidden="true"><i class="sv-high" style="flex-grow:2" title="Yuqori: 2"></i><i class="sv-medium" style="flex-grow:3" title="O‘rta: 3"></i><i class="sv-low" style="flex-grow:2" title="Past: 2"></i><i class="sv-none" style="flex-grow:7" title="Topilma yo‘q: 7"></i></span><p>14 ta qurilma · 7 tasida faol topilma</p></div><div class="atlas-card" data-atlas-card="4" hidden><span class="atlas-card-eyebrow">Guruh</span><strong>Printer / IoT</strong><span class="atlas-stack wide" aria-hidden="true"><i class="sv-high" style="flex-grow:1" title="Yuqori: 1"></i><i class="sv-medium" style="flex-grow:6" title="O‘rta: 6"></i><i class="sv-low" style="flex-grow:9" title="Past: 9"></i><i class="sv-none" style="flex-grow:32" title="Topilma yo‘q: 32"></i></span><p>48 ta qurilma · 16 tasida faol topilma</p></div></div><div class="atlas-chips"><span>254 qurilma</span><span>5 tur</span><span>1 quyi tarmoq</span></div><div class="atlas-coverage"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="track" cx="28" cy="28" r="22"/><circle class="value" cx="28" cy="28" r="22" transform="rotate(-90 28 28)" style="stroke-dasharray:128.6 138.2"/></svg><div><span>Jonli qamrov</span><strong>93%</strong><small>236 / 254 manzil tekshirildi</small></div></div></div></div><div class="atlas-legend"><span class="atlas-key sv-critical">Kritik</span><span class="atlas-key sv-high">Yuqori</span><span class="atlas-key sv-medium">O‘rta</span><span class="atlas-key sv-low">Past</span><span class="atlas-key sv-none">Topilma yo‘q</span><span class="atlas-note">Chiziqlar mantiqiy guruhni bildiradi — fizik ulanish chizilmaydi.</span></div></section>
+        <div class="atlas-side">
+          <div class="header-actions atlas-actions"><button class="report-button" onclick="navigate('reports')"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h10l6 6v14H4zM14 2v7h6M8 13h8M8 17h8M8 6h2"/></svg>Hisobot</button><button class="primary new-audit" onclick="openAudit()"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>Yangi audit</button></div>
+          <section class="panel atlas-kpi" id="atlasKpi" aria-label="Asosiy ko‘rsatkichlar"><button type="button" class="atlas-kpi-main has-critical" onclick="navigate('risk')"><strong>167</strong><span><b>faol topilma</b><small>12 tasi kritik</small></span></button><span class="atlas-stack tall" aria-hidden="true"><i class="sv-critical" style="flex-grow:12" title="Kritik: 12"></i><i class="sv-high" style="flex-grow:36" title="Yuqori: 36"></i><i class="sv-medium" style="flex-grow:57" title="O‘rta: 57"></i><i class="sv-low" style="flex-grow:62" title="Past: 62"></i></span><div class="atlas-stats"><button type="button" class="atlas-stat" onclick="showDeviceGroup('')"><strong>254</strong><span>Qurilmalar</span></button><button type="button" class="atlas-stat" onclick="navigate('history')"><strong>236</strong><span>Tekshirilgan</span></button><button type="button" class="atlas-stat" onclick="navigate('history')"><strong>93%</strong><span>Qamrov</span></button><button type="button" class="atlas-stat" onclick="navigate('compliance')"><strong>82%</strong><span>Muvofiqlik</span></button></div></section>
+          <section class="panel atlas-queue" aria-labelledby="queueTitle">
+            <div class="panel-heading"><h2 id="queueTitle">Avval shular</h2><button class="panel-link" onclick="navigate('findings')">Barchasi <svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+            <div class="atlas-list" id="atlasQueue"><button type="button" class="atlas-queue-row w-critical" onclick="openFinding(0)"><span class="atlas-queue-copy"><strong title="Ortiqcha administrator huquqi">Ortiqcha administrator huquqi</strong><small>DC-01</small></span><span class="severity critical">Kritik</span></button><button type="button" class="atlas-queue-row w-high" onclick="openFinding(1)"><span class="atlas-queue-copy"><strong title="Antivirus faol emas">Antivirus faol emas</strong><small>WS-118</small></span><span class="severity high">Yuqori</span></button><button type="button" class="atlas-queue-row w-medium" onclick="openFinding(2)"><span class="atlas-queue-copy"><strong title="Xavfsizlik yangilanishlari eskirgan">Xavfsizlik yangilanishlari eskirgan</strong><small>FILE-SRV</small></span><span class="severity medium">O‘rta</span></button></div>
+          </section>
+        </div>
       </div>
-      <div class="home-grid">
-        <section class="panel risk-panel" aria-labelledby="riskTitle">
-          <div class="panel-heading"><h2 id="riskTitle">Xavf taqsimoti</h2><p>167 ta topilma</p></div>
-          <div class="risk-overview"><div class="risk-donut" id="riskDonut"><svg viewBox="0 0 148 148" aria-hidden="true"><circle class="donut-track" cx="74" cy="74" r="62"/><g id="riskDonutSegments"><circle class="donut-segment critical" data-risk-key="critical" cx="74" cy="74" r="62" style="stroke-dasharray:25.99 389.56;stroke-dashoffset:0.00"><title>Kritik: 12</title></circle><circle class="donut-segment high" data-risk-key="high" cx="74" cy="74" r="62" style="stroke-dasharray:81.98 389.56;stroke-dashoffset:-27.99"><title>Yuqori: 36</title></circle><circle class="donut-segment medium" data-risk-key="medium" cx="74" cy="74" r="62" style="stroke-dasharray:130.96 389.56;stroke-dashoffset:-111.97"><title>O‘rta: 57</title></circle><circle class="donut-segment low" data-risk-key="low" cx="74" cy="74" r="62" style="stroke-dasharray:142.63 389.56;stroke-dashoffset:-244.93"><title>Past: 62</title></circle></g></svg><div class="donut-center" aria-hidden="true"><strong id="riskDonutValue">167</strong><span id="riskDonutLabel">jami topilma</span></div></div><div class="risk-bars"><div class="risk-row" data-risk-key="critical"><span>Kritik</span><span class="risk-track" role="img" aria-label="Kritik: 12 ta"><span class="risk-fill critical" style="width:7.2%"></span></span><strong>12</strong></div><div class="risk-row" data-risk-key="high"><span>Yuqori</span><span class="risk-track" role="img" aria-label="Yuqori: 36 ta"><span class="risk-fill high" style="width:21.6%"></span></span><strong>36</strong></div><div class="risk-row" data-risk-key="medium"><span>O‘rta</span><span class="risk-track" role="img" aria-label="O‘rta: 57 ta"><span class="risk-fill medium" style="width:34.1%"></span></span><strong>57</strong></div><div class="risk-row" data-risk-key="low"><span>Past</span><span class="risk-track" role="img" aria-label="Past: 62 ta"><span class="risk-fill low" style="width:37.1%"></span></span><strong>62</strong></div></div></div>
+      <div class="atlas-row atlas-row-2">
+        <section class="panel atlas-heat-panel" aria-labelledby="heatTitle">
+          <div class="panel-heading"><h2 id="heatTitle">Qurilmalar to‘ri</h2><p>Har bir katak — bitta qurilma, rangi eng og‘ir faol topilma</p></div>
+          <div id="atlasHeat"><div class="atlas-heat size-s"><button type="button" class="atlas-cell sv-critical" title="SRV-001 · Kritik" aria-label="SRV-001 · Kritik" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-critical" title="SRV-002 · Kritik" aria-label="SRV-002 · Kritik" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-critical" title="SRV-003 · Kritik" aria-label="SRV-003 · Kritik" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-critical" title="WS-001 · Kritik" aria-label="WS-001 · Kritik" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-critical" title="WS-002 · Kritik" aria-label="WS-002 · Kritik" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-critical" title="NET-001 · Kritik" aria-label="NET-001 · Kritik" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-high" title="SRV-004 · Yuqori" aria-label="SRV-004 · Yuqori" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-high" title="SRV-005 · Yuqori" aria-label="SRV-005 · Yuqori" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-high" title="SRV-006 · Yuqori" aria-label="SRV-006 · Yuqori" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-high" title="SRV-007 · Yuqori" aria-label="SRV-007 · Yuqori" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-high" title="SRV-008 · Yuqori" aria-label="SRV-008 · Yuqori" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-high" title="WS-003 · Yuqori" aria-label="WS-003 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-004 · Yuqori" aria-label="WS-004 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-005 · Yuqori" aria-label="WS-005 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-006 · Yuqori" aria-label="WS-006 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-007 · Yuqori" aria-label="WS-007 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-008 · Yuqori" aria-label="WS-008 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-009 · Yuqori" aria-label="WS-009 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-010 · Yuqori" aria-label="WS-010 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="WS-011 · Yuqori" aria-label="WS-011 · Yuqori" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-high" title="NET-002 · Yuqori" aria-label="NET-002 · Yuqori" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-high" title="NET-003 · Yuqori" aria-label="NET-003 · Yuqori" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-high" title="NET-004 · Yuqori" aria-label="NET-004 · Yuqori" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-high" title="CAM-001 · Yuqori" aria-label="CAM-001 · Yuqori" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-high" title="CAM-002 · Yuqori" aria-label="CAM-002 · Yuqori" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-high" title="PRN-001 · Yuqori" aria-label="PRN-001 · Yuqori" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-medium" title="SRV-009 · O‘rta" aria-label="SRV-009 · O‘rta" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-medium" title="SRV-010 · O‘rta" aria-label="SRV-010 · O‘rta" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-medium" title="SRV-011 · O‘rta" aria-label="SRV-011 · O‘rta" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-medium" title="SRV-012 · O‘rta" aria-label="SRV-012 · O‘rta" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-medium" title="WS-012 · O‘rta" aria-label="WS-012 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-013 · O‘rta" aria-label="WS-013 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-014 · O‘rta" aria-label="WS-014 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-015 · O‘rta" aria-label="WS-015 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-016 · O‘rta" aria-label="WS-016 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-017 · O‘rta" aria-label="WS-017 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-018 · O‘rta" aria-label="WS-018 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-019 · O‘rta" aria-label="WS-019 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-020 · O‘rta" aria-label="WS-020 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-021 · O‘rta" aria-label="WS-021 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-022 · O‘rta" aria-label="WS-022 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-023 · O‘rta" aria-label="WS-023 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-024 · O‘rta" aria-label="WS-024 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-025 · O‘rta" aria-label="WS-025 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-026 · O‘rta" aria-label="WS-026 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-027 · O‘rta" aria-label="WS-027 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-028 · O‘rta" aria-label="WS-028 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-029 · O‘rta" aria-label="WS-029 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-030 · O‘rta" aria-label="WS-030 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-031 · O‘rta" aria-label="WS-031 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="WS-032 · O‘rta" aria-label="WS-032 · O‘rta" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-medium" title="NET-005 · O‘rta" aria-label="NET-005 · O‘rta" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-medium" title="NET-006 · O‘rta" aria-label="NET-006 · O‘rta" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-medium" title="NET-007 · O‘rta" aria-label="NET-007 · O‘rta" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-medium" title="NET-008 · O‘rta" aria-label="NET-008 · O‘rta" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-medium" title="NET-009 · O‘rta" aria-label="NET-009 · O‘rta" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-medium" title="CAM-003 · O‘rta" aria-label="CAM-003 · O‘rta" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-medium" title="CAM-004 · O‘rta" aria-label="CAM-004 · O‘rta" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-medium" title="CAM-005 · O‘rta" aria-label="CAM-005 · O‘rta" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-medium" title="PRN-002 · O‘rta" aria-label="PRN-002 · O‘rta" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-medium" title="PRN-003 · O‘rta" aria-label="PRN-003 · O‘rta" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-medium" title="PRN-004 · O‘rta" aria-label="PRN-004 · O‘rta" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-medium" title="PRN-005 · O‘rta" aria-label="PRN-005 · O‘rta" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-medium" title="PRN-006 · O‘rta" aria-label="PRN-006 · O‘rta" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-medium" title="PRN-007 · O‘rta" aria-label="PRN-007 · O‘rta" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="SRV-013 · Past" aria-label="SRV-013 · Past" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-low" title="SRV-014 · Past" aria-label="SRV-014 · Past" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-low" title="WS-033 · Past" aria-label="WS-033 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-034 · Past" aria-label="WS-034 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-035 · Past" aria-label="WS-035 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-036 · Past" aria-label="WS-036 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-037 · Past" aria-label="WS-037 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-038 · Past" aria-label="WS-038 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-039 · Past" aria-label="WS-039 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-040 · Past" aria-label="WS-040 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-041 · Past" aria-label="WS-041 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-042 · Past" aria-label="WS-042 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-043 · Past" aria-label="WS-043 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-044 · Past" aria-label="WS-044 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-045 · Past" aria-label="WS-045 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-046 · Past" aria-label="WS-046 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-047 · Past" aria-label="WS-047 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-048 · Past" aria-label="WS-048 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-049 · Past" aria-label="WS-049 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-050 · Past" aria-label="WS-050 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-051 · Past" aria-label="WS-051 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-052 · Past" aria-label="WS-052 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-053 · Past" aria-label="WS-053 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-054 · Past" aria-label="WS-054 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-055 · Past" aria-label="WS-055 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-056 · Past" aria-label="WS-056 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-057 · Past" aria-label="WS-057 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-058 · Past" aria-label="WS-058 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-059 · Past" aria-label="WS-059 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-060 · Past" aria-label="WS-060 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-061 · Past" aria-label="WS-061 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="WS-062 · Past" aria-label="WS-062 · Past" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-low" title="NET-010 · Past" aria-label="NET-010 · Past" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-low" title="NET-011 · Past" aria-label="NET-011 · Past" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-low" title="NET-012 · Past" aria-label="NET-012 · Past" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-low" title="NET-013 · Past" aria-label="NET-013 · Past" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-low" title="NET-014 · Past" aria-label="NET-014 · Past" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-low" title="NET-015 · Past" aria-label="NET-015 · Past" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-low" title="CAM-006 · Past" aria-label="CAM-006 · Past" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-low" title="CAM-007 · Past" aria-label="CAM-007 · Past" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-low" title="PRN-008 · Past" aria-label="PRN-008 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-009 · Past" aria-label="PRN-009 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-010 · Past" aria-label="PRN-010 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-011 · Past" aria-label="PRN-011 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-012 · Past" aria-label="PRN-012 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-013 · Past" aria-label="PRN-013 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-014 · Past" aria-label="PRN-014 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-015 · Past" aria-label="PRN-015 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-low" title="PRN-016 · Past" aria-label="PRN-016 · Past" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="SRV-015 · Topilma yo‘q" aria-label="SRV-015 · Topilma yo‘q" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-none" title="SRV-016 · Topilma yo‘q" aria-label="SRV-016 · Topilma yo‘q" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-none" title="SRV-017 · Topilma yo‘q" aria-label="SRV-017 · Topilma yo‘q" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-none" title="SRV-018 · Topilma yo‘q" aria-label="SRV-018 · Topilma yo‘q" onclick="showDeviceGroup('server')"></button><button type="button" class="atlas-cell sv-none" title="WS-063 · Topilma yo‘q" aria-label="WS-063 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-064 · Topilma yo‘q" aria-label="WS-064 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-065 · Topilma yo‘q" aria-label="WS-065 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-066 · Topilma yo‘q" aria-label="WS-066 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-067 · Topilma yo‘q" aria-label="WS-067 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-068 · Topilma yo‘q" aria-label="WS-068 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-069 · Topilma yo‘q" aria-label="WS-069 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-070 · Topilma yo‘q" aria-label="WS-070 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-071 · Topilma yo‘q" aria-label="WS-071 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-072 · Topilma yo‘q" aria-label="WS-072 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-073 · Topilma yo‘q" aria-label="WS-073 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-074 · Topilma yo‘q" aria-label="WS-074 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-075 · Topilma yo‘q" aria-label="WS-075 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-076 · Topilma yo‘q" aria-label="WS-076 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-077 · Topilma yo‘q" aria-label="WS-077 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-078 · Topilma yo‘q" aria-label="WS-078 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-079 · Topilma yo‘q" aria-label="WS-079 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-080 · Topilma yo‘q" aria-label="WS-080 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-081 · Topilma yo‘q" aria-label="WS-081 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-082 · Topilma yo‘q" aria-label="WS-082 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-083 · Topilma yo‘q" aria-label="WS-083 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-084 · Topilma yo‘q" aria-label="WS-084 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-085 · Topilma yo‘q" aria-label="WS-085 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-086 · Topilma yo‘q" aria-label="WS-086 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-087 · Topilma yo‘q" aria-label="WS-087 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-088 · Topilma yo‘q" aria-label="WS-088 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-089 · Topilma yo‘q" aria-label="WS-089 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-090 · Topilma yo‘q" aria-label="WS-090 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-091 · Topilma yo‘q" aria-label="WS-091 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-092 · Topilma yo‘q" aria-label="WS-092 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-093 · Topilma yo‘q" aria-label="WS-093 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-094 · Topilma yo‘q" aria-label="WS-094 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-095 · Topilma yo‘q" aria-label="WS-095 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-096 · Topilma yo‘q" aria-label="WS-096 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-097 · Topilma yo‘q" aria-label="WS-097 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-098 · Topilma yo‘q" aria-label="WS-098 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-099 · Topilma yo‘q" aria-label="WS-099 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-100 · Topilma yo‘q" aria-label="WS-100 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-101 · Topilma yo‘q" aria-label="WS-101 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-102 · Topilma yo‘q" aria-label="WS-102 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-103 · Topilma yo‘q" aria-label="WS-103 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-104 · Topilma yo‘q" aria-label="WS-104 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-105 · Topilma yo‘q" aria-label="WS-105 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-106 · Topilma yo‘q" aria-label="WS-106 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-107 · Topilma yo‘q" aria-label="WS-107 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-108 · Topilma yo‘q" aria-label="WS-108 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-109 · Topilma yo‘q" aria-label="WS-109 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-110 · Topilma yo‘q" aria-label="WS-110 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-111 · Topilma yo‘q" aria-label="WS-111 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-112 · Topilma yo‘q" aria-label="WS-112 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-113 · Topilma yo‘q" aria-label="WS-113 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-114 · Topilma yo‘q" aria-label="WS-114 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-115 · Topilma yo‘q" aria-label="WS-115 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-116 · Topilma yo‘q" aria-label="WS-116 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-117 · Topilma yo‘q" aria-label="WS-117 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-118 · Topilma yo‘q" aria-label="WS-118 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-119 · Topilma yo‘q" aria-label="WS-119 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-120 · Topilma yo‘q" aria-label="WS-120 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-121 · Topilma yo‘q" aria-label="WS-121 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-122 · Topilma yo‘q" aria-label="WS-122 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-123 · Topilma yo‘q" aria-label="WS-123 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-124 · Topilma yo‘q" aria-label="WS-124 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-125 · Topilma yo‘q" aria-label="WS-125 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-126 · Topilma yo‘q" aria-label="WS-126 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-127 · Topilma yo‘q" aria-label="WS-127 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-128 · Topilma yo‘q" aria-label="WS-128 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-129 · Topilma yo‘q" aria-label="WS-129 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-130 · Topilma yo‘q" aria-label="WS-130 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-131 · Topilma yo‘q" aria-label="WS-131 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-132 · Topilma yo‘q" aria-label="WS-132 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-133 · Topilma yo‘q" aria-label="WS-133 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-134 · Topilma yo‘q" aria-label="WS-134 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-135 · Topilma yo‘q" aria-label="WS-135 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-136 · Topilma yo‘q" aria-label="WS-136 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-137 · Topilma yo‘q" aria-label="WS-137 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-138 · Topilma yo‘q" aria-label="WS-138 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-139 · Topilma yo‘q" aria-label="WS-139 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-140 · Topilma yo‘q" aria-label="WS-140 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-141 · Topilma yo‘q" aria-label="WS-141 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-142 · Topilma yo‘q" aria-label="WS-142 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-143 · Topilma yo‘q" aria-label="WS-143 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-144 · Topilma yo‘q" aria-label="WS-144 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-145 · Topilma yo‘q" aria-label="WS-145 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-146 · Topilma yo‘q" aria-label="WS-146 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="WS-147 · Topilma yo‘q" aria-label="WS-147 · Topilma yo‘q" onclick="showDeviceGroup('workstation')"></button><button type="button" class="atlas-cell sv-none" title="NET-016 · Topilma yo‘q" aria-label="NET-016 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-017 · Topilma yo‘q" aria-label="NET-017 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-018 · Topilma yo‘q" aria-label="NET-018 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-019 · Topilma yo‘q" aria-label="NET-019 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-020 · Topilma yo‘q" aria-label="NET-020 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-021 · Topilma yo‘q" aria-label="NET-021 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-022 · Topilma yo‘q" aria-label="NET-022 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-023 · Topilma yo‘q" aria-label="NET-023 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-024 · Topilma yo‘q" aria-label="NET-024 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-025 · Topilma yo‘q" aria-label="NET-025 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-026 · Topilma yo‘q" aria-label="NET-026 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="NET-027 · Topilma yo‘q" aria-label="NET-027 · Topilma yo‘q" onclick="showDeviceGroup('network')"></button><button type="button" class="atlas-cell sv-none" title="CAM-008 · Topilma yo‘q" aria-label="CAM-008 · Topilma yo‘q" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-none" title="CAM-009 · Topilma yo‘q" aria-label="CAM-009 · Topilma yo‘q" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-none" title="CAM-010 · Topilma yo‘q" aria-label="CAM-010 · Topilma yo‘q" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-none" title="CAM-011 · Topilma yo‘q" aria-label="CAM-011 · Topilma yo‘q" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-none" title="CAM-012 · Topilma yo‘q" aria-label="CAM-012 · Topilma yo‘q" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-none" title="CAM-013 · Topilma yo‘q" aria-label="CAM-013 · Topilma yo‘q" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-none" title="CAM-014 · Topilma yo‘q" aria-label="CAM-014 · Topilma yo‘q" onclick="showDeviceGroup('camera')"></button><button type="button" class="atlas-cell sv-none" title="PRN-017 · Topilma yo‘q" aria-label="PRN-017 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-018 · Topilma yo‘q" aria-label="PRN-018 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-019 · Topilma yo‘q" aria-label="PRN-019 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-020 · Topilma yo‘q" aria-label="PRN-020 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-021 · Topilma yo‘q" aria-label="PRN-021 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-022 · Topilma yo‘q" aria-label="PRN-022 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-023 · Topilma yo‘q" aria-label="PRN-023 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-024 · Topilma yo‘q" aria-label="PRN-024 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-025 · Topilma yo‘q" aria-label="PRN-025 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-026 · Topilma yo‘q" aria-label="PRN-026 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-027 · Topilma yo‘q" aria-label="PRN-027 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-028 · Topilma yo‘q" aria-label="PRN-028 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-029 · Topilma yo‘q" aria-label="PRN-029 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-030 · Topilma yo‘q" aria-label="PRN-030 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-031 · Topilma yo‘q" aria-label="PRN-031 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-032 · Topilma yo‘q" aria-label="PRN-032 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-033 · Topilma yo‘q" aria-label="PRN-033 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-034 · Topilma yo‘q" aria-label="PRN-034 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-035 · Topilma yo‘q" aria-label="PRN-035 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-036 · Topilma yo‘q" aria-label="PRN-036 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-037 · Topilma yo‘q" aria-label="PRN-037 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-038 · Topilma yo‘q" aria-label="PRN-038 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-039 · Topilma yo‘q" aria-label="PRN-039 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-040 · Topilma yo‘q" aria-label="PRN-040 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-041 · Topilma yo‘q" aria-label="PRN-041 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-042 · Topilma yo‘q" aria-label="PRN-042 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-043 · Topilma yo‘q" aria-label="PRN-043 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-044 · Topilma yo‘q" aria-label="PRN-044 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-045 · Topilma yo‘q" aria-label="PRN-045 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-046 · Topilma yo‘q" aria-label="PRN-046 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-047 · Topilma yo‘q" aria-label="PRN-047 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button><button type="button" class="atlas-cell sv-none" title="PRN-048 · Topilma yo‘q" aria-label="PRN-048 · Topilma yo‘q" onclick="showDeviceGroup('printer')"></button></div><div class="atlas-legend compact"><span class="atlas-key sv-critical">Kritik <b>6</b></span><span class="atlas-key sv-high">Yuqori <b>20</b></span><span class="atlas-key sv-medium">O‘rta <b>39</b></span><span class="atlas-key sv-low">Past <b>49</b></span><span class="atlas-key sv-none">Topilma yo‘q <b>140</b></span></div></div>
         </section>
-        <section class="panel audits-panel" aria-labelledby="auditsTitle">
-          <div class="panel-heading"><h2 id="auditsTitle">So‘nggi auditlar</h2><button class="panel-link" onclick="navigate('history')">Barchasi <svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+        <section class="panel audits-panel atlas-process" aria-labelledby="auditsTitle">
+          <div class="panel-heading"><h2 id="auditsTitle">Jarayon</h2><button class="panel-link" onclick="navigate('history')">Auditlar <svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
           <div class="latest-audit"><div class="latest-icon"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="8" y="1.5" width="8" height="5" rx="1.5"/><path d="M8 11h8M8 15h8M8 19h5"/></svg></div><div class="latest-copy"><h3 id="latestAuditTitle">Oxirgi audit yakunlandi</h3><div class="latest-meta"><span id="latestAuditScope">192.168.0.0/24</span><span id="latestAuditDate">07.12.2026 · 14:20</span><span id="latestAuditDuration">04:32</span></div></div></div>
           <div class="latest-progress progress" role="progressbar" aria-label="Oxirgi audit qamrovi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="93"><span id="latestAuditProgress" style="transform:scaleX(.93)"></span></div>
-          <div class="recent-audits" id="recentAudits"></div>
+          <div id="atlasSteps"><ol class="atlas-steps"><li class="is-done"><div><span class="atlas-step-mark" aria-hidden="true"></span><span class="atlas-step-copy"><strong>Inventar</strong><small>254 ta qurilma</small></span></div></li><li class="is-done"><div><span class="atlas-step-mark" aria-hidden="true"></span><span class="atlas-step-copy"><strong>Jonli audit</strong><small>93% qamrov bilan yakunlangan</small></span></div></li><li class="is-current"><button type="button" onclick="navigate('findings')"><span class="atlas-step-mark" aria-hidden="true"></span><span class="atlas-step-copy"><strong>Topilmalarni ko‘rib chiqish</strong><small>167 ta faol topilma</small></span></button></li><li class="is-todo"><button type="button" onclick="navigate('reports')"><span class="atlas-step-mark" aria-hidden="true"></span><span class="atlas-step-copy"><strong>Hisobot</strong><small>Topilmalar ko‘rib chiqilgach</small></span></button></li></ol></div>
         </section>
-        <section class="panel findings-panel" aria-labelledby="findingsTitle">
-          <header><h2 id="findingsTitle">Ustuvor topilmalar</h2><button class="all-findings" onclick="navigate('findings')">Barchasi <svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></header>
-          <div class="findings-table" role="table" aria-label="Uchta namunaviy topilma">
-            <div class="finding-head" role="row"><span role="columnheader">Daraja</span><span role="columnheader">Topilma</span><span role="columnheader">Qurilma</span><span role="columnheader">Holat</span><span role="columnheader" class="sr-only">Tafsilotlar</span></div>
-            <button class="finding-row selected" role="row" onclick="openFinding(0)" aria-label="Kritik: Ortiqcha administrator huquqi. DC-01. Tafsilotlarni ochish"><span role="cell"><span class="severity critical">Kritik</span></span><span role="cell">Ortiqcha administrator huquqi</span><span role="cell" class="device-cell"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2.5" width="18" height="8" rx="1.5"/><rect x="3" y="13.5" width="18" height="8" rx="1.5"/><path d="M6 6.5h.1M6 17.5h.1m7-11h1m3 0h1m-5 11h1m3 0h1"/></svg>DC-01</span><span role="cell" class="finding-state"><i></i>Ochiq</span><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button class="finding-row" role="row" onclick="openFinding(1)" aria-label="Yuqori: Antivirus faol emas. WS-118. Tafsilotlarni ochish"><span role="cell"><span class="severity high">Yuqori</span></span><span role="cell">Antivirus faol emas</span><span role="cell" class="device-cell"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="1.4"/><path d="M12 17v4M7 21h10"/></svg>WS-118</span><span role="cell" class="finding-state"><i></i>Ochiq</span><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button class="finding-row" role="row" onclick="openFinding(2)" aria-label="O‘rta: Xavfsizlik yangilanishlari eskirgan. FILE-SRV. Tafsilotlarni ochish"><span role="cell"><span class="severity medium">O‘rta</span></span><span role="cell">Xavfsizlik yangilanishlari eskirgan</span><span role="cell" class="device-cell"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2.5" width="18" height="8" rx="1.5"/><rect x="3" y="13.5" width="18" height="8" rx="1.5"/><path d="M6 6.5h.1M6 17.5h.1m7-11h1m3 0h1m-5 11h1m3 0h1"/></svg>FILE-SRV</span><span role="cell" class="finding-state in-progress"><i></i>Jarayonda</span><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-          </div>
+        <section class="panel atlas-todo" aria-labelledby="todoTitle">
+          <div class="panel-heading"><h2 id="todoTitle">Qolgan ish</h2></div>
+          <div class="atlas-list" id="atlasTodo"><button type="button" class="atlas-todo-row" onclick="navigate('risk')"><span class="atlas-todo-n">1</span><span><strong>12 ta kritik topilma</strong><small>Avval shularni ko‘rib chiqing</small></span></button><button type="button" class="atlas-todo-row" onclick="navigate('history')"><span class="atlas-todo-n">2</span><span><strong>18 ta manzil tekshirilmagan</strong><small>Qamrov cheklovlarini ko‘ring</small></span></button><button type="button" class="atlas-todo-row" onclick="navigate('reports')"><span class="atlas-todo-n">3</span><span><strong>Hisobot tayyorlash</strong><small>Texnik yoki rahbariyat uchun</small></span></button></div>
         </section>
-        <section class="panel types-panel" aria-labelledby="networkTitle">
-          <div class="panel-heading"><h2 id="networkTitle">Qurilma turlari</h2><p id="typesSummary">254 qurilma</p></div>
-          <div class="type-list" aria-label="Qurilma turlari"><button class="type-row" data-category="server" onclick="showDeviceGroup('server')" aria-label="Serverlar: 18"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2.5" width="18" height="8" rx="1.5"/><rect x="3" y="13.5" width="18" height="8" rx="1.5"/><path d="M6 6.5h.1M6 17.5h.1m7-11h1m3 0h1m-5 11h1m3 0h1"/></svg><span>Serverlar</span><span class="type-track" aria-hidden="true"><i style="width:12.2%"></i></span><strong>18</strong></button><button class="type-row" data-category="network" onclick="showDeviceGroup('network')" aria-label="Tarmoq qurilmalari: 27"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="15" width="20" height="7" rx="2"/><path d="M6 18.5h.1M10 18.5h.1M12 15V8M7 5a7 7 0 0 0 0 6m10-6a7 7 0 0 1 0 6M4 2a11 11 0 0 0 0 12M20 2a11 11 0 0 1 0 12"/></svg><span>Tarmoq qurilmalari</span><span class="type-track" aria-hidden="true"><i style="width:18.4%"></i></span><strong>27</strong></button><button class="type-row" data-category="workstation" onclick="showDeviceGroup('workstation')" aria-label="Ishchi stansiyalar: 147"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="1.4"/><path d="M12 17v4M7 21h10"/></svg><span>Ishchi stansiyalar</span><span class="type-track" aria-hidden="true"><i style="width:100.0%"></i></span><strong>147</strong></button><button class="type-row" data-category="camera" onclick="showDeviceGroup('camera')" aria-label="Kamera / NVR: 14"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3.5 21 8l-4.5 8L2 11V4zm14 12 2.5 1.5L23 10l-3-1M8 13v6l-5 3v-5"/></svg><span>Kamera / NVR</span><span class="type-track" aria-hidden="true"><i style="width:9.5%"></i></span><strong>14</strong></button><button class="type-row" data-category="printer" onclick="showDeviceGroup('printer')" aria-label="Printer / IoT: 48"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7V2h12v5M6 18H2V9a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v9h-4M6 14h12v8H6zM5 10h2"/></svg><span>Printer / IoT</span><span class="type-track" aria-hidden="true"><i style="width:32.7%"></i></span><strong>48</strong></button></div>
+      </div>
+      <div class="atlas-row atlas-row-3">
+        <section class="panel atlas-types" aria-labelledby="networkTitle">
+          <div class="panel-heading"><h2 id="networkTitle">Turlar bo‘yicha topilmalar</h2><p id="typesSummary">254 qurilma</p></div>
+          <div class="atlas-list" id="atlasTypes"><button type="button" class="atlas-type-row" onclick="showDeviceGroup('server')"><span class="atlas-type-name">Serverlar</span><span class="atlas-type-track"><span style="width:12.2%"><span class="atlas-stack " aria-hidden="true"><i class="sv-critical" style="flex-grow:3" title="Kritik: 3"></i><i class="sv-high" style="flex-grow:5" title="Yuqori: 5"></i><i class="sv-medium" style="flex-grow:4" title="O‘rta: 4"></i><i class="sv-low" style="flex-grow:2" title="Past: 2"></i><i class="sv-none" style="flex-grow:4" title="Topilma yo‘q: 4"></i></span></span></span><strong>18</strong><small>14 tasida topilma</small></button><button type="button" class="atlas-type-row" onclick="showDeviceGroup('workstation')"><span class="atlas-type-name">Ishchi stansiyalar</span><span class="atlas-type-track"><span style="width:100%"><span class="atlas-stack " aria-hidden="true"><i class="sv-critical" style="flex-grow:2" title="Kritik: 2"></i><i class="sv-high" style="flex-grow:9" title="Yuqori: 9"></i><i class="sv-medium" style="flex-grow:21" title="O‘rta: 21"></i><i class="sv-low" style="flex-grow:30" title="Past: 30"></i><i class="sv-none" style="flex-grow:85" title="Topilma yo‘q: 85"></i></span></span></span><strong>147</strong><small>62 tasida topilma</small></button><button type="button" class="atlas-type-row" onclick="showDeviceGroup('network')"><span class="atlas-type-name">Tarmoq qurilmalari</span><span class="atlas-type-track"><span style="width:18.4%"><span class="atlas-stack " aria-hidden="true"><i class="sv-critical" style="flex-grow:1" title="Kritik: 1"></i><i class="sv-high" style="flex-grow:3" title="Yuqori: 3"></i><i class="sv-medium" style="flex-grow:5" title="O‘rta: 5"></i><i class="sv-low" style="flex-grow:6" title="Past: 6"></i><i class="sv-none" style="flex-grow:12" title="Topilma yo‘q: 12"></i></span></span></span><strong>27</strong><small>15 tasida topilma</small></button><button type="button" class="atlas-type-row" onclick="showDeviceGroup('camera')"><span class="atlas-type-name">Kamera / NVR</span><span class="atlas-type-track"><span style="width:9.5%"><span class="atlas-stack " aria-hidden="true"><i class="sv-high" style="flex-grow:2" title="Yuqori: 2"></i><i class="sv-medium" style="flex-grow:3" title="O‘rta: 3"></i><i class="sv-low" style="flex-grow:2" title="Past: 2"></i><i class="sv-none" style="flex-grow:7" title="Topilma yo‘q: 7"></i></span></span></span><strong>14</strong><small>7 tasida topilma</small></button><button type="button" class="atlas-type-row" onclick="showDeviceGroup('printer')"><span class="atlas-type-name">Printer / IoT</span><span class="atlas-type-track"><span style="width:32.7%"><span class="atlas-stack " aria-hidden="true"><i class="sv-high" style="flex-grow:1" title="Yuqori: 1"></i><i class="sv-medium" style="flex-grow:6" title="O‘rta: 6"></i><i class="sv-low" style="flex-grow:9" title="Past: 9"></i><i class="sv-none" style="flex-grow:32" title="Topilma yo‘q: 32"></i></span></span></span><strong>48</strong><small>16 tasida topilma</small></button></div>
+        </section>
+        <section class="panel atlas-risky" aria-labelledby="riskyTitle">
+          <div class="panel-heading"><h2 id="riskyTitle">Eng xavfli qurilmalar</h2><button class="panel-link" onclick="navigate('devices')">Inventar <svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+          <div class="atlas-list" id="atlasRisky"><button type="button" class="atlas-risky-row w-critical" onclick="navigate('devices')"><span class="atlas-risky-mark" aria-hidden="true"></span><span class="atlas-risky-copy"><strong>DC-01</strong><small>Server · 4 ta faol topilma</small></span><span class="atlas-stack mini" aria-hidden="true"><i class="sv-critical" style="flex-grow:2" title="Kritik: 2"></i><i class="sv-high" style="flex-grow:1" title="Yuqori: 1"></i><i class="sv-medium" style="flex-grow:1" title="O‘rta: 1"></i></span><b>4</b></button><button type="button" class="atlas-risky-row w-critical" onclick="navigate('devices')"><span class="atlas-risky-mark" aria-hidden="true"></span><span class="atlas-risky-copy"><strong>FILE-SRV</strong><small>Server · 3 ta faol topilma</small></span><span class="atlas-stack mini" aria-hidden="true"><i class="sv-critical" style="flex-grow:1" title="Kritik: 1"></i><i class="sv-high" style="flex-grow:1" title="Yuqori: 1"></i><i class="sv-medium" style="flex-grow:1" title="O‘rta: 1"></i></span><b>3</b></button><button type="button" class="atlas-risky-row w-high" onclick="navigate('devices')"><span class="atlas-risky-mark" aria-hidden="true"></span><span class="atlas-risky-copy"><strong>WS-118</strong><small>Ishchi stansiya · 3 ta faol topilma</small></span><span class="atlas-stack mini" aria-hidden="true"><i class="sv-high" style="flex-grow:2" title="Yuqori: 2"></i><i class="sv-medium" style="flex-grow:1" title="O‘rta: 1"></i></span><b>3</b></button><button type="button" class="atlas-risky-row w-critical" onclick="navigate('devices')"><span class="atlas-risky-mark" aria-hidden="true"></span><span class="atlas-risky-copy"><strong>CORE-SW1</strong><small>Tarmoq qurilmasi · 2 ta faol topilma</small></span><span class="atlas-stack mini" aria-hidden="true"><i class="sv-critical" style="flex-grow:1" title="Kritik: 1"></i><i class="sv-medium" style="flex-grow:1" title="O‘rta: 1"></i></span><b>2</b></button><button type="button" class="atlas-risky-row w-high" onclick="navigate('devices')"><span class="atlas-risky-mark" aria-hidden="true"></span><span class="atlas-risky-copy"><strong>NVR-01</strong><small>Kamera / NVR · 2 ta faol topilma</small></span><span class="atlas-stack mini" aria-hidden="true"><i class="sv-high" style="flex-grow:1" title="Yuqori: 1"></i><i class="sv-medium" style="flex-grow:1" title="O‘rta: 1"></i></span><b>2</b></button></div>
+        </section>
+        <section class="panel atlas-recent" aria-labelledby="recentTitle">
+          <div class="panel-heading"><h2 id="recentTitle">Oldingi auditlar</h2></div>
+          <div class="recent-audits" id="recentAudits"><p class="atlas-quiet">Oldingi auditlar shu yerda ko‘rinadi.</p></div>
         </section>
       </div>
     </section>
@@ -1351,6 +1493,216 @@ function toggleFullscreen(){
  if(request){try{const p=request.call(document.documentElement);if(p&&p.catch)p.catch(()=>notify('Telefonda ikki barmoq bilan kattalashtiring.'));}catch(e){notify('Telefonda ikki barmoq bilan kattalashtiring.');}}
  else notify('Telefonda ikki barmoq bilan kattalashtiring yoki ekranni yon tomonga aylantiring.');
 }
+</script>
+<script>/* ARKON Atlas — home dashboard renderer. Pure markup from a model; it makes no requests and
+   never draws physical links: lines only tie a logical group to the inventory source. */
+(function (host) {
+  'use strict';
+
+  var SEV = ['critical', 'high', 'medium', 'low', 'none'];
+  var SEV_LABEL = ['Kritik', 'Yuqori', 'O‘rta', 'Past', 'Topilma yo‘q'];
+  var DOT_LIMIT = 40;
+  var HEAT_LIMIT = 280;
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+  function num(value) { return Number(value) || 0; }
+  function fx(value) { return (Math.round(value * 10) / 10).toString(); }
+  function total(list) { return list.reduce(function (sum, n) { return sum + num(n); }, 0); }
+  function worstOf(sev) { for (var i = 0; i < 4; i++) if (num(sev[i]) > 0) return i; return 4; }
+
+  function stack(sev, className, withNone) {
+    var parts = '';
+    for (var i = 0; i < (withNone ? 5 : 4); i++) {
+      if (num(sev[i]) > 0) parts += '<i class="sv-' + SEV[i] + '" style="flex-grow:' + num(sev[i]) + '" title="' + esc(SEV_LABEL[i] + ': ' + sev[i]) + '"></i>';
+    }
+    return '<span class="atlas-stack ' + (className || '') + '" aria-hidden="true">' + parts + '</span>';
+  }
+  function sevText(sev) {
+    var parts = [];
+    for (var i = 0; i < 4; i++) if (num(sev[i]) > 0) parts.push(sev[i] + ' ' + SEV_LABEL[i].toLocaleLowerCase());
+    return parts.join(' · ');
+  }
+  function emptyBlock(title, textValue) {
+    return '<div class="atlas-empty"><strong>' + esc(title) + '</strong><span>' + esc(textValue) + '</span></div>';
+  }
+
+  function layout(groups) {
+    var W = 860, H = 600, cx = 430, cy = 288, n = groups.length;
+    var max = Math.max.apply(null, groups.map(function (g) { return num(g.count); }).concat([1]));
+    var points = groups.map(function (g, i) {
+      var angle = n === 1 ? 0 : n === 2 ? (i ? 0 : Math.PI) : -Math.PI / 2 + i * 2 * Math.PI / n;
+      var rx = n <= 2 ? 240 : 300, ry = n <= 2 ? 0 : 186;
+      return {x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry};
+    });
+    var limit = 66;
+    for (var i = 0; i < n; i++) {
+      for (var j = i + 1; j < n; j++) {
+        var d = Math.sqrt(Math.pow(points[i].x - points[j].x, 2) + Math.pow(points[i].y - points[j].y, 2));
+        limit = Math.min(limit, d / 2 - 14);
+      }
+    }
+    limit = Math.max(30, limit);
+    points.forEach(function (p, i) { p.r = Math.max(28, Math.min(limit, 28 + (limit - 28) * Math.sqrt(num(groups[i].count) / max))); });
+    return {W: W, H: H, cx: cx, cy: cy, points: points};
+  }
+
+  function clusterMarkup(group, p, index) {
+    var count = num(group.count), devices = group.devices || [], out = '';
+    var worst = worstOf(group.sev || []);
+    out += '<circle class="atlas-cluster-ring" cx="' + fx(p.x) + '" cy="' + fx(p.y) + '" r="' + fx(p.r) + '"/>';
+    if (devices.length && count <= DOT_LIMIT) {
+      var inner = p.r - 11, dot = Math.max(2.6, Math.min(6.5, inner / Math.sqrt(count) * 0.6));
+      devices.forEach(function (device, k) {
+        var rad = count === 1 ? 0 : inner * Math.sqrt((k + 0.5) / count), ang = k * 2.39996;
+        out += '<circle class="atlas-dot sv-' + SEV[device.worst] + '" cx="' + fx(p.x + Math.cos(ang) * rad) + '" cy="' + fx(p.y + Math.sin(ang) * rad) + '" r="' + fx(dot) + '"' + (device.attrs || '') + '><title>' +
+          esc([device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ')) + '</title></circle>';
+      });
+    } else {
+      var c = 2 * Math.PI * p.r, offset = 0, sum = total(group.sev || []);
+      for (var i = 0; i < 5 && sum; i++) {
+        var part = num(group.sev[i]); if (!part) continue;
+        var length = part / sum * c;
+        out += '<circle class="atlas-arc sv-' + SEV[i] + '" cx="' + fx(p.x) + '" cy="' + fx(p.y) + '" r="' + fx(p.r) + '" transform="rotate(-90 ' + fx(p.x) + ' ' + fx(p.y) + ')" style="stroke-dasharray:' + fx(Math.max(0, length - 2)) + ' ' + fx(c) + ';stroke-dashoffset:' + fx(-offset) + '"/>';
+        offset += length;
+      }
+      out += '<text class="atlas-cluster-count" x="' + fx(p.x) + '" y="' + fx(p.y + 8) + '">' + esc(count) + '</text>';
+    }
+    out += '<text class="atlas-cluster-label" x="' + fx(p.x) + '" y="' + fx(p.y + p.r + 22) + '">' + esc(group.label) + '</text>';
+    out += '<text class="atlas-cluster-meta" x="' + fx(p.x) + '" y="' + fx(p.y + p.r + 40) + '">' + esc(count + ' ta' + (worst < 4 ? ' · ' + sevText(group.sev) : '')) + '</text>';
+    if (group.callout) out += '<text class="atlas-callout sv-' + SEV[worst] + '" x="' + fx(p.x) + '" y="' + fx(p.y - p.r - 10) + '">' + esc(group.callout) + '</text>';
+    var label = group.label + ': ' + count + ' ta qurilma' + (worst < 4 ? ', ' + sevText(group.sev) : ', faol topilma yo‘q');
+    return '<g class="atlas-cluster w-' + SEV[worst] + '" tabindex="0" role="button" data-atlas-group="' + index + '" aria-label="' + esc(label) + '"' + (group.attrs || '') + '>' + out + '</g>';
+  }
+
+  function renderMap(model) {
+    var groups = model.groups || [];
+    var modes = model.groupModes ? '<div class="atlas-modes" role="group" aria-label="Guruhlash">' + model.groupModes.map(function (mode) {
+      return '<button type="button" class="' + (mode[0] === model.groupMode ? 'active' : '') + '" aria-pressed="' + (mode[0] === model.groupMode) + '"' + (mode[2] || '') + '>' + esc(mode[1]) + '</button>';
+    }).join('') + '</div>' : '';
+    var head = '<header class="atlas-map-head"><div><p class="atlas-eyebrow">' + esc(model.eyebrow || '') + '</p><h1>Tarmoq atlasi</h1></div>' + modes + '</header>';
+    if (!groups.length) {
+      return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Inventar hozircha bo‘sh', model.emptyText || 'Audit o‘tkazilgach yoki dalil import qilingach qurilmalar shu yerda guruhlanadi.') + '</div>';
+    }
+    var L = layout(groups), svg = '', cards = '', selected = 0, best = 5;
+    groups.forEach(function (group, i) {
+      var p = L.points[i], dx = p.x - L.cx, dy = p.y - L.cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      svg += '<line class="atlas-link" x1="' + fx(L.cx + dx / d * 50) + '" y1="' + fx(L.cy + dy / d * 50) + '" x2="' + fx(p.x - dx / d * (p.r + 4)) + '" y2="' + fx(p.y - dy / d * (p.r + 4)) + '"/>';
+      var worst = worstOf(group.sev || []);
+      if (worst < best) { best = worst; selected = i; }
+    });
+    svg += '<g class="atlas-source"><circle cx="' + L.cx + '" cy="' + L.cy + '" r="46"/><text class="atlas-source-count" x="' + L.cx + '" y="' + (L.cy + 4) + '">' + esc(model.source.count) + '</text><text class="atlas-source-label" x="' + L.cx + '" y="' + (L.cy + 24) + '">' + esc(model.source.label) + '</text></g>';
+    groups.forEach(function (group, i) {
+      svg += clusterMarkup(group, L.points[i], i);
+      cards += '<div class="atlas-card" data-atlas-card="' + i + '"' + (i === selected ? '' : ' hidden') + '><span class="atlas-card-eyebrow">Guruh</span><strong>' + esc(group.label) + '</strong>' +
+        stack(group.sev || [], 'wide', true) + '<p>' + esc(group.summary || '') + '</p></div>';
+    });
+    var coverage = model.coverage || {}, pct = coverage.percent, c = 2 * Math.PI * 22;
+    var ring = '<div class="atlas-coverage"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="track" cx="28" cy="28" r="22"/>' +
+      (pct ? '<circle class="value" cx="28" cy="28" r="22" transform="rotate(-90 28 28)" style="stroke-dasharray:' + fx(pct / 100 * c) + ' ' + fx(c) + '"/>' : '') +
+      '</svg><div><span>Jonli qamrov</span><strong>' + (pct == null ? '—' : pct + '%') + '</strong><small>' + esc(coverage.note || '') + '</small></div></div>';
+    var chips = (model.chips || []).map(function (chip) { return '<span>' + esc(chip) + '</span>'; }).join('');
+    var legend = '<div class="atlas-legend"><span class="atlas-key sv-critical">Kritik</span><span class="atlas-key sv-high">Yuqori</span><span class="atlas-key sv-medium">O‘rta</span><span class="atlas-key sv-low">Past</span><span class="atlas-key sv-none">Topilma yo‘q</span>' +
+      '<span class="atlas-note">Chiziqlar mantiqiy guruhni bildiradi — fizik ulanish chizilmaydi.</span></div>';
+    return head + '<div class="atlas-stage"><svg class="atlas-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" role="group" aria-label="Qurilmalar guruhlari xaritasi">' + svg + '</svg>' +
+      '<div class="atlas-under"><div class="atlas-info" aria-live="polite">' + cards + '</div><div class="atlas-chips">' + chips + '</div>' + ring + '</div></div>' + legend;
+  }
+
+  function renderKpi(model) {
+    var kpi = model.kpi || {}, sev = kpi.sev || [];
+    var stats = (kpi.stats || []).map(function (stat) {
+      return '<button type="button" class="atlas-stat"' + (stat.attrs || '') + '><strong>' + esc(stat.value) + '</strong><span>' + esc(stat.label) + '</span>' + (stat.note ? '<small>' + esc(stat.note) + '</small>' : '') + '</button>';
+    }).join('');
+    return '<button type="button" class="atlas-kpi-main' + (num(sev[0]) > 0 ? ' has-critical' : '') + '"' + (kpi.attrs || '') + '><strong>' + esc(kpi.active) + '</strong><span><b>faol topilma</b><small>' + esc(kpi.note || '') + '</small></span></button>' +
+      stack(sev, 'tall') + '<div class="atlas-stats">' + stats + '</div>';
+  }
+
+  function renderQueue(model) {
+    var rows = model.queue || [];
+    if (!rows.length) return emptyBlock(model.queueEmpty && model.queueEmpty[0] || 'Faol topilma yo‘q', model.queueEmpty && model.queueEmpty[1] || '');
+    return rows.map(function (row) {
+      return '<button type="button" class="atlas-queue-row w-' + SEV[row.sev] + '"' + (row.attrs || '') + '><span class="atlas-queue-copy"><strong title="' + esc(row.title) + '">' + esc(row.title) + '</strong><small>' + esc(row.meta || '') + '</small></span><span class="severity ' + SEV[row.sev] + '">' + esc(SEV_LABEL[row.sev]) + '</span></button>';
+    }).join('');
+  }
+
+  function renderHeat(model) {
+    var heat = model.heat || {}, devices = heat.devices || [];
+    if (!devices.length) return emptyBlock('Qurilma yo‘q', 'Inventarga qurilma qo‘shilgach har biri shu yerda bitta katak bo‘ladi.');
+    var shown = devices.slice(0, HEAT_LIMIT), counts = [0, 0, 0, 0, 0];
+    devices.forEach(function (d) { counts[d.worst]++; });
+    var size = shown.length <= 28 ? 'l' : shown.length <= 90 ? 'm' : 's';
+    var cells = shown.map(function (d) {
+      var label = [d.name, d.ip, SEV_LABEL[d.worst]].filter(Boolean).join(' · ');
+      return '<button type="button" class="atlas-cell sv-' + SEV[d.worst] + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"' + (d.attrs || '') + '>' + (size === 'l' ? '<span>' + esc(d.short || '') + '</span>' : '') + '</button>';
+    }).join('');
+    var more = devices.length > shown.length ? '<p class="atlas-more">Yana ' + (devices.length - shown.length) + ' ta qurilma — eng xavflilari oldinda ko‘rsatilgan.</p>' : '';
+    var legend = '<div class="atlas-legend compact">' + counts.map(function (n, i) { return '<span class="atlas-key sv-' + SEV[i] + '">' + esc(SEV_LABEL[i]) + ' <b>' + n + '</b></span>'; }).join('') + '</div>';
+    return '<div class="atlas-heat size-' + size + '">' + cells + '</div>' + more + legend;
+  }
+
+  function renderSteps(model) {
+    return '<ol class="atlas-steps">' + (model.steps || []).map(function (step) {
+      var body = '<span class="atlas-step-mark" aria-hidden="true"></span><span class="atlas-step-copy"><strong>' + esc(step.label) + '</strong><small>' + esc(step.note || '') + '</small></span>';
+      return '<li class="is-' + step.state + '">' + (step.attrs ? '<button type="button"' + step.attrs + '>' + body + '</button>' : '<div>' + body + '</div>') + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  function renderTodo(model) {
+    var rows = model.todo || [];
+    if (!rows.length) return emptyBlock('Navbatda ish yo‘q', 'Saqlangan ma’lumot bo‘yicha kutilayotgan qadam topilmadi.');
+    return rows.map(function (row, i) {
+      return '<button type="button" class="atlas-todo-row"' + (row.attrs || '') + '><span class="atlas-todo-n">' + (i + 1) + '</span><span><strong>' + esc(row.title) + '</strong><small>' + esc(row.text || '') + '</small></span></button>';
+    }).join('');
+  }
+
+  function renderTypes(model) {
+    var rows = model.types || [];
+    if (!rows.length) return emptyBlock('Qurilma turi yo‘q', 'Inventar bo‘sh.');
+    var max = Math.max.apply(null, rows.map(function (r) { return num(r.count); }).concat([1]));
+    return rows.map(function (row) {
+      var sev = (row.sev || []).slice(0, 4), none = Math.max(0, num(row.sev && row.sev[4]));
+      return '<button type="button" class="atlas-type-row"' + (row.attrs || '') + '><span class="atlas-type-name">' + esc(row.label) + '</span><span class="atlas-type-track"><span style="width:' + fx(Math.max(4, num(row.count) / max * 100)) + '%">' + stack(sev.concat([none]), '', true) + '</span></span><strong>' + esc(row.count) + '</strong><small>' + esc(row.summary || '') + '</small></button>';
+    }).join('');
+  }
+
+  function renderRisky(model) {
+    var rows = model.risky || [];
+    if (!rows.length) return emptyBlock('Xavfli qurilma yo‘q', 'Faol topilmasi bor qurilma topilmadi.');
+    return rows.map(function (row) {
+      return '<button type="button" class="atlas-risky-row w-' + SEV[row.worst] + '"' + (row.attrs || '') + '><span class="atlas-risky-mark" aria-hidden="true"></span><span class="atlas-risky-copy"><strong>' + esc(row.name) + '</strong><small>' + esc(row.meta || '') + '</small></span>' + stack(row.sev || [], 'mini') + '<b>' + esc(row.count) + '</b></button>';
+    }).join('');
+  }
+
+  function render(model) {
+    return {atlasMap: renderMap(model), atlasKpi: renderKpi(model), atlasQueue: renderQueue(model), atlasHeat: renderHeat(model),
+      atlasSteps: renderSteps(model), atlasTodo: renderTodo(model), atlasTypes: renderTypes(model), atlasRisky: renderRisky(model)};
+  }
+
+  function bind(root) {
+    if (!root || root.__atlasBound) return;
+    root.__atlasBound = true;
+    function show(target) {
+      var cluster = target && target.closest && target.closest('[data-atlas-group]');
+      if (!cluster) return;
+      var key = cluster.getAttribute('data-atlas-group');
+      root.querySelectorAll('[data-atlas-card]').forEach(function (card) { card.hidden = card.getAttribute('data-atlas-card') !== key; });
+      root.querySelectorAll('[data-atlas-group]').forEach(function (node) { node.classList.toggle('is-active', node === cluster); });
+    }
+    root.addEventListener('mouseover', function (event) { show(event.target); });
+    root.addEventListener('focusin', function (event) { show(event.target); });
+    root.addEventListener('keydown', function (event) {
+      var cluster = event.target && event.target.closest && event.target.closest('g[data-atlas-group]');
+      if (!cluster || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      cluster.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+    });
+  }
+
+  host.ARKONAtlas = Object.freeze({render: render, bind: bind, severities: SEV, labels: SEV_LABEL});
+})(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* ARKON audit adapter contract 1.0. This fixture adapter makes no network requests. */
 (function (host) {
@@ -2875,6 +3227,7 @@ function toggleFullscreen(){
     }
   });
   function initialize() {
+    if (window.ARKONAtlas && byId('home')) window.ARKONAtlas.bind(byId('home'));
     var viewportMeta = document.querySelector('meta[name="viewport"]');
     if (viewportMeta) viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1');
     bindStaticActions();
@@ -3308,91 +3661,138 @@ function toggleFullscreen(){
     donut.dataset.label = unavailable ? 'ma’lumot yo‘q' : 'faol topilma';
     if (!donut.classList.contains('has-focus')) { text('riskDonutValue', donut.dataset.total); text('riskDonutLabel', donut.dataset.label); }
   }
+  var homeMarkup = {};
   function renderHome() {
     var home = el('home'); if (home) home.classList.toggle('is-loading', S.authenticated && !S.lastRefresh);
     var latest = S.latest, coverage = latest && latest.coverage || {}, totals = checkTotals(latest);
     var findings = S.findings.filter(isActiveFinding);
     var findingsUnavailable = !!S.errors.findings && !S.findings.length;
-    var riskCounts = severityList.map(function (pair) {
-      return findings.filter(function (f) { return hasSeverity(f.severity, pair); }).length;
+    var rank = function (f) { var index = severityList.findIndex(function (pair) { return hasSeverity(f.severity, pair); }); return index === -1 ? 3 : index; };
+    var riskCounts = [0, 0, 0, 0], byIp = {}, byName = {};
+    findings.forEach(function (f) {
+      var level = rank(f); riskCounts[level]++;
+      var ip = String(f.ip || '').trim(), name = String(f.device || '').trim().toLocaleLowerCase();
+      if (ip) (byIp[ip] = byIp[ip] || [0, 0, 0, 0])[level]++;
+      else if (name) (byName[name] = byName[name] || [0, 0, 0, 0])[level]++;
     });
     var critical = riskCounts[0];
-    var coveragePercent = coverage.planned > 0 ? Math.round((coverage.checked || 0) / coverage.planned * 100) : null;
-    var typeCounts = categories.slice(1).map(function (pair) {
-      return [pair[0], pair[1], S.inventory.filter(function (d) { return (d.category || 'other') === pair[0]; }).length];
+    var planned = Number(coverage.planned) || 0, checked = Number(coverage.checked) || 0, limited = Number(coverage.limited) || 0, unreachable = Number(coverage.unreachable) || 0;
+    var coveragePercent = planned > 0 ? Math.round(checked / planned * 100) : null;
+    var categoryLabel = function (key) { var pair = categories.find(function (c) { return c[0] === key; }); return pair ? pair[1] : 'Turi aniqlanmagan'; };
+    var worstOf = function (sev) { for (var i = 0; i < 4; i++) if (sev[i]) return i; return 4; };
+    var sum = function (sev) { return sev[0] + sev[1] + sev[2] + sev[3]; };
+    var call = function (fn, value) { return ' onclick="' + fn + '(\'' + esc(value) + '\')"'; };
+    var act = function (action, extra) { return ' data-real-action="' + esc(action) + '"' + (extra || ''); };
+    var devices = S.inventory.map(function (d) {
+      var sev = byIp[String(d.ip || '').trim()] || byName[String(d.name || '').trim().toLocaleLowerCase()] || [0, 0, 0, 0];
+      var octet = String(d.ip || '').split('.');
+      return {record: d, name: d.name || d.ip || '—', ip: d.ip || '', category: d.category || 'other', sev: sev, worst: worstOf(sev), total: sum(sev),
+        short: octet.length === 4 ? '.' + octet[3] : String(d.name || '').slice(0, 4), attrs: act('inventory-device', attr('id', d.id || d.ip))};
+    }).sort(function (a, b) { return a.worst - b.worst || b.total - a.total || ipKey(a.ip) - ipKey(b.ip); });
+    var mode = S.atlasGroup === 'subnet' || S.atlasGroup === 'severity' ? S.atlasGroup : 'type';
+    var buckets = {}, order = [];
+    devices.forEach(function (d) {
+      var key = mode === 'subnet' ? topoPrefix(d.ip) : mode === 'severity' ? String(d.worst) : d.category;
+      if (!buckets[key]) { buckets[key] = []; order.push(key); }
+      buckets[key].push(d);
     });
-    var typesPresent = typeCounts.filter(function (row) { return row[2]; }).length;
-    var limited = Number(coverage.limited) || 0, unreachable = Number(coverage.unreachable) || 0, planned = Number(coverage.planned) || 0, checked = Number(coverage.checked) || 0;
-    metric('.metric-total', S.inventory.length, 'Qurilmalar', S.inventory.length ? typesPresent + ' turdagi qurilma inventarda' : 'Inventar hozircha bo‘sh');
-    metric('.metric-coverage', checked, 'Tekshirilgan', coveragePercent == null ? 'Qamrov hali hisoblanmagan' : planned + ' manzildan · ' + coveragePercent + '% qamrov');
-    metric('.metric-critical', findingsUnavailable ? '—' : critical, 'Kritik topilmalar', findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : findings.length ? findings.length + ' ta faol topilmadan' : 'Faol topilma yo‘q');
-    metric('.metric-compliance', totals.percent == null ? '—' : totals.percent + '%', 'Muvofiqlik', totals.percent == null ? 'Baholash uchun dalil yo‘q' : totals.passed + ' mos · ' + totals.failed + ' mos emas');
-    var criticalCard = document.querySelector('.metric-critical'); if (criticalCard) criticalCard.classList.toggle('has-critical', !findingsUnavailable && critical > 0);
-    var segments = function (id, parts) {
-      var node = el(id); if (!node) return;
-      var markup = parts.filter(function (part) { return part[1] > 0; }).map(function (part) { return '<i class="' + part[0] + '" style="flex-grow:' + part[1] + '" title="' + esc(part[2] + ': ' + part[1]) + '"></i>'; }).join('');
-      if (node.innerHTML !== markup) node.innerHTML = markup;
-    };
-    segments('kpiTypes', typeCounts.map(function (row, index) { return ['c' + index, row[2], row[1]]; }));
-    segments('kpiCoverage', planned ? [['ok', checked, 'Tekshirilgan'], ['warn', limited, 'Cheklangan'], ['', unreachable, 'Javob olinmadi'], ['rest', Math.max(0, planned - checked - limited - unreachable), 'Qolgan']] : []);
-    segments('kpiSeverity', findingsUnavailable ? [] : severityList.map(function (pair, index) { return [index === 0 ? 'bad' : index === 1 ? 'c3' : index === 2 ? 'warn' : 'c0', riskCounts[index], pair[0]]; }));
-    segments('kpiCompliance', totals.percent == null ? [] : [['ok', totals.passed, 'Talabga mos'], ['bad', totals.failed, 'Talabga mos emas']]);
-    var metrics = document.querySelector('.metrics'); if (metrics) metrics.setAttribute('aria-label', 'Saqlangan inventar va oxirgi audit ko‘rsatkichlari');
-    text('typesSummary', S.inventory.length + ' ta yozuv');
-    var typeList = document.querySelector('#home .type-list');
-    if (typeList) {
-      var typeMax = Math.max.apply(null, typeCounts.map(function (row) { return row[2]; }).concat([1]));
-      var typeRows = typeCounts.map(function (row) {
-        return '<button type="button" class="type-row' + (row[2] ? '' : ' is-empty') + '" data-category="' + esc(row[0]) + '" onclick="showDeviceGroup(\'' + esc(row[0]) + '\')" aria-label="' + esc(row[1] + ': ' + row[2]) + '">' + glyph(categoryIcons[row[0]] || 'devices') + '<span>' + esc(row[1]) + '</span><span class="type-track" aria-hidden="true"><i style="width:' + (row[2] / typeMax * 100).toFixed(1) + '%"></i></span><strong>' + row[2] + '</strong></button>';
-      }).join('');
-      if (typeList.innerHTML !== typeRows) preserveInteraction(typeList, function () { typeList.innerHTML = typeRows; });
+    if (mode === 'type') order = categories.slice(1).map(function (c) { return c[0]; }).filter(function (key) { return buckets[key]; }).concat(order.filter(function (key) { return !categories.some(function (c) { return c[0] === key; }); }));
+    else if (mode === 'severity') order.sort();
+    else order.sort(function (a, b) { return buckets[b].length - buckets[a].length; });
+    if (order.length > 8) {
+      var rest = [];
+      order.slice(7).forEach(function (key) { rest = rest.concat(buckets[key]); delete buckets[key]; });
+      order = order.slice(0, 7).concat(['__rest']); buckets.__rest = rest;
     }
+    var severityGroupNames = ['Kritik topilmali', 'Yuqori darajali', 'O‘rta darajali', 'Past darajali', 'Topilmasiz'];
+    var groups = order.map(function (key) {
+      var list = buckets[key], sev = [0, 0, 0, 0, 0], affected = 0;
+      list.forEach(function (d) { sev[d.worst]++; if (d.worst < 4) affected++; });
+      var label = key === '__rest' ? 'Boshqa guruhlar' : mode === 'type' ? categoryLabel(key) : mode === 'severity' ? severityGroupNames[Number(key)] : key;
+      var attrs = key === '__rest' ? call('showDeviceGroup', '') : mode === 'type' ? call('showDeviceGroup', key) :
+        mode === 'severity' ? (Number(key) < 4 ? act('risk-filter', attr('risk-severity', severityList[Number(key)][0])) : call('showDeviceGroup', '')) :
+        key.indexOf('/24') > 0 ? act('atlas-query', attr('query', key.replace('0/24', ''))) : call('showDeviceGroup', '');
+      return {key: key, label: label, count: list.length, sev: sev, devices: list, attrs: attrs,
+        callout: mode !== 'severity' && list[0].worst <= 1 ? list[0].name : '',
+        summary: list.length + ' ta qurilma · ' + (affected ? affected + ' tasida faol topilma' : 'faol topilma yo‘q')};
+    });
+    var typesPresent = {}, subnets = {};
+    devices.forEach(function (d) { typesPresent[d.category] = 1; subnets[topoPrefix(d.ip)] = 1; });
+    var offline = !!latest && latest.source === 'import';
+    var liveAudits = S.audits.filter(function (a) { return a.source !== 'import'; });
+    var liveRunning = liveAudits.some(function (a) { return ['running', 'paused'].includes(outcome(a)); });
+    var liveDone = liveAudits.find(function (a) { return outcome(a) === 'complete'; });
+    var pending = findings.filter(function (f) { return ['discovered', 'suspected', 'reappeared'].includes(findingState(f)); }).length;
+    var steps = [
+      {label: 'Inventar', note: devices.length ? devices.length + ' ta yozuv saqlangan' : 'Audit yoki import bilan to‘ldiriladi', state: devices.length ? 'done' : 'current'},
+      liveDone ? {label: 'Jonli audit', note: 'Oxirgisi: ' + date(liveDone.startedAt), state: 'done', attrs: act('view-audit', attr('id', runId(liveDone)))} :
+        liveRunning ? {label: 'Jonli audit', note: 'Hozir bajarilmoqda', state: 'current', attrs: call('navigate', 'history')} :
+        {label: 'Jonli audit', note: 'Hali o‘tkazilmagan · faqat o‘qish rejimida', state: devices.length ? 'current' : 'todo', attrs: act('new-audit')},
+      findingsUnavailable ? {label: 'Topilmalarni ko‘rib chiqish', note: 'Topilmalarni yuklab bo‘lmadi', state: 'todo', attrs: call('navigate', 'findings')} :
+        !S.findings.length ? {label: 'Topilmalarni ko‘rib chiqish', note: 'Hozircha topilma yo‘q', state: 'todo'} :
+        pending ? {label: 'Topilmalarni ko‘rib chiqish', note: pending + ' tasi hali ko‘rib chiqilmagan', state: 'current', attrs: call('navigate', 'findings')} :
+        {label: 'Topilmalarni ko‘rib chiqish', note: 'Barchasi ko‘rib chiqilgan', state: 'done', attrs: call('navigate', 'findings')},
+      {label: 'Hisobot', note: latest ? 'Saqlangan natijadan tayyorlanadi' : 'Audit natijasi kerak', state: 'todo', attrs: call('navigate', 'reports')}
+    ];
+    var todo = [];
+    if (!devices.length && !latest) todo.push({title: 'Birinchi auditni boshlang', text: 'Ruxsat berilgan doirani kiriting', attrs: act('new-audit')});
+    if (critical) todo.push({title: critical + ' ta kritik topilma', text: 'Avval shularni ko‘rib chiqing', attrs: call('navigate', 'risk')});
+    if (pending) todo.push({title: pending + ' ta topilma ko‘rib chiqilmagan', text: 'Holatini belgilang yoki mas’ul tayinlang', attrs: call('navigate', 'findings')});
+    if (devices.length && !liveDone && !liveRunning) todo.push({title: 'Jonli audit o‘tkazilmagan', text: offline ? 'Hozirgi yozuvlar faqat import dalili' : 'Qamrov hali hisoblanmagan', attrs: act('new-audit')});
+    if (latest && !offline && limited + unreachable > 0) todo.push({title: (limited + unreachable) + ' ta manzil cheklangan yoki javobsiz', text: 'Sabablarini audit tafsilotida ko‘ring', attrs: act('view-audit', attr('id', runId(latest)))});
+    var typeRows = categories.slice(1).filter(function (c) { return devices.some(function (d) { return d.category === c[0]; }); }).map(function (c) {
+      var sev = [0, 0, 0, 0, 0], affected = 0;
+      devices.forEach(function (d) { if (d.category === c[0]) { sev[d.worst]++; if (d.worst < 4) affected++; } });
+      return {label: c[1], count: sum(sev) + sev[4], sev: sev, summary: affected ? affected + ' tasida topilma' : 'Topilma yo‘q', attrs: call('showDeviceGroup', c[0])};
+    });
+    var model = {
+      eyebrow: latest ? sourceLabel(latest) + ' · ' + date(latest.startedAt) : 'Saqlangan inventar',
+      groupMode: mode, groupModes: [['type', 'Turi'], ['subnet', 'Quyi tarmoq'], ['severity', 'Daraja']].map(function (m) { return [m[0], m[1], act('atlas-group', attr('mode', m[0]) + attr('focus-key', 'atlas-mode-' + m[0]))]; }),
+      source: {label: !latest ? 'Inventar' : offline ? 'Import' : 'Audit', count: devices.length}, groups: groups,
+      chips: devices.length ? [devices.length + ' qurilma', Object.keys(typesPresent).length + ' tur', Object.keys(subnets).length + ' quyi tarmoq'] : [],
+      coverage: {percent: latest && !offline ? coveragePercent : null,
+        note: !latest ? 'Audit hali o‘tkazilmagan' : offline ? (latest.deviceCount || devices.length) + ' ta yozuv faqat import dalili' : coveragePercent == null ? 'Qamrov hali hisoblanmagan' : checked + ' / ' + planned + ' manzil tekshirildi'},
+      kpi: {active: findingsUnavailable ? '—' : findings.length, sev: findingsUnavailable ? [] : riskCounts, attrs: call('navigate', critical ? 'risk' : 'findings'),
+        note: findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? critical + ' tasi kritik' : findings.length ? 'Kritik topilma yo‘q' : 'Faol topilma yo‘q',
+        stats: [
+          {value: devices.length, label: 'Qurilmalar', attrs: call('showDeviceGroup', '')},
+          {value: offline ? 0 : checked, label: 'Jonli tekshirilgan', attrs: call('navigate', 'history')},
+          {value: latest && !offline && coveragePercent != null ? coveragePercent + '%' : '—', label: 'Qamrov', attrs: call('navigate', 'history')},
+          {value: totals.percent == null ? '—' : totals.percent + '%', label: 'Muvofiqlik', attrs: call('navigate', 'compliance')}]},
+      queue: orderedFindings(findings).slice(0, 5).map(function (f) {
+        return {title: f.title, meta: [f.device, f.ip].filter(Boolean).join(' · ') || '—', sev: rank(f), attrs: act('finding', attr('id', f.id) + attr('audit-id', f.auditId) + attr('focus-key', 'queue-' + f.id))};
+      }),
+      queueEmpty: findingsUnavailable ? ['Topilmalar yuklanmadi', 'Topilmalar bo‘limida qayta urinib ko‘ring.'] : ['Faol topilma yo‘q', latest ? 'Qamrov va cheklovlarni audit tafsilotida ko‘ring.' : 'Saqlangan topilmalar shu yerda ko‘rinadi.'],
+      heat: {devices: devices}, steps: steps, todo: todo, types: typeRows,
+      risky: devices.filter(function (d) { return d.total; }).slice(0, 5).map(function (d) {
+        return {name: d.name, meta: categoryLabel(d.category) + (d.ip && d.ip !== d.name ? ' · ' + d.ip : ''), sev: d.sev, count: d.total, worst: d.worst, attrs: d.attrs};
+      })
+    };
+    if (host.ARKONAtlas) {
+      var parts = host.ARKONAtlas.render(model);
+      Object.keys(parts).forEach(function (id) {
+        var node = el(id); if (!node || homeMarkup[id] === parts[id]) return;
+        homeMarkup[id] = parts[id];
+        preserveInteraction(node, function () { node.innerHTML = parts[id]; });
+      });
+      host.ARKONAtlas.bind(home);
+    }
+    text('typesSummary', devices.length + ' ta yozuv');
     var recent = el('recentAudits');
     if (recent) {
       var recentRows = S.audits.slice(1, 5).map(function (a) {
         var c = a.coverage || {};
         var note = offlineEvidenceLabel(a) ? (a.deviceCount || 0) + ' ta import yozuvi' : (c.checked || 0) + ' / ' + (c.planned || 0) + ' tekshirildi';
         return button('<span><strong class="runtime-ellipsis">' + esc(shortScope(a.scope)) + '</strong><small>' + esc(sourceLabel(a) + ' · ' + date(a.startedAt) + ' · ' + note) + '</small></span>' + status(outcome(a)), 'view-audit', attr('id', runId(a)) + attr('focus-key', 'recent-' + runId(a)), 'recent-row');
-      }).join('');
-      if (recent.innerHTML !== recentRows) preserveInteraction(recent, function () { recent.innerHTML = recentRows; });
+      }).join('') || '<p class="atlas-quiet">' + (S.audits.length ? 'Bundan oldingi audit yo‘q.' : 'Auditlar tarixi shu yerda ko‘rinadi.') + '</p>';
+      if (homeMarkup.recentAudits !== recentRows) { homeMarkup.recentAudits = recentRows; preserveInteraction(recent, function () { recent.innerHTML = recentRows; }); }
     }
-    var riskP = document.querySelector('.risk-panel .panel-heading p'); if (riskP) riskP.textContent = findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : findings.length + ' ta faol topilma';
-    var riskBars = document.querySelector('#home .risk-bars');
-    if (riskBars) {
-      var riskRows = severityList.map(function (pair, index) {
-        var count = riskCounts[index], width = findings.length ? count / findings.length * 100 : 0;
-        var label = pair[0] + (findingsUnavailable ? ', soni noma’lum' : ', ' + count + ' ta faol topilma');
-        return button('<span>' + esc(pair[0]) + '</span><span class="risk-track" aria-hidden="true"><span class="risk-fill ' + pair[1] + '" style="width:' + width + '%"></span></span><strong>' + (findingsUnavailable ? '—' : count) + '</strong>',
-          'risk-filter', attr('risk-severity', pair[0]) + attr('risk-key', pair[1]) + attr('focus-key', 'risk-' + pair[1]) + ' aria-label="' + esc(label) + '"', 'risk-row');
-      }).join('');
-      if (riskBars.innerHTML !== riskRows) preserveInteraction(riskBars, function () { riskBars.innerHTML = riskRows; });
-    }
-    renderRiskDonut(riskCounts, findings.length, findingsUnavailable);
     text('latestAuditTitle', latest ? (latest.source === 'import' ? 'Oxirgi import: ' : 'Oxirgi audit: ') + (runNames[outcome(latest)] || 'saqlangan') : 'Birinchi auditni boshlang');
     text('latestAuditScope', latest ? shortScope(latest.scope) : 'Ruxsat berilgan doira');
     text('latestAuditDate', latest ? date(latest.startedAt) : '');
     text('latestAuditDuration', latest ? duration(latest.elapsedMs) : '');
     var progress = el('latestAuditProgress'); if (progress) progress.style.transform = 'scaleX(' + (latest ? latest.progress / 100 : 0) + ')';
     var progressWrap = document.querySelector('.latest-progress'); if (progressWrap) { progressWrap.setAttribute('aria-label', 'Audit jarayoni'); progressWrap.setAttribute('aria-valuenow', latest ? latest.progress : 0); progressWrap.setAttribute('aria-valuetext', latest ? latest.progress + '% — ' + (runNames[outcome(latest)] || outcome(latest)) : 'Audit boshlanmagan'); }
-    var tableNode = document.querySelector('#home .findings-table');
-    if (tableNode) {
-      var head = '<div class="finding-head" role="row"><span role="columnheader">Daraja</span><span role="columnheader">Topilma</span><span role="columnheader">Qurilma</span><span role="columnheader">Holat</span><span class="sr-only" role="columnheader">Tafsilotlar</span></div>';
-      var rows = orderedFindings(findings).slice(0, 5);
-      tableNode.setAttribute('aria-label', 'Ustuvor faol topilmalar');
-      var content = head + (rows.length ? rows.map(function (f) {
-        var action = button(glyph('arrow'), 'finding', attr('id', f.id) + attr('audit-id', f.auditId) +
-          ' aria-label="' + esc(f.title + ' · Tafsilot') + '"', 'runtime-finding-open');
-        return '<div class="finding-row runtime-finding-row" role="row"><span role="cell">' + severity(f.severity) +
-          '</span><span role="cell" class="runtime-ellipsis" title="' + esc(f.title) + '">' + esc(f.title) +
-          '</span><span role="cell" class="device-cell">' + glyph('devices') + '<span class="runtime-ellipsis">' + esc(f.device || f.ip || '—') +
-          '</span></span><span role="cell" class="runtime-ellipsis">' + esc(findingLabels[findingState(f)] || findingState(f)) +
-          '</span><span role="cell">' + action + '</span></div>';
-      }).join('') : '<div role="row"><div class="runtime-home-empty" role="cell" aria-colspan="5">' + glyph('shield') +
-        '<div><strong>' + (findingsUnavailable ? 'Topilmalar yuklanmadi' : 'Faol topilma yo‘q') + '</strong><span>' +
-        (findingsUnavailable ? 'Topilmalar bo‘limida qayta urinib ko‘ring.' : latest ? 'Qamrov va cheklovlarni audit tafsilotida ko‘ring.' : 'Saqlangan topilmalar shu yerda ko‘rinadi.') +
-        '</span></div></div></div>');
-      if (tableNode.innerHTML !== content) preserveInteraction(tableNode, function () { tableNode.innerHTML = content; });
-    }
     if (typeof host.fitNetwork === 'function') host.fitNetwork();
   }
 
@@ -4492,6 +4892,8 @@ function toggleFullscreen(){
       case 'topo-select': topo.selected = topo.selected === node.dataset.id ? '' : node.dataset.id || ''; applyTopology(false); break;
       case 'topo-zoom': zoomTopology(node.dataset.dir === 'in' ? 1.25 : 0.8, null, null, true); break;
       case 'topo-fit': fitTopology(true); break;
+      case 'atlas-group': S.atlasGroup = node.dataset.mode; renderHome(); break;
+      case 'atlas-query': await navigate('devices'); if (S.page === 'devices') { S.category = ''; S.query = node.dataset.query || ''; preserveRender(); } break;
       case 'topo-group': topo.group = node.dataset.group === 'subnet' ? 'subnet' : 'type'; preserveRender(); break;
       case 'topo-filter': topo.hidden[node.dataset.category] = !topo.hidden[node.dataset.category]; preserveRender(); break;
       case 'topo-fullscreen': {

@@ -1,11 +1,11 @@
 ---
 product: ARKON Desktop
-version: "3.0"
+version: "3.1"
 authority: this document and src/styles.css tokens
 reference_status: user-requested complete redesign (2026-12-08, second brief)
 historical_reference: design/approved-reference.png (v1.3, fixed 1672 × 941 artboard)
 viewport_behavior: css-grid-shell
-themes: [dark (graphite, default), light]
+themes: [dark (navy, default), light (cold paper)]
 layouts:
   wide: ">= 1200px — 232px sidebar, collapsible to a 56px rail"
   compact: "760–1199px — rail by default"
@@ -16,8 +16,8 @@ font:
   delivery: embedded woff2 from assets/fonts, OFL licences shipped alongside
   base_size: 14px
 tokens:
-  dark: {bg: "#0D0E10", rail: "#0A0B0C", surface: "#141618", surface_2: "#1A1D20", surface_3: "#23272B", border: "#23262A", text: "#ECEEF1", text_2: "#A3AAB4", text_3: "#7F8791", accent: "#2B6DE0", cyan: "#35BFD6"}
-  light: {bg: "#F4F5F6", rail: "#ECEDEF", surface: "#FFFFFF", surface_2: "#F3F4F6", border: "#E1E4E8", text: "#14171A", text_2: "#4A525C", text_3: "#68707B", accent: "#2360D4"}
+  dark: {bg: "#111A2C", rail: "#0D1424", surface: "#18233B", surface_2: "#1E2B46", surface_3: "#2A3856", border: "#2A3A57", text: "#D9E5F5", text_2: "#B0BDD5", text_3: "#96A7C0", accent: "#5566DF", critical: "#E8869D", high: "#F0A07A", medium: "#8FA6F2", low: "#6FC3A0", warn: "#D9B56C"}
+  light: {bg: "#F3F5F9", rail: "#E9EDF5", surface: "#FFFFFF", surface_2: "#F6F8FC", border: "#E0E6EF", text: "#1D2B44", text_2: "#4F5C73", text_3: "#65718A", accent: "#4161E4", critical: "#C2506A", high: "#C8693D", medium: "#5D76CF", low: "#3D9A7C", warn: "#B98A2B"}
   severity: {critical: triangle, high: diamond, medium: circle, low: bar}
   radius: {small: 5px, default: 8px, large: 12px}
   motion: {fast: 140ms, normal: 220ms, slow: 300ms, easing: "cubic-bezier(.2,.7,.2,1)"}
@@ -33,7 +33,7 @@ Unchanged: all runtime IDs, `data-real-*` hooks, permission checks, audit logic 
 
 ## Identity
 
-Neutral graphite surfaces, one restrained blue accent, cyan only for search matches and network nodes. No gradients except the skeleton shimmer and the progress sheen; shadows only on overlays. The light theme has its own values rather than an inversion.
+Navy surfaces in the dark theme and cold-paper surfaces in the light theme (the ARKON "Audit Ledger" palette). Severity hues (pink-red, orange, blue, green) are read-only signals; `--warn` amber is reserved for limited or paused states, never for a severity. One indigo-blue accent, cyan only for search matches and network nodes. No gradients except the skeleton shimmer and the progress sheen; shadows only on overlays. The light theme has its own values rather than an inversion.
 
 ## Shell
 
@@ -43,7 +43,7 @@ Neutral graphite surfaces, one restrained blue accent, cyan only for search matc
 
 ## Screens
 
-- **Home:** a single KPI band (not four cards) with segmented bars built only from stored data; a 12-column grid with the risk donut, the latest audit or import, priority findings and a device-type bar list. Every element navigates to its filtered page. No trends are drawn because no history series exists.
+- **Home (Atlas):** rendered by `src/atlas.js` from a model, shared by demo and runtime. Row 1: the "Tarmoq atlasi" map — an inventory source node tied by dashed logical lines to group circles (by type, /24 subnet or worst severity); up to 40 devices per group are dots coloured by their worst active finding, larger groups show a count with a severity ring; the selected group, chips and live-coverage ring sit under the map, with the note that physical links are never drawn. Beside it: actions, the active-findings figure with a severity bar and four stat buttons, and the "Avval shular" queue. Row 2: the device heat grid (one cell per device, capped at 280 with the worst first), the process rail built from stored audit state, and "Qolgan ish" items that appear only when their condition is true. Row 3: findings by type, riskiest devices, earlier audits. Everything navigates to its filtered page or opens the device or finding. No trends, no invented coverage: import-only evidence shows live coverage as "—".
 - **Audit workspace:** one flow. A live line names the device being checked or the running stage; on completion it becomes a summary. Devices show why coverage is limited, modules show their reason, the journal is a timeline. Imports are titled "Import natijasi" and never count as checked.
 - **Inventory:** dense single-line rows, type icons, monospace addresses, sortable headers (`th[aria-sort]`), a column chooser stored in `arkon-inventory-columns`, sticky header.
 - **Device details:** a 760px right drawer with tabs — Umumiy, Port va xizmatlar, Tekshiruvlar, CVE nomzodlari, Topilmalar, Kuzatuv tarixi — and grouped key-value lists.

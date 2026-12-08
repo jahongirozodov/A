@@ -323,14 +323,14 @@ button.topo-node.t-server{border-left-color:var(--accent-hover)}
 button.topo-node.t-workstation{border-left-color:var(--neutral)}
 button.topo-node.t-network{border-left-color:var(--cyan);border-radius:8px 16px 16px 8px}
 button.topo-node.t-camera{border-left-color:var(--high)}
-button.topo-node.t-printer{border-left-color:var(--medium)}
+button.topo-node.t-printer{border-left-color:var(--warn)}
 button.topo-node.t-other{border-left-color:var(--border-hover);border-style:dashed;border-left-style:solid}
 button.topo-node.is-selected{border-color:var(--accent-hover);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface-2)}
 .is-searching button.topo-node:not(.is-match){opacity:.25}
 button.topo-node.is-match{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan-soft)}
 .topo-dot{flex:none;width:8px;height:8px;border-radius:50%;background:transparent;border:1.5px solid var(--neutral)}
 .topo-dot.ok{background:var(--ok);border-color:var(--ok)}
-.topo-dot.warn{background:var(--medium);border-color:var(--medium);border-radius:2px}
+.topo-dot.warn{background:var(--warn);border-color:var(--warn);border-radius:2px}
 .topo-info{position:absolute;right:12px;top:12px;width:280px;padding:12px 14px 14px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);box-shadow:var(--shadow-pop);cursor:default;animation:pop-in .18s var(--ease) both;user-select:text;-webkit-user-select:text}
 .topo-info header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .topo-info header>.ico{width:18px;height:18px;color:var(--text-2)}

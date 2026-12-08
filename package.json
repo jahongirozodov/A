@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node --check src/app.js && node --check src/icons.js && node --check src/audit-adapter.js && node --check src/audit-view.js && node --check src/backend-client.js && node --check src/desktop-runtime.js && node --check scripts/build.mjs",
+    "check": "node --check src/app.js && node --check src/icons.js && node --check src/atlas.js && node --check src/audit-adapter.js && node --check src/audit-view.js && node --check src/backend-client.js && node --check src/desktop-runtime.js && node --check scripts/build.mjs",
     "test": "node --test tests/smoke.mjs tests/audit-adapter.test.mjs"
   }
 }
