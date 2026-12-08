@@ -17,10 +17,13 @@ import ssl
 import subprocess
 import sys
 import time
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
+from .ad_policy import evaluate_domain_policy
+from .linux_controls import evaluate_linux_controls
 from .network import check, clean_text, evidence, finding
 from .scope import address_in_scope
 
@@ -143,6 +146,8 @@ WINDOWS_CIM_CONTROLS = {
          "Microsoft Defender antivirusi o‘chirilgan", "O‘rta", DEFENDER_RECOMMENDATION),
         ("RealTimeProtectionEnabled", "WIN-REALTIMEPROTECTIONENABLED", "Defender real-time himoyasi holati",
          "Defender real-time himoyasi o‘chirilgan", "O‘rta", DEFENDER_RECOMMENDATION),
+        ("AMServiceEnabled", "WIN-DEFENDER-SERVICE", "Microsoft Defender xizmati holati",
+         "Microsoft Defender xizmati o‘chirilgan", "O‘rta", DEFENDER_RECOMMENDATION),
     ),
     "firewall": (
         ("Enabled", "WIN-FIREWALL-PROFILE", "Windows Firewall profillari faolligi",
@@ -163,10 +168,18 @@ WINDOWS_CIM_CONTROLS = {
 }
 
 
-def _windows_control_state(key: str, value: object) -> bool | None:
-    if key in ("firewall", "bitlocker") and type(value) is int and value in (0, 1):
+def _windows_control_state(key: str, field: str, row: dict) -> bool | None:
+    value = row.get(field)
+    if key == "bitlocker":
+        if type(value) is not int:
+            return None
+        if value == 0:
+            return False
+        conversion = row.get("ConversionStatus")
+        return True if value == 1 and type(conversion) is int and conversion == 1 else None
+    if key == "firewall" and type(value) is int and value in (0, 1):
         return value == 1
-    if key != "bitlocker" and isinstance(value, bool):
+    if isinstance(value, bool):
         return not value if key == "smb" else value
     return None
 
@@ -178,6 +191,10 @@ def _windows_complete_control_rows(key: str, rows: list[dict]) -> bool:
         names = [row.get("Name") for row in rows]
         profiles = {name.casefold() for name in names if isinstance(name, str)}
         return len(rows) == 3 and profiles == {"domain", "private", "public"}
+    if key == "bitlocker":
+        names = [row.get("DriveLetter") for row in rows]
+        letters = [name.strip().casefold() for name in names if isinstance(name, str) and name.strip()]
+        return bool(rows) and len(set(letters)) == len(letters)
     return bool(rows)
 
 
@@ -262,7 +279,7 @@ def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
             negative_proof = next((
                 row_proof for status, observed_rows, row_proof, _ in observations
                 if status == "observed" and any(
-                    _windows_control_state(key, row.get(field)) is False for row in observed_rows
+                    _windows_control_state(key, field, row) is False for row in observed_rows
                 )
             ), None)
             if negative_proof is not None:
@@ -270,7 +287,7 @@ def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
                 result["findings"].append(finding(ip, port, identifier, finding_title, severity, control_proof, recommendation))
             elif outcome == "observed":
                 if not reason and _windows_complete_control_rows(key, rows) and all(
-                    _windows_control_state(key, row.get(field)) is True for row in rows
+                    _windows_control_state(key, field, row) is True for row in rows
                 ):
                     control_outcome = "pass"
                 else:
@@ -336,15 +353,15 @@ SSH_COMMANDS = (
 
 def _ssh_read(channel, maximum: int, deadline: float) -> tuple[str, int | None, bool]:
     collected = bytearray()
-    truncated = False
+    complete = False
     while time.monotonic() < deadline:
         if channel.recv_ready():
             chunk = channel.recv(min(16384, maximum + 1 - len(collected)))
             collected.extend(chunk)
             if len(collected) > maximum:
-                truncated = True
                 break
-        elif channel.exit_status_ready():
+        elif (channel.eof_received or channel.closed) and channel.exit_status_ready() and not channel.recv_ready():
+            complete = True
             break
         else:
             time.sleep(0.02)
@@ -352,7 +369,7 @@ def _ssh_read(channel, maximum: int, deadline: float) -> tuple[str, int | None, 
             channel.recv_stderr(4096)  # Drain without retaining possible sensitive server output.
     status = channel.recv_exit_status() if channel.exit_status_ready() else None
     channel.close()
-    return bytes(collected[:maximum]).decode("utf-8", errors="replace"), status, truncated
+    return bytes(collected[:maximum]).decode("utf-8", errors="replace"), status, not complete
 
 
 def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
@@ -389,7 +406,8 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
         if not gate():
             return _unavailable("LIN-CONNECT", "Linux SSH", "Audit to‘xtatilgan.")
         connect_timeout = min(5.0, timeout)
-        client.connect(hostname=str(ipaddress.ip_address(ip)), port=_port(credential, 22),
+        target_port = _port(credential, 22)
+        client.connect(hostname=str(ipaddress.ip_address(ip)), port=target_port,
                        username=str(credential["username"]), password=credential.get("password") or None,
                        pkey=private_key, allow_agent=False, look_for_keys=False,
                        timeout=connect_timeout, auth_timeout=connect_timeout, banner_timeout=connect_timeout)
@@ -403,15 +421,22 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
                 remaining = min(4.0, deadline - time.monotonic())
                 _stdin, stdout, _stderr = client.exec_command(command, timeout=remaining, get_pty=False)
                 text, exit_code, truncated = _ssh_read(stdout.channel, maximum, min(deadline, time.monotonic() + remaining))
-                text = "\n".join(clean_text(line, 2048) for line in text.splitlines())
+                original_lines = text.split("\n")
+                sanitized_lines = [clean_text(line, 2048) for line in original_lines]
+                altered = any(original.strip(" \t\r") != sanitized for original, sanitized in zip(original_lines, sanitized_lines))
+                text = "\n".join(sanitized_lines)
                 proof = evidence("ssh_read_only", ip, {"check": identifier, "command": command,
-                    "output": text, "exitCode": exit_code, "truncated": truncated})
+                    "output": text, "exitCode": exit_code, "truncated": truncated, "outputAltered": altered})
                 outcome = "observed" if exit_code == 0 and text.strip() else "not_checked"
-                result["checks"].append(check(identifier, title, outcome, proof,
-                    "Buyruq/ruxsat/ma’lumot mavjud emas yoki vaqt chegarasiga yetdi." if outcome == "not_checked" else ""))
+                assessed, findings = evaluate_linux_controls(ip, target_port, identifier, proof)
+                if not any(control["id"] == identifier for control in assessed):
+                    result["checks"].append(check(identifier, title, outcome, proof,
+                        "Buyruq/ruxsat/ma’lumot mavjud emas yoki vaqt chegarasiga yetdi." if outcome == "not_checked" else ""))
+                result["checks"].extend(assessed)
+                result["findings"].extend(findings)
                 if truncated:
                     result["checks"].append(check(identifier + "-COVERAGE", title + " qamrovi", "not_checked",
-                        reason="Natija hajm chegarasiga yetdi; inventar qisman olindi."))
+                        reason="Natija vaqt yoki hajm chegarasiga yetdi. Inventar qisman olindi."))
                 if outcome != "observed":
                     continue
                 result["inventory"][identifier] = text
@@ -419,18 +444,6 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
                     fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
                     result["inventory"]["osName"] = fields.get("PRETTY_NAME", fields.get("NAME", "Linux")).strip('"')
                     result["inventory"]["osVersion"] = fields.get("VERSION_ID", "").strip('"')
-                if identifier == "LIN-SSH":
-                    config = dict(line.split(None, 1) for line in text.splitlines() if len(line.split(None, 1)) == 2)
-                    root_login = config.get("permitrootlogin")
-                    if root_login in {"yes", "no", "prohibit-password", "without-password", "forced-commands-only"}:
-                        result["checks"].append(check("LIN-SSH-ROOT", "SSHD root login siyosati",
-                            "finding" if root_login == "yes" else "pass", proof))
-                        if root_login == "yes":
-                            result["findings"].append(finding(ip, _port(credential, 22), "LIN-SSH-ROOT", "SSHD umumiy konfiguratsiyasi root loginni ruxsatlaydi",
-                                "O‘rta", proof, "PermitRootLogin siyosatini tekshiring. Match bloklaridagi foydalanuvchi/IP istisnolari bu tekshiruvda hisoblanmaydi."))
-                if identifier == "LIN-TIME" and "NTPSynchronized=no" in text:
-                    result["findings"].append(finding(ip, _port(credential, 22), "LIN-TIME", "Systemd vaqt holati sinxronizatsiya bo‘lmaganini ko‘rsatdi",
-                        "Past", proof, "Vaqt xizmatini, manbasini va xost siyosatini tekshiring; bu bir martalik kuzatuv."))
             except (OSError, paramiko.SSHException) as error:
                 result["checks"].append(check(identifier, title, "error", reason=_safe_error(error, credential)))
     except paramiko.AuthenticationException:
@@ -445,6 +458,7 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
 
 AD_ROOT_ATTRIBUTES = ["defaultNamingContext", "rootDomainNamingContext", "dnsHostName", "domainFunctionality", "forestFunctionality"]
 AD_POLICY_ATTRIBUTES = ["minPwdLength", "pwdProperties", "maxPwdAge", "minPwdAge", "pwdHistoryLength", "lockoutThreshold", "lockoutDuration", "objectSid"]
+AD_POLICY_INTERVALS = ["maxPwdAge", "minPwdAge", "lockoutDuration"]
 AD_ADVANCED_ATTRIBUTES = {
     "AD-PRIVILEGED-GROUPS": ["cn", "distinguishedName", "objectSid", "adminCount", "member;range=0-99"],
     "AD-DOMAIN-CONTROLLERS": ["cn", "distinguishedName", "dNSHostName", "operatingSystem", "operatingSystemVersion", "userAccountControl", "objectSid"],
@@ -635,6 +649,69 @@ def _ad_advanced(connection, ldap3, ip: str, base_dn: str, domain_sid: str | Non
     return result
 
 
+def _ad_policy_value(name, value):
+    if name == "objectSid":
+        return _ldap_value(value, name)
+    if isinstance(value, list):
+        if len(value) != 1 or isinstance(value[0], list):
+            return None
+        single = _ad_policy_value(name, value[0])
+        return [single] if single is not None else None
+    if name in AD_POLICY_INTERVALS and isinstance(value, timedelta) and value >= timedelta(0):
+        if value == timedelta.max:
+            return -(1 << 63)
+        return -((value.days * 86_400 + value.seconds) * 10_000_000 + value.microseconds * 10)
+    if isinstance(value, bytes):
+        try:
+            value = value.decode("ascii")
+        except UnicodeError:
+            return None
+    if type(value) is int or (isinstance(value, str) and re.fullmatch(r"-?[0-9]{1,19}", value)):
+        return value
+    return None
+
+
+def _ad_policy_values(raw, allowed):
+    allowed_names = {name.casefold(): name for name in allowed}
+    attrs = {}
+    for name, value in raw.items():
+        base, separator, _option = str(name).partition(";")
+        key = allowed_names.get(base.casefold())
+        if key:
+            attrs[key] = None if separator or key in attrs else _ad_policy_value(key, value)
+    return attrs
+
+
+def _ad_policy_observation(connection, ldap3, ip, base_dn):
+    denied = "Domenning asosiy siyosatini o‘qish uchun berilgan ruxsat yetarli emas."
+    failed = "Domenning asosiy siyosati bo‘yicha LDAPS natijasi olinmadi."
+    try:
+        connection.search(base_dn, "(objectClass=domainDNS)", search_scope=ldap3.BASE, dereference_aliases=ldap3.DEREF_NEVER,
+                          attributes=AD_POLICY_ATTRIBUTES, size_limit=1, time_limit=3)
+    except ldap3.core.exceptions.LDAPInsufficientAccessRightsResult:
+        return None, None, "permission_denied", denied
+    except (OSError, ldap3.core.exceptions.LDAPException):
+        return None, None, "error", failed
+
+    code = connection.result.get("result") if isinstance(connection.result, dict) else None
+    if code == 50:
+        return None, None, "permission_denied", denied
+    if code not in (None, 0):
+        return None, None, "error", failed
+    entries = [item for item in (connection.response or []) if isinstance(item, dict) and item.get("type") == "searchResEntry"]
+    if len(entries) != 1 or not isinstance(entries[0].get("attributes"), Mapping):
+        return None, None, "not_checked", "Asosiy domen siyosatini bildiradigan yagona LDAPS yozuvi olinmadi."
+
+    attrs = _ad_policy_values(entries[0]["attributes"], AD_POLICY_ATTRIBUTES)
+    raw = entries[0].get("raw_attributes")
+    if isinstance(raw, Mapping):
+        attrs.update(_ad_policy_values(raw, AD_POLICY_INTERVALS))
+    proof = evidence("ldaps_domain_policy", ip, {"baseDn": base_dn, "attributes": attrs, "fineGrainedPoliciesAssessed": False})
+    if any(value is not None for value in attrs.values()):
+        return attrs, proof, "observed", ""
+    return attrs, proof, "not_checked", "Asosiy domen siyosatining tanlangan atributlari olinmadi."
+
+
 def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
                gate: Callable[[], bool] = lambda: True) -> dict:
     try:
@@ -679,29 +756,21 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
         base_dn = credential.get("baseDn") or root.get("defaultNamingContext")
         if isinstance(base_dn, list):
             base_dn = base_dn[0] if base_dn else None
-        if not base_dn:
-            result["checks"].append(check("AD-PASSWORD-POLICY", "Domen parol siyosati", "not_checked", reason="defaultNamingContext aniqlanmadi."))
-        elif gate() and time.monotonic() < deadline:
-            connection.search(str(base_dn), "(objectClass=domainDNS)", search_scope=ldap3.BASE, dereference_aliases=ldap3.DEREF_NEVER,
-                attributes=AD_POLICY_ATTRIBUTES,
-                size_limit=1, time_limit=3)
-            attrs = _ldap_attributes(connection.response[0].get("attributes", {}), AD_POLICY_ATTRIBUTES) if connection.response else {}
-            serializable = attrs
-            proof = evidence("ldaps_domain_policy", ip, {"baseDn": str(base_dn), "attributes": serializable,
-                "fineGrainedPoliciesAssessed": False})
-            result["checks"].append(check("AD-PASSWORD-POLICY", "Domenning asosiy parol siyosati", "observed" if attrs else "not_checked", proof))
-            result["inventory"]["domainPasswordPolicy"] = serializable
-            flags = attrs.get("pwdProperties")
-            if isinstance(flags, list):
-                flags = flags[0] if flags else None
-            if flags is not None:
-                reversible = bool(int(flags) & 16)
-                result["checks"].append(check("AD-REVERSIBLE", "Reversible password siyosati", "finding" if reversible else "pass", proof))
-                if reversible:
-                    result["findings"].append(finding(ip, _port(credential, 636), "AD-REVERSIBLE", "Domen siyosatida qayta tiklanadigan parol saqlash yoqilgan",
-                        "Yuqori", proof, "Reversible encryption siyosatini o‘chirish imkonini administrator bilan tekshiring; ushbu tekshiruv parollarni o‘qimaydi."))
+        attrs, proof, outcome = None, None, "not_checked"
+        if not isinstance(base_dn, str) or not base_dn.strip():
+            reason = "defaultNamingContext aniqlanmadi."
+        elif not gate() or time.monotonic() >= deadline:
+            reason = "Audit to‘xtatilgan yoki collector vaqti tugagan."
+        else:
+            attrs, proof, outcome, reason = _ad_policy_observation(connection, ldap3, ip, base_dn)
+        result["checks"].append(check("AD-PASSWORD-POLICY", "Domenning asosiy parol siyosati", outcome, proof, reason))
+        assessed, findings = evaluate_domain_policy(ip, _port(credential, 636), proof, outcome, reason)
+        result["checks"].extend(assessed)
+        result["findings"].extend(findings)
+        if attrs is not None:
+            result["inventory"]["domainPasswordPolicy"] = attrs
             if credential.get("domainAdmin") is True or credential.get("advanced") is True:
-                advanced = _ad_advanced(connection, ldap3, ip, str(base_dn), _scalar(attrs.get("objectSid")), gate, deadline)
+                advanced = _ad_advanced(connection, ldap3, ip, base_dn, _scalar(attrs.get("objectSid")), gate, deadline)
                 for key in ("checks", "findings", "limitations"):
                     result[key].extend(advanced[key])
                 result["inventory"].update(advanced["inventory"])

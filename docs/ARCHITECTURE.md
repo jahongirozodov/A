@@ -15,6 +15,7 @@ Native oynani yopish audit dvigatelini xavfsiz to‘xtatish va checkpointni saql
 | Scope | `scope.py` | Aniq IP/CIDR/oraliq, exclusions, bounded expansion, DNS pinning |
 | Dvigatel | `engine.py` | Bir aktiv audit; cheklangan workerlar; pauza/stop; expiry; checkpoint |
 | Collector | `network.py`, `collectors.py`, `snmp.py`, `onvif.py` | Read-only, belgilangan IP, ishonchli TLS/SSH, bounded response |
+| Platforma nazoratlari | `collectors.py`dagi Windows qoidalari, `linux_controls.py`, `ad_policy.py` | Mavjud CIM, SSH va LDAPS dalillaridan natija chiqarish |
 | Tahlil | `analysis.py` | CVSSdan alohida deterministik risk, qamrov, compliance, konservativ taqqoslash |
 | Saqlash | `storage.py` | AES-GCM recordlar, DPAPI, immutable evidence, workflow, audit chain |
 | Hisobot/import | `reports.py`, `imports.py` | Haqiqiy formatlar, provenance, xavfsiz parser/escaping |
@@ -47,6 +48,8 @@ Secretlar faqat tanlangan collector xotirasiga beriladi. Snapshot, log va export
 `observed` — o‘lchov bor, xavfsizlik bo‘yicha pass emas. `pass` — shu aniq nazoratning daliliy ijobiy natijasi. `finding` — dalilli nomuvofiqlik. `tentative` — tasdiqlash kerak. `not_checked`, `permission_denied`, `error`, `unreachable` — noma’lum. `not_applicable` — denominatorga kirmaydi.
 
 Auditning 100% tugashi xavfsizlik qamrovi 100% ekanini bildirmaydi. Check coverage: bajarilgan kuzatuv/nazoratlar / applicable rejalashtirilgan nazoratlar. Compliance: pass / natijasi ma’lum pass+finding. Yetarli denominator bo‘lmasa `null`/«—». Normativ requirementning barcha kerakli check IDlari va targetlari bo‘lmasa compliant bo‘lmaydi. Tasdiqlangan nomuvofiqlik qolgan coverage noma’lum bo‘lsa ham yashirilmaydi.
+
+Windows BitLocker himoyasi ijobiy bo‘lishi uchun himoya faol va shifrlash tugallangan bo‘lishi kerak. Linux SSH qoidalari umumiy konfiguratsiyani, SELinux qoidasi tizim rejimini, vaqt nazorati esa kuzatilgan paytdagi sinxronizatsiyani baholaydi. Domenning asosiy AD siyosatidagi minimal uzunlik, parollar tarixi, muddat va bloklash qiymatlari kuzatuv sifatida beriladi. Domen siyosati dalili hisobga tatbiq etilgan maxsus siyosatdan alohida ko‘rsatiladi.
 
 Yakunlangan audit o‘zgarmas. Mas’ul, status, risk acceptance va izoh `workflow` sifatida alohida tarixda saqlanadi. Bir finding keyingi auditda ko‘rinmasa avtomatik yopilmaydi; aynan o‘sha aktiv/xizmat/topilmani bartaraf etgan dalil talab etiladi. IP mustaqil jismoniy identifikator emas: dalil yetishmasa provisional identity saqlanadi, noaniq merge qilinmaydi.
 

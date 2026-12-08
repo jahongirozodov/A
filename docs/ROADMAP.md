@@ -23,6 +23,8 @@ Asos: TZ v1.2, 2026-11-26. Ish joyi: `D:/ARKON-Desktop/source`. Boshlangan sana:
 
 3-bosqichda Windows qo‘shnilar keshidan import, IP/MAC kuzatuvlarini ajratish va «Qurilmalar» sahifasidan mahalliy jadvalni bevosita avtomatik o‘qish ishlaydi. To‘liq tarmoq qamrovi bo‘yicha QA-06 o‘lchovi ochiq. [Import bosqichi](superpowers/plans/2026-12-08-device-inventory.md) · [Avtomatik yangilash rejasi](superpowers/plans/2026-12-08-automatic-inventory.md) · [Foydalanish yo‘li](LOCAL_API.md#inventarni-avtomatik-yangilash)
 
+4-bosqich Defender va BitLocker, Linux SSH, vaqt va SELinux, AD domen parol siyosati nazoratlaridan boshlandi. Real WinRM, Linux distributivlari va AD laboratoriyasida qabul sinovlari ochiq. [Birinchi paket](superpowers/plans/2026-12-08-platform-controls.md)
+
 ## Mahsulot bo‘yicha ochiq qarorlar
 
 - Python 3.14.10 paketining Windows mosligini isbotlash; TZdagi 3.12/3.13 dastlabki tanlovidan farqni yozib borish.

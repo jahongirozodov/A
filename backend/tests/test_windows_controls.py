@@ -129,7 +129,7 @@ class WindowsControlTests(unittest.TestCase):
                         "findings": result["findings"]}, {"compliance": catalog})
 
         self.assertEqual([item["checkId"] for item in audit["findings"]], ["WIN-SMB1"])
-        self.assertEqual(audit["checkMetrics"]["compliancePercent"], 66.7)
+        self.assertEqual(audit["checkMetrics"]["compliancePercent"], 75.0)
         self.assertEqual(audit["compliance"]["percentage"], 50.0)
         mapped_smb = audit["compliance"]["requirements"][1]
         self.assertEqual(mapped_smb["status"], "finding")
@@ -159,6 +159,67 @@ class WindowsControlTests(unittest.TestCase):
             with self.subTest(control=control):
                 self.assert_outcome(checks, control, "finding")
                 self.assertEqual(checks[control]["evidence"], findings[control]["evidence"])
+
+    def test_defender_service_uses_its_own_boolean_evidence(self):
+        for service_enabled, expected in ((True, "pass"), (False, "finding")):
+            with self.subTest(service_enabled=service_enabled):
+                row = dict(defender_rows()[0], AMServiceEnabled=service_enabled)
+                result = collect_records(observed("defender", [row]))
+                checks = checks_by_id(result)
+                self.assert_outcome(checks, "WIN-DEFENDER-SERVICE", expected)
+                self.assert_outcome(checks, "WIN-ANTIVIRUSENABLED", "pass")
+                self.assertEqual(checks["WIN-DEFENDER-SERVICE"]["evidence"]["details"]["records"], [row])
+                if service_enabled:
+                    self.assertEqual(result["findings"], [])
+                else:
+                    item, = result["findings"]
+                    self.assertEqual(item["checkId"], "WIN-DEFENDER-SERVICE")
+                    self.assertEqual(item["evidence"], checks["WIN-DEFENDER-SERVICE"]["evidence"])
+
+    def test_defender_service_needs_complete_unambiguous_evidence(self):
+        service = defender_rows()[0]
+        absent = dict(service)
+        del absent["AMServiceEnabled"]
+        safe = observed("defender", [service])
+        cases = (
+            ((observed("defender", [absent]),), "not_checked"),
+            ((observed("defender", [dict(service, AMServiceEnabled=1)]),), "not_checked"),
+            ((observed("defender", [dict(service, AMServiceEnabled="true")]),), "not_checked"),
+            ((observed("defender", [service, service]),), "not_checked"),
+            ((safe, safe), "not_checked"),
+            (({"key": "defender", "status": "permission_denied"},), "permission_denied"),
+        )
+        for records, expected in cases:
+            with self.subTest(records=records):
+                result = collect_records(*records)
+                control, = [item for item in result["checks"] if item["id"] == "WIN-DEFENDER-SERVICE"]
+                self.assertEqual(control["outcome"], expected)
+                self.assertEqual(result["findings"], [])
+
+    def test_bitlocker_protection_requires_consistent_conversion_evidence(self):
+        encrypted, = bitlocker_rows(1)
+        for conversion in (0, 2, 3, 4, 5, None, True, "1", 1.0):
+            with self.subTest(conversion=conversion):
+                other = dict(encrypted, DriveLetter="D:", ConversionStatus=conversion)
+                if conversion is None:
+                    del other["ConversionStatus"]
+                result = collect_records(observed("bitlocker", [encrypted, other]))
+                self.assert_outcome(checks_by_id(result), "WIN-BITLOCKER-PROTECTION", "not_checked")
+                self.assertEqual(result["findings"], [])
+
+    def test_bitlocker_explicit_unprotected_volume_is_a_finding_with_no_conversion_value(self):
+        result = collect_records(observed("bitlocker", [{"DriveLetter": "C:", "ProtectionStatus": 0}]))
+        check = checks_by_id(result)["WIN-BITLOCKER-PROTECTION"]
+        item, = result["findings"]
+        self.assertEqual(check["outcome"], "finding")
+        self.assertEqual(item["checkId"], check["id"])
+        self.assertEqual(item["evidence"], check["evidence"])
+
+    def test_bitlocker_duplicate_drive_letters_do_not_pass(self):
+        encrypted, = bitlocker_rows(1)
+        rows = [dict(encrypted, DriveLetter="C:"), dict(encrypted, DriveLetter="c:")]
+        result = collect_records(observed("bitlocker", rows))
+        self.assert_outcome(checks_by_id(result), "WIN-BITLOCKER-PROTECTION", "not_checked")
 
     def test_unknown_control_values_never_become_a_pass_or_finding(self):
         cases = [
@@ -217,7 +278,7 @@ class WindowsControlTests(unittest.TestCase):
                                  observed("bitlocker", bitlocker_rows(1), truncated=True))
         checks = checks_by_id(result)
 
-        for control in ("WIN-ANTIVIRUSENABLED", "WIN-REALTIMEPROTECTIONENABLED",
+        for control in ("WIN-ANTIVIRUSENABLED", "WIN-REALTIMEPROTECTIONENABLED", "WIN-DEFENDER-SERVICE",
                         "WIN-FIREWALL-PROFILE", "WIN-BITLOCKER-PROTECTION"):
             with self.subTest(control=control):
                 self.assert_outcome(checks, control, "not_checked")
@@ -277,8 +338,8 @@ class WindowsControlTests(unittest.TestCase):
                     self.assertEqual(mapped["status"], outcome)
                     self.assertEqual(mapped["coverageComplete"], outcome == "finding")
                     self.assertEqual(audit["checkMetrics"]["compliancePercent"],
-                                     66.7 if outcome == "finding" else 100.0)
-                    self.assertEqual(audit["checkMetrics"]["executed"], 4 if outcome == "finding" else 3)
+                                     75.0 if outcome == "finding" else 100.0)
+                    self.assertEqual(audit["checkMetrics"]["executed"], 5 if outcome == "finding" else 4)
 
     def test_duplicate_os_envelopes_do_not_assign_an_arbitrary_identity(self):
         first = observed("os", [{"Caption": "Windows Test A", "Version": "1"}])

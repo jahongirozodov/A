@@ -455,7 +455,7 @@ class CollectorTests(unittest.TestCase):
                 if base == "":
                     attrs = {"defaultNamingContext": ["DC=test,DC=local"], "dnsHostName": "dc.test.local", "domainFunctionality": 7}
                 elif query == "(objectClass=domainDNS)":
-                    attrs = {"minPwdLength": 14, "pwdProperties": 0, "objectSid": "S-1-5-21-100-200-300"}
+                    attrs = {"minPwdLength": 14, "pwdProperties": 1, "objectSid": "S-1-5-21-100-200-300"}
                 elif "objectClass=group" in query:
                     attrs = {"cn": "Domain Admins", "objectSid": "S-1-5-21-100-200-300-512", "adminCount": 1,
                              "member;range=0-*": ["CN=Administrator,DC=test,DC=local"]}

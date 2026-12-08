@@ -427,42 +427,42 @@
       "title": "Parol minimal uzunligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Asosiy domen siyosatidagi minimal uzunlik kuzatuv sifatida qayd etiladi. Tashkilot mezoni va real AD qabuli alohida."
     },
     {
       "id": "AD-026",
       "title": "Parol murakkabligi talablari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "AD-PASSWORD-COMPLEXITY asosiy domen siyosatidagi murakkablik belgisini baholaydi. Maxsus yoki hisobga tatbiq etilgan siyosat baholanmagan."
     },
     {
       "id": "AD-027",
       "title": "Parollar tarixi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Asosiy domen siyosatidagi tarix uzunligi kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
     },
     {
       "id": "AD-028",
       "title": "Parolning amal qilish siyosati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Asosiy domen siyosatidagi minimal va maksimal amal qilish muddati kuzatuv sifatida qayd etiladi. Hisob istisnolari baholanmagan."
     },
     {
       "id": "AD-029",
       "title": "Hisobni bloklash chegarasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Asosiy domen siyosatidagi bloklash chegarasi, shu jumladan nol qiymati, kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
     },
     {
       "id": "AD-030",
       "title": "Hisobni bloklash muddati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Asosiy domen siyosatidagi bloklash muddati va qo‘lda ochish holati kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
     },
     {
       "id": "AD-031",
@@ -476,7 +476,7 @@
       "title": "Parolni qaytariladigan shaklda saqlash sozlamasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "AD-REVERSIBLE asosiy domen siyosatidagi sozlamani dalil bilan baholaydi. Hisobga tatbiq etilgan maxsus siyosat va real AD qabuli ochiq."
     },
     {
       "id": "AD-033",
@@ -574,7 +574,7 @@
       "title": "BitLocker holati (kalitlarni yig‘masdan).",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "WIN-BITLOCKER-PROTECTION himoya faolligi va shifrlash holati mosligidan xulosa chiqaradi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-02",
@@ -651,7 +651,7 @@
       "title": "Antivirus ishlash holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Microsoft Defender xizmati, antivirus va real vaqt himoyasi alohida baholanadi. Boshqa antiviruslar uchun bu dalil qo‘llanmaydi."
     },
     {
       "id": "WIN-24",
@@ -847,7 +847,7 @@
       "title": "SSH xavfsizlik konfiguratsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Umumiy PermitRootLogin va PermitEmptyPasswords qiymatlari baholanadi. Match istisnolari va real distributivlar qabuli ochiq."
     },
     {
       "id": "LNX-09",
@@ -896,7 +896,7 @@
       "title": "SELinux/AppArmor holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LIN-SELINUX tizim rejimini baholaydi. AppArmor holati va real distributivlar qabuli alohida."
     },
     {
       "id": "LNX-16",
@@ -924,7 +924,7 @@
       "title": "Vaqt sinxronizatsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LIN-TIME vaqtning joriy sinxronizatsiyasini aniq javob asosida baholaydi. Vaqt manbasi va real distributivlar qabuli alohida."
     },
     {
       "id": "LNX-20",
