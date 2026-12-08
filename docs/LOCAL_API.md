@@ -71,6 +71,21 @@ Windows IP Helper qo‘shnilar jadvali mavjud kuzatuvlardan o‘qiladi. Yozuvlar
 
 Dalil `GET /api/audits/{auditId}` orqali ID bo‘yicha ochiladi. «Auditlar» bosh ro‘yxati va xavfsizlik ko‘rsatkichlari audit natijalarini tanlashda shu passiv kuzatuvlarni hisobga olmaydi.
 
+## Platforma nazoratlari mezonlari
+
+Administrator **Sozlamalar → Siyosat va mezonlar → Audit siyosati** oynasida ixtiyoriy `platformThresholds` obyektini sozlaydi. Shu obyekt `PUT /api/policy` orqali ham yuboriladi. Mezonlar butun son ko‘rinishida beriladi.
+
+| Maydon | Nazorat | Qabul qilinadigan qiymat |
+|---|---|---|
+| `windowsDefenderSignatureAgeMaxDays` | Defender bazasining eng katta yoshi | 1–3650 kun |
+| `linuxSshAuthTriesMax` | SSH ulanishidagi autentifikatsiya urinishlarining eng katta soni | 1–65535 ta |
+| `linuxSshLoginGraceMaxSeconds` | SSH autentifikatsiyasiga beriladigan eng katta muddat | 1–2147483647 soniya |
+| `adPasswordLengthMin` | Asosiy domen siyosatidagi eng kichik parol uzunligi | 1–65535 belgi |
+| `adPasswordHistoryMin` | Asosiy domen siyosatida saqlanadigan oldingi parollarning eng kichik soni | 0–65535 ta |
+| `adLockoutThresholdMax` | Asosiy domen siyosatida hisob bloklanishidan oldingi eng katta urinish soni | 1–65535 ta |
+
+Mezon kiritilmagan nazorat yaroqli sonni `observed` sifatida ko‘rsatadi. SSH autentifikatsiya muddati yoki AD bloklash chegarasidagi nol cheklov o‘chirilganini bildiradi. Musbat yuqori chegara belgilansa, shunday dalil topilma bo‘ladi. Audit boshlanishda amaldagi mezonlarni oladi. `policyCriterion` tekshiruvda va topilmada mezon qiymati, birligi, solishtirish turi va siyosat versiyasini saqlaydi.
+
 ## Exclusive mutatsiyalar
 
 Restore, knowledge update va retention audit aktiv yoki workerlar hali tugayotgan bo‘lsa409 qaytaradi. Restore bilan bir vaqtda navbatga tushgan start eski session bilan davom eta olmaydi. Account role/password/disabled o‘zgarishi sessionlarni bekor qiladi; frontend qayta loginni ochadi.

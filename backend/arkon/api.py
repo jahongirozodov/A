@@ -607,9 +607,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     async def policy_put(request: Request):
         session = session_for(request, roles={"admin"}, write=True)
         value = validate_policy(await body(request))
-        value["version"] = public_settings().get("policy", DEFAULT_POLICY).get("version", 1) + 1
-        context.store.save_settings({"policy": value}, actor=session.user["username"])
-        return value
+        return context.store.save_settings({"policy": value}, actor=session.user["username"])["policy"]
 
     @app.get("/api/compliance")
     def compliance(request: Request):

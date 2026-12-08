@@ -12,7 +12,7 @@ from ldap3.utils.ciDict import CaseInsensitiveDict
 import paramiko
 
 from arkon import collectors
-from arkon.analysis import enrich
+from arkon.analysis import enrich, validate_policy
 
 
 HOST = "192.0.2.17"
@@ -72,17 +72,20 @@ class PlatformControlFlowTests(unittest.TestCase):
         self.assertEqual(output, "permitrootlogin no\n")
         self.assertTrue(partial)
 
-    def collect_ad_policy(self, policy, raw_attributes=None):
+    def collect_ad_policy(self, policy, raw_attributes=None, root_attributes=None, policy_search_ok=True):
         connection = Mock()
         connection.bind.return_value = True
 
         def search(base, _filter, **_options):
             if base and isinstance(policy, Exception):
                 raise policy
-            attributes = policy if base else {"defaultNamingContext": "DC=test,DC=example"}
+            if not base and isinstance(root_attributes, Exception):
+                raise root_attributes
+            root = {"defaultNamingContext": "DC=test,DC=example"} if root_attributes is None else root_attributes
+            attributes = policy if base else root
             connection.response = [{"type": "searchResEntry", "attributes": attributes, "raw_attributes": raw_attributes}]
             connection.result = {"result": 0}
-            return True
+            return policy_search_ok if base else True
 
         connection.search.side_effect = search
         credential = {"scope": HOST, "username": "test", "password": "test-only"}
@@ -90,6 +93,25 @@ class PlatformControlFlowTests(unittest.TestCase):
               patch.object(ldap3, "Connection", return_value=connection)):
             result = collectors.collect_ad(HOST, credential)
         return result, connection
+
+    def test_rootdse_levels_and_ldaps_verification_use_existing_responses(self):
+        root = CaseInsensitiveDict({"defaultNamingContext": "DC=test,DC=example", "DOMAINFUNCTIONALITY": ["7"],
+                                    "forestFunctionality": "6"})
+        result, connection = self.collect_ad_policy({"pwdProperties": "1", "minPwdLength": 12}, root_attributes=root)
+        checks = by_id(result)
+        self.assertEqual(checks["AD-LDAPS-VERIFIED"]["outcome"], "pass")
+        self.assertEqual(checks["AD-DOMAIN-FUNCTIONAL-LEVEL"]["measurement"], {"value": 7, "unit": "level"})
+        self.assertEqual(checks["AD-FOREST-FUNCTIONAL-LEVEL"]["measurement"], {"value": 6, "unit": "level"})
+        self.assertEqual(connection.search.call_count, 2)
+
+    def test_rootdse_denial_is_distinct_from_successful_audit_connection(self):
+        result, connection = self.collect_ad_policy({}, root_attributes=LDAPInsufficientAccessRightsResult(result=50))
+        checks = by_id(result)
+        self.assertEqual(checks["AD-CONNECT"]["outcome"], "observed")
+        self.assertEqual(checks["AD-LDAPS-VERIFIED"]["outcome"], "pass")
+        self.assertEqual(checks["AD-ROOTDSE"]["outcome"], "permission_denied")
+        self.assertEqual(checks["AD-FOREST-FUNCTIONAL-LEVEL"]["outcome"], "not_checked")
+        self.assertEqual(connection.search.call_count, 1)
 
     def test_ad_domain_policy_exposes_controls_without_extra_queries(self):
         result, connection = self.collect_ad_policy({"pwdProperties": ["1"], "minPwdLength": "12",
@@ -111,6 +133,12 @@ class PlatformControlFlowTests(unittest.TestCase):
         self.assertEqual(checks["AD-REVERSIBLE"]["outcome"], "permission_denied")
         self.assertEqual(result["findings"], [])
 
+    def test_ad_policy_does_not_assess_a_failed_search_with_returned_attributes(self):
+        result, _connection = self.collect_ad_policy({"pwdProperties": "1"}, policy_search_ok=False)
+        controls = by_id(result)
+        self.assertEqual(controls["AD-PASSWORD-POLICY"]["outcome"], "not_checked")
+        self.assertEqual(controls["AD-PASSWORD-COMPLEXITY"]["outcome"], "not_checked")
+
     def test_ad_policy_accepts_ldap3_mappings_and_preserves_wire_intervals(self):
         attrs = CaseInsensitiveDict({"PWDPROPERTIES": "1", "lockoutDuration": "0"})
         raw = CaseInsensitiveDict({"LOCKOUTDURATION": [b"-18000000000"]})
@@ -130,6 +158,28 @@ class PlatformControlFlowTests(unittest.TestCase):
                 self.assertEqual(checks["AD-PASSWORD-COMPLEXITY"]["outcome"], "not_checked")
                 self.assertEqual(checks["AD-REVERSIBLE"]["outcome"], "not_checked")
                 self.assertFalse(result["findings"])
+
+    def test_policy_assesses_measurements_from_all_three_platform_collectors(self):
+        with patch("arkon.network.utc_now", return_value="2026-12-08T00:00:00.000Z"):
+            windows = collectors._interpret_windows_records(HOST, 5986, [{
+                "key": "defender", "status": "observed", "truncated": False,
+                "data": [{"AntivirusSignatureLastUpdated": "2026-12-01T00:00:00Z"}],
+            }])
+        linux = self.collect_ssh_evidence({"LIN-SSH": "maxauthtries 4\nlogingracetime 60"})
+        ad, _connection = self.collect_ad_policy({"pwdProperties": 1, "minPwdLength": 12, "lockoutThreshold": 0})
+        detected = [item for value in (windows, linux, ad) for item in value["checks"]]
+        snapshot = {"source": "network", "demo": False, "devices": [{"id": "fixture-device", "ip": HOST,
+                      "checks": detected, "findings": []}], "findings": [], "coverage": {"planned": 1}}
+        policy = validate_policy({"platformThresholds": {"windowsDefenderSignatureAgeMaxDays": 7,
+                                  "linuxSshAuthTriesMax": 3, "adPasswordLengthMin": 12, "adLockoutThresholdMax": 5}})
+        result = enrich(snapshot, {"policy": policy})
+        by_control = by_id(result["devices"][0])
+        self.assertEqual(by_control["WIN-DEFENDER-SIGNATURE-AGE"]["outcome"], "pass")
+        self.assertEqual(by_control["LIN-SSH-MAX-AUTH-TRIES"]["outcome"], "finding")
+        self.assertEqual(by_control["AD-PASSWORD-MIN-LENGTH"]["outcome"], "pass")
+        self.assertEqual(by_control["AD-LOCKOUT-THRESHOLD"]["outcome"], "finding")
+        self.assertEqual({item["checkId"] for item in result["findings"]}, {"LIN-SSH-MAX-AUTH-TRIES", "AD-LOCKOUT-THRESHOLD"})
+        self.assertEqual(enrich(result, {"policy": policy}), result)
 
 
 if __name__ == "__main__":

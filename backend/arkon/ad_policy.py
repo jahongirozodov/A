@@ -1,4 +1,4 @@
-"""Evaluate the already-collected default Active Directory domain policy."""
+"""Evaluate the already-collected Active Directory configuration and transport evidence."""
 from __future__ import annotations
 
 import re
@@ -21,9 +21,9 @@ _FLAG_CONTROLS = (
     ),
 )
 _COUNT_CONTROLS = (
-    ("minPwdLength", "AD-PASSWORD-MIN-LENGTH", "Domen parolining minimal uzunligi", "belgi"),
-    ("pwdHistoryLength", "AD-PASSWORD-HISTORY", "Domen parollari tarixi", "ta parol"),
-    ("lockoutThreshold", "AD-LOCKOUT-THRESHOLD", "Domen hisobini bloklash chegarasi", "ta muvaffaqiyatsiz urinish"),
+    ("minPwdLength", "AD-PASSWORD-MIN-LENGTH", "Domen parolining minimal uzunligi", "characters", "belgi"),
+    ("pwdHistoryLength", "AD-PASSWORD-HISTORY", "Domen parollari tarixi", "passwords", "ta parol"),
+    ("lockoutThreshold", "AD-LOCKOUT-THRESHOLD", "Domen hisobini bloklash chegarasi", "attempts", "ta muvaffaqiyatsiz urinish"),
 )
 
 
@@ -50,11 +50,54 @@ def _duration(ticks: int) -> str:
     return f"{seconds} soniya"
 
 
+def _collector_details(proof: dict | None, method: str) -> dict:
+    if isinstance(proof, dict) and proof.get("method") == method and proof.get("source") == "network":
+        details = proof.get("details")
+        if isinstance(details, dict):
+            return details
+    return {}
+
+
+def evaluate_root_dse(proof: dict | None) -> list[dict]:
+    """Record functional levels as observations of the queried domain and forest."""
+    details = _collector_details(proof, "ldaps_rootdse")
+    attributes = details.get("attributes")
+    if not isinstance(attributes, dict):
+        attributes = {}
+    checks = []
+    for name, identifier, title in (
+        ("domainFunctionality", "AD-DOMAIN-FUNCTIONAL-LEVEL", "AD domenining funksional darajasi"),
+        ("forestFunctionality", "AD-FOREST-FUNCTIONAL-LEVEL", "AD forestining funksional darajasi"),
+    ):
+        keys = [key for key in attributes if isinstance(key, str) and key.split(";", 1)[0].casefold() == name.casefold()]
+        value = None
+        if len(keys) == 1 and keys[0].casefold() == name.casefold():
+            value = _integer(attributes[keys[0]], 0, (1 << 31) - 1)
+        if value is None:
+            row = check(identifier, title, "not_checked", proof, "RootDSE funksional darajasi bo‘yicha yaroqli dalil yetishmaydi.")
+        else:
+            row = check(identifier, title, "observed", proof, f"RootDSE dalilidagi funksional daraja {value}.")
+            row["measurement"] = {"value": value, "unit": "level"}
+        checks.append(row)
+    return checks
+
+
+def evaluate_ldaps_verification(proof: dict | None) -> dict:
+    """Assess only the verified TLS bind used by this audit."""
+    details = _collector_details(proof, "ldaps_verified_bind")
+    identity = details.get("expectedIdentity")
+    identity_present = isinstance(identity, str) and bool(identity) and not any(c.isspace() or c in "*/\x00" for c in identity)
+    verified = details.get("tlsVerified") is True and details.get("referralsFollowed") is False and identity_present
+    reason = "Audit LDAPS ulanishida TLS va server identifikatori tekshirildi." if verified else (
+        "Tasdiqlangan LDAPS ulanishi bo‘yicha yaroqli dalil yetishmaydi."
+    )
+    return check("AD-LDAPS-VERIFIED", "Auditning LDAPS ulanishi", "pass" if verified else "not_checked", proof, reason)
+
+
 def evaluate_domain_policy(ip: str, port: int, proof: dict | None, unavailable: str = "not_checked",
                            reason: str = "") -> tuple[list[dict], list[dict]]:
     """Check default policy flags and observe numeric values without an organization baseline."""
-    details = proof.get("details") if proof else None
-    attributes = details.get("attributes") if isinstance(details, dict) else None
+    attributes = _collector_details(proof, "ldaps_domain_policy").get("attributes")
     attributes = attributes if isinstance(attributes, dict) else {}
     unknown = unavailable if proof is None else "not_checked"
     missing_reason = reason or "Domenning asosiy siyosatiga oid yaroqli dalil yetishmaydi."
@@ -71,14 +114,18 @@ def evaluate_domain_policy(ip: str, port: int, proof: dict | None, unavailable: 
         checks.append(check(identifier, title, outcome, proof, control_reason))
 
     threshold = _integer(attributes.get("lockoutThreshold"), 0, 65_535)
-    for name, identifier, title, unit in _COUNT_CONTROLS:
+    for name, identifier, title, unit, label in _COUNT_CONTROLS:
         value = _integer(attributes.get(name), 0, 65_535)
         control_reason = missing_reason
         if value is not None:
-            control_reason = f"Domenning asosiy siyosatidagi qiymat {value} {unit}."
+            control_reason = f"Domenning asosiy siyosatidagi qiymat {value} {label}."
             if name == "lockoutThreshold" and value == 0:
                 control_reason = "Domenning asosiy siyosatida avtomatik bloklash chegarasi o‘chirilgan."
-        checks.append(check(identifier, title, "observed" if value is not None else unknown, proof, control_reason))
+        row = check(identifier, title, "observed" if value is not None else unknown, proof, control_reason)
+        if value is not None:
+            row["measurement"] = {"value": value, "unit": unit}
+            row["port"] = port
+        checks.append(row)
 
     min_age = _integer(attributes.get("minPwdAge"), _INT64_MIN + 1, 0)
     max_age = _integer(attributes.get("maxPwdAge"), _INT64_MIN, 0)

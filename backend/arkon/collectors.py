@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-from .ad_policy import evaluate_domain_policy
+from .ad_policy import evaluate_domain_policy, evaluate_ldaps_verification, evaluate_root_dse
 from .linux_controls import evaluate_linux_controls
 from .network import check, clean_text, evidence, finding
 from .scope import address_in_scope
@@ -244,6 +244,105 @@ def _windows_observation(ip: str, key: str, record: dict) -> tuple[str, list[dic
     return "observed", rows, proof, reason
 
 
+_WINDOWS_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_WINDOWS_TICKS_PER_SECOND = 10_000_000
+_WINDOWS_JSON_DATE = re.compile(r"/Date\((-?[0-9]{1,15})(?:[+-](?:[01][0-9]|2[0-3])[0-5][0-9])?\)/")
+_WINDOWS_ISO_DATE = re.compile(
+    r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
+    r"(?:\.([0-9]{1,7}))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
+
+
+def _windows_timestamp_ticks(value: object) -> int | None:
+    if not isinstance(value, str):
+        return None
+    json_date = _WINDOWS_JSON_DATE.fullmatch(value)
+    if json_date:
+        # The wire timestamp is UTC milliseconds. The optional offset marks a local representation.
+        return int(json_date[1]) * 10_000
+    iso_date = _WINDOWS_ISO_DATE.fullmatch(value)
+    if not iso_date or iso_date[3] == "-00:00":
+        return None
+    try:
+        instant = datetime.fromisoformat(iso_date[1] + iso_date[3])
+        delta = instant - _WINDOWS_EPOCH
+    except (ValueError, OverflowError):
+        return None
+    # Preserve all seven fractional digits used by .NET, including a single 100ns tick.
+    fractions = int((iso_date[2] or "").ljust(7, "0"))
+    return (delta.days * 86_400 + delta.seconds) * _WINDOWS_TICKS_PER_SECOND + fractions
+
+
+def _windows_signature_check(port: int, row: dict, outcome: str, proof: dict | None, reason: str) -> dict:
+    identifier = "WIN-DEFENDER-SIGNATURE-AGE"
+    title = "Microsoft Defender antivirus bazasining yangilanish yoshi"
+    updated = _windows_timestamp_ticks(row.get("AntivirusSignatureLastUpdated"))
+    captured = _windows_timestamp_ticks(proof.get("observedAt")) if proof else None
+    if updated is None or updated <= 0 or captured is None or updated > captured:
+        return check(identifier, title, outcome, proof,
+                     reason or "Antivirus bazasining yangilanish vaqti yaroqsiz yoki mavjud emas.")
+
+    ticks = captured - updated
+    seconds = (ticks + _WINDOWS_TICKS_PER_SECOND - 1) // _WINDOWS_TICKS_PER_SECOND
+    item = check(identifier, title, "observed", proof, f"Yangilanganidan beri {seconds} soniya o‘tgan.")
+    item["measurement"] = {"value": seconds, "unit": "seconds"}
+    item["port"] = port
+    return item
+
+
+def _windows_smb_configuration(result: dict, ip: str, port: int, row: dict,
+                               outcome: str, proof: dict | None, reason: str) -> None:
+    identifier = "WIN-SMB-SIGNING"
+    title = "SMB serverida imzolash talabi"
+    required = row.get("RequireSecuritySignature")
+    if row.get("EnableSMB1Protocol") is False and row.get("EnableSMB2Protocol") is False:
+        signing_outcome = "not_applicable"
+        signing_reason = "SMBv1 va SMBv2/3 server protokollari o‘chirilgan."
+    elif type(required) is bool:
+        signing_outcome = "pass" if required else "finding"
+        signing_reason = "Bu baho serverda imzo talab qilinadigan sozlamaga tegishli."
+        if not required:
+            result["findings"].append(finding(ip, port, identifier, "SMB serverida imzolash majburiy emas",
+                                               "O‘rta", proof, "SMB serverining imzolash talabini tashkilot siyosati bilan solishtiring."))
+    else:
+        signing_outcome = outcome
+        signing_reason = reason or "Serverning imzolash talabi aniq ko‘rsatilmagan."
+    result["checks"].append(check(identifier, title, signing_outcome, proof, signing_reason))
+
+    encrypted = row.get("EncryptData")
+    if type(encrypted) is bool:
+        encryption_outcome = "observed"
+        state = "yoqilgan" if encrypted else "o‘chirilgan"
+        encryption_reason = f"Server darajasidagi shifrlash sozlamasi {state}. Har bir ulashuv alohida sozlanishi mumkin."
+    else:
+        encryption_outcome = outcome
+        encryption_reason = reason or "Server darajasidagi shifrlash sozlamasi aniq ko‘rsatilmagan."
+    result["checks"].append(check("WIN-SMB-ENCRYPTION", "SMB serverida shifrlash sozlamasi",
+                                  encryption_outcome, proof, encryption_reason))
+
+
+def _windows_firewall_inbound(result: dict, ip: str, port: int, rows: list[dict],
+                              outcome: str, proof: dict | None, reason: str) -> None:
+    identifier = "WIN-FIREWALL-DEFAULT-INBOUND"
+    title = "Windows Firewall standart kiruvchi ulanish siyosati"
+    # NetSecurity.Action values for MSFT_NetFirewallProfile: Allow=2, Block=4.
+    actions = [row.get("DefaultInboundAction") for row in rows]
+    if any(type(action) is int and action == 2 for action in actions):
+        outcome = "finding"
+        reason = "Kamida bitta profilda qoida bilan mos kelmagan kiruvchi ulanishlarga standart ruxsat berilgan."
+        result["findings"].append(finding(ip, port, identifier, title, "O‘rta", proof,
+                                           "Profillarning standart kirish siyosatini tashkilot talablariga muvofiq belgilang."))
+    elif rows and all(type(action) is int and action == 4 for action in actions) and all(
+        _windows_control_state("firewall", "Enabled", row) is True for row in rows
+    ):
+        outcome = "pass"
+        reason = "Uchala profilda qoida bilan mos kelmagan kiruvchi ulanishlar bloklanishi sozlangan."
+    else:
+        reason = reason or "Kirish siyosatini baholash uchun profillar holati yoki standart amallar yetishmaydi."
+    result["checks"].append(check(identifier, title, outcome, proof,
+                                  reason + " Faol profil va alohida qoidalar uchun boshqa dalillar talab qilinadi."))
+
+
 def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
     result = _result()
     by_class: dict[str, list[dict]] = {}
@@ -294,6 +393,16 @@ def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
                     control_outcome = "not_checked"
                     control_reason = reason or "Nazorat uchun to‘liq va aniq CIM dalili yetishmaydi."
             result["checks"].append(check(identifier, title, control_outcome, control_proof, control_reason))
+
+        if key in ("defender", "smb", "firewall"):
+            complete = outcome == "observed" and not reason and _windows_complete_control_rows(key, rows)
+            unavailable = "not_checked" if outcome == "observed" else outcome
+            if key == "firewall":
+                _windows_firewall_inbound(result, ip, port, rows if complete else [], unavailable, proof, reason)
+            elif key == "defender":
+                result["checks"].append(_windows_signature_check(port, rows[0] if complete else {}, unavailable, proof, reason))
+            elif key == "smb":
+                _windows_smb_configuration(result, ip, port, rows[0] if complete else {}, unavailable, proof, reason)
 
     result["limitations"].append("CIM inventari barcha Windows talablarini qamramaydi; yangilanishlar ro‘yxati missing patch yoki CVE tasdig‘i emas.")
     return result
@@ -457,6 +566,7 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
 
 
 AD_ROOT_ATTRIBUTES = ["defaultNamingContext", "rootDomainNamingContext", "dnsHostName", "domainFunctionality", "forestFunctionality"]
+AD_ROOT_LEVELS = ["domainFunctionality", "forestFunctionality"]
 AD_POLICY_ATTRIBUTES = ["minPwdLength", "pwdProperties", "maxPwdAge", "minPwdAge", "pwdHistoryLength", "lockoutThreshold", "lockoutDuration", "objectSid"]
 AD_POLICY_INTERVALS = ["maxPwdAge", "minPwdAge", "lockoutDuration"]
 AD_ADVANCED_ATTRIBUTES = {
@@ -682,28 +792,56 @@ def _ad_policy_values(raw, allowed):
     return attrs
 
 
-def _ad_policy_observation(connection, ldap3, ip, base_dn):
-    denied = "Domenning asosiy siyosatini o‘qish uchun berilgan ruxsat yetarli emas."
-    failed = "Domenning asosiy siyosati bo‘yicha LDAPS natijasi olinmadi."
+def _ad_base_record(connection, ldap3, base_dn, query, attributes):
     try:
-        connection.search(base_dn, "(objectClass=domainDNS)", search_scope=ldap3.BASE, dereference_aliases=ldap3.DEREF_NEVER,
-                          attributes=AD_POLICY_ATTRIBUTES, size_limit=1, time_limit=3)
+        succeeded = connection.search(base_dn, query, search_scope=ldap3.BASE, dereference_aliases=ldap3.DEREF_NEVER,
+                                     attributes=attributes, size_limit=1, time_limit=3)
     except ldap3.core.exceptions.LDAPInsufficientAccessRightsResult:
-        return None, None, "permission_denied", denied
+        return None, "permission_denied"
     except (OSError, ldap3.core.exceptions.LDAPException):
-        return None, None, "error", failed
+        return None, "error"
 
     code = connection.result.get("result") if isinstance(connection.result, dict) else None
     if code == 50:
-        return None, None, "permission_denied", denied
+        return None, "permission_denied"
     if code not in (None, 0):
-        return None, None, "error", failed
+        return None, "error"
+    if succeeded is not True:
+        return None, "not_checked"
     entries = [item for item in (connection.response or []) if isinstance(item, dict) and item.get("type") == "searchResEntry"]
     if len(entries) != 1 or not isinstance(entries[0].get("attributes"), Mapping):
-        return None, None, "not_checked", "Asosiy domen siyosatini bildiradigan yagona LDAPS yozuvi olinmadi."
+        return None, "not_checked"
+    return entries[0], "observed"
 
-    attrs = _ad_policy_values(entries[0]["attributes"], AD_POLICY_ATTRIBUTES)
-    raw = entries[0].get("raw_attributes")
+
+def _ad_root_observation(connection, ldap3, ip):
+    entry, outcome = _ad_base_record(connection, ldap3, "", "(objectClass=*)", AD_ROOT_ATTRIBUTES)
+    if entry is None:
+        reason = "RootDSE yozuvini o‘qish uchun ruxsat yetarli emas." if outcome == "permission_denied" else (
+            "Yagona RootDSE yozuvi olinmadi."
+        )
+        return {}, None, outcome, reason
+    names = [name for name in AD_ROOT_ATTRIBUTES if name not in AD_ROOT_LEVELS]
+    root = _ldap_attributes(entry["attributes"], names)
+    root.update(_ad_policy_values(entry["attributes"], AD_ROOT_LEVELS))
+    proof = evidence("ldaps_rootdse", ip, {"attributes": root})
+    if any(value is not None for value in root.values()):
+        return root, proof, "observed", ""
+    return root, proof, "not_checked", "RootDSE bo‘yicha yaroqli atributlar olinmadi."
+
+
+def _ad_policy_observation(connection, ldap3, ip, base_dn):
+    entry, outcome = _ad_base_record(connection, ldap3, base_dn, "(objectClass=domainDNS)", AD_POLICY_ATTRIBUTES)
+    if entry is None:
+        reason = {
+            "permission_denied": "Domenning asosiy siyosatini o‘qish uchun berilgan ruxsat yetarli emas.",
+            "error": "Domenning asosiy siyosati bo‘yicha LDAPS natijasi olinmadi.",
+            "not_checked": "Asosiy domen siyosatini bildiradigan yagona LDAPS yozuvi olinmadi.",
+        }[outcome]
+        return None, None, outcome, reason
+
+    attrs = _ad_policy_values(entry["attributes"], AD_POLICY_ATTRIBUTES)
+    raw = entry.get("raw_attributes")
     if isinstance(raw, Mapping):
         attrs.update(_ad_policy_values(raw, AD_POLICY_INTERVALS))
     proof = evidence("ldaps_domain_policy", ip, {"baseDn": base_dn, "attributes": attrs, "fineGrainedPoliciesAssessed": False})
@@ -734,7 +872,8 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
     try:
         tls = ldap3.Tls(validate=ssl.CERT_REQUIRED, version=ssl.PROTOCOL_TLS_CLIENT,
                         ca_certs_file=ca_file, valid_names=[expected], sni=expected)
-        server = ldap3.Server(str(ipaddress.ip_address(ip)), port=_port(credential, 636), use_ssl=True,
+        target_port = _port(credential, 636)
+        server = ldap3.Server(str(ipaddress.ip_address(ip)), port=target_port, use_ssl=True,
                              tls=tls, get_info=ldap3.NONE, connect_timeout=min(timeout, 5.0))
         # No referrals: neither scope nor credentials can escape the pinned DC.
         connection = ldap3.Connection(server, user=str(credential["username"]), password=str(credential["password"]),
@@ -742,29 +881,29 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
             receive_timeout=max(1, min(5, int(timeout))), raise_exceptions=True)
         if not connection.bind():
             raise PermissionError("LDAPS bind rad etildi.")
-        result["checks"].append(check("AD-CONNECT", "LDAPS autentifikatsiyasi", "observed",
-            evidence("ldaps_verified_bind", ip, {"tlsVerified": True, "expectedIdentity": expected, "referralsFollowed": False})))
+        bind_proof = evidence("ldaps_verified_bind", ip, {"tlsVerified": True, "expectedIdentity": expected, "referralsFollowed": False})
+        result["checks"].append(check("AD-CONNECT", "LDAPS autentifikatsiyasi", "observed", bind_proof))
+        result["checks"].append(evaluate_ldaps_verification(bind_proof))
         if not gate() or time.monotonic() >= deadline:
             return result
-        connection.search("", "(objectClass=*)", search_scope=ldap3.BASE, dereference_aliases=ldap3.DEREF_NEVER,
-            attributes=AD_ROOT_ATTRIBUTES,
-            size_limit=1, time_limit=3)
-        root = _ldap_attributes(connection.response[0].get("attributes", {}), AD_ROOT_ATTRIBUTES) if connection.response else {}
-        proof = evidence("ldaps_rootdse", ip, {"attributes": root})
-        result["checks"].append(check("AD-ROOTDSE", "AD domen/forest metama’lumoti", "observed" if root else "not_checked", proof))
+        root, proof, root_outcome, root_reason = _ad_root_observation(connection, ldap3, ip)
+        result["checks"].append(check("AD-ROOTDSE", "AD domen/forest metama’lumoti", root_outcome, proof, root_reason))
+        result["checks"].extend(evaluate_root_dse(proof))
         result["inventory"]["directory"] = root
         base_dn = credential.get("baseDn") or root.get("defaultNamingContext")
         if isinstance(base_dn, list):
-            base_dn = base_dn[0] if base_dn else None
+            base_dn = base_dn[0] if len(base_dn) == 1 else None
         attrs, proof, outcome = None, None, "not_checked"
-        if not isinstance(base_dn, str) or not base_dn.strip():
+        if root_outcome in {"error", "permission_denied"}:
+            reason = root_reason
+        elif not isinstance(base_dn, str) or not base_dn.strip():
             reason = "defaultNamingContext aniqlanmadi."
         elif not gate() or time.monotonic() >= deadline:
             reason = "Audit to‘xtatilgan yoki collector vaqti tugagan."
         else:
             attrs, proof, outcome, reason = _ad_policy_observation(connection, ldap3, ip, base_dn)
         result["checks"].append(check("AD-PASSWORD-POLICY", "Domenning asosiy parol siyosati", outcome, proof, reason))
-        assessed, findings = evaluate_domain_policy(ip, _port(credential, 636), proof, outcome, reason)
+        assessed, findings = evaluate_domain_policy(ip, target_port, proof, outcome, reason)
         result["checks"].extend(assessed)
         result["findings"].extend(findings)
         if attrs is not None:

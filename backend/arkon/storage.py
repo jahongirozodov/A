@@ -361,7 +361,14 @@ class Store:
         if SECRET_FIELDS.intersection(settings):
             raise ValueError("Hisob ma’lumotlarini sozlamaga emas, credential vault’ga kiriting.")
         with self._lock, self._db:
-            merged = {**self.get_settings(), **settings}
+            current = self.get_settings()
+            merged = {**current, **settings}
+            if "policy" in settings:
+                previous = current.get("policy")
+                version = previous.get("version", 1) if isinstance(previous, dict) else 1
+                if not isinstance(settings["policy"], dict):
+                    raise ValueError("Siyosat JSON obyekti bo‘lishi kerak.")
+                merged["policy"] = {**settings["policy"], "version": version + 1}
             for key, lower, upper in (("timeoutMs", 100, 10000), ("concurrency", 1, 64), ("maxHosts", 1, 65536),
                                       ("sessionMinutes", 5, 1440), ("retentionDays", 1, 3650)):
                 val = merged[key]

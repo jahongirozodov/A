@@ -266,7 +266,7 @@
       "title": "Forest va domen funksional darajalari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "RootDSE dalilidan domen va forest funksional darajalari alohida kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
     },
     {
       "id": "AD-003",
@@ -427,7 +427,7 @@
       "title": "Parol minimal uzunligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi minimal uzunlik kuzatuv sifatida qayd etiladi. Tashkilot mezoni va real AD qabuli alohida."
+      "acceptanceNote": "Asosiy domen siyosatidagi minimal uzunlik kuzatiladi va tashkilot mezoni kiritilgan bo‘lsa baholanadi. Real AD qabuli ochiq."
     },
     {
       "id": "AD-026",
@@ -441,7 +441,7 @@
       "title": "Parollar tarixi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi tarix uzunligi kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
+      "acceptanceNote": "Asosiy domen siyosatidagi tarix uzunligi kuzatiladi va tashkilot mezoni kiritilgan bo‘lsa baholanadi. Real AD qabuli ochiq."
     },
     {
       "id": "AD-028",
@@ -455,7 +455,7 @@
       "title": "Hisobni bloklash chegarasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi bloklash chegarasi, shu jumladan nol qiymati, kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
+      "acceptanceNote": "Asosiy domen siyosatidagi bloklash chegarasi, shu jumladan nol qiymati, tashkilot mezoniga tekshirilishi mumkin. Real AD qabuli ochiq."
     },
     {
       "id": "AD-030",
@@ -511,7 +511,7 @@
       "title": "LDAP imzolash va himoyalangan ulanish.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "AD-LDAPS-VERIFIED audit foydalanayotgan himoyalangan ulanishni baholaydi. Serverning LDAP imzolash talabi alohida nazorat."
     },
     {
       "id": "AD-038",
@@ -663,9 +663,9 @@
     {
       "id": "WIN-08",
       "title": "Antivirus bazasi yangilanish holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Microsoft Defender antivirus bazasining yoshi CIM dalilidan hisoblanadi va tashkilot mezoni bilan solishtirilishi mumkin. Boshqa antiviruslar va real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-25",
@@ -693,7 +693,7 @@
       "title": "Windows Firewall holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Windows Firewall profillarining faolligi va standart kiruvchi ulanish siyosati baholanadi. Faol profil hamda alohida qoidalar uchun qo‘shimcha dalil kerak."
     },
     {
       "id": "WIN-27",
@@ -777,7 +777,7 @@
       "title": "SMB xavfsizlik sozlamalari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "SMBv1 holati va serverning imzolash talabi baholanadi. Server shifrlash sozlamasi kuzatiladi. Alohida ulashuv va sessiyalar uchun qo‘shimcha dalil kerak."
     },
     {
       "id": "WIN-33",
@@ -847,7 +847,7 @@
       "title": "SSH xavfsizlik konfiguratsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Umumiy PermitRootLogin va PermitEmptyPasswords qiymatlari baholanadi. Match istisnolari va real distributivlar qabuli ochiq."
+      "acceptanceNote": "Umumiy root login, bo‘sh parol, ochiq kalit, X11 yo‘naltirish, urinish chegarasi va kirish muddati qayd etiladi. Sonli mezonlar tashkilot siyosatidan olinadi. SSH Match va distributivlar qabuli ochiq."
     },
     {
       "id": "LNX-09",
@@ -924,7 +924,7 @@
       "title": "Vaqt sinxronizatsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "LIN-TIME vaqtning joriy sinxronizatsiyasini aniq javob asosida baholaydi. Vaqt manbasi va real distributivlar qabuli alohida."
+      "acceptanceNote": "LIN-TIME joriy sinxronizatsiyani baholaydi, LIN-TIME-NTP esa NTP xizmati holatini qayd etadi. Vaqt manbasi va real distributivlar qabuli alohida."
     },
     {
       "id": "LNX-20",

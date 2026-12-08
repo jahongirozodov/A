@@ -26,9 +26,9 @@ def windows_response(*records):
         yield
 
 
-def collect_records(*records):
+def collect_records(*records, port=5986):
     with windows_response(*records):
-        return collectors.collect_windows("127.0.0.1", {"username": "test-user", "password": "test-password"})
+        return collectors.collect_windows("127.0.0.1", {"username": "test-user", "password": "test-password", "port": port})
 
 
 def checks_by_id(result):
@@ -57,6 +57,15 @@ def defender_rows():
 
 
 class WindowsControlTests(unittest.TestCase):
+    def test_smb_signing_does_not_apply_when_both_smb_versions_are_disabled(self):
+        rows = [{"EnableSMB1Protocol": False, "EnableSMB2Protocol": False,
+                 "RequireSecuritySignature": False, "EncryptData": False}]
+        result = collect_records(observed("smb", rows))
+        checks = checks_by_id(result)
+        self.assert_outcome(checks, "WIN-SMB-SIGNING", "not_applicable")
+        self.assert_outcome(checks, "WIN-SMB-ENCRYPTION", "observed")
+        self.assertEqual(result["findings"], [])
+
     def assert_outcome(self, checks, control, outcome):
         self.assertIn(control, checks)
         self.assertEqual(checks[control]['outcome'], outcome)
@@ -129,7 +138,7 @@ class WindowsControlTests(unittest.TestCase):
                         "findings": result["findings"]}, {"compliance": catalog})
 
         self.assertEqual([item["checkId"] for item in audit["findings"]], ["WIN-SMB1"])
-        self.assertEqual(audit["checkMetrics"]["compliancePercent"], 75.0)
+        self.assertEqual(audit["checkMetrics"]["compliancePercent"], 80.0)
         self.assertEqual(audit["compliance"]["percentage"], 50.0)
         mapped_smb = audit["compliance"]["requirements"][1]
         self.assertEqual(mapped_smb["status"], "finding")
@@ -148,6 +157,54 @@ class WindowsControlTests(unittest.TestCase):
                 self.assertIsNotNone(checks[control]["evidence"])
         self.assertEqual(result["findings"], [])
 
+    def test_smb_signing_reports_only_a_server_requirement(self):
+        for required, expected in ((True, "pass"), (False, "finding")):
+            with self.subTest(required=required):
+                row = dict(smb_rows(False)[0], RequireSecuritySignature=required)
+                result = collect_records(observed("smb", [row]))
+                status = checks_by_id(result)["WIN-SMB-SIGNING"]
+                self.assertEqual(status["outcome"], expected)
+                self.assertEqual(status["evidence"]["details"]["records"], [row])
+                if required:
+                    self.assertEqual(result["findings"], [])
+                else:
+                    item, = result["findings"]
+                    self.assertEqual(item["checkId"], "WIN-SMB-SIGNING")
+                    self.assertEqual(item["evidence"], status["evidence"])
+
+    def test_smb_encryption_reports_configuration_as_observed(self):
+        reasons = {}
+        for enabled in (True, False):
+            with self.subTest(enabled=enabled):
+                row = dict(smb_rows(False)[0], EncryptData=enabled)
+                result = collect_records(observed("smb", [row]))
+                status = checks_by_id(result)["WIN-SMB-ENCRYPTION"]
+                self.assertEqual(status["outcome"], "observed")
+                self.assertEqual(status["evidence"]["details"]["records"], [row])
+                self.assertEqual(result["findings"], [])
+                reasons[enabled] = status["reason"]
+        self.assertNotEqual(reasons[True], reasons[False])
+
+    def test_new_smb_controls_require_complete_unambiguous_boolean_values(self):
+        valid = observed("smb", smb_rows(False))
+        off = dict(smb_rows(False)[0], RequireSecuritySignature=False, EncryptData=True)
+        bad_value = dict(off, RequireSecuritySignature=1, EncryptData="true")
+        missing = {"EnableSMB1Protocol": False}
+        cases = (
+            ((observed("smb", [missing]),), "not_checked"),
+            ((observed("smb", [bad_value]),), "not_checked"),
+            ((observed("smb", [off], truncated=True),), "not_checked"),
+            ((observed("smb", [off, off]),), "not_checked"),
+            ((valid, observed("smb", [off])), "not_checked"),
+            (({"key": "smb", "status": "permission_denied"},), "permission_denied"),
+        )
+        for records, expected in cases:
+            with self.subTest(records=records):
+                result = collect_records(*records)
+                for identifier in ("WIN-SMB-SIGNING", "WIN-SMB-ENCRYPTION"):
+                    self.assert_outcome(checks_by_id(result), identifier, expected)
+                self.assertFalse(result["findings"])
+
     def test_firewall_and_bitlocker_findings_share_their_check_evidence(self):
         profiles = firewall_rows()
         profiles[1]["Enabled"] = 0
@@ -159,6 +216,34 @@ class WindowsControlTests(unittest.TestCase):
             with self.subTest(control=control):
                 self.assert_outcome(checks, control, "finding")
                 self.assertEqual(checks[control]["evidence"], findings[control]["evidence"])
+
+    def test_firewall_default_inbound_action_assesses_complete_profile_configuration(self):
+        profiles = firewall_rows()
+        result = collect_records(observed("firewall", profiles))
+        self.assert_outcome(checks_by_id(result), "WIN-FIREWALL-DEFAULT-INBOUND", "pass")
+        self.assertFalse(result["findings"])
+
+        profiles[1]["DefaultInboundAction"] = 2
+        result = collect_records(observed("firewall", profiles))
+        status = checks_by_id(result)["WIN-FIREWALL-DEFAULT-INBOUND"]
+        self.assertEqual(status["outcome"], "finding")
+        item, = result["findings"]
+        self.assertEqual(item["checkId"], status["id"])
+        self.assertEqual(item["evidence"], status["evidence"])
+
+    def test_firewall_default_inbound_action_requires_typed_values_and_complete_profiles(self):
+        for label, rows, truncated in (
+            ("missing", firewall_rows()[:2], False),
+            ("duplicate", firewall_rows() + firewall_rows()[:1], False),
+            ("truncated", firewall_rows(), True),
+            ("unknown enum", [dict(row, DefaultInboundAction=0) for row in firewall_rows()], False),
+            ("invalid type", [dict(row, DefaultInboundAction="4") for row in firewall_rows()], False),
+            ("disabled", firewall_rows(enabled=0), False),
+        ):
+            with self.subTest(case=label):
+                result = collect_records(observed("firewall", rows, truncated=truncated))
+                self.assert_outcome(checks_by_id(result), "WIN-FIREWALL-DEFAULT-INBOUND", "not_checked")
+                self.assertFalse(any(item["checkId"] == "WIN-FIREWALL-DEFAULT-INBOUND" for item in result["findings"]))
 
     def test_defender_service_uses_its_own_boolean_evidence(self):
         for service_enabled, expected in ((True, "pass"), (False, "finding")):
@@ -195,6 +280,46 @@ class WindowsControlTests(unittest.TestCase):
                 control, = [item for item in result["checks"] if item["id"] == "WIN-DEFENDER-SERVICE"]
                 self.assertEqual(control["outcome"], expected)
                 self.assertEqual(result["findings"], [])
+
+    def test_defender_signature_age_is_a_measurement_at_the_evidence_time(self):
+        cases = (
+            ("2025-03-01T14:59:58.900+05:00", 2),
+            ("2025-03-01T10:00:00.2499999Z", 1),
+            ("/Date(1740823200000)/", 1),
+            ("/Date(1740823199000+0500)/", 2),
+        )
+        for raw, seconds in cases:
+            with self.subTest(raw=raw), patch.object(network, "utc_now", return_value="2025-03-01T10:00:00.250Z"):
+                row = dict(defender_rows()[0], AntivirusSignatureLastUpdated=raw)
+                result = collect_records(observed("defender", [row]), port=15986)
+                status = checks_by_id(result)["WIN-DEFENDER-SIGNATURE-AGE"]
+                self.assertEqual(status["outcome"], "observed")
+                self.assertEqual(status["measurement"], {"value": seconds, "unit": "seconds"})
+                self.assertEqual(status["port"], 15986)
+                self.assertEqual(status["evidence"]["method"], "winrm_https_cim")
+                self.assertEqual(status["evidence"]["details"]["records"], [row])
+                self.assertFalse(result["findings"])
+
+    def test_defender_signature_age_rejects_ambiguous_future_or_incomplete_evidence(self):
+        complete = dict(defender_rows()[0], AntivirusSignatureLastUpdated="2025-03-01T09:59:59Z")
+        cases = [((observed("defender", [dict(complete, AntivirusSignatureLastUpdated=value)]),), "not_checked")
+                 for value in (None, True, [], "", "bad", "2025-03-01T09:59:59", "2025-03-01T09:59:59-00:00",
+                               "2025-03-01T10:00:00.2500001Z", "0001-01-01T00:00:00Z", "/Date(0)/",
+                               "/Date(1740823200000+0599)/", "/Date(9999999999999)/")]
+        cases += [
+            ((observed("defender", [complete], truncated=True),), "not_checked"),
+            (({"key": "defender", "status": "observed", "data": [complete]},), "not_checked"),
+            ((observed("defender", [complete, complete]),), "not_checked"),
+            ((observed("defender", [complete]), observed("defender", [complete])), "not_checked"),
+            (({"key": "defender", "status": "permission_denied"},), "permission_denied"),
+        ]
+        for records, expected in cases:
+            with self.subTest(records=records), patch.object(network, "utc_now", return_value="2025-03-01T10:00:00.250Z"):
+                result = collect_records(*records)
+                status = checks_by_id(result)["WIN-DEFENDER-SIGNATURE-AGE"]
+                self.assertEqual(status["outcome"], expected)
+                self.assertNotIn("measurement", status)
+                self.assertFalse(result["findings"])
 
     def test_bitlocker_protection_requires_consistent_conversion_evidence(self):
         encrypted, = bitlocker_rows(1)

@@ -25,6 +25,8 @@ Asos: TZ v1.2, 2026-11-26. Ish joyi: `D:/ARKON-Desktop/source`. Boshlangan sana:
 
 4-bosqich Defender va BitLocker, Linux SSH, vaqt va SELinux, AD domen parol siyosati nazoratlaridan boshlandi. Real WinRM, Linux distributivlari va AD laboratoriyasida qabul sinovlari ochiq. [Birinchi paket](superpowers/plans/2026-12-08-platform-controls.md)
 
+4-bosqichning navbatdagi paketida Defender bazasi yoshi, Windows Firewall va SMB konfiguratsiyasi, SSH va NTP sozlamalari, AD funksional darajalari va LDAPS ulanishi baholanadi. Ayrim o‘lchovlarga tashkilot mezonlari qo‘llanadi. [Nazoratlar rejasi](superpowers/plans/2026-12-08-platform-policy-controls.md) · [Tashkilot mezonlarini sozlash](LOCAL_API.md#platforma-nazoratlari-mezonlari)
+
 ## Mahsulot bo‘yicha ochiq qarorlar
 
 - Python 3.14.10 paketining Windows mosligini isbotlash; TZdagi 3.12/3.13 dastlabki tanlovidan farqni yozib borish.

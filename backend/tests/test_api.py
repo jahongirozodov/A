@@ -84,9 +84,33 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.post('/api/audits', {}).status_code, 403)
         self.assertEqual(self.post('/api/import', {}).status_code, 403)
         self.assertEqual(self.post('/api/inventory/discover', {'scope': '192.0.2.0/24'}).status_code, 403)
+        self.assertEqual(self.client.put('/api/policy', json={'platformThresholds': {'linuxSshAuthTriesMax': 4}},
+                                         headers={'X-CSRF-Token': self.csrf}).status_code, 403)
         self.assertEqual(self.post('/api/vault', {}).status_code, 403)
         self.assertEqual(self.client.get('/api/users').status_code, 403)
         self.assertEqual(self.client.get('/api/logs').status_code, 403)
+
+    def test_platform_policy_thresholds_are_validated_before_saving(self):
+        headers = {'X-CSRF-Token': self.csrf}
+        policy = self.client.get('/api/policy').json()
+        self.assertEqual(policy['platformThresholds'], {})
+        thresholds = {'linuxSshAuthTriesMax': 4, 'adLockoutThresholdMax': 6}
+        saved = self.client.put('/api/policy', json={**policy, 'platformThresholds': thresholds}, headers=headers)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertGreater(saved.json()['version'], policy['version'])
+        invalid = self.client.put('/api/policy', json={'platformThresholds': {'adLockoutThresholdMax': False}}, headers=headers)
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(self.client.get('/api/policy').json()['platformThresholds'], thresholds)
+
+    def test_policy_versions_advance_across_both_settings_routes(self):
+        headers = {'X-CSRF-Token': self.csrf}
+        dedicated = self.client.put('/api/policy', headers=headers, json={'platformThresholds': {'adPasswordLengthMin': 12}})
+        self.assertEqual(dedicated.status_code, 200, dedicated.text)
+        embedded = self.client.put('/api/settings', headers=headers, json={'policy': {'version': 1,
+                                   'platformThresholds': {'adPasswordLengthMin': 14}}})
+        self.assertEqual(embedded.status_code, 200, embedded.text)
+        self.assertEqual(embedded.json()['policy']['version'], dedicated.json()['version'] + 1)
+        self.assertEqual(self.client.get('/api/policy').json()['platformThresholds'], {'adPasswordLengthMin': 14})
 
     def test_scoped_credentials_are_redacted_and_encrypted(self):
         secret = 'Never-print-vault-secret-42!'
