@@ -10,7 +10,11 @@
   <script type="text/plain" id="font-license">{{FONT_LICENSE}}</script>
 </head>
 <body>
-<div id="viewport"><div id="stage">
+<div id="stageTools" class="stage-tools" hidden>
+  <button type="button" id="stageZoom" aria-controls="stageScroll">{{icon:expand}}<span id="stageZoomLabel">Kattalashtirish</span></button>
+  <span id="stagePanHint" hidden>Yon tomonga suring.</span>
+</div>
+<div id="stageScroll"><div id="viewport"><div id="stage">
   <header class="titlebar">
     <span>ARKON Desktop</span>
     <div class="window-controls">
@@ -71,7 +75,7 @@
     <section id="detail" class="page detail" hidden aria-label="Tanlangan bo‘lim"></section>
   </main>
   <footer class="global-footer"><span>Prototip · Namunaviy ma’lumotlar</span><span>v1.4</span></footer>
-</div></div>
+</div></div></div>
 <dialog id="modal" aria-labelledby="modalTitle"><div id="modalContent"></div></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script>{{ICONS}}</script>

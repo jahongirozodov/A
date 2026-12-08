@@ -139,7 +139,7 @@
       '<aside class="panel audit-side"><h3>Tekshiruvlar</h3><ul id="auditModules" class="audit-modules"></ul><div class="audit-events-heading"><h3>Jarayon jurnali</h3><span id="auditEventCount">0</span></div><ol id="auditEvents" class="audit-events" aria-label="Oxirgi audit hodisalari"></ol></aside></div>'+
       '<p id="auditRunNote" class="audit-run-note"></p><p id="auditAnnouncement" class="sr-only" role="status" aria-live="polite"></p></div>';
   }
-  function setTab(tab) { if(tab!=='devices'&&tab!=='findings')return; selectedTab=tab;query='';statusFilter='';if(byId('auditQuery'))byId('auditQuery').value='';if(byId('auditStatusFilter'))byId('auditStatusFilter').value='';renderRows(); }
+  function setTab(tab) { if(tab===selectedTab||(tab!=='devices'&&tab!=='findings'))return; selectedTab=tab;query='';statusFilter='';if(byId('auditQuery'))byId('auditQuery').value='';if(byId('auditStatusFilter'))byId('auditStatusFilter').value='';renderRows(); }
   function setQuery(value) { query=String(value||'').slice(0,150);renderRows(); }
   function setFilter(value) { statusFilter=Object.prototype.hasOwnProperty.call(deviceLabels,value)?value:'';renderRows(); }
   function tabKey(event) {

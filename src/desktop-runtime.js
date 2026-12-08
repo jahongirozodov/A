@@ -15,10 +15,13 @@
   };
   var discovery = {scope: '', automatic: false, busy: false, message: '', error: false, timer: null, generation: 0};
   var discoveryInterval = 60000;
+  var pendingActions = new Set();
+  var composingQuery = null;
   var roleNames = {admin: 'Administrator', auditor: 'Auditor', viewer: 'Ko‘ruvchi'};
   var runNames = {running: 'Bajarilmoqda', paused: 'Pauzada', complete: 'Yakunlangan', stopped: 'To‘xtatilgan', interrupted: 'Uzilgan', failed: 'Xatolik'};
   var deviceNames = {waiting: 'Navbatda', checking: 'Tekshirilmoqda', checked: 'Tekshirildi', limited: 'Cheklangan', unreachable: 'Javob olinmadi'};
   var findingNames = {discovered: 'Aniqlandi', reviewed: 'Ko‘rib chiqildi', remediation: 'Tuzatilmoqda', retest: 'Qayta tekshiruv', resolved: 'Bartaraf etildi', false_positive: 'Noto‘g‘ri ijobiy', risk_accepted: 'Risk qabul qilindi', reappeared: 'Qayta aniqlandi', insufficient_evidence: 'Dalil yetarli emas'};
+  var findingLabels = Object.assign({suspected: 'Tekshirish kerak'}, findingNames);
   var lifecycleNames = {new: 'Yangi', observed: 'Kuzatilgan', reappeared: 'Qayta paydo bo‘lgan', missing: 'Oxirgi auditda ko‘rinmagan'};
   var identityNames = {ip_only: 'Faqat IP', ip_mac: 'Kuzatilgan IP va MAC'};
   var windowsNeighborSource = 'Windows qo‘shnilar jadvali';
@@ -73,7 +76,12 @@
   function textarea(name, value, attributes) { return '<textarea id="' + esc(name) + '" name="' + esc(name) + '"' + (attributes || '') + '>' + esc(value || '') + '</textarea>'; }
   function formError() { return '<p id="runtimeFormError" class="form-error" role="alert" hidden></p>'; }
   function formButtons(label, cancel) { return '<div class="buttons">' + (cancel === false ? '' : button('Bekor qilish', 'close')) + '<button type="submit" class="primary">' + esc(label) + '</button></div>'; }
-  function severity(value) { var item = severityList.find(function (s) { return s[0] === value || s[1] === value; }); return '<span class="severity ' + (item ? item[1] : 'low') + '">' + esc(item ? item[0] : value || 'Baholanmagan') + '</span>'; }
+  function severityKey(value) { return String(value || '').trim().toLowerCase().replace(/[‘’ʻʼ]/g, "'"); }
+  function hasSeverity(value, pair) {
+    var key = severityKey(value);
+    return pair[1] === key || severityKey(pair[0]) === key;
+  }
+  function severity(value) { var item = severityList.find(function (pair) { return hasSeverity(value, pair); }); return '<span class="severity ' + (item ? item[1] : 'low') + '">' + esc(item ? item[0] : value || 'Baholanmagan') + '</span>'; }
   function status(value, names) { var name = (names || runNames)[value] || value || '—'; var cls = ['complete', 'checked', 'pass', 'resolved'].indexOf(value) !== -1 ? 'complete' : ['paused', 'limited', 'permission_denied', 'risk_accepted'].indexOf(value) !== -1 ? 'paused' : ['running', 'checking', 'remediation'].indexOf(value) !== -1 ? 'running' : 'stopped'; return '<span class="status-badge ' + cls + '">' + esc(name) + '</span>'; }
   function table(headers, rows, emptyMessage) { return '<div class="table-scroll runtime-table-scroll"><table class="data-table"><thead><tr>' + headers.map(function (v) { return '<th scope="col">' + esc(v) + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(function (cells) { return '<tr>' + cells.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + headers.length + '" class="empty-state">' + esc(emptyMessage || 'Yozuv topilmadi.') + '</td></tr>') + '</tbody></table></div>'; }
   function empty(title, body, action) { return '<div class="runtime-empty">' + glyph('clipboard') + '<h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' + (action || '') + '</div>'; }
@@ -81,8 +89,15 @@
   function pageHeader(title, subtitle, actions) { return '<header class="detail-head"><div><h1 tabindex="-1">' + esc(title) + '</h1><p>' + esc(subtitle) + '</p></div><div class="runtime-head-actions">' + (actions || '') + '</div></header>'; }
   function allChecks(snapshot) { return snapshot ? (snapshot.devices || []).flatMap(function (d) { return (d.checks || []).map(function (c) { return Object.assign({}, c, {device: d.name || d.ip, ip: d.ip, deviceId: d.id}); }); }) : []; }
   function checkTotals(snapshot) { var rows = allChecks(snapshot); var passed = rows.filter(function (c) { return ['pass', 'passed', 'compliant'].includes(c.outcome || c.status); }).length; var failed = rows.filter(function (c) { return ['finding', 'fail', 'failed', 'non_compliant'].includes(c.outcome || c.status); }).length; var notApplicable = rows.filter(function (c) { return (c.outcome || c.status) === 'not_applicable'; }).length; return {rows: rows, passed: passed, failed: failed, unknown: rows.length - passed - failed - notApplicable, notApplicable: notApplicable, percent: passed + failed ? Math.round(passed / (passed + failed) * 100) : null}; }
-  function orderedFindings(rows) { return rows.slice().sort(function (a, b) { var rank = function (v) { var index = severityList.findIndex(function (x) { return x[0] === v || x[1] === v; }); return index === -1 ? 4 : index; }; return rank(a.severity) - rank(b.severity); }); }
+  function orderedFindings(rows) {
+    function rank(value) {
+      var index = severityList.findIndex(function (pair) { return hasSeverity(value, pair); });
+      return index === -1 ? severityList.length : index;
+    }
+    return rows.slice().sort(function (a, b) { return rank(a.severity) - rank(b.severity); });
+  }
   function findingState(f) { return f.workflow && f.workflow.status || f.status || 'discovered'; }
+  function isActiveFinding(f) { return !['resolved', 'false_positive'].includes(findingState(f)); }
   function evidence(value) { return '<pre class="runtime-evidence">' + esc(str(value, 'Dalil qayd etilmagan.')) + '</pre>'; }
   function checkEvidence(control) {
     var proof = control.evidence;
@@ -116,31 +131,42 @@
     if (target) { target.textContent = message; target.hidden = false; }
     else notify(message);
   }
-  function setDialog(title, html, locked) {
+  function setDialog(title, html, locked, trigger) {
     var modal = el('modal');
     if (!modal) return;
-    if (!modal.open) S.returnFocus = document.activeElement;
+    S.loadToken += 1;
+    if (!modal.open) S.returnFocus = trigger || captureFocus(document.activeElement);
     modal.classList.remove('runtime-dialog-wide');
     modal.classList.add('runtime-dialog');
     modal.dataset.locked = locked ? 'true' : 'false';
-    el('modalContent').innerHTML = '<div class="modal-head"><h2 id="modalTitle">' + esc(title) + '</h2>' + (locked ? '' : button(glyph('close'), 'close', ' aria-label="Oynani yopish"', 'icon-button')) + '</div>' + html;
+    el('modalContent').innerHTML = '<div class="modal-head"><h2 id="modalTitle" tabindex="-1">' + esc(title) + '</h2>' + (locked ? '' : button(glyph('close'), 'close', ' aria-label="Oynani yopish"', 'icon-button')) + '</div>' + html;
     if (!modal.open) modal.showModal();
-    var focus = modal.querySelector('[autofocus],input:not([type="checkbox"]):not([type="hidden"]),select,textarea,button');
-    if (focus) host.setTimeout(function () { if (modal.open && focus.isConnected) focus.focus(); }, 0);
+    modal.scrollTop = 0;
+    var focus = modal.querySelector('[autofocus]') ||
+      modal.querySelector('form input:not([type="checkbox"]):not([type="hidden"]):enabled, form select:enabled, form textarea:enabled');
+    if (!focus || focus.closest('[hidden]') || focus.getBoundingClientRect().bottom > modal.getBoundingClientRect().bottom) focus = el('modalTitle');
+    focus.focus({preventScroll: true});
   }
   function closeDialog() {
     var modal = el('modal');
-    if (!modal || modal.dataset.locked === 'true') return;
+    if (!modal || !modal.open || modal.dataset.locked === 'true') return;
+    S.loadToken += 1;
     modal.close();
-    modal.classList.remove('runtime-dialog');
+    modal.classList.remove('runtime-dialog', 'runtime-dialog-wide');
     el('modalContent').textContent = '';
     var focus = S.returnFocus; S.returnFocus = null;
-    host.setTimeout(function () { if (focus && focus.isConnected && !focus.disabled) focus.focus({preventScroll: true}); }, 0);
+    if (!restoreFocus(focus, el('stage'))) focusPageHeading();
   }
 
   function renderShell() {
     var org = document.querySelector('.organization');
-    if (org) { org.innerHTML = esc(S.settings.organization || 'Tashkilot') + glyph('chevron'); org.title = 'Tashkilot sozlamalari'; org.onclick = function () { navigate('settings'); }; }
+    if (org) {
+      var name = S.settings.organization || 'Tashkilot';
+      org.innerHTML = '<span class="runtime-ellipsis">' + esc(name) + '</span>' + glyph('chevron');
+      org.title = 'Tashkilot sozlamalari';
+      org.setAttribute('aria-label', name + ' · Tashkilot sozlamalari');
+      org.onclick = function () { S.settingsTab = 'general'; return navigate('settings'); };
+    }
     var footer = document.querySelector('.global-footer');
     if (footer) footer.innerHTML = '<span>' + (S.connected ? 'Mahalliy xizmat' : 'Xizmat bilan aloqa uzildi') + ' · ' + esc(S.user ? S.user.username + ' / ' + roleNames[S.user.role] : 'Kirish talab etiladi') + '</span><span>v' + esc(S.version) + '</span>';
     var offline = document.querySelector('.offline');
@@ -156,20 +182,30 @@
     if (typeof S.settings.animationEnabled === 'boolean') document.body.classList.toggle('motion-off', !S.settings.animationEnabled);
   }
 
-  function metric(selector, value, subtitle, small) {
+  function metric(selector, value, subtitle, small, percent) {
     var node = document.querySelector(selector + ' .metric-copy'); if (!node) return;
     node.querySelector('strong').textContent = value;
     if (subtitle) node.querySelector('span').textContent = subtitle;
-    node.querySelector('small').textContent = small;
+    var detail = node.querySelector('small');
+    var showProgress = Number.isFinite(percent);
+    detail.classList.toggle('metric-progress-line', showProgress);
+    detail.innerHTML = esc(small) + (showProgress
+      ? '<i class="micro-progress" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, percent)) + '%"></i></i>'
+      : '');
   }
   function renderHome() {
     var latest = S.latest, coverage = latest && latest.coverage || {}, totals = checkTotals(latest);
-    var findings = S.findings.length ? S.findings : latest && latest.findings || [];
-    var critical = findings.filter(function (f) { return ['Kritik', 'critical'].indexOf(f.severity) !== -1 && ['resolved', 'false_positive'].indexOf(findingState(f)) === -1; }).length;
-    metric('.metric-total', S.inventory.length, 'Inventardagi qurilmalar', S.inventory.length ? 'Saqlangan kuzatuvlar' : 'Hali audit o‘tkazilmagan');
-    metric('.metric-coverage', coverage.checked || 0, 'Tekshirilgan', latest ? 'Oxirgi audit · ' + (coverage.limited || 0) + ' ta cheklangan' : 'Natija kutilmoqda');
-    metric('.metric-critical', critical, 'Kritik topilmalar', critical ? 'Ochiq yoki ko‘rib chiqilmoqda' : 'Kritik yozuv qayd etilmagan');
-    metric('.metric-compliance', totals.percent == null ? '—' : totals.percent + '%', 'Muvofiqlik', totals.percent == null ? 'Baholash uchun dalil yo‘q' : (totals.passed + totals.failed) + ' ta baholangan tekshiruv');
+    var findings = S.findings.filter(isActiveFinding);
+    var findingsUnavailable = !!S.errors.findings && !S.findings.length;
+    var riskCounts = severityList.map(function (pair) {
+      return findings.filter(function (f) { return hasSeverity(f.severity, pair); }).length;
+    });
+    var critical = riskCounts[0];
+    var coveragePercent = coverage.planned > 0 ? Math.round((coverage.checked || 0) / coverage.planned * 100) : null;
+    metric('.metric-total', S.inventory.length, 'Inventardagi qurilmalar', S.inventory.length ? 'Saqlangan kuzatuvlar' : 'Inventar hozircha bo‘sh');
+    metric('.metric-coverage', coverage.checked || 0, 'Tekshirilgan', coveragePercent == null ? 'Qamrov hali hisoblanmagan' : coveragePercent + '% qamrov', coveragePercent);
+    metric('.metric-critical', findingsUnavailable ? '—' : critical, 'Kritik topilmalar', findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? 'Faol topilmalarni ko‘rish' : 'Faol kritik topilma yo‘q');
+    metric('.metric-compliance', totals.percent == null ? '—' : totals.percent + '%', 'Muvofiqlik', totals.percent == null ? 'Baholash uchun dalil yo‘q' : (totals.passed + totals.failed) + ' ta baholangan', totals.percent);
     var metrics = document.querySelector('.metrics'); if (metrics) metrics.setAttribute('aria-label', 'Saqlangan inventar va oxirgi audit ko‘rsatkichlari');
     text('networkTitle', 'Qurilmalar guruhlari');
     var topP = document.querySelector('.topology-panel .panel-heading p');
@@ -186,13 +222,17 @@
     var legend = document.querySelector('#home .network-legend');
     if (legend) legend.innerHTML = '<span class="runtime-group-note">' + (unknown ? unknown + ' ta qurilma turi aniqlanmagan · ' : '') + 'Guruhlash sxemasi; fizik ulanishlar emas</span>';
     var hub = document.querySelector('#home .network-hub'); if (hub) { hub.setAttribute('aria-label', 'Barcha kuzatilgan qurilmalar'); var name = hub.querySelector('span'); if (name) name.textContent = 'Inventar'; }
-    var riskP = document.querySelector('.risk-panel .panel-heading p'); if (riskP) riskP.textContent = findings.length + ' ta saqlangan topilma';
-    document.querySelectorAll('#home .risk-row').forEach(function (row, index) {
-      var pair = severityList[index]; if (!pair) return;
-      var count = findings.filter(function (f) { return f.severity === pair[0] || f.severity === pair[1]; }).length;
-      var number = row.querySelector('strong'); if (number) number.textContent = count;
-      var fill = row.querySelector('.risk-fill'); if (fill) fill.style.width = (findings.length ? count / findings.length * 100 : 0) + '%';
-    });
+    var riskP = document.querySelector('.risk-panel .panel-heading p'); if (riskP) riskP.textContent = findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : findings.length + ' ta faol topilma';
+    var riskBars = document.querySelector('#home .risk-bars');
+    if (riskBars) {
+      var riskRows = severityList.map(function (pair, index) {
+        var count = riskCounts[index], width = findings.length ? count / findings.length * 100 : 0;
+        var label = pair[0] + (findingsUnavailable ? ', soni noma’lum' : ', ' + count + ' ta faol topilma');
+        return button('<span>' + esc(pair[0]) + '</span><span class="risk-track" aria-hidden="true"><span class="risk-fill ' + pair[1] + '" style="width:' + width + '%"></span></span><strong>' + (findingsUnavailable ? '—' : count) + '</strong>',
+          'risk-filter', attr('risk-severity', pair[0]) + attr('focus-key', 'risk-' + pair[1]) + ' aria-label="' + esc(label) + '"', 'risk-row');
+      }).join('');
+      if (riskBars.innerHTML !== riskRows) preserveInteraction(riskBars, function () { riskBars.innerHTML = riskRows; });
+    }
     text('latestAuditTitle', latest ? 'Oxirgi audit: ' + (runNames[outcome(latest)] || 'saqlangan') : 'Birinchi auditni boshlang');
     text('latestAuditScope', latest ? latest.scope : 'Ruxsat berilgan doira');
     text('latestAuditDate', latest ? date(latest.startedAt) : '');
@@ -203,8 +243,20 @@
     if (tableNode) {
       var head = '<div class="finding-head" role="row"><span role="columnheader">Daraja</span><span role="columnheader">Topilma</span><span role="columnheader">Qurilma</span><span role="columnheader">Holat</span><span class="sr-only" role="columnheader">Tafsilotlar</span></div>';
       var rows = orderedFindings(findings).slice(0, 3);
-      tableNode.setAttribute('aria-label', 'Ustuvor haqiqiy audit topilmalari');
-      tableNode.innerHTML = head + (rows.length ? rows.map(function (f, i) { return '<button type="button" class="finding-row' + (i === 0 ? ' selected' : '') + '" role="row" data-real-action="finding"' + attr('id', f.id) + attr('audit-id', f.auditId || runId(latest)) + '><span role="cell">' + severity(f.severity) + '</span><span role="cell" class="runtime-ellipsis">' + esc(f.title) + '</span><span role="cell" class="device-cell">' + glyph('devices') + esc(f.device || f.ip || '—') + '</span><span role="cell" class="runtime-ellipsis">' + esc(findingNames[findingState(f)] || findingState(f)) + '</span>' + glyph('arrow') + '</button>'; }).join('') : '<div class="runtime-home-empty">' + glyph('shield') + '<div><strong>Hozircha topilma qayd etilmagan</strong><span>' + (latest ? 'Qamrov va tekshirilmagan holatlarni audit tafsilotida ko‘ring.' : 'Birinchi audit natijalari shu yerda ko‘rinadi.') + '</span></div>' + (canWrite() ? button('Yangi audit', 'new-audit', '', 'text-button') : '') + '</div>');
+      tableNode.setAttribute('aria-label', 'Ustuvor faol topilmalar');
+      var content = head + (rows.length ? rows.map(function (f) {
+        var action = button(glyph('arrow'), 'finding', attr('id', f.id) + attr('audit-id', f.auditId) +
+          ' aria-label="' + esc(f.title + ' · Tafsilot') + '"', 'runtime-finding-open');
+        return '<div class="finding-row runtime-finding-row" role="row"><span role="cell">' + severity(f.severity) +
+          '</span><span role="cell" class="runtime-ellipsis">' + esc(f.title) +
+          '</span><span role="cell" class="device-cell">' + glyph('devices') + '<span class="runtime-ellipsis">' + esc(f.device || f.ip || '—') +
+          '</span></span><span role="cell" class="runtime-ellipsis">' + esc(findingLabels[findingState(f)] || findingState(f)) +
+          '</span><span role="cell">' + action + '</span></div>';
+      }).join('') : '<div role="row"><div class="runtime-home-empty" role="cell" aria-colspan="5">' + glyph('shield') +
+        '<div><strong>' + (findingsUnavailable ? 'Topilmalar yuklanmadi' : 'Faol topilma yo‘q') + '</strong><span>' +
+        (findingsUnavailable ? 'Topilmalar bo‘limida qayta urinib ko‘ring.' : latest ? 'Qamrov va cheklovlarni audit tafsilotida ko‘ring.' : 'Saqlangan topilmalar shu yerda ko‘rinadi.') +
+        '</span></div></div></div>');
+      if (tableNode.innerHTML !== content) preserveInteraction(tableNode, function () { tableNode.innerHTML = content; });
     }
   }
 
@@ -251,6 +303,27 @@
     }), 'Hali saqlangan audit yo‘q. Yangi audit boshlang yoki mavjud natijani import qiling.') + '</section>';
   }
   function queryMatches(values) { return !S.query || values.join(' ').toLocaleLowerCase().includes(S.query.toLocaleLowerCase()); }
+  function filterSummary(filtered, total, hasFilters) {
+    var count = filtered === total ? String(total) : filtered + ' / ' + total;
+    var message = count + ' ta natija';
+    var announcement = el('runtimeFilterStatus');
+    if (!announcement) {
+      announcement = document.createElement('div');
+      announcement.id = 'runtimeFilterStatus';
+      announcement.className = 'sr-only';
+      announcement.setAttribute('role', 'status');
+      el('stage').append(announcement);
+    }
+    if (announcement.textContent !== message) announcement.textContent = message;
+    return '<div class="runtime-filter-summary"><span class="runtime-result-count">' + message + '</span>' +
+      (hasFilters ? button('Filtrlarni tozalash', 'clear-filters', '', 'text-button') : '') + '</div>';
+  }
+  function clearFilters() {
+    S.query = ''; S.category = ''; S.severity = ''; S.findingStatus = '';
+    preserveRender();
+    var search = el(S.page === 'devices' ? 'inventoryQuery' : 'findingQuery');
+    if (search) search.focus();
+  }
   function canDiscover() { return S.page === 'devices' && canWrite() && S.capabilities.windows === true; }
   function renderDevices() {
     var rows = S.inventory.filter(function (d) { return (!S.category || (d.category || 'other') === S.category) && queryMatches([d.name, d.ip, d.type, d.mac, d.vendor]); });
@@ -267,7 +340,7 @@
           glyph(discovery.error ? 'warning' : 'info') + '<span>' + esc(discovery.message + detail) + '</span></div>';
       }
     }
-    el('detail').innerHTML = pageHeader('Qurilmalar inventari', S.inventory.length + ' ta inventar yozuvi', actions) + notice + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section class="panel"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + '<span class="runtime-result-count">' + rows.length + ' ta natija</span></div>' + table(['Qurilma / IP', 'Turi', 'MAC / ishlab chiqaruvchi', 'Tekshiruv / manba', 'Inventar holati', 'Oxirgi kuzatuv', ''], rows.map(function (d) {
+    el('detail').innerHTML = pageHeader('Qurilmalar inventari', S.inventory.length + ' ta inventar yozuvi', actions) + notice + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section class="panel"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + filterSummary(rows.length, S.inventory.length, S.query || S.category) + '</div>' + table(['Qurilma / IP', 'Turi', 'MAC / ishlab chiqaruvchi', 'Tekshiruv / manba', 'Inventar holati', 'Oxirgi kuzatuv', ''], rows.map(function (d) {
       var mac = d.identityBasis === 'ip_only' ? identityNames.ip_only : d.mac || '—';
       return [
         '<strong>' + esc(d.name || d.ip) + '</strong><small class="runtime-cell-note">' + esc(d.ip) + '</small>',
@@ -281,8 +354,34 @@
     }), S.inventory.length ? 'Filtrga mos qurilma topilmadi.' : 'Kuzatilgan qurilmalar shu yerda saqlanadi.') + '</section>';
   }
   function renderFindings() {
-    var rows = orderedFindings(S.findings.filter(function (f) { return (!S.severity || f.severity === S.severity) && (!S.findingStatus || findingState(f) === S.findingStatus) && queryMatches([f.title, f.device, f.ip, f.owner, f.id]); }));
-    el('detail').innerHTML = pageHeader('Topilmalar', 'Dalil, mas’ul, muddat va qayta tekshiruv holati.', button(glyph('refresh') + 'Yangilash', 'refresh')) + (S.errors.findings ? banner(S.errors.findings, 'error') : '') + '<section class="panel"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'findingQuery', input('findingQuery', S.query, ' type="search" placeholder="Topilma, qurilma yoki IP" data-real-input="query"')) + field('Daraja', 'findingSeverity', select('findingSeverity', [['', 'Barcha darajalar']].concat(severityList.map(function (x) { return [x[0], x[0]]; })), S.severity, ' data-real-change="severity"')) + field('Holat', 'findingState', select('findingState', [['', 'Barcha holatlar']].concat(Object.entries(findingNames)), S.findingStatus, ' data-real-change="finding-status"')) + '</div>' + table(['Daraja', 'Topilma / dalil', 'Qurilma', 'Holat', 'Mas’ul / muddat', ''], rows.map(function (f) { var wf = f.workflow || f; return [severity(f.severity), '<strong>' + esc(f.title) + '</strong><small class="runtime-cell-note">' + esc(f.confidence === 'observed' ? 'Kuzatilgan dalil' : f.confidence || f.ruleId || f.id) + '</small>', esc(f.device || f.ip) + '<small class="runtime-cell-note">' + esc(f.ip || '') + '</small>', status(findingState(f), findingNames), esc(wf.owner || 'Biriktirilmagan') + '<small class="runtime-cell-note">' + esc(wf.dueDate || 'Muddat belgilanmagan') + '</small>', button('Ko‘rish', 'finding', attr('id', f.id) + attr('audit-id', f.auditId), 'text-button')]; }), S.findings.length ? 'Filtrga mos topilma yo‘q.' : 'Saqlangan topilma yo‘q. Bu tekshirilmagan qurilmalar xavfsiz ekanini bildirmaydi.') + '</section>';
+    var selectedSeverity = severityList.find(function (pair) { return pair[0] === S.severity; });
+    var rows = orderedFindings(S.findings.filter(function (f) {
+      var severityMatches = !selectedSeverity || hasSeverity(f.severity, selectedSeverity);
+      var stateMatches = S.findingStatus === 'active' ? isActiveFinding(f) : !S.findingStatus || findingState(f) === S.findingStatus;
+      return severityMatches && stateMatches && queryMatches([f.title, f.device, f.ip, f.owner, f.id]);
+    }));
+    var levels = [['', 'Barcha darajalar']].concat(severityList.map(function (pair) { return [pair[0], pair[0]]; }));
+    var states = [['', 'Barcha holatlar'], ['active', 'Faol topilmalar']].concat(Object.entries(findingLabels));
+    var filters = field('Qidirish', 'findingQuery', input('findingQuery', S.query, ' type="search" placeholder="Topilma, qurilma yoki IP" data-real-input="query"')) +
+      field('Daraja', 'findingSeverity', select('findingSeverity', levels, S.severity, ' data-real-change="severity"')) +
+      field('Holat', 'findingState', select('findingState', states, S.findingStatus, ' data-real-change="finding-status"')) +
+      filterSummary(rows.length, S.findings.length, S.query || S.severity || S.findingStatus);
+    var findingRows = rows.map(function (f) {
+      var wf = f.workflow || f;
+      return [
+        severity(f.severity),
+        '<strong>' + esc(f.title) + '</strong><small class="runtime-cell-note">' + esc(f.confidence === 'observed' ? 'Kuzatilgan dalil' : f.confidence || f.ruleId || f.id) + '</small>',
+        esc(f.device || f.ip) + '<small class="runtime-cell-note">' + esc(f.ip || '') + '</small>',
+        status(findingState(f), findingLabels),
+        esc(wf.owner || 'Biriktirilmagan') + '<small class="runtime-cell-note">' + esc(wf.dueDate || 'Muddat belgilanmagan') + '</small>',
+        button('Ko‘rish', 'finding', attr('id', f.id) + attr('audit-id', f.auditId), 'text-button')
+      ];
+    });
+    var emptyMessage = S.errors.findings ? 'Topilmalarni qayta yuklash uchun Yangilash tugmasini bosing.' :
+      S.findings.length ? 'Filtrga mos topilma yo‘q.' : 'Saqlangan topilma yo‘q. Qamrovni audit tafsilotidan ko‘ring.';
+    el('detail').innerHTML = pageHeader('Topilmalar', 'Dalil, mas’ul, muddat va qayta tekshiruv holati.', button(glyph('refresh') + 'Yangilash', 'refresh')) +
+      (S.errors.findings ? banner(S.errors.findings, 'error') : '') + '<section class="panel"><div class="toolbar runtime-toolbar">' +
+      filters + '</div>' + table(['Daraja', 'Topilma / dalil', 'Qurilma', 'Holat', 'Mas’ul / muddat', ''], findingRows, emptyMessage) + '</section>';
   }
 
   function renderTopology() {
@@ -375,7 +474,7 @@
       else S[key] = ['vault', 'users'].includes(key) ? list(result.value) : result.value;
     });
     if (errors.length) S.errors['settings-' + tab] = errors.join(' '); else delete S.errors['settings-' + tab];
-    if (S.authenticated && S.user && S.page === 'settings' && S.settingsTab === tab) renderSettings();
+    if (S.authenticated && S.user && S.page === 'settings' && S.settingsTab === tab) preserveRender();
     renderShell();
   }
 
@@ -393,9 +492,10 @@
     var renderers = {home: renderHome, history: renderHistory, audit: renderAudit, devices: renderDevices, findings: renderFindings, topology: renderTopology, compliance: renderCompliance, reports: renderReports, settings: renderSettings};
     (renderers[S.page] || renderHome)();
   }
-  async function navigate(page) {
+  async function navigate(page, riskSeverity) {
     if (!S.enabled) return;
     if (!S.authenticated) { showAuth(); return; }
+    S.loadToken += 1;
     if (page === 'risk') page = 'findings';
     if (!['home', 'history', 'audit', 'devices', 'findings', 'topology', 'compliance', 'reports', 'settings'].includes(page)) page = 'home';
     var changed = S.page !== page;
@@ -405,15 +505,30 @@
     }
     S.page = page;
     if (changed) { S.query = ''; S.category = ''; S.severity = ''; S.findingStatus = ''; }
-    renderCurrent();
-    if (changed && el('detail')) el('detail').scrollTop = 0;
+    if (riskSeverity) { S.severity = riskSeverity; S.findingStatus = 'active'; }
+    if (changed) {
+      composingQuery = null;
+      renderCurrent();
+      el('detail').scrollTop = 0;
+      focusPageHeading(true);
+    } else preserveRender();
     if (page === 'settings') await loadSettingsTab(S.settingsTab);
+  }
+  function isCurrentDetail(token) { return S.authenticated && token === S.loadToken; }
+  async function requestDetailSnapshot(id, token) {
+    try {
+      var result = await api.get('/api/audits/' + enc(id));
+      return isCurrentDetail(token) ? prepareSnapshot(result) : null;
+    } catch (error) {
+      if (isCurrentDetail(token)) throw error;
+      return null;
+    }
   }
   async function viewAudit(id) {
     var token = ++S.loadToken;
-    var snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(id)));
+    var snapshot = await requestDetailSnapshot(id, token);
+    if (!isCurrentDetail(token)) return;
     if (!snapshot) throw new Error('Audit natijasi yaroqsiz yoki demo manbadan olingan.');
-    if (token !== S.loadToken) return;
     S.snapshot = snapshot; S.selectedId = snapshot.auditId;
     await navigate('audit');
   }
@@ -436,9 +551,9 @@
       form.reset();
       applyBootstrap(boot);
       if (!S.authenticated) { showAuth(); return; }
-      el('modal').dataset.locked = 'false'; closeDialog(); el('stage').inert = false;
+      el('stage').inert = false; el('modal').dataset.locked = 'false'; closeDialog();
       await refreshOverview();
-      S.page = 'home'; renderCurrent(); schedulePoll();
+      S.page = 'home'; renderCurrent(); focusPageHeading(); schedulePoll();
       notify('Xush kelibsiz, ' + S.user.username + '.');
     } finally { password = ''; S.authBusy = false; }
   }
@@ -474,8 +589,16 @@
   async function openAuditDialog(prefill) {
     if (!canWrite()) { notify('Audit boshlash uchun auditor yoki administrator roli kerak.'); return; }
     if (S.activeId) { await viewAudit(S.activeId); notify('Avval joriy auditni yakunlang yoki to‘xtating.'); return; }
-    var s = S.settings;
-    try { S.vault = list(await api.get('/api/vault')); } catch (error) { if (error.status !== 403) throw error; S.vault = []; }
+    var token = ++S.loadToken;
+    var trigger = captureFocus(document.activeElement), s = S.settings, vault;
+    try { vault = list(await api.get('/api/vault')); }
+    catch (error) {
+      if (!isCurrentDetail(token)) return;
+      if (error.status !== 403) throw error;
+      vault = [];
+    }
+    if (!isCurrentDetail(token)) return;
+    S.vault = vault;
     var scope = prefill || s.scope || '';
     setDialog('Yangi avtomatik audit', '<p>Ruxsat berilgan doirani ko‘rsating. Audit qurilmalarni aniqlaydi, mavjud tekshiruvlarni bajaradi va natijani saqlaydi.</p><form data-real-form="audit">' +
       field('Audit doirasi', 'auditScopeInput', textarea('auditScopeInput', scope, ' required rows="2" maxlength="4096" autofocus placeholder="192.168.10.0/24 yoki 192.168.10.10–192.168.10.30"'), 'IPv4/CIDR, IP oralig‘i, aniq IPv6 yoki host nomi. Bir nechta qiymatni vergul yoki yangi satr bilan ajrating.') +
@@ -487,7 +610,7 @@
       field('Manzillar chegarasi', 'auditMaxHosts', input('auditMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required')) + '</div></details>' +
       (S.vault.length ? '<details class="runtime-details"><summary>Saqlangan hisoblar · ixtiyoriy</summary><p>Faqat mos doiraga tegishli hisob ishlatiladi. Yangi hisob Sozlamalar bo‘limida qo‘shiladi.</p><div class="runtime-credential-choices">' + S.vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"><span>' + esc(v.name || v.kind) + '<small>' + esc(v.kind + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div></details>' : '<p class="runtime-muted">Hisob tanlanmagan. Hisobsiz tekshiruvlar bilan davom etiladi; ruxsat talab qiladigan natijalar alohida belgilanadi.</p>') +
       field('Ruxsatning amal qilish muddati', 'authorizationExpiry', input('authorizationExpiry', localInputDate(), ' type="datetime-local" required'), 'Vaqt ushbu qurilmaning mahalliy vaqt mintaqasida kiritiladi.') +
-      '<label class="runtime-check runtime-authorization"><input type="checkbox" name="authorizationConfirmed" required><span>Ko‘rsatilgan doiradagi qurilmalarni tekshirishga vakolatim borligini tasdiqlayman.</span></label>' + formError() + formButtons('Auditni boshlash') + '</form>');
+      '<label class="runtime-check runtime-authorization"><input type="checkbox" name="authorizationConfirmed" required><span>Ko‘rsatilgan doiradagi qurilmalarni tekshirishga vakolatim borligini tasdiqlayman.</span></label>' + formError() + formButtons('Auditni boshlash') + '</form>', false, trigger);
   }
   function splitScope(value) { return String(value || '').split(/[\n,;]+/).map(function (part) { return part.trim(); }).filter(Boolean); }
   function parsePorts(value) {
@@ -525,7 +648,7 @@
   }
 
   function safeServiceUrl(value) { try { var url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch (_) { return null; } }
-  function showDevice(device, auditId) {
+  function showDevice(device, auditId, trigger) {
     if (!device) { notify('Qurilma topilmadi. Ro‘yxatni yangilang.'); return; }
     var d = device;
     var checks = list(d.checks), platformConfiguration = isPlatformConfiguration(d);
@@ -563,22 +686,26 @@
     var html = '<div class="runtime-device-heading">' + glyph(({server: 'server', network: 'router', camera: 'camera', printer: 'printer'}[d.category]) || 'devices') + '<div><strong>' + esc(d.ip || '—') + '</strong><span>' + esc(d.type || 'Noma’lum') + '</span></div>' + deviceStatus(d) + '</div><dl class="runtime-kv">' + details.map(function (pair) {
       return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(pair[1]) + '</dd></div>';
     }).join('') + '</dl>' + (d.coverageReason ? banner(d.coverageReason) : '') + results + (list(d.findings).length ? '<h3>Topilmalar</h3><div class="runtime-device-findings">' + list(d.findings).map(function (finding) { var id = typeof finding === 'string' ? finding : finding.id; return button(esc(typeof finding === 'string' ? finding : finding.title || finding.id) + glyph('arrow'), 'finding', attr('id', id) + attr('audit-id', auditId || d.lastAuditId || ''), 'text-button'); }).join('') + '</div>' : '') + (list(d.history).length ? '<details class="runtime-details"><summary>Inventar kuzatuvlari</summary>' + evidence(d.history) + '</details>' : '') + '<div class="buttons">' + actions + '</div>';
-    setDialog(d.name || d.ip || 'Qurilma', html);
+    setDialog(d.name || d.ip || 'Qurilma', html, false, trigger);
     el('modal').classList.add('runtime-dialog-wide');
   }
   async function openEarlierDevice(node) {
-    var snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(node.dataset.auditId)));
-    if (!S.authenticated || !node.isConnected || !el('modal').open) return;
+    var token = ++S.loadToken;
+    var snapshot = await requestDetailSnapshot(node.dataset.auditId, token);
+    if (!isCurrentDetail(token) || !node.isConnected || !el('modal').open) return;
     var device = snapshot && snapshot.devices.find(function (item) { return String(item.id) === node.dataset.deviceId; });
     if (!device) { notify('Oldingi qurilma dalili topilmadi.'); return; }
     showDevice(device, snapshot.auditId);
   }
-  async function openInventoryDevice(id) {
+  async function openInventoryDevice(id, node) {
     var record = S.inventory.find(function (d) { return String(d.id || d.ip) === String(id); });
     if (!record) return;
+    var token = ++S.loadToken;
+    var trigger = captureFocus(node || document.activeElement);
     var device = record.device ? Object.assign({}, record.device, record) : record;
     if (record.lastAuditId && !record.checks) {
-      var snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(record.lastAuditId)));
+      var snapshot = await requestDetailSnapshot(record.lastAuditId, token);
+      if (!isCurrentDetail(token)) return;
       var snapshotDeviceId = record.lastDeviceId || record.id;
       var full = snapshot && snapshotDeviceId && snapshot.devices.find(function (d) { return String(d.id) === String(snapshotDeviceId); });
       if (!full && snapshot && !record.lastDeviceId && !record.identityBasis) {
@@ -587,16 +714,19 @@
       }
       if (full) device = Object.assign({}, full, device);
     }
-    showDevice(device, record.lastAuditId);
+    showDevice(device, record.lastAuditId, trigger);
   }
   function openSnapshotDevice(id) { var snapshot = S.snapshot || S.latest; showDevice(snapshot && snapshot.devices.find(function (d) { return String(d.id) === String(id); }), snapshot && snapshot.auditId); }
-  async function openFinding(id, auditId) {
+  async function openFinding(id, auditId, node) {
+    var token = ++S.loadToken;
+    var trigger = captureFocus(node || document.activeElement);
     var snapshot = S.snapshot && (!auditId || S.snapshot.auditId === auditId) ? S.snapshot : null;
     var finding = snapshot && snapshot.findings.find(function (f) { return String(f.id) === String(id); });
     if (!finding) finding = S.findings.find(function (f) { return String(f.id) === String(id) && (!auditId || f.auditId === auditId); });
     auditId = auditId || finding && finding.auditId || S.selectedId;
     if (auditId) {
-      var fresh = prepareSnapshot(await api.get('/api/audits/' + enc(auditId)));
+      var fresh = await requestDetailSnapshot(auditId, token);
+      if (!isCurrentDetail(token)) return;
       if (fresh) finding = fresh.findings.find(function (f) { return String(f.id) === String(id); }) || finding;
     }
     if (!finding) throw new Error('Topilma topilmadi. Natijalarni yangilang.');
@@ -612,7 +742,7 @@
       '<div id="riskExpiryField"' + (currentStatus === 'risk_accepted' ? '' : ' hidden') + '>' + field('Riskni qabul qilish muddati', 'workflowRiskExpiry', input('workflowRiskExpiry', localInputDate(wf.riskExpiresAt || undefined), ' type="datetime-local"')) + '</div></div>' +
       field('Izoh', 'workflowNote', textarea('workflowNote', wf.note || '', ' rows="3" maxlength="10000"'), 'Risk qabul qilinganda sabab majburiy.') +
       field('Tuzatish yoki qaror dalili', 'workflowEvidence', textarea('workflowEvidence', wf.evidence && typeof wf.evidence === 'string' ? wf.evidence : '', ' rows="3" maxlength="20000"'), 'Bartaraf etildi va noto‘g‘ri ijobiy holatlari uchun dalil majburiy. Dastlabki audit dalili o‘zgartirilmaydi.') + formError() + (canWrite() ? '<div class="buttons"><button type="submit" class="primary">Holatni saqlash</button></div>' : '') + '</fieldset></form>' + (!canWrite() ? banner('Ko‘ruvchi roli topilma holatini o‘zgartirmaydi.') : '') + (list(wf.history).length ? '<details class="runtime-details"><summary>O‘zgarishlar tarixi</summary>' + evidence(wf.history) + '</details>' : '') + '<div class="buttons">' + button('Yopish', 'close') + (canWrite() && finding.ip ? button('Qayta audit', 'recheck-device', attr('scope', finding.ip)) : '') + '</div>';
-    setDialog(finding.title || 'Topilma', body); el('modal').classList.add('runtime-dialog-wide');
+    setDialog(finding.title || 'Topilma', body, false, trigger); el('modal').classList.add('runtime-dialog-wide');
   }
   async function saveFinding(form) {
     var fd = new FormData(form), state = fd.get('workflowStatus'), note = String(fd.get('workflowNote') || '').trim(), proof = String(fd.get('workflowEvidence') || '').trim();
@@ -623,10 +753,12 @@
     var patch = {status: state, owner: String(fd.get('workflowOwner') || '').trim(), dueDate: fd.get('workflowDue') || null, note: note, evidence: proof};
     if (state === 'risk_accepted') patch.riskExpiresAt = expires.toISOString();
     await api.patch('/api/audits/' + enc(form.dataset.auditId) + '/findings/' + enc(form.dataset.id), patch);
-    closeDialog();
+    if (form.isConnected) closeDialog();
     await refreshOverview();
-    if (S.selectedId) S.snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(S.selectedId)));
-    renderCurrent(); notify('Topilma holati va izoh saqlandi.');
+    await refreshSelectedSnapshot();
+    if (!S.authenticated) return;
+    preserveRender();
+    notify('Topilma holati va izoh saqlandi.');
   }
 
   function showCredentialForm() {
@@ -878,16 +1010,73 @@
     notify('Hujjat tekshirilib saqlandi.');
   }
 
+  var focusTargets = '[id], [data-focus-key], [data-real-action], h1[tabindex]';
+  function focusKey(node) {
+    if (node.id) return 'id:' + node.id;
+    var data = node.dataset;
+    if (data.focusKey) return 'key:' + data.focusKey;
+    if (data.realAction) {
+      var values = ['realAction', 'id', 'auditId', 'deviceId', 'page', 'tab', 'scope', 'format', 'severity', 'category'];
+      return 'action:' + JSON.stringify(values.map(function (name) { return data[name] || ''; }));
+    }
+    return node.matches('h1[tabindex]') ? 'heading' : '';
+  }
+  function captureFocus(node) {
+    if (!node || node === document.body) return null;
+    var selection = typeof node.selectionStart === 'number' ?
+      [node.selectionStart, node.selectionEnd, node.selectionDirection] : null;
+    return {node: node, key: focusKey(node), selection: selection};
+  }
+  function restoreFocus(focus, container) {
+    if (!focus || !container) return false;
+    var node = focus.node;
+    if ((!node.isConnected || !container.contains(node)) && focus.key) {
+      node = Array.from(container.querySelectorAll(focusTargets)).find(function (candidate) { return focus.key === focusKey(candidate); });
+    }
+    if (!node || !node.isConnected || node.disabled || node.closest('[hidden], [inert]')) return false;
+    if (node !== document.activeElement) node.focus({preventScroll: true});
+    if (focus.selection && typeof node.selectionStart === 'number') node.setSelectionRange.apply(node, focus.selection);
+    return node === document.activeElement;
+  }
+  function focusPageHeading(reveal) {
+    if (!S.authenticated || el('modal').open || el('stage').inert) return;
+    var heading = el(S.page === 'home' ? 'home' : 'detail').querySelector('h1');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({preventScroll: true});
+    var scroller = el('stageScroll');
+    if (reveal && scroller && scroller.classList.contains('stage-scroll-enlarged')) {
+      scroller.scrollLeft += heading.getBoundingClientRect().left - scroller.getBoundingClientRect().left - 16;
+    }
+  }
+  function preserveInteraction(container, render) {
+    var active = document.activeElement;
+    var focus = container.contains(active) ? captureFocus(active) : null;
+    var scrollSelector = '.table-scroll, #auditRows, #auditModules, #auditEvents';
+    var layers = [container].concat(Array.from(container.querySelectorAll(scrollSelector)));
+    var scrollPositions = layers.map(function (node) { return {id: node.id, top: node.scrollTop, left: node.scrollLeft}; });
+    render();
+    layers = [container].concat(Array.from(container.querySelectorAll(scrollSelector)));
+    scrollPositions.forEach(function (position, index) {
+      var node = position.id ? el(position.id) : layers[index];
+      if (node) { node.scrollTop = position.top; node.scrollLeft = position.left; }
+    });
+    if (focus && !focus.node.isConnected && !el('modal').open && !restoreFocus(focus, container)) focusPageHeading();
+  }
   function preserveRender() {
-    var active = document.activeElement, id = active && active.id;
-    var selection = active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
-    var scroll = el('detail').scrollTop;
-    renderCurrent(); el('detail').scrollTop = scroll;
-    if (id && el(id)) { el(id).focus({preventScroll: true}); if (selection && typeof el(id).setSelectionRange === 'function') el(id).setSelectionRange(selection[0], selection[1]); }
+    if (composingQuery && composingQuery.isConnected) return;
+    preserveInteraction(el(S.page === 'home' ? 'home' : 'detail'), renderCurrent);
+  }
+  async function refreshSelectedSnapshot() {
+    var id = S.selectedId;
+    if (!id || !S.authenticated) return;
+    var snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(id)));
+    if (S.authenticated && S.selectedId === id) S.snapshot = snapshot;
   }
   async function refreshAction() {
     await refreshOverview();
-    if (S.selectedId) S.snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(S.selectedId)));
+    await refreshSelectedSnapshot();
+    if (!S.authenticated) return;
     preserveRender(); notify('Natijalar yangilandi.');
   }
   async function doAction(action, node) {
@@ -895,16 +1084,18 @@
       case 'close': closeDialog(); break;
       case 'page': closeDialog(); await navigate(node.dataset.page); break;
       case 'refresh': await refreshAction(); break;
+      case 'risk-filter': await navigate('findings', node.dataset.riskSeverity); break;
+      case 'clear-filters': clearFilters(); break;
       case 'new-audit': await openAuditDialog(); break;
       case 'view-audit': await viewAudit(node.dataset.id); break;
       case 'discovery-open': showDiscovery(); break;
       case 'discovery-stop': stopDiscovery(false); preserveRender(); break;
-      case 'inventory-device': await openInventoryDevice(node.dataset.id); break;
+      case 'inventory-device': await openInventoryDevice(node.dataset.id, node); break;
       case 'earlier-device-evidence': await openEarlierDevice(node); break;
       case 'snapshot-device': openSnapshotDevice(node.dataset.id); break;
-      case 'finding': await openFinding(node.dataset.id, node.dataset.auditId); break;
+      case 'finding': await openFinding(node.dataset.id, node.dataset.auditId, node); break;
       case 'recheck-device': closeDialog(); await openAuditDialog(node.dataset.scope); break;
-      case 'settings-tab': S.settingsTab = node.dataset.tab; renderSettings(); await loadSettingsTab(S.settingsTab); break;
+      case 'settings-tab': S.settingsTab = node.dataset.tab; preserveRender(); await loadSettingsTab(S.settingsTab); break;
       case 'new-credential': showCredentialForm(); break;
       case 'delete-credential': setDialog('Saqlangan hisobni o‘chirish', '<p>«' + esc(node.dataset.name) + '» hisob ma’lumoti ombordan o‘chiriladi. Avvalgi audit natijalari saqlanadi.</p><form data-real-form="delete-credential"' + attr('id', node.dataset.id) + '>' + formError() + formButtons('Hisobni o‘chirish') + '</form>'); break;
       case 'new-user': showUserForm(); break;
@@ -960,9 +1151,11 @@
       if (!S.enabled) return;
       var node = event.target.closest('[data-real-action]'); if (!node || node.disabled) return;
       event.preventDefault();
-      var wasDisabled = node.disabled; node.disabled = true;
+      var key = S.page + ':' + focusKey(node);
+      if (pendingActions.has(key)) return;
+      pendingActions.add(key); node.setAttribute('aria-busy', 'true');
       try { await doAction(node.dataset.realAction, node); } catch (error) { showError(error, !!node.closest('dialog')); }
-      finally { if (node.isConnected) node.disabled = wasDisabled; }
+      finally { pendingActions.delete(key); node.removeAttribute('aria-busy'); }
     });
     document.addEventListener('submit', async function (event) {
       var form = event.target.closest('[data-real-form]'); if (!S.enabled || !form) return;
@@ -976,9 +1169,20 @@
         else showError(error, true);
       } finally { form.dataset.busy = 'false'; if (submit && submit.isConnected) { submit.disabled = false; submit.removeAttribute('aria-busy'); } }
     });
+    function updateQuery(node) {
+      if (!S.enabled || !node.isConnected || node.dataset.realInput !== 'query') return;
+      var value = node.value.slice(0, 150);
+      if (S.query === value) return;
+      S.query = value; preserveRender();
+    }
+    document.addEventListener('compositionstart', function (event) {
+      if (event.target.dataset.realInput === 'query') composingQuery = event.target;
+    });
+    document.addEventListener('compositionend', function (event) {
+      if (composingQuery === event.target) { composingQuery = null; updateQuery(event.target); }
+    });
     document.addEventListener('input', function (event) {
-      if (!S.enabled) return;
-      if (event.target.dataset.realInput === 'query') { S.query = event.target.value.slice(0, 150); preserveRender(); }
+      if (!event.isComposing && composingQuery !== event.target) updateQuery(event.target);
     });
     document.addEventListener('change', function (event) {
       if (!S.enabled) return;
@@ -992,14 +1196,16 @@
         case 'credential-kind': changeCredentialKind(node.value); break;
       }
     });
-    el('modal').addEventListener('cancel', function (event) { if (!S.enabled) return; if (el('modal').dataset.locked === 'true') event.preventDefault(); });
-    el('modal').addEventListener('close', function () { if (S.enabled) el('modal').classList.remove('runtime-dialog-wide'); });
+    el('modal').addEventListener('cancel', function (event) {
+      if (!S.enabled) return;
+      event.preventDefault(); closeDialog();
+    });
     host.addEventListener('arkon:sessionexpired', function () { if (S.enabled && S.authenticated) sessionExpired().catch(function (error) { showError(error); }); });
     host.addEventListener('beforeunload', function () { host.clearTimeout(S.pollTimer); stopDiscovery(true); });
   }
   function caught(fn) { return function () { try { var result = fn.apply(null, arguments); if (result && typeof result.catch === 'function') result.catch(function (error) { showError(error, !!el('modal').open); }); return result; } catch (error) { showError(error, !!el('modal').open); } }; }
   function installGlobals() {
-    host.navigate = caught(navigate);
+    host.navigate = caught(function (page) { return page === 'risk' ? navigate('findings', 'Kritik') : navigate(page); });
     host.openAudit = caught(openAuditDialog);
     host.startAudit = function () { var form = document.querySelector('[data-real-form="audit"]'); if (form) form.requestSubmit(); };
     host.pauseAudit = host.togglePause = caught(function () { var snapshot = S.snapshot || S.latest; return controlAudit(outcome(snapshot) === 'paused' ? 'resume' : 'pause'); });
@@ -1008,7 +1214,10 @@
     host.openAuditDevice = caught(openSnapshotDevice);
     host.openAuditFinding = caught(function (id) { return openFinding(id, S.snapshot && S.snapshot.auditId); });
     host.openFinding = caught(function (id) { var finding = typeof id === 'number' ? orderedFindings(S.findings)[id] : S.findings.find(function (f) { return f.id === id; }); if (finding) return openFinding(finding.id, finding.auditId); });
-    host.showDeviceGroup = caught(async function (category) { await navigate('devices'); S.category = category || ''; renderDevices(); });
+    host.showDeviceGroup = caught(async function (category) {
+      await navigate('devices');
+      if (S.authenticated && S.page === 'devices') { S.category = category || ''; preserveRender(); }
+    });
     host.setDeviceCategory = function (category) { S.category = category || ''; preserveRender(); };
     host.filterRows = function (query) { S.query = String(query || ''); preserveRender(); };
     host.showLicense = showLicense; host.showHelp = showHelp; host.showNotifications = showNotifications; host.closeModal = closeDialog;
@@ -1032,16 +1241,20 @@
     S.pollBusy = true;
     try {
       if (S.activeId) {
-        var snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(S.activeId)));
+        var activeId = S.activeId;
+        var snapshot = prepareSnapshot(await api.get('/api/audits/' + enc(activeId)));
+        if (!S.authenticated || S.activeId !== activeId) return;
         if (!snapshot) throw new Error('Audit holatini o‘qib bo‘lmadi.');
         S.latest = snapshot;
         if (S.selectedId === snapshot.auditId) S.snapshot = snapshot;
-        S.findings = S.findings.filter(function (f) { return f.auditId !== snapshot.auditId; }).concat(snapshot.findings);
+        var previousFindings = S.findings.filter(function (f) { return f.auditId === snapshot.auditId; });
+        var findingsChanged = JSON.stringify(previousFindings) !== JSON.stringify(snapshot.findings);
+        if (findingsChanged) S.findings = S.findings.filter(function (f) { return f.auditId !== snapshot.auditId; }).concat(snapshot.findings);
         var index = S.audits.findIndex(function (a) { return runId(a) === snapshot.auditId; }); if (index !== -1) S.audits[index] = snapshot;
         S.connected = true;
         if (S.page === 'audit' && S.snapshot) { host.ARKONAuditView.update(S.snapshot, auditOptions(S.snapshot)); applyRole(); }
         if (S.page === 'home') renderHome();
-        if (S.page === 'history') preserveRender();
+        if (S.page === 'history' || (S.page === 'findings' && findingsChanged)) preserveRender();
         if (!isActive(snapshot)) {
           S.activeId = null; await refreshOverview();
           if (S.page === 'audit') { host.ARKONAuditView.update(S.snapshot, auditOptions(S.snapshot)); applyRole(); }

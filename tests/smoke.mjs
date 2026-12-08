@@ -99,6 +99,7 @@ function createApp(options = {}) {
   }
   for (const id of [
     'home', 'detail', 'stage', 'viewport', 'latestAuditTitle', 'latestAuditScope',
+    'stageTools', 'stageZoom', 'stageZoomLabel', 'stagePanHint', 'stageScroll',
     'latestAuditDate', 'latestAuditDuration', 'latestAuditProgress', 'modal',
     'modalContent', 'toast', 'dateText', 'timeText'
   ]) mount(id);
@@ -243,6 +244,42 @@ test('initial latest-audit card renders correctly without a history table', () =
   assert.equal(app.element('latestAuditDuration').textContent, '04:32');
   assert.equal(app.progressMeter.getAttribute('aria-valuenow'), '100');
   assert.equal(app.element('timeText').textContent, '14:20', 'Clock must use Asia/Tashkent');
+});
+
+test('narrow view zooms the same artboard and resets to fit', () => {
+  const { api, element } = createApp();
+  const viewport = element('viewport');
+  const tools = element('stageTools');
+  const zoom = element('stageZoom');
+  const label = element('stageZoomLabel');
+  const scroller = element('stageScroll');
+
+  assert.equal(tools.hidden, true);
+  assert.equal(viewport.style.width, '1672px');
+  api.innerWidth = 390;
+  scroller.clientWidth = 390;
+  api.scaleStage();
+  assert.equal(tools.hidden, false);
+  assert.equal(viewport.style.width, '390px');
+  assert.equal(label.textContent, 'Kattalashtirish');
+
+  zoom.dispatchEvent({ type: 'click' });
+  assert.equal(viewport.style.width, '1672px');
+  assert.equal(viewport.style.height, '941px');
+  assert.equal(label.textContent, 'Ekranga sig‘dirish');
+  assert.equal(scroller.getAttribute('role'), 'region');
+
+  scroller.scrollLeft = 230;
+  zoom.dispatchEvent({ type: 'click' });
+  assert.equal(viewport.style.width, '390px');
+  assert.equal(scroller.scrollLeft, 0);
+  assert.equal(scroller.getAttribute('role'), null);
+
+  zoom.dispatchEvent({ type: 'click' });
+  api.innerWidth = 1440;
+  api.scaleStage();
+  assert.equal(tools.hidden, true);
+  assert.equal(viewport.style.width, '1440px');
 });
 
 test('audit start, pause, resume and completion preserve scope and count only active time', () => {

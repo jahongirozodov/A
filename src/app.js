@@ -4,12 +4,14 @@
 
   var STAGE_WIDTH = 1672;
   var STAGE_HEIGHT = 941;
+  var NARROW_VIEWPORT_WIDTH = 620;
   var AUDIT_DURATION = 24000;
   var TIME_ZONE = 'Asia/Tashkent';
   var VERSION = '1.4';
   var HISTORY_KEY = 'arkon-audit-history-v1';
   var HISTORY_LIMIT = 20;
   var runSequence = 0;
+  var stageEnlarged = false;
   var pageNames = {
     home: 'Bosh sahifa', audit: 'Audit', history: 'Auditlar',
     devices: 'Qurilmalar', topology: 'Topologiya', findings: 'Topilmalar',
@@ -898,9 +900,32 @@
   }
   function scaleStage() {
     var stage = byId('stage'), viewport = byId('viewport');
-    if (!stage || !viewport) return;
+    var scroller = byId('stageScroll'), tools = byId('stageTools');
+    if (!stage || !viewport || !scroller || !tools) return;
+    var fullscreen = Boolean(document.fullscreenElement);
+    var canZoom = !fullscreen && window.innerWidth <= NARROW_VIEWPORT_WIDTH;
+    if (!canZoom) stageEnlarged = false;
+    tools.hidden = !canZoom;
+    document.documentElement.classList.toggle('stage-zoom-available', canZoom);
+    scroller.classList.toggle('stage-scroll-enlarged', stageEnlarged);
+    byId('stageZoomLabel').textContent = stageEnlarged ? 'Ekranga sig‘dirish' : 'Kattalashtirish';
+    byId('stagePanHint').hidden = !stageEnlarged;
+    if (stageEnlarged) {
+      scroller.tabIndex = 0;
+      scroller.setAttribute('role', 'region');
+      scroller.setAttribute('aria-label', 'Kattalashtirilgan ish maydoni');
+      scroller.setAttribute('aria-description', 'Yon tomonga surish uchun chap va o‘ng strelkalarni bosing.');
+    } else {
+      scroller.removeAttribute('tabindex');
+      scroller.removeAttribute('role');
+      scroller.removeAttribute('aria-label');
+      scroller.removeAttribute('aria-description');
+      scroller.scrollLeft = 0;
+    }
     var scale = Math.min(1, window.innerWidth / STAGE_WIDTH);
-    if (document.fullscreenElement) scale = Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / STAGE_HEIGHT);
+    if (fullscreen) scale = Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / STAGE_HEIGHT);
+    else if (stageEnlarged) scale = 1;
+    else if (canZoom) scale = scroller.clientWidth / STAGE_WIDTH;
     viewport.style.width = (STAGE_WIDTH * scale) + 'px';
     viewport.style.height = (STAGE_HEIGHT * scale) + 'px';
     viewport.style.marginLeft = 'auto';
@@ -912,6 +937,16 @@
     document.documentElement.style.setProperty('--stage-height', (STAGE_HEIGHT * scale) + 'px');
   }
   function bindStaticActions() {
+    byId('stageZoom').addEventListener('click', function () {
+      stageEnlarged = !stageEnlarged;
+      scaleStage();
+    });
+    byId('stageScroll').addEventListener('keydown', function (event) {
+      if (!stageEnlarged || event.target !== this || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      this.scrollLeft += event.key === 'ArrowLeft' ? -88 : 88;
+    });
     document.addEventListener('click', function (event) {
       var element = event.target.closest('[data-action], #nav [data-page], [data-device-category]');
       if (!element || element.hasAttribute('onclick')) return;
@@ -938,8 +973,13 @@
     });
     var modal = byId('modal');
     if (modal) {
-      modal.addEventListener('cancel', function (event) { event.preventDefault(); closeModal(); });
+      modal.addEventListener('cancel', function (event) {
+        if (document.body.classList.contains('real-runtime')) return;
+        event.preventDefault();
+        closeModal();
+      });
       modal.addEventListener('close', function () {
+        if (document.body.classList.contains('real-runtime')) return;
         var returnFocus = state.returnFocus;
         state.returnFocus = null;
         if (returnFocus && returnFocus.isConnected && !returnFocus.closest('[hidden]')) {
