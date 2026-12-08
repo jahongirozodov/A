@@ -10,13 +10,14 @@ Audit kompyuterida faqat tekshiruvchi ochiq kalit bo‘ladi. Paket/litsenziya im
 
 `.arkupd` arxivida UTF-8 `manifest.json`, manifestning 64 baytli Ed25519 imzosi `manifest.sig` va `advisories.json` bo‘ladi. Manifestda paket sxemasi, ma’lumot sxemasi, ketma-ket o‘sadigan `sequence`, `createdAt`, mos ilova versiyalari hamda `advisories.json` faylining SHA-256 xeshi imzolangan holda saqlanadi.
 
-Emitent mahsulot, ta’sirlangan versiyalar, tuzatish va manbani tekshirib, yozuvlarni JSON ro‘yxatida tayyorlaydi. Nashr vositasi mahalliy faylni o‘qiydi. NVD yoki MSRC oqimlarini yuklash va CPE konfiguratsiyasi shartlarini talqin qilish ushbu jarayonga kirmaydi.
+Emitent yozuvlarni qo‘lda tayyorlashi yoki rasmiy manbalardan `collect-cve` orqali yig‘ishi mumkin. `build-update` mahalliy JSON faylini oflayn imzolaydi.
 
 - `1.0` standart tanlov. Mavjud `id`, `product` va aniq `versions` ro‘yxati ishlaydi.
 - `1.1` yozuvida `CVE-` bilan boshlangan identifikator, `product` va `evidenceKind` talab etiladi. CVE identifikatorida to‘rt xonali yildan keyin 4–19 ta ASCII raqam keladi. Dalil turi `linux-package` yoki `operating-system` bo‘ladi. Kamida bitta aniq `versions` qiymati yoki bitta `affectedRanges` oralig‘i beriladi. Bir mahsulot va dalil turi uchun CVE yozuvi bitta bo‘ladi.
+- `1.2` sxemasi 1.1 yozuvlari bilan birga `nvd`, `msrc`, `debian` manba yozuvlarini va `binding` inventar bog‘lanishlarini qabul qiladi.
 - Oraliqdagi `minInclusive` qiymati kiradi, `maxExclusive` qiymati kirmaydi. Ikkala chegara ham `x.y.z` shaklida bo‘ladi. Har bo‘lak 1–6 ta ASCII raqamdan iborat. `0` qabul qilinadi, `01` kabi boshidagi nollar qabul qilinmaydi. Quyi chegara yuqori chegaradan kichik bo‘lishi kerak.
 - `excludedVersions` aniq versiya satrlarini o‘z ichiga oladi. Istisno aniq versiya va oraliq mosligini bekor qiladi. Distributiv suffiksi, epoch yoki boshqa qo‘shimchasi bo‘lgan kuzatilgan versiya faqat aniq satr orqali solishtiriladi. Har bir yozuvda ko‘pi bilan 64 ta oraliq, `versions` va `excludedVersions` ro‘yxatlarining har birida 10 000 tagacha 128 belgili satr beriladi.
-- Paket 32 MiB, ochilgan tarkib 64 MiB, bitta yozuv 64 KiB va yozuvlar ro‘yxati 100 000 ta bilan chegaralangan.
+- Paket 32 MiB, ochilgan tarkib 64 MiB va ro‘yxat 100 000 ta yozuv bilan chegaralangan. Bitta NVD yozuvi uchun 1 MiB, qolgan yozuvlar uchun 64 KiB chegara qo‘llanadi.
 
 Quyidagi sun’iy yozuvda `1.2.0` mos keladi, `1.2.5` istisno qilinadi, `1.3.0` esa oraliqdan tashqarida. Distributivning `1.3.4-2+fixture` versiyasi aniq ro‘yxatda keltirilgan.
 
@@ -45,6 +46,49 @@ Qayta yig‘ishda bir xil yozuvlar tartibi, manifest qiymatlari, imzolash kaliti
 Tasdiqlangan ochiq kalitni `trust/knowledge-public.pem`ga joylang va ilovani qayta ishga tushiring. **Sozlamalar → Bilim va litsenziya → Paket yuklash** orqali imzolangan paketni import qiling. Ilova nomuvofiq imzo, xesh, sxema yoki versiyani, takroriy JSON maydonlarini, ZIP ichidagi yaroqsiz yo‘l va symlinkni hamda eski yoki takroriy ketma-ketlikni rad etadi. Yangilash faol audit paytida bajarilmaydi. Audit boshida tekshirilgan paket nusxasi yakungacha qo‘llanadi.
 
 Mahsulot, inventar turi va versiya mosligi auditor ko‘rib chiqadigan CVE nomzodini beradi. Natija qurilma oynasida va texnik hisobotda ko‘rinadi. Audit yozuvida paket SHA-256 xeshi va kuzatilgan inventar dalilining xeshi saqlanadi. Build, patch, backport va konfiguratsiya holati alohida dalil bilan tekshiriladi. Nomzod audit topilmasi, xavf balli yoki muvofiqlik natijasiga qo‘shilmaydi.
+
+### Rasmiy manbalardan yig‘ish
+
+Internetga ulangan emitent muhitida `collect-cve` tanlangan doiradagi yozuvlarni yangi mahalliy JSON fayliga yozadi. Nashr kaliti bilan bajariladigan `build-update` va iste’molchining `verify-update` buyruqlari shu fayl bilan oflayn ishlaydi. Yangi `sequence` bilan import qilingan paket avvalgi paketni almashtiradi. Yozuvlar qamrovi tanlangan sana, MSRC hujjati va Debian paketlariga bog‘liq.
+
+```powershell
+python tools/offline_admin.py collect-cve --nvd-cve CVE-2024-21413 --msrc-document 2024-Feb --debian-release bookworm --debian-package openssl --output C:/issuer/publishers.json
+python tools/offline_admin.py build-update --data-schema-version 1.2 --advisories C:/issuer/publishers.json --private-key C:/issuer/private.pem --sequence 8 --output C:/issuer/publishers.arkupd
+python tools/offline_admin.py verify-update --public-key C:/issuer/public.pem --input C:/issuer/publishers.arkupd
+```
+
+- NVD uchun `--nvd-cve` o‘rniga `--nvd-start` va `--nvd-end` orqali so‘nggi tahrir vaqtini tanlash mumkin. Ikkala sana `YYYY-MM-DD` yoki vaqt siljishi ko‘rsatilgan ISO shaklida beriladi. 120 kundan uzun oraliq qabul qilinmaydi. Sahifalar tanlangan limitga sig‘masa, buyruq xato bilan tugaydi. Ixtiyoriy API kalitiga `--nvd-key-env` orqali muhit o‘zgaruvchisi nomini bering. Bu mahsulot NVD API ma’lumotidan foydalanadi. NVD mahsulotni tasdiqlamagan va sertifikatlamagan. [NVD CVE API](https://nvd.nist.gov/developers/vulnerabilities)
+- `--msrc-document` bir nechta oy uchun takrorlanishi mumkin. Bir yil hujjatlarini olish uchun `--msrc-year` ishlatiladi. Paket ta’sirlangan deb ko‘rsatilgan rasmiy mahsulot nomi va identifikatorini hamda bir ma’noli tuzatish buildini saqlaydi. [Microsoft CVRF API](https://github.com/Microsoft/MSRC-Microsoft-Security-Updates-API/blob/main/docs/swagger.yaml)
+- Debian uchun relizning aniq kod nomi va bitta yoki bir nechta manba paketi kerak. Rasmiy kuzatuvchidan haqiqiy tuzatish versiyasi berilgan `resolved` yozuvlari olinadi. [Debian Security Tracker](https://security-tracker.debian.org/tracker/)
+
+### Inventar bog‘lanishi va talqin
+
+Emitent `--bindings` orqali inventardagi aniq mahsulot nomini CPE 2.3 nomi yoki MSRC mahsuloti bilan bog‘laydi. Bir inventar yozuviga bir nechta turli bog‘lanish mos kelsa, u noaniq hisoblanadi. Quyidagi nomlar faqat format namunasi.
+
+```json
+[
+  {
+    "kind": "binding",
+    "evidenceKind": "linux-package",
+    "product": "fixture-tool",
+    "cpe": "cpe:2.3:a:fixture_vendor:fixture_tool:*:*:*:*:*:*:*:*"
+  },
+  {
+    "kind": "binding",
+    "evidenceKind": "operating-system",
+    "product": "Fixture Windows",
+    "msrcProduct": "Fixture Windows, x64 Edition",
+    "architecture": "x64",
+    "versionPrefix": "10.0.99999"
+  }
+]
+```
+
+CPE nomida mahsulot identifikatori aniq, versiya maydoni `*` bo‘ladi. Audit bu maydonga kuzatilgan to‘liq versiyani qo‘yadi. CPE shartlari `AND`, `OR`, inkor, zarur mahsulotlar va ochiq yoki yopiq versiya chegaralarini baholaydi. Qisman inventardagi yetishmagan dalil noma’lum deb olinadi. Oraliqlar teng bo‘lakli raqamli versiyalar uchun ishlaydi. Ichki wildcard va vendorning maxsus versiya tartibi tasdiqlanmagan shart sifatida qoladi. [NIST CPE 2.3](https://csrc.nist.gov/pubs/ir/7696/final)
+
+MSRC bog‘lanishi Windows nomi, `x64`, `arm64` yoki `x86` arxitekturasi va aniq build prefiksi bilan chegaralanadi. Nomzodning tuzatish buildi alohida ko‘rsatiladi. Amaldagi yig‘uvchi Windows kumulyativ yangilanish raqami (UBR) dalilini alohida tekshirmaydi.
+
+Debian chegarasi `os-release` kod nomi, `dpkg` tasdiqlagan o‘rnatilgan paket va to‘liq manba versiyasiga tayanadi. Epoch, distributiv reviziyasi va `~` belgisi Debian tartibida baholanadi. `~bpo` belgisi relizga mos kelganda shu relizning alohida backports qoidasini tanlaydi. Chegaraga yetgan paket dalil sifatida ko‘rsatiladi. Mustaqil NVD nomzodi paketning kelib chiqishini auditor tekshirishi uchun saqlanadi. [Debian versiya qoidalari](https://www.debian.org/doc/debian-policy/ch-controlfields.html#version)
 
 ## Litsenziya
 

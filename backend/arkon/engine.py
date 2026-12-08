@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from typing import Callable
 
 from .collectors import capabilities, collect_for_host
+from .knowledge_catalog import InventoryMatches, InventoryVersion
 from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, stable_id, utc_now
 from .scope import ScopePlan, address_in_scope, parse_scope
 
@@ -29,7 +30,7 @@ PHASES = [
     {"key": "reporting", "label": "Natijalarni tayyorlash", "index": 3},
     {"key": "complete", "label": "Yakunlandi", "index": 4},
 ]
-KnowledgeMatcher = Callable[[str, str, str], list[dict]]
+KnowledgeMatcher = Callable[[list[InventoryVersion]], InventoryMatches]
 
 
 def _integer(value, name: str, minimum: int, maximum: int) -> int:
@@ -98,70 +99,94 @@ def _inventory_proof(checks, check_id, method):
     return proof
 
 
-def _linux_os_version(output):
+def _linux_os_release(output):
     fields = {}
     for line in output.splitlines():
         key, separator, value = line.partition("=")
-        if not separator or key not in {"PRETTY_NAME", "NAME", "VERSION_ID"}:
+        if not separator or key not in {"PRETTY_NAME", "NAME", "VERSION_ID", "ID", "VERSION_CODENAME"}:
             continue
         if key in fields:
-            return "", ""
+            return {}
         value = value.strip()
         if value.startswith(('"', "'")):
             if len(value) < 2 or not value.endswith(value[0]):
-                return "", ""
+                return {}
             value = value[1:-1]
         fields[key] = value
-    return fields.get("PRETTY_NAME") or fields.get("NAME", ""), fields.get("VERSION_ID", "")
+    return fields
 
 
 def _installed_package_versions(output):
     # Both package commands emit newline-delimited rows. A terminal fragment is not a version observation.
     for line in output.split("\n")[:-1][:2000]:
         fields = line.split("\t")
-        if len(fields) != 4:
+        if len(fields) not in (4, 6):
             continue
-        manager, product, qualifier, version = fields
+        manager, product, qualifier, version = fields[:4]
         if manager == "dpkg" and qualifier == "installed":
-            yield product, version, manager
-        elif manager == "rpm":
+            source, source_version = fields[4:] or (None, None)
+            yield product, version, manager, source, source_version
+        elif manager == "rpm" and len(fields) == 4:
             release_version, separator, release = version.strip().partition("-")
             if not separator or not release_version or not release or "(none)" in (release_version, release):
                 continue
             if qualifier in {"(none)", "0"}:
-                yield product, version, manager
+                yield product, version, manager, None, None
             elif len(qualifier) <= 10 and qualifier.isascii() and qualifier.isdecimal() and not qualifier.startswith("0"):
-                yield product, f"{qualifier}:{version.strip()}", manager
+                yield product, f"{qualifier}:{version.strip()}", manager, None, None
+
+
+def _single_cim(checks, key):
+    proof = _inventory_proof(checks, "WIN-" + key.upper(), "winrm_https_cim")
+    if proof is not None:
+        details = proof["details"]
+        rows = details.get("records")
+        if details.get("query") == key and isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
+            return rows[0], proof.get("sha256")
+    return {}, None
+
+
+def _windows_architecture(os_architecture, system_type):
+    if not isinstance(os_architecture, str) or not isinstance(system_type, str):
+        return None
+    key = os_architecture.strip().casefold(), system_type.strip().casefold()
+    return {("64-bit", "x64-based pc"): "x64", ("64-bit", "arm64-based pc"): "arm64",
+            ("32-bit", "x86-based pc"): "x86", ("32-bit", "x64-based pc"): "x86"}.get(key)
 
 
 def _knowledge_observations(checks):
     products = {}
 
-    def add(product, version, kind, check_id, proof, package_manager=None):
+    def add(product, version, kind, check_id, digest, **context):
         if not all(isinstance(value, str) and value.strip().isprintable() and "\ufffd" not in value
                    for value in (product, version)):
             return
         product, version = product.strip(), version.strip()
-        products.setdefault((product.casefold(), version, kind),
-                            (product, version, kind, check_id, proof.get("sha256"), package_manager))
+        products.setdefault((product.casefold(), version, kind, context.get("source_package"), context.get("source_version")),
+                            InventoryVersion(product, version, kind, check_id, digest, **context))
+
+    linux = _inventory_proof(checks, "LIN-OS", "ssh_read_only")
+    release = _linux_os_release(linux["details"]["output"]) if linux else {}
 
     packages = _inventory_proof(checks, "LIN-PACKAGES", "ssh_read_only")
     if packages:
-        for product, version, package_manager in _installed_package_versions(packages["details"]["output"]):
-            add(product, version, "linux-package", "LIN-PACKAGES", packages, package_manager)
+        for product, version, manager, source, source_version in _installed_package_versions(packages["details"]["output"]):
+            add(product, version, "linux-package", "LIN-PACKAGES", packages.get("sha256"), package_manager=manager,
+                distro_id=release.get("ID"), distro_release=release.get("VERSION_CODENAME"),
+                distro_evidence_sha256=linux.get("sha256") if linux else None,
+                source_package=source, source_version=source_version)
 
-    linux = _inventory_proof(checks, "LIN-OS", "ssh_read_only")
     if linux:
-        product, version = _linux_os_version(linux["details"]["output"])
-        add(product, version, "operating-system", "LIN-OS", linux)
+        add(release.get("PRETTY_NAME") or release.get("NAME"), release.get("VERSION_ID"),
+            "operating-system", "LIN-OS", linux.get("sha256"))
 
-    windows = _inventory_proof(checks, "WIN-OS", "winrm_https_cim")
+    windows, windows_digest = _single_cim(checks, "os")
     if windows:
-        details = windows["details"]
-        rows = details.get("records")
-        if details.get("query") == "os" and isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict):
-            add(rows[0].get("Caption"), rows[0].get("Version"), "operating-system", "WIN-OS", windows)
-    return products.values()
+        system, system_digest = _single_cim(checks, "computer")
+        add(windows.get("Caption"), windows.get("Version"), "operating-system", "WIN-OS", windows_digest,
+            architecture=_windows_architecture(windows.get("OSArchitecture"), system.get("SystemType")),
+            architecture_evidence_sha256=system_digest)
+    return list(products.values())
 
 
 class _Run:
@@ -470,29 +495,33 @@ class AuditEngine:
             return
         if not self._gate(run):
             return
-        queried = 0
         candidate_ids = set()
         try:
-            for product, version, kind, check_id, inventory_sha, package_manager in products:
+            matched = matcher(products)
+            for index, advisories in matched.candidates.items():
                 if not self._gate(run):
                     return
-                queried += 1
-                for advisory in matcher(product, version, kind):
+                observed = products[index]
+                product, version, kind = observed.product, observed.version, observed.kind
+                for advisory in advisories:
                     advisory_id = advisory.get("id")
                     candidate_id = stable_id(device["id"], kind, product.casefold(), version, advisory_id)
                     if candidate_id in candidate_ids:
                         continue
                     candidate_ids.add(candidate_id)
-                    details = {"product": product, "version": version, "inventoryCheckId": check_id,
+                    details = {"product": product, "version": version, "inventoryCheckId": observed.check_id,
                                "evidenceKind": kind, "advisoryId": advisory_id, "matchBasis": advisory.get("matchBasis"),
                                "knowledgeSequence": advisory.get("knowledgeSequence"), "knowledgeSha256": advisory.get("knowledgeSha256"),
                                "dataSchemaVersion": advisory.get("dataSchemaVersion"), "patchOrBackportValidated": False}
-                    if inventory_sha:
-                        details["inventoryEvidenceSha256"] = inventory_sha
-                    if package_manager:
-                        details["packageManager"] = package_manager
-                    if advisory.get("matchedRange") is not None:
-                        details["matchedRange"] = copy.deepcopy(advisory["matchedRange"])
+                    if observed.sha256:
+                        details["inventoryEvidenceSha256"] = observed.sha256
+                    if observed.package_manager:
+                        details["packageManager"] = observed.package_manager
+                    for field in ("matchedRange", "providers", "cpe", "documentId", "providerProductId", "fixedBuild",
+                                  "fixedVersion", "sourcePackage", "installedSourceVersion", "distributionRelease",
+                                  "contextEvidenceSha256", "debianFixThreshold"):
+                        if field in advisory and advisory[field] is not None:
+                            details[field] = copy.deepcopy(advisory[field])
                     proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
                     candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
                         "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
@@ -506,8 +535,15 @@ class AuditEngine:
                         break
                 if len(device["advisories"]) >= 500:
                     break
+            if not self._gate(run):
+                return
+            if not matched.checked:
+                device["checks"].append(check("KNOWLEDGE-MATCH", "Oflayn CVE mosligi", "not_checked",
+                    reason="Manba yozuviga mos inventar bog‘lanishi yoki distributiv dalili topilmadi."))
+                return
             proof = evidence("offline_knowledge_lookup", device["ip"],
-                {"queriedProductVersions": queried, "candidateCount": len(device["advisories"]),
+                {"queriedProductVersions": len(matched.checked), "candidateCount": len(device["advisories"]),
+                 "debianFixThresholdCount": len(matched.backports), "debianFixThresholds": matched.backports[:50],
                  "confirmedVulnerabilities": 0}, source="offline_knowledge")
             reason = ("Nomzodlar ishlab chiqaruvchi va patch dalili bilan tasdiqlanishi kerak." if device["advisories"] else
                       "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")

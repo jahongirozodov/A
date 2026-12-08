@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import io
@@ -481,6 +482,64 @@ class SignedKnowledgeTests(unittest.TestCase):
         self.assertEqual(match("TestServer", "1.10.0", "operating-system"), [])
         self.assertEqual(legacy_match("TestServer", "1.2.3", "operating-system")[0]["knowledgeSha256"], legacy_status["sha256"])
         self.assertEqual(match("TestServer", "1.2.3", "linux-package"), [])
+
+    def test_published_knowledge_combines_cpe_msrc_and_debian_proof(self):
+        from arkon.knowledge_catalog import InventoryVersion
+
+        nvd = {"kind": "nvd", "id": "CVE-2099-9001", "configurations": [{"operator": "AND", "nodes": [
+            {"operator": "OR", "cpeMatch": [{"vulnerable": True, "criteria": "cpe:2.3:a:fixture:agent:1.2.3:*:*:*:*:*:*:*"}]},
+            {"operator": "OR", "cpeMatch": [{"vulnerable": False, "criteria": "cpe:2.3:o:fixture:os:11:*:*:*:*:*:*:*"}]},
+        ]}]}
+        msrc = {"kind": "msrc", "id": "CVE-2099-9002", "documentId": "2099-Jan",
+                "products": [{"name": "Fixture Windows, x64 Edition", "productId": "42"}]}
+        debian = {"kind": "debian", "id": "CVE-2099-9001", "package": "agent-src", "release": "bookworm",
+                  "fixedVersion": "1.2.3-1+deb12u2"}
+        bindings = [
+            {"kind": "binding", "evidenceKind": "linux-package", "product": "fixture-agent",
+             "cpe": "cpe:2.3:a:fixture:agent:*:*:*:*:*:*:*:*"},
+            {"kind": "binding", "evidenceKind": "operating-system", "product": "Fixture OS",
+             "cpe": "cpe:2.3:o:fixture:os:*:*:*:*:*:*:*:*"},
+            {"kind": "binding", "evidenceKind": "operating-system", "product": "Fixture Windows",
+             "msrcProduct": "Fixture Windows, x64 Edition", "architecture": "x64", "versionPrefix": "10.0.99999"},
+        ]
+        blob = self.bundle(overrides={"dataSchemaVersion": "1.2"}, records=[nvd, msrc, debian, *bindings])
+        status = self.store.install_bundle(blob)
+        self.assertEqual(status["advisoryCount"], 3)
+        _, matcher = KnowledgeStore(self.directory.name, self.public).pin()
+        pkg = InventoryVersion("fixture-agent", "1.2.3", "linux-package", "LIN-PACKAGES", "a" * 64)
+        os = InventoryVersion("Fixture OS", "11", "operating-system", "LIN-OS", "b" * 64)
+        windows = InventoryVersion("Fixture Windows", "10.0.99999", "operating-system", "WIN-OS", "c" * 64,
+                                   architecture="x64", architecture_evidence_sha256="d" * 64)
+        self.assertEqual(matcher.match_inventory([pkg]).candidates, {})
+        found = matcher.match_inventory([pkg, os, windows]).candidates
+        self.assertEqual(found[0][0]["matchBasis"], "cpe_configuration")
+        self.assertEqual(found[0][0]["knowledgeSha256"], status["sha256"])
+        self.assertEqual(found[2][0]["matchBasis"], "msrc_affected_product")
+        self.assertEqual(matcher.match_inventory([replace(windows, architecture="x86")]).candidates, {})
+        fixed = replace(pkg, package_manager="dpkg", distro_id="debian", distro_release="bookworm",
+                        source_package="agent-src", source_version="1.2.3-1+deb12u2", distro_evidence_sha256="b" * 64)
+        result = matcher.match_inventory([fixed, os])
+        self.assertEqual(result.candidates[0][0]["matchBasis"], "cpe_configuration")
+        self.assertEqual(result.candidates[0][0]["debianFixThreshold"]["fixedVersion"], "1.2.3-1+deb12u2")
+        self.assertEqual(result.backports[0]["fixedVersion"], "1.2.3-1+deb12u2")
+        self.assertEqual(matcher.match_inventory([fixed]).candidates, {})
+        not_fixed = replace(fixed, source_version="1.2.3-1+deb12u1")
+        candidate, = matcher.match_inventory([not_fixed, os]).candidates[0]
+        self.assertEqual(candidate["matchBasis"], "debian_package_version")
+        self.assertEqual(candidate["fixedVersion"], "1.2.3-1+deb12u2")
+        self.assertEqual(matcher.match_inventory([replace(fixed, distro_release="trixie"), os]).candidates[0][0]["matchBasis"],
+                         "cpe_configuration")
+
+        backports = {**debian, "release": "bookworm-backports", "fixedVersion": "1.2.4-1~bpo12+2"}
+        alternate = {**bindings[0], "cpe": bindings[1]["cpe"], "versionPrefix": "1.2.3"}
+        blob = self.bundle(2, overrides={"dataSchemaVersion": "1.2"}, records=[nvd, debian, backports, *bindings, alternate])
+        self.store.install_bundle(blob)
+        _, matcher = self.store.pin()
+        self.assertEqual(matcher.match_inventory([pkg, os]).candidates, {})
+        observed = replace(fixed, source_version="1.2.4-1~bpo12+2")
+        selected, = matcher.match_inventory([observed]).backports
+        self.assertEqual(selected["distributionRelease"], "bookworm-backports")
+        self.assertEqual(matcher.match_inventory([replace(observed, distro_release="trixie")]).backports, [])
 
     def test_invalid_extended_packages_preserve_the_installed_bundle(self):
         initial = self.bundle()

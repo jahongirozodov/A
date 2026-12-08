@@ -33,7 +33,9 @@ UAC, Secure Boot, AppArmor va AD maxsus parol siyosati ta’riflari uchun oflayn
 
 5-bosqichning navbatdagi paketi modelga bog‘langan SNMPv3 orqali statik VLAN va LLDP/CDP jadvallarini, tekshirilgan HTTPS RESTCONF orqali IETF ACL dalilini o‘qiydi. Profil mosligini apparat modeli va dastur versiyasi bo‘yicha tasdiqlash ochiq. [Bevosita o‘qish rejasi](superpowers/plans/2026-12-08-direct-network-device-evidence.md) · [Hisob va model sozlamalari](LOCAL_API.md#vlan-acl-va-qoshni-jadvallarini-qurilmadan-oqish)
 
-6-bosqichning birinchi paketida imzolangan oflayn CVE bazasi aniq versiya, ikki chegarali raqamli oraliq va aniq istisno qoidalarini qabul qiladi. Audit bitta tekshirilgan paketga tayangan holda to‘liq inventar dalilini solishtiradi. Moslik qurilma oynasi va texnik hisobotda nomzod sifatida ko‘rinadi. Tashqi feedlar, to‘liq CPE va vendor backport qoidalari bo‘yicha ish ochiq. [6-bosqich rejasi](superpowers/plans/2026-12-08-signed-cve-knowledge.md) · [Nashr va import](OFFLINE_TRUST.md#oflayn-cve-paketi)
+6-bosqichning birinchi paketida imzolangan oflayn CVE bazasi aniq versiya, ikki chegarali raqamli oraliq va aniq istisno qoidalarini qabul qiladi. Audit bitta tekshirilgan paketga tayangan holda to‘liq inventar dalilini solishtiradi. Moslik qurilma oynasi va texnik hisobotda nomzod sifatida ko‘rinadi. [6-bosqich rejasi](superpowers/plans/2026-12-08-signed-cve-knowledge.md) · [Nashr va import](OFFLINE_TRUST.md#oflayn-cve-paketi)
+
+Navbatdagi paketda emitent NVD va MSRC ma’lumotlarini rasmiy API’lardan yig‘adi. Imzolangan bog‘lanishlar asosida CPE shartlari baholanadi. Debian Security Tracker tuzatish chegaralari to‘liq Debian manba versiyasi va reliz dalili bilan solishtiriladi. Ubuntu/RPM tuzatish qoidalari, to‘liq vendor versiya tartiblari va Windows UBR bo‘yicha tasdiq ochiq. [Manbalar va qoidalar rejasi](superpowers/plans/2026-12-08-cve-publishers-cpe-backports.md) · [Emitent yo‘riqnomasi](OFFLINE_TRUST.md#rasmiy-manbalardan-yigish)
 
 ## Mahsulot bo‘yicha ochiq qarorlar
 

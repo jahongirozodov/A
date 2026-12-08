@@ -358,11 +358,11 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                 for ident in ids:
                     if context.store.vault_get(ident) is None:
                         raise ValueError("Tanlangan audit hisobi mavjud emas.")
-                knowledge_status, knowledge_matcher = context.knowledge.pin()
+                knowledge_status, catalogue = context.knowledge.pin()
                 context.next_context = {"settings": settings, "operator": session.user["username"],
                     "authorization": payload.get("authorization", {}), "knowledge": knowledge_status}
                 try:
-                    snapshot = context.engine.start(payload, knowledge_matcher=knowledge_matcher)
+                    snapshot = context.engine.start(payload, knowledge_matcher=catalogue.match_inventory if catalogue else None)
                     context.run_context[snapshot["auditId"]] = context.next_context
                     if context.store.get_run(snapshot["auditId"]) is None:
                         context.checkpoint(snapshot)

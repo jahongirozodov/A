@@ -112,8 +112,8 @@ try {
     $credential = [System.Management.Automation.PSCredential]::new([string]$payload.username, $secure)
     $option = New-CimSessionOption -Protocol Wsman -UseSsl
     $session = New-CimSession -ComputerName ([string]$payload.ip) -Port ([int]$payload.port) -Credential $credential -SessionOption $option -OperationTimeoutSec 5
-    Collect-ReadOnly 'os' 'root/cimv2' 'Win32_OperatingSystem' @('Caption','Version','BuildNumber','LastBootUpTime','CSName') $null
-    Collect-ReadOnly 'computer' 'root/cimv2' 'Win32_ComputerSystem' @('Name','Domain','PartOfDomain','Manufacturer','Model','DomainRole') $null
+    Collect-ReadOnly 'os' 'root/cimv2' 'Win32_OperatingSystem' @('Caption','Version','BuildNumber','LastBootUpTime','CSName','OSArchitecture') $null
+    Collect-ReadOnly 'computer' 'root/cimv2' 'Win32_ComputerSystem' @('Name','Domain','PartOfDomain','Manufacturer','Model','DomainRole','SystemType') $null
     Collect-ReadOnly 'updates' 'root/cimv2' 'Win32_QuickFixEngineering' @('HotFixID','InstalledOn','Description') $null
     Collect-ReadOnly 'defender' 'root/Microsoft/Windows/Defender' 'MSFT_MpComputerStatus' @('AntivirusEnabled','AMServiceEnabled','RealTimeProtectionEnabled','AntivirusSignatureLastUpdated') $null
     Collect-ReadOnly 'firewall' 'root/standardcimv2' 'MSFT_NetFirewallProfile' @('Name','Enabled','DefaultInboundAction','DefaultOutboundAction') $null
@@ -460,7 +460,7 @@ SSH_COMMANDS = (
     ("LIN-SELINUX", "SELinux holati", "getenforce", 4096),
     ("LIN-PACKAGES", "Paketlar inventari",
      "if command -v dpkg-query >/dev/null 2>&1; then "
-     "LC_ALL=C dpkg-query -W -f='dpkg\\t${binary:Package}\\t${db:Status-Status}\\t${Version}\\n'; "
+     "LC_ALL=C dpkg-query -W -f='dpkg\\t${binary:Package}\\t${db:Status-Status}\\t${Version}\\t${source:Package}\\t${source:Version}\\n'; "
      "elif command -v rpm >/dev/null 2>&1; then "
      "LC_ALL=C rpm -qa --queryformat 'rpm\\t%{NAME}\\t%{EPOCH}\\t%{VERSION}-%{RELEASE}\\n'; "
      "else exit 127; fi", 262144),

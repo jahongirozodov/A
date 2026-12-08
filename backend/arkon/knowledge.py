@@ -24,12 +24,14 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from . import __version__
 from .advisory_versions import compile_advisory
+from .knowledge_catalog import InventoryMatches, PublishedCatalogue
 from .storage import canonical
 
 MAX_BUNDLE = 32 * 1024 * 1024
 MAX_EXPANDED = 64 * 1024 * 1024
 LEGACY_DATA_SCHEMA = "1.0"
 CVE_DATA_SCHEMA = "1.1"
+PUBLISHED_DATA_SCHEMA = "1.2"
 
 
 def decode_knowledge_json(content):
@@ -177,7 +179,7 @@ class KnowledgeStore:
                 if not isinstance(manifest, dict) or manifest.get("schemaVersion") != "1.0":
                     raise ValueError("Bilim paketi sxemasi qo‘llanmaydi.")
                 data_schema = manifest.get("dataSchemaVersion")
-                if data_schema not in (LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA):
+                if data_schema not in (LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA):
                     raise ValueError("Advisory dataSchemaVersion qo‘llanmaydi.")
                 minimum, maximum = _version(manifest.get("minAppVersion")), _version(manifest.get("maxAppVersion"))
                 if minimum > maximum or not minimum <= _version(self.app_version) <= maximum:
@@ -201,16 +203,23 @@ class KnowledgeStore:
         index = {}
         ranges = {}
         identities = set()
+        published = PublishedCatalogue() if data_schema == PUBLISHED_DATA_SCHEMA else None
+        binding_count = 0
         for record in advisories:
-            if not isinstance(record, dict) or len(canonical(record)) > 65536:
+            limit = 1024 * 1024 if isinstance(record, dict) and record.get("kind") == "nvd" else 65536
+            if not isinstance(record, dict) or len(canonical(record)) > limit:
                 raise ValueError("Advisory yozuvi noto‘g‘ri.")
+            if "kind" in record and published is not None:
+                published.add(record)
+                binding_count += int(record["kind"] == "binding")
+                continue
             if not all(isinstance(record.get(field), str) and 0 < len(record[field]) <= 256 for field in ("id", "product")):
                 raise ValueError("Advisory id va product talab etiladi.")
             if record.get("cvss") is not None and (type(record["cvss"]) not in (int, float) or not 0 <= record["cvss"] <= 10):
                 raise ValueError("CVSS 0–10 oralig‘ida bo‘lishi kerak.")
             if record.get("epss") is not None and (type(record["epss"]) not in (int, float) or not 0 <= record["epss"] <= 1):
                 raise ValueError("EPSS 0–1 oralig‘ida bo‘lishi kerak.")
-            if data_schema == CVE_DATA_SCHEMA:
+            if data_schema != LEGACY_DATA_SCHEMA:
                 rule = compile_advisory(record)
                 product_key = (rule.evidence_kind, rule.product)
                 identity = (record["id"], *product_key)
@@ -233,7 +242,8 @@ class KnowledgeStore:
                     raise ValueError("Takror advisory/product/version yozuvi bor.")
                 identities.add(identity)
                 index.setdefault((None, identity[1], identity[2]), []).append(record)
-        return {"manifest": manifest, "advisories": advisories, "index": index, "ranges": ranges,
+        return {"manifest": manifest, "advisory_count": len(advisories) - binding_count,
+                "index": index, "ranges": ranges, "published": published,
                 "sha256": hashlib.sha256(blob).hexdigest()}
 
     def _current(self):
@@ -265,11 +275,11 @@ class KnowledgeStore:
                          "message": "Imzolangan offline bilim paketi o‘rnatilmagan."}, None)
             manifest = current["manifest"]
             status = {"configured": True, "installed": True, "sequence": manifest["sequence"],
-                      "createdAt": manifest["createdAt"], "advisoryCount": len(current["advisories"]),
+                      "createdAt": manifest["createdAt"], "advisoryCount": current["advisory_count"],
                       "sha256": current["sha256"], "signatureVerified": True,
                       "minAppVersion": manifest["minAppVersion"], "maxAppVersion": manifest["maxAppVersion"],
                       "dataSchemaVersion": manifest["dataSchemaVersion"]}
-            return status, lambda product, version, evidence_kind=None: self._match(current, product, version, evidence_kind)
+            return status, _PinnedKnowledge(current)
 
     def install_bundle(self, blob, allow_rollback=False):
         with self._lock:
@@ -315,14 +325,22 @@ class KnowledgeStore:
         _, matcher = self.pin()
         return matcher(product, version, evidence_kind) if matcher else []
 
-    @staticmethod
-    def _match(current, product, version, evidence_kind):
+
+class _PinnedKnowledge:
+    def __init__(self, current):
+        self._catalogue = current
+        manifest = current["manifest"]
+        self._provenance = {"knowledgeSequence": manifest["sequence"], "knowledgeSha256": current["sha256"],
+                            "dataSchemaVersion": manifest["dataSchemaVersion"]}
+
+    def __call__(self, product, version, evidence_kind=None):
         if not isinstance(product, str) or not isinstance(version, str) or not product.strip() or not version.strip():
             return []
-        schema = current["manifest"]["dataSchemaVersion"]
-        if schema == CVE_DATA_SCHEMA and evidence_kind not in ("linux-package", "operating-system"):
+        current = self._catalogue
+        legacy = current["manifest"]["dataSchemaVersion"] == LEGACY_DATA_SCHEMA
+        if not legacy and evidence_kind not in ("linux-package", "operating-system"):
             return []
-        kind = evidence_kind if schema == CVE_DATA_SCHEMA else None
+        kind = None if legacy else evidence_kind
         product_key = (kind, product.strip().casefold())
         observed_version = version.strip()
         exact = current["index"].get((*product_key, observed_version), ())
@@ -332,9 +350,34 @@ class KnowledgeStore:
             if record["id"] not in seen and (result := rule.match(observed_version)) is not None:
                 basis, bounds = result
                 matches.append((record, basis, bounds))
-        return [{**deepcopy(record), "knowledgeSequence": current["manifest"]["sequence"],
-                 "knowledgeSha256": current["sha256"], "dataSchemaVersion": schema,
-                 "matchBasis": basis, "matchedRange": bounds, "matchStatus": "candidate",
-                 "manualValidationRequired": True,
-                 "limitation": "Versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak."}
+        return [self._candidate({**deepcopy(record), "matchBasis": basis, "matchedRange": bounds})
                 for record, basis, bounds in matches]
+
+    def _candidate(self, record):
+        return {**record, **self._provenance, "matchStatus": "candidate", "manualValidationRequired": True,
+                "limitation": "Versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak."}
+
+    def match_inventory(self, observations):
+        result = InventoryMatches()
+        published = self._catalogue["published"]
+        for index, observed in enumerate(observations):
+            matches = self(observed.product, observed.version, observed.kind)
+            if matches:
+                result.candidates[index] = matches
+            if published is None or (observed.kind, observed.product.casefold()) in self._catalogue["ranges"] or matches:
+                result.checked.add(index)
+        if published is not None:
+            published.match(observations, result)
+        for index, matches in result.candidates.items():
+            dedup = {}
+            for row in matches:
+                identifier, provider = row["id"], row.get("provider")
+                if identifier not in dedup:
+                    dedup[identifier] = self._candidate(row)
+                if provider:
+                    sources = dedup[identifier].setdefault("providers", [])
+                    if provider not in sources:
+                        sources.append(provider)
+            result.candidates[index] = list(dedup.values())
+        result.backports = [{**row, **self._provenance} for row in result.backports]
+        return result

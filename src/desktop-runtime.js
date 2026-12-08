@@ -678,6 +678,8 @@
   }
 
   function safeServiceUrl(value) { try { var url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch (_) { return null; } }
+  var advisoryBasis = {cpe_configuration: 'NVD CPE sharti', msrc_affected_product: 'MSRC mahsuloti',
+    debian_package_version: 'Debian tuzatish chegarasidan past'};
   function deviceAdvisories(device) {
     var matches = list(device.advisories).filter(function (item) {
       return item && item.source === 'offline_knowledge' && item.matchStatus === 'candidate';
@@ -687,10 +689,23 @@
       table(['Yozuv IDsi', 'Mahsulot', 'Kuzatilgan versiya', 'Moslik asosi'], matches.map(function (item) {
         var range = item.matchedRange;
         var basis = item.matchBasis === 'numeric_version_range' && range && range.minInclusive && range.maxExclusive
-          ? '≥ ' + range.minInclusive + ', < ' + range.maxExclusive : 'Aniq versiya';
+          ? '≥ ' + range.minInclusive + ', < ' + range.maxExclusive : advisoryBasis[item.matchBasis] || 'Aniq versiya';
         var packageNote = item.knowledgeSequence == null ? '' : '<small class="runtime-cell-note">Paket ketma-ketligi ' + esc(item.knowledgeSequence) + '</small>';
-        return [esc(item.advisoryId || item.id), esc(item.observedProduct || item.product), esc(item.observedVersion), esc(basis) + packageNote];
+        var fix = item.fixedVersion || item.fixedBuild;
+        var fixNote = fix ? '<small class="runtime-cell-note">Manbadagi tuzatish versiyasi ' + esc(fix) + '</small>' : '';
+        return [esc(item.advisoryId || item.id), esc(item.observedProduct || item.product), esc(item.observedVersion), esc(basis) + fixNote + packageNote];
       }));
+  }
+  function deviceBackports(checks) {
+    var control = checks.find(function (record) { return record.id === 'KNOWLEDGE-MATCH'; });
+    var details = control && control.evidence && control.evidence.details;
+    var rows = list(details && details.debianFixThresholds);
+    if (!rows.length) return '';
+    return '<h3>Debian tuzatish chegarasiga yetgan paketlar</h3>' +
+      table(['CVE', 'Manba paketi', 'Reliz', 'Kuzatilgan versiya', 'Tuzatish versiyasi'], rows.map(function (item) {
+        return [esc(item.id), esc(item.sourcePackage), esc(item.distributionRelease),
+          esc(item.installedSourceVersion), esc(item.fixedVersion)];
+      })) + (details.debianFixThresholdCount > rows.length ? '<p class="runtime-muted">Jadvalda dastlabki 50 ta natija ko‘rsatilgan.</p>' : '');
   }
   function showDevice(device, auditId, trigger) {
     if (!device) { notify('Qurilma topilmadi. Ro‘yxatni yangilang.'); return; }
@@ -730,7 +745,7 @@
         return [esc(c.title || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)];
       }), 'Bu qurilma uchun tekshiruv dalili qayd etilmagan.');
     }
-    results += deviceAdvisories(d);
+    results += deviceAdvisories(d) + deviceBackports(checks);
     var html = '<div class="runtime-device-heading">' + glyph(({server: 'server', network: 'router', camera: 'camera', printer: 'printer'}[d.category]) || 'devices') + '<div><strong>' + esc(d.ip || '—') + '</strong><span>' + esc(d.type || 'Noma’lum') + '</span></div>' + deviceStatus(d) + '</div><dl class="runtime-kv">' + details.map(function (pair) {
       return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(pair[1]) + '</dd></div>';
     }).join('') + '</dl>' + (d.coverageReason ? banner(d.coverageReason) : '') + results + (list(d.findings).length ? '<h3>Topilmalar</h3><div class="runtime-device-findings">' + list(d.findings).map(function (finding) { var id = typeof finding === 'string' ? finding : finding.id; return button(esc(typeof finding === 'string' ? finding : finding.title || finding.id) + glyph('arrow'), 'finding', attr('id', id) + attr('audit-id', auditId || d.lastAuditId || ''), 'text-button'); }).join('') + '</div>' : '') + (list(d.history).length ? '<details class="runtime-details"><summary>Inventar kuzatuvlari</summary>' + evidence(d.history) + '</details>' : '') + '<div class="buttons">' + actions + '</div>';

@@ -380,6 +380,13 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(len(result["devices"]), 2)
 
     def run_knowledge_audit(self, checks, inventory, matcher):
+        from backend.arkon.knowledge_catalog import InventoryMatches
+
+        def match_inventory(products):
+            return InventoryMatches({index: found for index, product in enumerate(products)
+                                     if (found := matcher(product.product, product.version, product.kind))},
+                                    checked=set(range(len(products))))
+
         address = "192.0.2.10"
         auth_result = {"checks": checks, "findings": [], "inventory": inventory, "limitations": []}
         credential = {"kind": "ssh", "scope": address, "password": "fixture-password"}
@@ -389,7 +396,8 @@ class EngineTests(unittest.TestCase):
               patch("backend.arkon.engine.inspect_host", return_value=device),
               patch("backend.arkon.engine._local_inventory", return_value={})):
             engine = self.engine(credential_lookup=lambda _id: credential)
-            engine.start(authorized(scope=address, credentialIds=["credential-one"]), knowledge_matcher=matcher)
+            engine.start(authorized(scope=address, credentialIds=["credential-one"]),
+                         knowledge_matcher=match_inventory if matcher is not None else None)
             return until(engine)
 
     def test_knowledge_preserves_range_candidate_provenance(self):

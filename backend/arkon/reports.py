@@ -216,14 +216,17 @@ def _tables(ctx):
         candidates = []
         for item in ctx["candidates"]:
             bounds = item.get("matchedRange")
-            basis = "Aniq versiya"
+            basis = {"cpe_configuration": "NVD CPE sharti", "msrc_affected_product": "MSRC mahsuloti",
+                     "debian_package_version": "Debian tuzatish chegarasidan past"}.get(item.get("matchBasis"), "Aniq versiya")
             if item.get("matchBasis") == "numeric_version_range" and isinstance(bounds, dict):
                 lower, upper = bounds.get("minInclusive"), bounds.get("maxExclusive")
                 if lower and upper:
                     basis = f"≥ {lower}, < {upper}"
             candidates.append([item.get("ip"), item.get("advisoryId"), item.get("observedProduct"),
-                               item.get("observedVersion"), basis, item.get("knowledgeSequence")])
-        selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi", "Paket ketma-ketligi"], candidates))
+                               item.get("observedVersion"), basis, item.get("fixedVersion") or item.get("fixedBuild"),
+                               item.get("knowledgeSequence")])
+        selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi",
+                                          "Tuzatish versiyasi", "Paket ketma-ketligi"], candidates))
     if ctx["kind"] == "management":
         # Executive export still retains every finding in JSON; narrative/table shows highest severity first.
         priorities = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "unknown": 5,

@@ -3,7 +3,7 @@
 
 Keep private signing keys on a separate issuer machine, outside this project.
 The desktop application only needs the matching public key under trust/.
-No command uploads data or contacts a network service.
+Only collect-cve contacts official public metadata services.
 """
 from __future__ import annotations
 
@@ -22,12 +22,19 @@ import tempfile
 from uuid import uuid4
 import zipfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+_ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_ROOT / "backend"), str(_ROOT)]
 from arkon import __version__
+from arkon.advisory_versions import compile_advisory
+from arkon.debian_backports import gather_debian
+from arkon.knowledge import (CVE_DATA_SCHEMA, LEGACY_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA, KnowledgeStore,
+                             decode_knowledge_json, verify_license)
+from arkon.knowledge_catalog import PublishedCatalogue
 from arkon.storage import canonical, utcnow
-from arkon.knowledge import CVE_DATA_SCHEMA, LEGACY_DATA_SCHEMA, KnowledgeStore, decode_knowledge_json, verify_license
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from tools.cve_feeds import gather_msrc, gather_nvd
+from tools.knowledge_fetch import fetch_json
 
 
 def _read(path, limit=32 * 1024 * 1024):
@@ -113,6 +120,63 @@ def _build_update(args):
     return {"output": _write(args.output, blob), "bytes": len(blob), **status}
 
 
+def _collect_cve(args):
+    nvd = args.nvd_cve is not None or args.nvd_start is not None or args.nvd_end is not None
+    msrc = args.msrc_year is not None or args.msrc_document is not None
+    debian = args.debian_release is not None or args.debian_package is not None
+    if not (nvd or msrc or debian):
+        raise ValueError("NVD, MSRC yoki Debian uchun ma’lumot doirasini tanlang.")
+    if ((args.nvd_start is None) != (args.nvd_end is None) or
+            (args.nvd_cve and args.nvd_start) or (nvd and args.nvd_key_env and not os.environ.get(args.nvd_key_env))):
+        raise ValueError("NVD uchun CVE yoki ikkala vaqt chegarasini va mavjud API kaliti o‘zgaruvchisini bering.")
+    if debian and not (args.debian_release and args.debian_package):
+        raise ValueError("Debian relizi va manba paketlarini birga bering.")
+    records = []
+    for path, bindings in ((args.bindings, True), (args.curated, False)):
+        if not path:
+            continue
+        data = decode_knowledge_json(_read(path))
+        if not isinstance(data, list):
+            raise ValueError("Mahalliy yozuvlar JSON ro‘yxati bo‘lishi kerak.")
+        for record in data:
+            if bindings:
+                if not isinstance(record, dict) or record.get("kind") != "binding":
+                    raise ValueError("Bog‘lanish faylida faqat kind=binding yozuvlari bo‘lishi kerak.")
+            else:
+                if not isinstance(record, dict) or "kind" in record:
+                    raise ValueError("Qo‘lda tayyorlangan yozuv 1.1 advisory shaklida bo‘lishi kerak.")
+                compile_advisory(record)
+        records.extend(data)
+
+    prior_count = len(records)
+    counts = {}
+    if nvd:
+        key = os.environ.get(args.nvd_key_env) if args.nvd_key_env else None
+        rows = gather_nvd(fetch_json, start=args.nvd_start, end=args.nvd_end, cve_id=args.nvd_cve,
+                          api_key=key, page_size=args.nvd_page_size, max_pages=args.nvd_max_pages)
+        counts["NVD"] = len(rows)
+        records.extend(rows)
+    if msrc:
+        rows = gather_msrc(fetch_json, year=args.msrc_year, document_ids=args.msrc_document)
+        counts["MSRC"] = len(rows)
+        records.extend(rows)
+    if debian:
+        rows = gather_debian(fetch_json, release=args.debian_release, packages=args.debian_package)
+        counts["Debian"] = len(rows)
+        records.extend(rows)
+    if len(records) == prior_count:
+        raise ValueError("Tanlangan manbalarda imzolash uchun yaroqli yozuv topilmadi.")
+    compiled = PublishedCatalogue()
+    for record in records:
+        if "kind" in record:
+            compiled.add(record)
+    content = canonical(records)
+    if len(content) > 32 * 1024 * 1024 or len(records) > 100000:
+        raise ValueError("Yig‘ilgan ma’lumotlar paket chegarasidan katta. Doirani qisqartiring.")
+    return {"output": _write(args.output, content), "sha256": hashlib.sha256(content).hexdigest(),
+            "dataSchemaVersion": PUBLISHED_DATA_SCHEMA, "sourceRecordCounts": counts}
+
+
 def _issue_license(args):
     key = _private(args)
     request = {}
@@ -160,14 +224,30 @@ def parser():
     update.add_argument("--private-key", required=True)
     update.add_argument("--password-env")
     update.add_argument("--advisories", required=True, help="Emitent tekshirgan advisory yozuvlarining JSON ro‘yxati.")
-    update.add_argument("--data-schema-version", choices=(LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA), default=LEGACY_DATA_SCHEMA,
-                        help="1.0 aniq versiyalar (standart), 1.1 aniq versiyalar va raqamli oraliqlar.")
+    update.add_argument("--data-schema-version", choices=(LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA),
+                        default=LEGACY_DATA_SCHEMA, help="1.2 NVD, MSRC va Debian yozuvlarini qabul qiladi.")
     update.add_argument("--sequence", type=int, required=True)
     update.add_argument("--min-app-version", default=__version__)
     update.add_argument("--max-app-version", default=__version__)
     update.add_argument("--created-at", help="Paketni aynan takrorlash uchun UTC sanani belgilang.")
     update.add_argument("--output", required=True)
     update.set_defaults(handler=_build_update)
+    collect = sub.add_parser("collect-cve", help="Rasmiy manbalardan imzolanadigan mahalliy CVE JSON faylini tayyorlash.")
+    collect.add_argument("--nvd-cve")
+    collect.add_argument("--nvd-start")
+    collect.add_argument("--nvd-end")
+    collect.add_argument("--nvd-key-env")
+    collect.add_argument("--nvd-page-size", type=int, default=100)
+    collect.add_argument("--nvd-max-pages", type=int, default=20)
+    microsoft = collect.add_mutually_exclusive_group()
+    microsoft.add_argument("--msrc-year")
+    microsoft.add_argument("--msrc-document", action="append")
+    collect.add_argument("--debian-release")
+    collect.add_argument("--debian-package", action="append")
+    collect.add_argument("--bindings", help="Inventar bog‘lanishlarining mahalliy JSON ro‘yxati.")
+    collect.add_argument("--curated", help="Qo‘lda tayyorlangan 1.1 yozuvlarining mahalliy JSON ro‘yxati.")
+    collect.add_argument("--output", required=True)
+    collect.set_defaults(handler=_collect_cve)
     license_parser = sub.add_parser("issue-license", help="Sign an explicitly requested offline license (.arklic).")
     license_parser.add_argument("--private-key", required=True)
     license_parser.add_argument("--password-env")
