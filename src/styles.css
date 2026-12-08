@@ -582,7 +582,6 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .atlas-cell.sv-critical{background:var(--critical);color:#2b0f18}.atlas-cell.sv-high{background:var(--high);color:#33160a}.atlas-cell.sv-medium{background:var(--medium);color:#101a3c}.atlas-cell.sv-low{background:var(--low);color:#0b2a1f}
 :root[data-theme="light"] .atlas-cell:not(.sv-none){color:#fff}
 .atlas-cell:hover{border-color:var(--text)}
-.atlas-process .latest-audit{margin-bottom:10px}
 .atlas-steps{margin:14px 0 0;padding:0;list-style:none}
 .atlas-steps li{position:relative}
 .atlas-steps li>*{display:flex;align-items:flex-start;gap:12px;width:100%;padding:7px 4px;border:0;border-radius:var(--radius-sm);background:none;color:inherit;text-align:left}
@@ -606,8 +605,6 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 @media(min-width:1500px){.atlas{--side:400px}.atlas-row-2{grid-template-columns:minmax(0,1fr) 340px var(--side)}.atlas-stage{min-height:520px}}
 @media(max-width:1180px){.atlas-top,.atlas-row{grid-template-columns:minmax(0,1fr)}}
 .atlas-map-head h1:focus{outline:none}
-#atlasHeat,.atlas .atlas-list,.atlas-recent .recent-audits,#atlasSteps{padding:0 14px 14px}
-.atlas-process .latest-audit,.atlas-process .latest-progress{margin-left:20px;margin-right:20px}
 .atlas-steps li>*{justify-content:flex-start;height:auto;min-height:0;margin:0;font:inherit}
 .atlas-list>button{justify-content:flex-start;height:auto;font:inherit}
 .atlas-type-row{align-content:center}
@@ -615,3 +612,23 @@ dialog.auth-dialog form>.buttons>button{flex:1;min-height:40px}
 .atlas-kpi-main{justify-content:flex-start;height:auto}
 .atlas-list>.atlas-type-row{line-height:1.35;row-gap:2px}
 .atlas-step-copy{min-width:0}
+/* Atlas spacing: every panel keeps text on a 20px inset, 18px above headings, 12px below them. */
+.atlas .panel-heading{padding:18px 20px 0;align-items:center}
+.atlas .panel-heading p{flex-basis:100%;line-height:1.45}
+.atlas-kpi{padding:18px 20px 20px}
+#atlasHeat{padding:14px 20px 20px}
+.atlas .atlas-list{padding:8px 12px 12px}
+.atlas-list>button{padding:9px 8px;border-radius:6px}
+.atlas-list>.atlas-queue-row{padding-left:14px!important;border-radius:0 6px 6px 0}
+.atlas-list>.atlas-type-row{padding:10px 8px}
+.atlas .atlas-empty{padding:28px 8px}
+.atlas-process .latest-audit{padding:14px 20px 0}
+.atlas-process .latest-progress{margin:12px 20px 0}
+#atlasSteps{padding:6px 16px 16px}
+.atlas-steps{margin:8px 0 0}
+.atlas-recent .recent-audits{padding:8px 8px 12px;border-top:0}
+.atlas-quiet{margin:4px 12px 8px}
+.atlas-more{margin:10px 0 0}
+.atlas-legend.compact{padding:14px 0 0}
+.atlas-under{padding:0 14px 14px}
+.atlas>.atlas-top,.atlas>.atlas-row{margin-bottom:16px}.atlas>.atlas-row:last-child{margin-bottom:0}
