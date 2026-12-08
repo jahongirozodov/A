@@ -358,3 +358,18 @@ body.motion-off .topo-world.is-animated{transition:none}
 .table-panel .data-table td:first-child{white-space:normal}
 .table-panel .data-table td{vertical-align:middle}
 .detail>.tabs{margin:0 auto 18px}
+
+/* Local network detection: suggestions only */
+.runtime-field-group{min-width:0}
+.runtime-netsuggest{margin:-6px 0 16px;font-size:13px;line-height:1.5}
+.runtime-netsuggest>p{margin:0 0 8px}
+.runtime-net-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.runtime-net-list>li{min-width:0;max-width:100%}
+.runtime-net-pick{display:grid;gap:1px;min-height:44px;padding:8px 12px 8px 14px;text-align:left;color:var(--text);background:var(--field);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:var(--radius);cursor:pointer}
+.runtime-net-pick:hover{background:var(--accent-soft);border-color:var(--accent)}
+.runtime-net-pick:focus-visible{outline:2px solid var(--accent-ring);outline-offset:2px}
+.runtime-net-eyebrow{font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)}
+.runtime-net-pick strong{font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:14px;color:var(--accent-text)}
+.runtime-net-pick small{font-size:12px;color:var(--text-2)}
+.runtime-net-warn{margin:0 0 6px;color:var(--warn-text)}
+.runtime-net-tag{font-size:12px;color:var(--text-3)}

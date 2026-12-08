@@ -757,7 +757,7 @@
     var editable = isAdmin();
     return '<section class="panel"><h2>Tashkilot va audit parametrlari</h2><form data-real-form="settings"><fieldset' + (editable ? '' : ' disabled') + '><div class="runtime-form-grid">' +
       field('Tashkilot nomi', 'organization', input('organization', s.organization || '', ' maxlength="160" required placeholder="Tashkilot nomi"')) +
-      field('Boshlang‘ich audit doirasi', 'defaultScope', input('defaultScope', s.scope || '', ' maxlength="4096" placeholder="Masalan: 192.168.10.0/24"'), 'Bu maydon auditni avtomatik boshlamaydi.') +
+      '<div class="runtime-field-group">' + field('Boshlang‘ich audit doirasi', 'defaultScope', input('defaultScope', s.scope || '', ' maxlength="4096" placeholder="Masalan: 192.168.10.0/24"'), 'Bu maydon auditni avtomatik boshlamaydi.') + (editable ? netBox('defaultScope', false, 'Boshlang‘ich audit doirasi') : '') + '</div>' +
       field('Istisno manzillar', 'defaultExclude', textarea('defaultExclude', Array.isArray(s.exclude) ? s.exclude.join('\n') : s.exclude || '', ' rows="3" maxlength="8192" placeholder="Har satrda bitta manzil yoki tarmoq"')) +
       field('TCP portlari', 'defaultPorts', input('defaultPorts', (s.ports || [22, 80, 443, 445, 3389, 5986, 8080, 8443]).join(', '), ' required maxlength="4096"'), 'Portlar vergul bilan ajratiladi. Faqat shu portlar kuzatiladi.') +
       field('Ulanish kutish vaqti (ms)', 'defaultTimeout', input('defaultTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" step="100" required')) +
@@ -810,6 +810,7 @@
     var tabs = [['general', 'Umumiy'], ['vault', 'Hisoblar ombori'], ['users', 'Foydalanuvchilar'], ['knowledge', 'Bilim va litsenziya'], ['policy', 'Siyosat va mezonlar'], ['backup', 'Zaxira va jurnal']];
     var content = {general: settingsGeneral, vault: settingsVault, users: settingsUsers, knowledge: settingsKnowledge, policy: settingsPolicy, backup: settingsBackup};
     el('detail').innerHTML = pageHeader('Sozlamalar', (S.settings.organization || 'Mahalliy o‘rnatish') + ' · ' + roleNames[S.user.role], button('Parolni o‘zgartirish', 'password') + button(glyph('key') + 'Sessiyani qulflash', 'logout')) + '<nav class="tabs runtime-settings-tabs" aria-label="Sozlamalar bo‘limlari">' + tabs.map(function (tab) { return button(esc(tab[1]), 'settings-tab', attr('tab', tab[0]) + (S.settingsTab === tab[0] ? ' aria-current="page"' : ''), S.settingsTab === tab[0] ? 'active' : ''); }).join('') + '</nav>' + (S.errors['settings-' + S.settingsTab] ? banner(S.errors['settings-' + S.settingsTab], 'error') : '') + (content[S.settingsTab] || settingsGeneral)();
+    if (S.settingsTab === 'general' && isAdmin()) loadNetworkSuggestions(el('detail'));
   }
   async function loadSettingsTab(tab) {
     S.settingsTab = tab;
@@ -949,6 +950,67 @@
     showAuth();
   }
 
+
+  // Local network detection: suggestions only. Nothing is stored, started or confirmed here.
+  function netBox(targetId, autoFill, label) {
+    return '<div class="runtime-netsuggest" data-net-target="' + esc(targetId) + '" data-net-label="' + esc(label || '') + '"' + (autoFill ? ' data-net-autofill="true"' : '') + ' aria-live="polite"><p class="runtime-muted">Mahalliy tarmoq aniqlanmoqda…</p></div>';
+  }
+  function netCount(value) {
+    var n = Number(value);
+    return Number.isFinite(n) ? String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : '—';
+  }
+  function netHosts(value) { return Number(value) === 1 ? '1 ta manzil' : netCount(value) + ' ta manzil'; }
+  function netLine(item) { return esc(item.cidr) + ' · ' + esc(item.interface) + ' · ' + netHosts(item.hostCount); }
+  function netLead(filled, label) {
+    return filled ? 'Doira shu kompyuterdagi tarmoqdan avtomatik aniqlandi. Uni o‘zgartirishingiz mumkin; audit o‘zi boshlanmaydi.' : 'Shu kompyuterdagi tarmoqlar. Bosilsa' + (label ? ' «' + label + '»' : '') + ' maydoniga yoziladi; audit o‘zi boshlanmaydi.';
+  }
+  function netSuggestionHtml(data, targetId, fill, label) {
+    var items = list(data.items);
+    if (!items.length) return '<p class="runtime-muted">' + esc(data.message || 'Mahalliy tarmoq aniqlanmadi. Doirani qo‘lda kiriting.') + '</p>';
+    var rows = items.map(function (item) {
+      var note = item.virtual ? ' <span class="runtime-net-tag">virtual yoki VPN</span>' : '';
+      if (item.tooLarge) {
+        var fit = item.scope ? '<button type="button" class="runtime-net-pick" data-real-action="use-network" data-scope="' + esc(item.scope) + '" data-target="' + esc(targetId) + '"><span class="runtime-net-eyebrow">Toraytirilgan taklif</span><strong>' + esc(item.scope) + '</strong><small>Kompyuter atrofidagi blok · ' + netHosts(item.scopeHostCount) + '</small></button>' : '';
+        return '<li><p class="runtime-net-warn">Tarmoq juda katta: ' + netLine(item) + '. Chegara ' + netHosts(data.maxHosts) + '.' + note + '</p>' + (fit || '<p class="runtime-muted">Chegaraga sig‘adigan blok topilmadi. Doirani qo‘lda kiriting.</p>') + '</li>';
+      }
+      return '<li><button type="button" class="runtime-net-pick" data-real-action="use-network" data-scope="' + esc(item.scope) + '" data-target="' + esc(targetId) + '"><span class="runtime-net-eyebrow">Aniqlangan tarmoq</span><strong>' + esc(item.cidr) + '</strong><small>' + esc(item.interface) + ' · ' + netHosts(item.hostCount) + (item.virtual ? ' · virtual yoki VPN' : '') + '</small></button></li>';
+    }).join('');
+    return '<p class="runtime-muted runtime-net-lead">' + esc(netLead(fill, label)) + '</p><ul class="runtime-net-list">' + rows + '</ul>';
+  }
+  async function loadNetworkSuggestions(root) {
+    var box = root && root.querySelector('.runtime-netsuggest');
+    if (!box) return;
+    var targetId = box.dataset.netTarget, label = box.dataset.netLabel || '', data;
+    try { data = await api.get('/api/network/local'); }
+    catch (error) { data = null; }
+    var target = el(targetId);
+    if (!box.isConnected || !target) return;
+    if (!data || !Array.isArray(data.items)) { box.innerHTML = '<p class="runtime-muted">Tarmoqni aniqlab bo‘lmadi. Doirani qo‘lda kiriting.</p>'; return; }
+    var only = list(data.items).filter(function (item) { return item.preferred && item.scope; })[0];
+    // Pre-fill only an empty field and only for one unambiguous network; the user still confirms and starts.
+    var fill = !!(only && box.dataset.netAutofill === 'true' && !target.value.trim());
+    if (fill) target.value = only.scope;
+    box.innerHTML = netSuggestionHtml(data, targetId, fill, label);
+    if (fill) {
+      var filled = only.scope;
+      target.addEventListener('input', function onEdit() {
+        if (target.value.trim() === filled) return;
+        var lead = box.querySelector('.runtime-net-lead');
+        if (lead) lead.textContent = netLead(false, label);
+        target.removeEventListener('input', onEdit);
+      });
+    }
+  }
+  function useNetwork(node) {
+    var target = el(node.dataset.target);
+    if (!target || !node.dataset.scope) return;
+    target.value = node.dataset.scope;
+    target.dispatchEvent(new Event('input', {bubbles: true}));
+    target.focus();
+    notify('Doira maydonga yozildi. Tekshirib, o‘zingiz tasdiqlang.');
+  }
+  // End of local network detection.
+
   async function openAuditDialog(prefill) {
     if (!canWrite()) { notify('Audit boshlash uchun auditor yoki administrator roli kerak.'); return; }
     if (S.activeId) { await viewAudit(S.activeId); notify('Avval joriy auditni yakunlang yoki to‘xtating.'); return; }
@@ -964,7 +1026,7 @@
     S.vault = vault;
     var scope = prefill || s.scope || '';
     setDialog('Yangi avtomatik audit', '<p>Ruxsat berilgan doirani ko‘rsating. Audit qurilmalarni aniqlaydi, mavjud tekshiruvlarni bajaradi va natijani saqlaydi.</p><form data-real-form="audit">' +
-      field('Audit doirasi', 'auditScopeInput', textarea('auditScopeInput', scope, ' required rows="2" maxlength="4096" autofocus placeholder="192.168.10.0/24 yoki 192.168.10.10–192.168.10.30"'), 'IPv4/CIDR, IP oralig‘i, aniq IPv6 yoki host nomi. Bir nechta qiymatni vergul yoki yangi satr bilan ajrating.') +
+      field('Audit doirasi', 'auditScopeInput', textarea('auditScopeInput', scope, ' required rows="2" maxlength="4096" autofocus placeholder="192.168.10.0/24 yoki 192.168.10.10–192.168.10.30"'), 'IPv4/CIDR, IP oralig‘i, aniq IPv6 yoki host nomi. Bir nechta qiymatni vergul yoki yangi satr bilan ajrating.') + netBox('auditScopeInput', true, 'Audit doirasi') +
       field('Istisno manzillar', 'auditExclusions', textarea('auditExclusions', Array.isArray(s.exclude) ? s.exclude.join('\n') : s.exclude || '', ' rows="2" maxlength="8192"'), 'Bu manzillar doira ichida bo‘lsa ham tekshirilmaydi.') +
       '<details class="runtime-details"><summary>Ulanish parametrlari</summary><div class="runtime-form-grid">' +
       field('TCP portlari', 'auditPorts', input('auditPorts', (s.ports || [22, 80, 443, 445, 3389, 5986, 8080, 8443]).join(', '), ' required maxlength="4096"')) +
@@ -974,6 +1036,7 @@
       (S.vault.length ? '<details class="runtime-details"><summary>Saqlangan hisoblar · ixtiyoriy</summary><p>Faqat mos doiraga tegishli hisob ishlatiladi. Yangi hisob Sozlamalar bo‘limida qo‘shiladi.</p><div class="runtime-credential-choices">' + S.vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"><span>' + esc(v.name || credentialLabel(v)) + '<small>' + esc(credentialLabel(v) + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div></details>' : '<p class="runtime-muted">Hisob tanlanmagan. Hisobsiz tekshiruvlar bilan davom etiladi; ruxsat talab qiladigan natijalar alohida belgilanadi.</p>') +
       field('Ruxsatning amal qilish muddati', 'authorizationExpiry', input('authorizationExpiry', localInputDate(), ' type="datetime-local" required'), 'Vaqt ushbu qurilmaning mahalliy vaqt mintaqasida kiritiladi.') +
       '<label class="runtime-check runtime-authorization"><input type="checkbox" name="authorizationConfirmed" required><span>Ko‘rsatilgan doiradagi qurilmalarni tekshirishga vakolatim borligini tasdiqlayman.</span></label>' + formError() + formButtons('Auditni boshlash') + '</form>', false, trigger);
+    loadNetworkSuggestions(el('modal'));
   }
   function splitScope(value) { return String(value || '').split(/[\n,;]+/).map(function (part) { return part.trim(); }).filter(Boolean); }
   function parsePorts(value) {
@@ -1506,6 +1569,7 @@
   async function doAction(action, node) {
     switch (action) {
       case 'close': closeDialog(); break;
+      case 'use-network': useNetwork(node); break;
       case 'page': closeDialog(); await navigate(node.dataset.page); break;
       case 'refresh': await refreshAction(); break;
       case 'risk-filter': await navigate('findings', node.dataset.riskSeverity); break;

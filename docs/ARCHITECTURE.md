@@ -12,6 +12,7 @@ Native oynani yopish audit dvigatelini xavfsiz to‘xtatish va checkpointni saql
 |---|---|---|
 | UI | `src/desktop-runtime.js` | Faqat lokal API, haqiqiy raqamlar, rollarga mos amallar |
 | Transport | `security.py`, `api.py` | Loopback, Host/Origin, CSRF, sessiya, RBAC, hajm chegaralari |
+| Mahalliy tarmoq taklifi | `local_networks.py` | Faqat OS interfeys jadvali, tarmoqqa paket yo‘q; natija taklif, dalil emas; `maxHosts`dan katta blok taklif qilinmaydi |
 | Scope | `scope.py` | Aniq IP/CIDR/oraliq, exclusions, bounded expansion, DNS pinning |
 | Dvigatel | `engine.py` | Bir aktiv audit; cheklangan workerlar; pauza/stop; expiry; checkpoint |
 | Collector | `network.py`, `collectors.py`, `snmp.py`, `onvif.py` | Read-only, belgilangan IP, ishonchli TLS/SSH, bounded response |

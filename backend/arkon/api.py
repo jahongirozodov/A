@@ -24,6 +24,7 @@ from .configuration_evidence import configuration_snapshot_format
 from .engine import AuditEngine
 from .imports import parse_import
 from .knowledge import KnowledgeStore, verify_license
+from .local_networks import local_network_suggestions
 from .neighbor_inventory import capture_neighbors
 from .reports import render_report
 from .security import COOKIE, LocalBoundary, Sessions, attach_cookie
@@ -415,6 +416,12 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             return {"auditId": audit_id, "saved": saved, **summary}
 
         return await run_in_threadpool(collect)
+
+    @app.get("/api/network/local")
+    def local_networks(request: Request):
+        # Suggestion only: reads this computer's own interface table, sends nothing, starts nothing.
+        session_for(request, roles={"admin", "auditor"})
+        return local_network_suggestions(context.store.get_settings().get("maxHosts"))
 
     @app.get("/api/findings")
     def findings(request: Request):

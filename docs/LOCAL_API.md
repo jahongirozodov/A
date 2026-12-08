@@ -29,6 +29,7 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 | `/api/setup`, `/api/login` | Birinchi admin / kirish | Anonymous + CSRF |
 | `/api/logout`, `/api/password`, `/api/activity` | Chiqish, parol, haqiqiy faollik | Auth + CSRF |
 | `/api/audits` GET | Tarix | Barcha hisoblar |
+| `/api/network/local` GET | Shu kompyuterning o‘z IPv4 interfeyslari asosida doira taklifi (quyiga qarang) | Admin, auditor |
 | `/api/audits` POST, `/{id}/control` | Yangi audit / boshqarish | Admin, auditor |
 | `/api/inventory`, `/api/findings` | Dalillar | Barcha hisoblar |
 | `/api/audits/{id}/findings/{findingId}` PATCH | Workflow | Admin, auditor; risk acceptance faqat admin |
@@ -46,6 +47,19 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 | `/api/catalog` | TZ implementatsiya holati | Auth |
 
 Oddiy importlar32 MiB, restore128 MiB. `filename` faqat basename, `contentBase64` valid base64. XML entity/DTD, archive traversal va unsupported formats rad etiladi.
+
+### Mahalliy tarmoqni taklif sifatida aniqlash
+
+`GET /api/network/local` faqat shu kompyuterning OS bergan interfeys jadvalini o‘qiydi (`psutil`, administrator huquqisiz; Windows va Linux). Hech qanday paket yuborilmaydi, tashqi xizmatga murojaat qilinmaydi, audit boshlanmaydi va natija saqlanmaydi. Ko‘ruvchi roli 403, sessiyasiz 401 oladi.
+
+Javob: `{items, maxHosts, available, message}`. Har bir element: `interface`, `address`, `cidr`, `prefix`, `hostCount`, `tooLarge`, `scope`, `scopeHostCount`, `virtual`, `preferred`.
+
+- Loopback, link-local 169.254/16, ochiq (private bo‘lmagan), multicast, o‘chiq interfeys va yagona manzil (/32) chiqarib tashlanadi.
+- Tarmoq maskasi nuqtali va uzluksiz bo‘lishi kerak; boshqa yozuvlar o‘tkazib yuboriladi. Bir tarmoqdagi bir nechta interfeysdan virtual bo‘lmagani ko‘rsatiladi.
+- Virtual, VPN va konteyner adapterlari oxirida keladi va hech qachon `preferred` bo‘lmaydi. `preferred` faqat bitta aniq, chegaraga sig‘adigan tarmoq bo‘lganda qo‘yiladi.
+- Tarmoq `maxHosts` sozlamasidan katta bo‘lsa `tooLarge: true`; `scope` esa kompyuter atrofidagi toraytirilgan blok (/24 yoki kichikroq), sig‘ishi mumkin bo‘lmasa `null`.
+- Interfeys jadvalini har qanday sababdan o‘qib bo‘lmasa `available: false` va qisqa uzbekcha izoh bilan bo‘sh ro‘yxat qaytadi; audit dialogi avvalgidek qo‘lda ishlaydi.
+- Taklif dalil emas. Doirani foydalanuvchi tasdiqlaydi va audit tasdiqlash katagi hamda mavjud scope/istisno tekshiruvlaridan o‘tadi.
 
 ### Windows qo‘shnilar keshidan inventar
 
