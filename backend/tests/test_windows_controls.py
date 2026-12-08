@@ -1,20 +1,33 @@
 """Windows control outcomes from controlled CIM subprocess responses."""
 import json
 import unittest
+from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from backend.arkon import collectors
+from backend.arkon import collectors, network
 from backend.arkon.analysis import enrich, validate_compliance
+from backend.arkon.engine import AuditEngine
+from backend.tests.test_engine import authorized, until
 
 
 def observed(key, rows, *, truncated=False):
     return {"key": key, "status": "observed", "data": rows, "truncated": truncated}
 
 
-def collect_records(*records):
+@contextmanager
+def windows_response(*records):
     response = json.dumps({"connected": True, "records": records}).encode("utf-8")
-    with patch.object(collectors.sys, "platform", "win32"), patch.object(collectors.subprocess, "Popen") as popen:
+    with (
+        patch.object(collectors, "sys", SimpleNamespace(platform="win32")),
+        patch.object(collectors.subprocess, "Popen") as popen,
+    ):
         popen.return_value.communicate.return_value = (response, b"")
+        yield
+
+
+def collect_records(*records):
+    with windows_response(*records):
         return collectors.collect_windows("127.0.0.1", {"username": "test-user", "password": "test-password"})
 
 
@@ -47,6 +60,64 @@ class WindowsControlTests(unittest.TestCase):
     def assert_outcome(self, checks, control, outcome):
         self.assertIn(control, checks)
         self.assertEqual(checks[control]['outcome'], outcome)
+
+    def test_unusable_inventory_does_not_count_as_executed_or_checked(self):
+        credential = {"kind": "windows", "scope": "127.0.0.1", "username": "test-user", "password": "test-password"}
+        cases = (
+            ("os", []), ("os", [7]), ("os", [{}]),
+            ("os", [{"Caption": "Windows Test"}]), ("os", [{"Version": "10.0"}]),
+            ("os", [{"Caption": "Windows Test", "Version": " "}]), ("os", [{"Caption": 10, "Version": "10.0"}]),
+            ("shares", [{"Name": None, "Type": None, "Description": None}]),
+            ("shares", [{"Name": "", "Type": [], "Description": {}}, {"Name": " \t", "Type": None, "Description": None}]),
+        )
+        for key, rows in cases:
+            with self.subTest(key=key, rows=rows):
+                engine = AuditEngine(credential_lookup=lambda _id: credential)
+                with (
+                    windows_response(observed(key, rows)),
+                    patch.object(network.socket, "create_connection", side_effect=TimeoutError),
+                ):
+                    try:
+                        engine.start(authorized(credentialIds=["windows-test"]))
+                        audit = enrich(until(engine), {})
+                    finally:
+                        engine.shutdown()
+
+                device, = audit["devices"]
+                self.assertEqual(device["status"], "limited")
+                self.assertFalse(device["responsive"])
+                self.assertEqual(audit["coverage"]["checked"], 0)
+                self.assertEqual(audit["checkMetrics"]["executed"], 0)
+                self.assertIsNone(device["os"])
+                self.assertNotIn(key, device["inventory"])
+                self.assert_outcome(checks_by_id(device), "WIN-" + key.upper(), "not_checked")
+
+    def test_empty_inventory_lists_are_observed_with_usable_os_identity(self):
+        os_row = {"Caption": "Windows Test", "Version": "10.0", "BuildNumber": "12345",
+                  "LastBootUpTime": None, "CSName": "SAMPLE"}
+        result = collect_records(observed("os", [os_row]), observed("updates", []), observed("shares", []))
+        checks = checks_by_id(result)
+
+        self.assert_outcome(checks, "WIN-OS", "observed")
+        self.assertEqual(result["inventory"]["osName"], "Windows Test")
+        self.assertEqual(result["inventory"]["osVersion"], "10.0")
+        for key in ("updates", "shares"):
+            self.assert_outcome(checks, "WIN-" + key.upper(), "observed")
+            self.assertEqual(result["inventory"][key], [])
+
+    def test_inventory_rows_require_usable_values(self):
+        cases = (
+            ("updates", [7], "not_checked", None),
+            ("shares", [None, "invalid", {}], "not_checked", None),
+            ("shares", [{"Name": None, "Type": 0, "Description": ""}], "observed",
+             [{"Name": None, "Type": 0, "Description": ""}]),
+            ("localAccounts", [{"Name": "", "Disabled": False}], "observed", [{"Name": "", "Disabled": False}]),
+        )
+        for key, rows, outcome, inventory in cases:
+            with self.subTest(key=key, rows=rows):
+                result = collect_records(observed(key, rows))
+                self.assert_outcome(checks_by_id(result), "WIN-" + key.upper(), outcome)
+                self.assertEqual(result["inventory"].get(key), inventory)
 
     def test_smb_finding_counts_against_compliance(self):
         result = collect_records(observed("defender", defender_rows()), observed("smb", smb_rows(True)))
@@ -166,6 +237,59 @@ class WindowsControlTests(unittest.TestCase):
         result = collect_records(observed("smb", smb_rows(False) * 2))
 
         self.assert_outcome(checks_by_id(result), "WIN-SMB1", "not_checked")
+
+    def test_duplicate_smb_envelopes_yield_one_conservative_compliance_observation(self):
+        safe = observed("smb", smb_rows(False))
+        unsafe = observed("smb", smb_rows(True))
+        cases = (
+            ("conflict", safe, unsafe, "finding"),
+            ("repeated finding", unsafe, unsafe, "finding"),
+            ("incomplete with explicit finding", safe, observed("smb", [7, *smb_rows(True)], truncated=True), "finding"),
+            ("repeated pass", safe, safe, "not_checked"),
+            ("truncated", safe, observed("smb", smb_rows(False), truncated=True), "not_checked"),
+            ("invalid data", safe, observed("smb", None), "not_checked"),
+            ("invalid state", safe, observed("smb", smb_rows("False")), "not_checked"),
+            ("denied", safe, {"key": "smb", "status": "permission_denied", "errorType": "CimException"}, "not_checked"),
+        )
+        catalog = validate_compliance({"requirements": [
+            {"id": "SMB1", "title": "SMBv1 o‘chirilgan", "checkIds": ["WIN-SMB1"]},
+        ]})
+        for label, first, second, outcome in cases:
+            for order, pair in enumerate(((first, second), (second, first))):
+                with self.subTest(case=label, order=order):
+                    result = collect_records(*pair, observed("defender", defender_rows()))
+                    checks = result["checks"]
+                    self.assertEqual([item["outcome"] for item in checks if item["id"] == "WIN-SMB"], ["not_checked"])
+                    control, = [item for item in checks if item["id"] == "WIN-SMB1"]
+                    self.assertEqual(control["outcome"], outcome)
+                    self.assertEqual(len(checks), len({item["id"] for item in checks}))
+                    expected_findings = ["WIN-SMB1"] if outcome == "finding" else []
+                    self.assertEqual([item["checkId"] for item in result["findings"]], expected_findings)
+                    if expected_findings:
+                        self.assertEqual(control["evidence"], result["findings"][0]["evidence"])
+                        self.assertTrue(any(row["EnableSMB1Protocol"] is True
+                                            for row in control["evidence"]["details"]["records"]))
+
+                    audit = enrich({"devices": [{"id": "local", "checks": checks}],
+                                    "findings": result["findings"]}, {"compliance": catalog})
+                    mapped, = audit["compliance"]["requirements"]
+                    self.assertEqual(mapped["observations"], 1)
+                    self.assertEqual(mapped["status"], outcome)
+                    self.assertEqual(mapped["coverageComplete"], outcome == "finding")
+                    self.assertEqual(audit["checkMetrics"]["compliancePercent"],
+                                     66.7 if outcome == "finding" else 100.0)
+                    self.assertEqual(audit["checkMetrics"]["executed"], 4 if outcome == "finding" else 3)
+
+    def test_duplicate_os_envelopes_do_not_assign_an_arbitrary_identity(self):
+        first = observed("os", [{"Caption": "Windows Test A", "Version": "1"}])
+        second = observed("os", [{"Caption": "Windows Test B", "Version": "2"}])
+        for pair in ((first, second), (second, first)):
+            with self.subTest(pair=pair):
+                result = collect_records(*pair)
+                self.assertEqual([(item["id"], item["outcome"]) for item in result["checks"]],
+                                 [("WIN-OS", "not_checked")])
+                self.assertNotIn("osName", result["inventory"])
+                self.assertNotIn("osVersion", result["inventory"])
 
 
 if __name__ == "__main__":

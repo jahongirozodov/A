@@ -40,31 +40,33 @@
 - `scripts/start.ps1 [-Browser] [-NoOpen] [-DataDir <path>] [-Port <n>] [-PythonPath <exe>]` source launcherini ochadi. Default foydalanuvchi data yo‘li o‘zgarishsiz; smoke uchun alohida data-dir ishlatiladi.
 - `scripts/check.ps1 [-PythonPath <exe>]` frontend build/check/test va backend testlarni bajaradi; istalgan xato yakuniy nonzero natija beradi.
 
-- [ ] Mavjud offline-admin UTF-8 xatosini alohida test bilan qayta ko‘rsating; bootstrapning child va parentda source importini tekshiring.
-- [ ] Interpreter override → source `.venv`/`runtime` → workspace sibling portable runtime tartibida tanlang; topilmasa Uzbek ko‘rsatma bering. Global Python yoki dependency o‘rnatish shart emas.
-- [ ] Subprocess JSONini UTF-8 qilishni ishlab chiqaruvchi chegarada hal qiling; restore childda source backendni explicit kiriting.
-- [ ] `powershell -NoProfile -File scripts/check.ps1` va explicit runtime bilan testlarni bajaring. Runtime fayllari o‘zgarmaganini tasdiqlang.
+- [x] Mavjud offline-admin UTF-8 xatosini alohida test bilan qayta ko‘rsating; bootstrapning child va parentda source importini tekshiring.
+- [x] Interpreter override → source `.venv`/`runtime` → workspace sibling portable runtime tartibida tanlang; topilmasa Uzbek ko‘rsatma bering. Global Python yoki dependency o‘rnatish shart emas.
+- [x] Subprocess JSONini UTF-8 qilishni ishlab chiqaruvchi chegarada hal qiling; restore childda source backendni explicit kiriting.
+- [x] `powershell -NoProfile -File scripts/check.ps1` va explicit runtime bilan testlarni bajaring. Runtime fayllari o‘zgarmaganini tasdiqlang.
 
 ### Task 2: Windows TCP refusal holati
 
 **Files:** Modify `backend/arkon/network.py`; test `backend/tests/test_engine.py` va kerak bo‘lsa alohida network regressiya fayli.
 
-**Interfaces:** `probe_host`ning mavjud return kontrakti saqlanadi: responsive/refused/timeout alohida, hech bir closed port open xizmatga aylantirilmaydi.
+**Interfaces:** `inspect_host(ip, ports, timeout, gate, server_name, tls_context)`ning mavjud return kontrakti saqlanadi: responsive/refused/timeout alohida, hech bir closed port open xizmatga aylantirilmaydi.
 
-- [ ] `NetworkTests.test_refused_port_is_responsive_not_offline`ni alohida ishga tushirib RED natijani saqlang; aniq winsock natijasini o‘lchang.
-- [ ] Root causega eng kichik tuzatishni kiriting. Haqiqiy refused va timeout uchun boshqa natijalarni saqlaydigan regressiya yozing.
-- [ ] Loopback network va engine testlari, so‘ng butun backend suite orqali GREENni tekshiring.
+- [x] `NetworkTests.test_refused_port_is_responsive_not_offline`ni alohida ishga tushirib RED natijani saqlang; aniq winsock natijasini o‘lchang.
+- [x] Root causega eng kichik tuzatishni kiriting. Haqiqiy refused va timeout uchun boshqa natijalarni saqlaydigan regressiya yozing.
+- [x] Loopback network va engine testlari, so‘ng butun backend suite orqali GREENni tekshiring.
+
+Ijroda aniqlangan sabab: bu host yopiq loopback portga `10035` timeout qaytardi, `10061` refusal bermadi. Transport kodi ikkala holatni allaqachon to‘g‘ri ajratadi. Mahsulot kodini o‘zgartirish o‘rniga test transport natijasini nazoratli beradi va timeoutni responsive deb belgilamaslikni ham tekshiradi. Haqiqiy HTTP/TLS loopback testlari saqlandi.
 
 ### Task 3: TZ katalogining yaxlitligi
 
 **Files:** Create `scripts/check_requirements.py`, `backend/tests/test_requirements_catalog.py`; modify `docs/check-catalog.json`, `docs/REQUIREMENTS_STATUS.md`.
 
-**Interfaces:** `read_requirement_rows(path: Path) -> dict[str,str]` DOCXdagi jadvalning birinchi katagidagi to‘liq kodni oladi; `validate_catalog(catalog: dict, requirements: dict[str,str]) -> list[str]` o‘qiladigan xatolarni beradi. CLI `--source-docx <path>` bilan nonzero xato kodi qaytaradi.
+**Interfaces:** `read_requirement_rows(path: Path) -> dict[str,str]` DOCXdagi jadvalning `Kod` sarlavhali ustunlaridan to‘liq kodlarni oladi, yonma-yon ikkita kod–sarlavha juftligini ham taniydi; `validate_catalog(catalog: dict, requirements: dict[str,str]) -> list[str]` o‘qiladigan xatolarni beradi. CLI `--source-docx <path>` bilan nonzero xato kodi qaytaradi.
 
-- [ ] Prosedagi `CAM-03`ni e’tiborsiz qoldiradigan, jadvaldagi asl sarlavhani oladigan synthetic DOCX testi; missing/duplicate/extra ID, noto‘g‘ri status va empty title testlari RED bo‘lsin.
-- [ ] Validatorni implementatsiya qiling, barcha 12 `CON` bandini dalilga mos konservativ status bilan qaytaring, `CAM-03`ni tuzating. Noma’lum implementatsiyani taxmin bilan `implemented` qilmang.
-- [ ] Asl DOCXga qarshi barcha 316 ID va sarlavhani tekshiring; mavjud statuslarning qabul flaglarini o‘zgartirmang.
-- [ ] Katalog testlari va CLI GREEN natijasini yozing; hisobotdagi eski 304 sonini manba bilan aniqlashtiring.
+- [x] Prosedagi `CAM-03`ni e’tiborsiz qoldiradigan, jadvaldagi asl sarlavhani oladigan synthetic DOCX testi; missing/duplicate/extra ID, noto‘g‘ri status va empty title testlari RED bo‘lsin.
+- [x] Validatorni implementatsiya qiling, barcha 12 `CON` bandini dalilga mos konservativ status bilan qaytaring, `CAM-03`ni tuzating. Noma’lum implementatsiyani taxmin bilan `implemented` qilmang.
+- [x] Asl DOCXga qarshi barcha 316 ID va sarlavhani tekshiring; mavjud statuslarning qabul flaglarini o‘zgartirmang.
+- [x] Katalog testlari va CLI GREEN natijasini yozing; hisobotdagi eski 304 sonini manba bilan aniqlashtiring.
 
 ### Task 4: Windows nazoratlarining dalilli natijalari
 
@@ -72,19 +74,19 @@
 
 **Interfaces:** Mavjud `collect_windows(ip, credential, timeout, gate) -> dict` saqlanadi. `WIN-FIREWALL-PROFILE`, `WIN-SMB1`, `WIN-BITLOCKER-PROTECTION` IDlari finding va checkda bir xil; `analysis.enrich` o‘zgarmaydi.
 
-- [ ] Defender pass + SMBv1 enabled → SMB finding check va 100%dan kichik compliance; normalized mapping failed requirementni ko‘rsatsin — RED testi.
-- [ ] Firewall/BitLocker explicit xavfsiz holatlarda pass; missing/null/string/unknown/empty/truncated dalilda pass bo‘lmasin. Malformed bir class boshqa valid classni yo‘qotmasin.
-- [ ] CIM uchun bounded sentinel row va truncation metama’lumotini qo‘shing; to‘liq dalil talab qiladigan nazorat kesilgan ro‘yxatda pass bo‘lmasin. Secretlar stdin-only bo‘lib qolsin.
-- [ ] Yangi testlar va mavjud collector regressionlari GREEN; yakuniy butun suite o‘tsin.
+- [x] Defender pass + SMBv1 enabled → SMB finding check va 100%dan kichik compliance; normalized mapping failed requirementni ko‘rsatsin — RED testi.
+- [x] Firewall/BitLocker explicit xavfsiz holatlarda pass; missing/null/string/unknown/empty/truncated dalilda pass bo‘lmasin. Malformed bir class boshqa valid classni yo‘qotmasin.
+- [x] CIM uchun bounded sentinel row va truncation metama’lumotini qo‘shing; to‘liq dalil talab qiladigan nazorat kesilgan ro‘yxatda pass bo‘lmasin. Secretlar stdin-only bo‘lib qolsin.
+- [x] Yangi testlar va mavjud collector regressionlari GREEN; yakuniy butun suite o‘tsin.
 
 ### Task 5: Mahalliy qabul dalili va keyingi bosqich
 
 **Files:** Create `docs/WINDOWS_BASELINE_2026-12-08.md`; update shu reja checkboxlari va `docs/ROADMAP.md` holati.
 
-- [ ] Butun Windows gate: build, check, Node test, backend suite; hisoblarni haqiqiy outputdan yozing.
-- [ ] Alohida data-dirda source appni `--browser --no-open` bilan oching, localhost readiness va setup sahifasini tekshiring; atrof tarmoq skanini boshlamang.
-- [ ] Native oynani ochib setup sahifasi ko‘rinishini kuzating; DPAPI key wrap/unwrap va restartni nazoratli data bilan tekshiring. Bajarilmagan narsa aniq qoladi.
-- [ ] Fresh review bilan spec va code qualityni tekshiring, material xatolarni tuzating, lokal commit qiling. Tarmoq qurilmasi, installer va production qabuli haqidagi da’vo bo‘lmasin.
+- [x] Butun Windows gate: build, check, Node test, backend suite; hisoblarni haqiqiy outputdan yozing.
+- [x] Alohida data-dirda source appni `--browser --no-open` bilan oching, localhost readiness va setup sahifasini tekshiring; atrof tarmoq skanini boshlamang.
+- [x] Native oynani ochib setup sahifasi ko‘rinishini kuzating; DPAPI key wrap/unwrap va restartni nazoratli data bilan tekshiring. Bajarilmagan narsa aniq qoladi.
+- [x] Fresh review bilan spec va code qualityni tekshiring, material xatolarni tuzating, lokal commit qiling. Tarmoq qurilmasi, installer va production qabuli haqidagi da’vo bo‘lmasin.
 
 ## Butun mahsulotga o‘tish
 

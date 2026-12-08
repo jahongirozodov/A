@@ -181,66 +181,102 @@ def _windows_complete_control_rows(key: str, rows: list[dict]) -> bool:
     return bool(rows)
 
 
+def _windows_usable_value(value: object) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (dict, list)):
+        return bool(value)
+    return isinstance(value, (bool, int, float))
+
+
+def _windows_observation(ip: str, key: str, record: dict) -> tuple[str, list[dict], dict | None, str]:
+    status = record.get("status")
+    if status != "observed":
+        outcome = "permission_denied" if status == "permission_denied" else "error"
+        return outcome, [], None, "Ma’lumotga kirish yoki CIM klassi mavjud emas."
+
+    raw_rows = record.get("data")
+    if not isinstance(raw_rows, list):
+        return "not_checked", [], None, "CIM yozuvlari ro‘yxati noto‘g‘ri."
+
+    rows = [
+        row for row in raw_rows[:WINDOWS_CIM_ROW_LIMIT]
+        if isinstance(row, dict) and any(_windows_usable_value(value) for value in row.values())
+    ]
+    if key == "os":
+        rows = [row for row in rows if all(
+            isinstance(value, str) and value.strip()
+            for value in (row.get("Caption"), row.get("Version"))
+        )]
+    truncated = True if len(raw_rows) > WINDOWS_CIM_ROW_LIMIT else record.get("truncated")
+    proof = evidence("winrm_https_cim", ip, {
+        "query": key, "records": rows, "truncated": truncated if isinstance(truncated, bool) else None,
+    })
+    if key == "os" and not rows:
+        return "not_checked", rows, proof, "Windows nomi va versiyasini ko‘rsatadigan yaroqli CIM yozuvi topilmadi."
+    if raw_rows and not rows:
+        return "not_checked", rows, proof, "CIM ro‘yxatida yaroqli yozuvlar yo‘q."
+    if truncated is True:
+        reason = "CIM yozuvlari chegarasi sababli ro‘yxat kesilgan."
+    elif len(rows) != len(raw_rows):
+        reason = "CIM ro‘yxatida noto‘g‘ri yozuvlar bor."
+    elif truncated is not False:
+        reason = "CIM ro‘yxatining to‘liqligi tasdiqlanmadi."
+    else:
+        reason = ""
+    return "observed", rows, proof, reason
+
+
 def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
     result = _result()
+    by_class: dict[str, list[dict]] = {}
     for record in records:
         if not isinstance(record, dict):
             continue
         key = record.get("key")
-        if not isinstance(key, str) or key not in WINDOWS_CIM_TITLES:
-            continue
+        if isinstance(key, str) and key in WINDOWS_CIM_TITLES:
+            by_class.setdefault(key, []).append(record)
 
-        outcome = record.get("status")
-        proof = None
-        rows = []
-        reason = "Ma’lumotga kirish yoki CIM klassi mavjud emas."
-        if outcome == "observed":
-            raw_rows = record.get("data")
-            if not isinstance(raw_rows, list):
-                outcome = "not_checked"
-                reason = "CIM yozuvlari ro‘yxati noto‘g‘ri."
-            else:
-                rows = [row for row in raw_rows[:WINDOWS_CIM_ROW_LIMIT] if isinstance(row, dict)]
-                marker = record.get("truncated")
-                truncated = True if len(raw_rows) > WINDOWS_CIM_ROW_LIMIT else marker
-                if truncated is True:
-                    reason = "CIM yozuvlari chegarasi sababli ro‘yxat kesilgan."
-                elif len(rows) != len(raw_rows):
-                    reason = "CIM ro‘yxatida noto‘g‘ri yozuvlar bor."
-                elif truncated is not False:
-                    reason = "CIM ro‘yxatining to‘liqligi tasdiqlanmadi."
-                else:
-                    reason = ""
-                proof = evidence("winrm_https_cim", ip, {
-                    "query": key, "records": rows, "truncated": truncated if isinstance(truncated, bool) else None,
-                })
-                result["inventory"][key] = rows
-        elif outcome != "permission_denied":
-            outcome = "error"
+    for key, class_records in by_class.items():
+        observations = [_windows_observation(ip, key, record) for record in class_records]
+        outcome, rows, proof, reason = observations[0]
+        if len(observations) > 1:
+            outcome = "not_checked"
+            reason = "CIM klassi natijasi takrorlangan, yagona kuzatuv tasdiqlanmadi."
+            proof = evidence("winrm_https_cim", ip, {"query": key, "recordCount": len(observations)})
 
         result["checks"].append(check("WIN-" + key.upper(), WINDOWS_CIM_TITLES[key], outcome, proof, reason))
-        if key == "os" and rows:
-            result["inventory"]["osName"] = rows[0].get("Caption")
-            result["inventory"]["osVersion"] = rows[0].get("Version")
-        if key == "computer" and rows:
-            computer = rows[0]
-            result["inventory"]["hostname"] = computer.get("Name")
-            result["inventory"]["vendor"] = computer.get("Manufacturer")
-            result["inventory"]["category"] = "server" if computer.get("DomainRole", 0) in (2, 3, 4, 5) else "workstation"
+        if outcome == "observed":
+            result["inventory"][key] = rows
+            if key == "os" and rows:
+                result["inventory"]["osName"] = rows[0].get("Caption")
+                result["inventory"]["osVersion"] = rows[0].get("Version")
+            if key == "computer" and rows:
+                computer = rows[0]
+                result["inventory"]["hostname"] = computer.get("Name")
+                result["inventory"]["vendor"] = computer.get("Manufacturer")
+                result["inventory"]["category"] = "server" if computer.get("DomainRole", 0) in (2, 3, 4, 5) else "workstation"
 
         for field, identifier, title, finding_title, severity, recommendation in WINDOWS_CIM_CONTROLS.get(key, ()):
-            control_outcome, control_reason = outcome, reason
-            if outcome == "observed":
-                states = [_windows_control_state(key, row.get(field)) for row in rows]
-                if False in states:
-                    control_outcome = "finding"
-                    result["findings"].append(finding(ip, port, identifier, finding_title, severity, proof, recommendation))
-                elif not reason and _windows_complete_control_rows(key, rows) and all(state is True for state in states):
+            control_outcome, control_proof, control_reason = outcome, proof, reason
+            negative_proof = next((
+                row_proof for status, observed_rows, row_proof, _ in observations
+                if status == "observed" and any(
+                    _windows_control_state(key, row.get(field)) is False for row in observed_rows
+                )
+            ), None)
+            if negative_proof is not None:
+                control_outcome, control_proof = "finding", negative_proof
+                result["findings"].append(finding(ip, port, identifier, finding_title, severity, control_proof, recommendation))
+            elif outcome == "observed":
+                if not reason and _windows_complete_control_rows(key, rows) and all(
+                    _windows_control_state(key, row.get(field)) is True for row in rows
+                ):
                     control_outcome = "pass"
                 else:
                     control_outcome = "not_checked"
                     control_reason = reason or "Nazorat uchun to‘liq va aniq CIM dalili yetishmaydi."
-            result["checks"].append(check(identifier, title, control_outcome, proof, control_reason))
+            result["checks"].append(check(identifier, title, control_outcome, control_proof, control_reason))
 
     result["limitations"].append("CIM inventari barcha Windows talablarini qamramaydi; yangilanishlar ro‘yxati missing patch yoki CVE tasdig‘i emas.")
     return result

@@ -42,6 +42,58 @@ class SourceBootstrapTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("NonexistentTestCase", result.stderr)
 
+    def test_named_tests_cannot_fall_back_to_portable_namespace_modules(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "source"
+            (source / "backend" / "tests").mkdir(parents=True)
+            (source / "scripts").mkdir()
+            script = source / "scripts" / "dev.py"
+            shutil.copyfile(ROOT / "scripts" / "dev.py", script)
+            portable = Path(temporary) / "portable"
+            runtime = portable / "runtime"
+            site_packages = runtime / "Lib" / "site-packages"
+            site_packages.mkdir(parents=True)
+            (site_packages / "embedded_dependency_probe.py").write_text("", encoding="utf-8")
+            portable_test = (
+                "import unittest\n"
+                "class PortableOnlyTest(unittest.TestCase):\n"
+                "    def test_stale(self):\n"
+                "        print('stale portable test ran')\n"
+            )
+            for directory in (portable / "backend" / "tests", portable / "scripts"):
+                directory.mkdir(parents=True)
+                (directory / "test_portable_only.py").write_text(portable_test, encoding="utf-8")
+
+            # Reproduce the embedded _pth entries inside a fresh process without changing the runtime.
+            bootstrap = (
+                "import runpy, sys\n"
+                "from pathlib import Path\n"
+                "script, temporary, target = sys.argv[1:]\n"
+                "portable = Path(temporary) / 'portable'\n"
+                "runtime = portable / 'runtime'\n"
+                "sys.executable = str(runtime / 'python.exe')\n"
+                "sys.path[:0] = [str(portable), str(portable / 'backend'), str(runtime / 'Lib' / 'site-packages')]\n"
+                "sys.argv = [script, 'test', target]\n"
+                "try:\n"
+                "    runpy.run_path(script, run_name='__main__')\n"
+                "except SystemExit:\n"
+                "    import embedded_dependency_probe\n"
+                "    print('embedded dependency loaded')\n"
+                "    raise\n"
+            )
+            for namespace in ("backend.tests", "scripts", "tests"):
+                with self.subTest(namespace=namespace):
+                    target = f"{namespace}.test_portable_only.PortableOnlyTest"
+                    result = subprocess.run(
+                        [sys.executable, "-B", "-X", "utf8", "-c", bootstrap,
+                         str(script), temporary, target],
+                        cwd=temporary, capture_output=True, encoding="utf-8", timeout=30,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(f"No module named '{namespace}.test_portable_only'", result.stderr)
+                    self.assertIn("embedded dependency loaded", result.stdout)
+                    self.assertNotIn("stale portable test ran", result.stdout)
+
 
 class OfflineAdminEncodingTests(unittest.TestCase):
     def test_json_and_errors_are_utf8_under_legacy_code_page(self):

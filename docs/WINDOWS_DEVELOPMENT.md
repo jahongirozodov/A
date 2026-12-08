@@ -50,3 +50,6 @@ Brauzerni avtomatik ochmasdan lokal xizmatni ishga tushirish uchun `-Browser -No
 ```powershell
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/start.ps1 -Browser -NoOpen -DataDir $arkonSmokeDir -Port 8801
 ```
+## Bu kompyuterdagi tayyor kirishlar
+
+`D:/ARKON-Desktop/START_ARKON.cmd` native oynani, `D:/ARKON-Desktop/START_BROWSER.cmd` lokal brauzer rejimini ochadi. Ikkalasi `source/run_arkon.py` va sibling `portable/runtime/python.exe`ni ishlatadi; foydalanuvchi ma’lumotlari `D:/ARKON-Desktop/data`da saqlanadi. Birinchi administratorni foydalanuvchi o‘zi yaratadi. Bu kirishlar tekshiruvdagi `scratch/` ma’lumotlaridan alohida.

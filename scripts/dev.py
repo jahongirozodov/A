@@ -13,7 +13,10 @@ def main():
 
     root = Path(__file__).resolve().parents[1]
     backend = root / "backend"
-    # Embedded Python ignores PYTHONPATH and already lists the portable copy.
+    # Embedded Python lists the bundled app in _pth. Namespace imports must not fall back to it.
+    bundled_app = Path(sys.executable).resolve().parent.parent
+    bundled_paths = {bundled_app, bundled_app / "backend"}
+    sys.path[:] = [entry for entry in sys.path if Path(entry).resolve() not in bundled_paths]
     sys.path[:0] = [str(backend), str(root)]
     sys.dont_write_bytecode = True
 
