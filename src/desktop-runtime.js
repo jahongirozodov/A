@@ -368,10 +368,12 @@
       filterSummary(rows.length, S.findings.length, S.query || S.severity || S.findingStatus);
     var findingRows = rows.map(function (f) {
       var wf = f.workflow || f;
+      var ip = String(f.ip || '').trim();
+      var device = String(f.device || '').trim() || ip;
       return [
         severity(f.severity),
         '<strong>' + esc(f.title) + '</strong><small class="runtime-cell-note">' + esc(f.confidence === 'observed' ? 'Kuzatilgan dalil' : f.confidence || f.ruleId || f.id) + '</small>',
-        esc(f.device || f.ip) + '<small class="runtime-cell-note">' + esc(f.ip || '') + '</small>',
+        esc(device) + (ip && ip !== device ? '<small class="runtime-cell-note">' + esc(ip) + '</small>' : ''),
         status(findingState(f), findingLabels),
         esc(wf.owner || 'Biriktirilmagan') + '<small class="runtime-cell-note">' + esc(wf.dueDate || 'Muddat belgilanmagan') + '</small>',
         button('Ko‘rish', 'finding', attr('id', f.id) + attr('audit-id', f.auditId), 'text-button')
@@ -997,7 +999,9 @@
     setDialog('Import natijasi', '<dl class="runtime-kv"><div><dt>Fayldagi qatorlar</dt><dd>' + esc(summary.totalRows || 0) + '</dd></div><div><dt>Import qilingan</dt><dd>' + esc(summary.imported || 0) + '</dd></div><div><dt>Noto‘g‘ri qatorlar</dt><dd>' + esc(summary.invalid || 0) + '</dd></div><div><dt>Takroriy qatorlar</dt><dd>' + esc(summary.duplicates || 0) + '</dd></div><div><dt>Doiradan tashqari</dt><dd>' + esc(summary.outOfScope || 0) + '</dd></div></dl>' + (list(summary.errors).length ? table(['Qator', 'Sabab'], list(summary.errors).map(function (row) { return [esc(row.row), esc(row.reason)]; })) : '<p>Barcha qabul qilingan yozuvlar import manbasi bilan saqlandi.</p>') + (summary.errorsTruncated ? banner('Xatolar ro‘yxatining dastlabki qismi ko‘rsatilgan. To‘liq manba faylini tekshiring.') : '') + '<div class="buttons">' + button(fromInventory ? 'Inventarni ko‘rish' : 'Natijani ko‘rish', 'close', '', 'primary') + '</div>');
   }
   function showHelp() {
-    setDialog('ARKON Desktop', '<p>Mahalliy audit ilovasi · v' + esc(S.version) + '</p><h3>Ish tartibi</h3><ol class="runtime-help-list"><li>Sozlamalarda tashkilot va zarur bo‘lsa doiraga bog‘langan hisoblarni kiriting.</li><li>Yangi audit oynasida doira, istisnolar va ruxsat muddatini belgilang.</li><li>Qurilmalar, dalillar va tekshiruv cheklovlarini audit davomida kuzating.</li><li>Topilmalar holatini boshqaring va tanlangan audit hisobotini yuklab oling.</li></ol><p>Ilova domen a’zoligini majburiy qilmaydi. Domain Admin ixtiyoriy. Mavjud protokol, ruxsat va sertifikat holati tekshiruv qamrovini belgilaydi.</p><p>Telefonda ham to‘liq desktop ko‘rinishi saqlanadi. Mayda elementlarni ko‘rish uchun ikki barmoq bilan kattalashtiring yoki telefonni yon holatga aylantiring.</p><div class="buttons">' + button('Yopish', 'close') + '</div>');
+    var zoomHelp = document.documentElement.dataset.windowFrame === 'native' ? '' :
+      '<p>Tor oynada sahifani o‘qish uchun Kattalashtirish tugmasini bosing va yon tomonga suring. Umumiy ko‘rinishga qaytish uchun Ekranga sig‘dirish tugmasini bosing.</p>';
+    setDialog('ARKON Desktop', '<p>Mahalliy audit ilovasi · v' + esc(S.version) + '</p><h3>Ish tartibi</h3><ol class="runtime-help-list"><li>Sozlamalarda tashkilot va zarur bo‘lsa doiraga bog‘langan hisoblarni kiriting.</li><li>Yangi audit oynasida doira, istisnolar va ruxsat muddatini belgilang.</li><li>Qurilmalar, dalillar va tekshiruv cheklovlarini audit davomida kuzating.</li><li>Topilmalar holatini boshqaring va tanlangan audit hisobotini yuklab oling.</li></ol><p>Ilova domen a’zoligini majburiy qilmaydi. Domain Admin ixtiyoriy. Mavjud protokol, ruxsat va sertifikat holati tekshiruv qamrovini belgilaydi.</p>' + zoomHelp + '<div class="buttons">' + button('Yopish', 'close') + '</div>');
   }
   async function saveJsonDocument(form) {
     var inputNode = form.querySelector('textarea'), value;

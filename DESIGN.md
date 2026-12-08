@@ -99,6 +99,8 @@ The active sidebar item is approximately **x11, y144, 240 × 50 px**. Other item
 
 Keep a single 1672 × 941 design coordinate system. On narrow viewports, scale that entire desktop uniformly. Preserve aspect ratio, section order, sidebar presence, network-node positions, and the table. Do not introduce a separate responsive composition or independently shrink fonts. Ensure scaled controls remain actionable and dialog content remains reachable.
 
+The Windows host supplies the title bar. The embedded artboard starts at the organization toolbar and fits its 1672 × 905 content area to the available width and height. When the window is taller, the sidebar and workspace extend down to meet the footer at the bottom.
+
 ## Typography
 
 Use project-local **Open Sans 400, 600, and 700**, embedded into the built HTML. Keep the bundled font license with the source assets. Open Sans at the 38 px heading size gives an approximately **340.4 px** measured heading width for “Tarmoq xavfsizligi”, matching the approved composition closely. Do not switch back to the older PT Sans treatment.

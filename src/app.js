@@ -3,7 +3,6 @@
   'use strict';
 
   var STAGE_WIDTH = 1672;
-  var STAGE_HEIGHT = 941;
   var NARROW_VIEWPORT_WIDTH = 620;
   var AUDIT_DURATION = 24000;
   var TIME_ZONE = 'Asia/Tashkent';
@@ -902,11 +901,15 @@
     var stage = byId('stage'), viewport = byId('viewport');
     var scroller = byId('stageScroll'), tools = byId('stageTools');
     if (!stage || !viewport || !scroller || !tools) return;
+    var root = document.documentElement;
+    var nativeFrame = root.dataset.windowFrame === 'native';
+    if (nativeFrame) root.style.setProperty('--shell-extra-height', '0px');
+    var stageHeight = stage.offsetHeight;
     var fullscreen = Boolean(document.fullscreenElement);
-    var canZoom = !fullscreen && window.innerWidth <= NARROW_VIEWPORT_WIDTH;
+    var canZoom = !nativeFrame && !fullscreen && window.innerWidth <= NARROW_VIEWPORT_WIDTH;
     if (!canZoom) stageEnlarged = false;
     tools.hidden = !canZoom;
-    document.documentElement.classList.toggle('stage-zoom-available', canZoom);
+    root.classList.toggle('stage-zoom-available', canZoom);
     scroller.classList.toggle('stage-scroll-enlarged', stageEnlarged);
     byId('stageZoomLabel').textContent = stageEnlarged ? 'Ekranga sig‘dirish' : 'Kattalashtirish';
     byId('stagePanHint').hidden = !stageEnlarged;
@@ -923,18 +926,24 @@
       scroller.scrollLeft = 0;
     }
     var scale = Math.min(1, window.innerWidth / STAGE_WIDTH);
-    if (fullscreen) scale = Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / STAGE_HEIGHT);
+    if (fullscreen) scale = Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / stageHeight);
+    else if (nativeFrame) scale = Math.min(scale, window.innerHeight / stageHeight);
     else if (stageEnlarged) scale = 1;
     else if (canZoom) scale = scroller.clientWidth / STAGE_WIDTH;
+    if (nativeFrame && scale > 0) {
+      var extraHeight = Math.max(0, window.innerHeight / scale - stageHeight);
+      root.style.setProperty('--shell-extra-height', extraHeight + 'px');
+      stageHeight += extraHeight;
+    }
     viewport.style.width = (STAGE_WIDTH * scale) + 'px';
-    viewport.style.height = (STAGE_HEIGHT * scale) + 'px';
+    viewport.style.height = (stageHeight * scale) + 'px';
     viewport.style.marginLeft = 'auto';
     viewport.style.marginRight = 'auto';
     stage.style.transformOrigin = 'top left';
     stage.style.transform = 'scale(' + scale + ')';
-    document.documentElement.style.setProperty('--stage-scale', String(scale));
-    document.documentElement.style.setProperty('--stage-width', (STAGE_WIDTH * scale) + 'px');
-    document.documentElement.style.setProperty('--stage-height', (STAGE_HEIGHT * scale) + 'px');
+    root.style.setProperty('--stage-scale', String(scale));
+    root.style.setProperty('--stage-width', (STAGE_WIDTH * scale) + 'px');
+    root.style.setProperty('--stage-height', (stageHeight * scale) + 'px');
   }
   function bindStaticActions() {
     byId('stageZoom').addEventListener('click', function () {

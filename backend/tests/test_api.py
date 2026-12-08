@@ -35,6 +35,25 @@ class Peer(socketserver.BaseRequestHandler):
             pass
 
 
+class DashboardWindowTests(unittest.TestCase):
+    def test_dashboard_marks_only_the_native_window_frame(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'index.html').write_text(
+                '<!doctype html>\n<html lang="uz">\n<head></head><body></body>\n</html>', encoding='utf-8'
+            )
+            for native, frame_tag in (
+                (False, '<html lang="uz">'),
+                (True, '<html lang="uz" data-window-frame="native">'),
+            ):
+                with self.subTest(native=native):
+                    data_dir = root / ('native-data' if native else 'browser-data')
+                    with TestClient(create_app(data_dir, root, native=native, allow_test_host=True)) as client:
+                        response = client.get('/dashboard')
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.text.splitlines()[1], frame_tag)
+
+
 class ApiTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

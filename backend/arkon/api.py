@@ -241,6 +241,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     @app.get("/dashboard", response_class=HTMLResponse)
     def dashboard():
         html = (context.root / "index.html").read_text(encoding="utf-8")
+        if native:
+            html = html.replace('<html lang="uz">', '<html lang="uz" data-window-frame="native">', 1)
         marker = '<script>window.ARKON_LOCAL_REQUIRED=true;</script><style id="arkon-boot-mask">#stage{visibility:hidden}body::before{content:"ARKON · Lokal xizmatga ulanmoqda…";position:fixed;top:45%;left:0;width:100%;text-align:center;color:#b8c9ec;font:18px sans-serif}</style>'
         return HTMLResponse(html.replace("<head>", "<head>" + marker, 1))
 

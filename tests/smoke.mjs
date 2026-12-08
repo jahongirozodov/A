@@ -130,6 +130,13 @@ function createApp(options = {}) {
       listeners.get(name).push(handler);
     }
   };
+  if (options.nativeFrame) document.documentElement.dataset.windowFrame = 'native';
+  Object.defineProperty(elements.get('stage'), 'offsetHeight', {
+    get() {
+      const extraHeight = parseFloat(document.documentElement.style['--shell-extra-height'] || '0');
+      return Math.round((options.nativeFrame ? 905 : 941) + extraHeight);
+    }
+  });
   const window = {
     innerWidth: 1672, innerHeight: 941,
     localStorage: {
@@ -280,6 +287,24 @@ test('narrow view zooms the same artboard and resets to fit', () => {
   api.scaleStage();
   assert.equal(tools.hidden, true);
   assert.equal(viewport.style.width, '1440px');
+});
+
+test('native view fits the content without reserving space for the internal title bar', () => {
+  const { api, element } = createApp({ nativeFrame: true });
+  const viewport = element('viewport');
+  assert.equal(viewport.style.height, '941px');
+  assert.equal(viewport.style.width, '1672px');
+  assert.equal(element('stageTools').hidden, true);
+
+  api.innerHeight = 600;
+  api.scaleStage();
+  assert.equal(Math.round(parseFloat(viewport.style.height)), 600);
+  assert.equal(Math.round(parseFloat(viewport.style.width)), Math.round(1672 * 600 / 905));
+
+  api.innerHeight = 990;
+  api.scaleStage();
+  assert.equal(viewport.style.height, '990px');
+  assert.equal(viewport.style.width, '1672px');
 });
 
 test('audit start, pause, resume and completion preserve scope and count only active time', () => {
