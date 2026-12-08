@@ -285,7 +285,7 @@ select option{background:var(--surface);color:var(--text)}
 .recent-row:active{transform:none}
 .recent-row>span:first-child{display:flex;flex-direction:column;min-width:0}
 .recent-row strong{font-family:var(--mono);font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
-.recent-row small{font-size:12px;color:var(--text-3)}
+.recent-row small{font-size:12px;line-height:1.4;color:var(--text-3);white-space:normal}
 
 /* Device types */
 .type-list{display:flex;flex-direction:column;padding:10px 8px 10px}
@@ -830,10 +830,10 @@ dialog.auth-dialog[open]{animation:none}
 .audit-rows{flex:1;min-height:0;overflow:auto;outline-offset:-3px!important}
 .audit-live-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px;text-align:left}
 .audit-live-table th{position:sticky;top:0;z-index:2;height:36px;padding:6px 14px;border-bottom:1px solid var(--border-strong);background:var(--surface);color:var(--text-3);font-size:12px;font-weight:600}
-.audit-live-table th:nth-child(1){width:35%}
-.audit-live-table th:nth-child(2){width:23%}
-.audit-live-table th:nth-child(3){width:28%}
-.audit-live-table th:nth-child(4){width:14%;text-align:center}
+.audit-live-table th:nth-child(1){width:28%}
+.audit-live-table th:nth-child(2){width:17%}
+.audit-live-table th:nth-child(3){width:38%}
+.audit-live-table th:nth-child(4){width:17%;text-align:center}
 .audit-live-table td{height:46px;padding:4px 14px;border-bottom:1px solid var(--border);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .audit-live-table td:last-child{text-align:center}
 .audit-live-table tbody tr{transition:background-color var(--fast) ease}
@@ -931,7 +931,9 @@ dialog.auth-dialog[open]{animation:none}
 .audit-now::before{content:'';flex:none;width:7px;height:7px;margin-right:9px;border-radius:50%;background:var(--accent-hover)}
 .audit-overview.is-paused .audit-now::before{background:var(--warn)}
 .audit-ip,.audit-live-table small.mono{font-family:var(--mono);font-size:12.5px}
-.audit-reason{display:block;max-width:34ch;margin-top:2px;font-size:12px;line-height:1.4;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.audit-reason{display:-webkit-box;max-width:44ch;margin-top:2px;font-size:12px;line-height:1.4;color:var(--text-3);white-space:normal;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.audit-live-table td:nth-child(3){white-space:normal}
+.audit-live-table td:nth-child(3) .status-badge{white-space:nowrap}
 .audit-modules li{flex-wrap:wrap}
 .module-reason{flex:0 0 100%;margin:0 0 6px 26px;font-size:12px;line-height:1.45;color:var(--text-3)}
 .audit-events li{position:relative;grid-template-columns:44px 1fr;padding:7px 0 7px 16px;border-bottom:0}
@@ -1023,6 +1025,7 @@ dialog.auth-dialog[open]{animation:none}
 .runtime-field input[type=file]{min-height:46px;padding:6px;font-size:13px}
 .runtime-field input::file-selector-button{margin-right:12px;padding:7px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface-3);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
 .runtime-field input[type=datetime-local],.runtime-field input[type=date]{color-scheme:dark}
+:root[data-theme="light"] .runtime-field input[type=datetime-local],:root[data-theme="light"] .runtime-field input[type=date]{color-scheme:light}
 .runtime-form-grid .runtime-check{margin:28px 0 0}
 .runtime-check{display:flex;align-items:flex-start;gap:10px;margin:12px 0 16px;color:var(--text-2);line-height:1.55;cursor:pointer}
 dialog label.runtime-check{display:flex;margin:14px 0 16px;font-weight:400;font-size:14px}
@@ -1094,7 +1097,7 @@ dialog.runtime-dialog-wide form>.buttons{bottom:-32px;margin:20px -28px -32px;pa
 .runtime-capabilities small{flex-basis:100%;font-size:12.5px;color:var(--text-3);line-height:1.55}
 
 .runtime-code-input{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important;line-height:1.7!important;tab-size:2}
-.runtime-evidence{max-height:325px;margin:8px 0 18px;padding:12px 14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.7 ui-monospace,Consolas,monospace;color:#c9d6ec;background:var(--field);border:1px solid var(--border);border-radius:var(--radius)}
+.runtime-evidence{max-height:325px;margin:8px 0 18px;padding:12px 14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.7 ui-monospace,Consolas,monospace;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:var(--radius)}
 
 .runtime-device-heading{display:flex;align-items:center;gap:14px;padding:4px 0 12px}
 .runtime-device-heading>.ico{width:44px;height:44px;padding:10px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text)}
@@ -1319,6 +1322,47 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-net-pick small{font-size:12px;color:var(--text-2)}
 .runtime-net-warn{margin:0 0 6px;color:var(--warn-text)}
 .runtime-net-tag{font-size:12px;color:var(--text-3)}
+
+/* Forms: required marker, inline Uzbek errors, grouped sections, chips, file picker, danger action */
+.req{color:var(--critical-text);font-weight:700}
+.form-legend{margin:0 0 12px;color:var(--text-3);font-size:12.5px;line-height:1.5}
+.field-error{display:block;margin-top:5px;padding-left:9px;border-left:3px solid var(--critical);color:var(--critical-text);font-size:12.5px;font-weight:600;line-height:1.5}
+.runtime-field [aria-invalid=true]{border-color:var(--critical)}
+.runtime-check [aria-invalid=true]{outline:2px solid var(--critical);outline-offset:1px}
+/* Flat groups: a mono eyebrow aligned with the labels below it and a clear gap above and below. The selector is
+   as specific as the reset on `.real-runtime fieldset`, so these margins really apply. */
+.real-runtime .runtime-group,.runtime-dialog .runtime-group{margin:18px 0 0}
+.real-runtime .runtime-group:first-child,.runtime-dialog .runtime-group:first-child{margin-top:8px}
+.runtime-group>legend{float:none;width:100%;margin:0 0 10px;padding:0;font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+.runtime-group>p.runtime-muted{margin:0 0 12px;font-size:13px;line-height:1.55}
+.runtime-subhead{margin:6px 0 12px;font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text)}
+.runtime-form-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.runtime-form-grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.port-chips{display:flex;flex-wrap:wrap;margin:-6px 0 14px}
+.pick-chip{min-height:30px;margin:0 6px 6px 0;padding:2px 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--field);color:var(--text);font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12.5px;font-weight:500}
+.pick-chip small{margin-left:5px;font-family:inherit;font-size:12px;color:var(--text-3)}
+.pick-chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+.pick-chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.pick-chip[aria-pressed=true] small{color:var(--accent-text)}
+.file-pick{position:relative;display:flex;align-items:center;min-height:46px;padding:6px 10px;border:1px dashed var(--border-strong);border-radius:var(--radius);background:var(--field);overflow:hidden}
+.file-pick:hover{border-color:var(--accent)}
+.file-pick:focus-within{outline:2px solid var(--accent-ring);outline-offset:2px}
+.file-pick>input[type=file]{position:absolute;top:0;left:0;width:100%;height:100%;min-height:0;padding:0;opacity:0;cursor:pointer;font-size:0}
+.file-btn{display:inline-flex;align-items:center;flex:none;min-height:30px;margin-right:12px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-3);color:var(--text);font-size:13px;font-weight:600}
+.file-btn .ico{width:15px;height:15px;margin-right:7px}
+.file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2);font-size:13px}
+.primary.danger{background:var(--critical);border-color:var(--critical);color:#05080d}
+.primary.danger:hover{background:var(--critical-text);border-color:var(--critical-text)}
+:root[data-theme="light"] .primary.danger{background:var(--critical-text);border-color:var(--critical-text);color:#fff}
+:root[data-theme="light"] .primary.danger:hover{background:#8a2c42;border-color:#8a2c42}
+:root:not([data-theme="light"]) .primary.danger{box-shadow:0 0 18px rgba(255,61,113,.35)}
+@media (max-width:900px){.runtime-form-grid-3,.runtime-form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#catalogResults .data-table td:first-child,#catalogResults .data-table td:last-child{white-space:nowrap}
+.runtime-section-head .runtime-field{min-width:240px;margin:0}
+.runtime-guide{margin:0 0 16px;font-size:13px;line-height:1.6}
+.runtime-report-help{margin:4px 0 12px;font-size:13px}
+.runtime-report-help dt{color:var(--text);font-weight:600}
+.runtime-report-help dd{margin:2px 0 0;color:var(--text-2)}
 </style>
   <script type="text/plain" id="font-license">Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -2348,7 +2392,7 @@ function toggleFullscreen(){
       '<button id="auditPause" onclick="pauseAudit()">'+glyph('pause')+'Pauza</button><button id="auditStop" class="audit-stop" onclick="stopAudit()">To‘xtatish</button><button id="auditStart" class="primary" onclick="openAudit()">'+glyph('plus')+'Yangi audit</button><button id="auditResults" onclick="ARKONAuditView.setTab(\'findings\')">Topilmalar</button><button id="auditExport" onclick="exportCurrentAudit()">'+glyph('file')+'Eksport</button></div></div></section>'+
       '<div class="audit-grid"><section class="panel audit-results-panel" aria-label="Audit natijalari"><div class="audit-table-toolbar"><div id="auditTabs" class="audit-tabs" role="tablist" aria-label="Natija turi">'+
       '<button id="auditDevicesTab" role="tab" tabindex="0" aria-selected="true" aria-controls="auditRows" data-audit-tab="devices" onclick="ARKONAuditView.setTab(\'devices\')" onkeydown="ARKONAuditView.tabKey(event)">Qurilmalar <span id="auditDeviceCount">0</span></button><button id="auditFindingsTab" role="tab" tabindex="-1" aria-selected="false" aria-controls="auditRows" data-audit-tab="findings" onclick="ARKONAuditView.setTab(\'findings\')" onkeydown="ARKONAuditView.tabKey(event)">Topilmalar <span id="auditFindingCount">0</span></button></div>'+
-      '<div class="audit-table-filters"><label class="sr-only" for="auditQuery">Qurilma yoki topilmani qidirish</label><input id="auditQuery" type="search" maxlength="150" placeholder="Nom yoki IP bo‘yicha" value="'+escape(query)+'" oninput="ARKONAuditView.setQuery(this.value)"><label class="sr-only" for="auditStatusFilter">Qurilma holati</label><select id="auditStatusFilter" onchange="ARKONAuditView.setFilter(this.value)"><option value="">Barcha holatlar</option value="checking">Tekshirilmoqda</option><option value="waiting">Navbatda</option><option value="checked">Tekshirildi</option><option value="limited">Cheklangan</option><option value="unreachable">Javob olinmadi</option></select></div></div>'+
+      '<div class="audit-table-filters"><label class="sr-only" for="auditQuery">Qurilma yoki topilmani qidirish</label><input id="auditQuery" type="search" maxlength="150" placeholder="Nom yoki IP bo‘yicha" value="'+escape(query)+'" oninput="ARKONAuditView.setQuery(this.value)"><label class="sr-only" for="auditStatusFilter">Qurilma holati</label><select id="auditStatusFilter" onchange="ARKONAuditView.setFilter(this.value)"><option value="">Barcha holatlar</option><option value="checking">Tekshirilmoqda</option><option value="waiting">Navbatda</option><option value="checked">Tekshirildi</option><option value="limited">Cheklangan</option><option value="unreachable">Javob olinmadi</option></select></div></div>'+
       '<div id="auditRows" class="audit-rows" role="tabpanel" aria-labelledby="auditDevicesTab" tabindex="0"></div><div id="auditTableNote" class="audit-table-note"></div></section>'+
       '<aside class="panel audit-side"><h3>Tekshiruvlar</h3><ul id="auditModules" class="audit-modules"></ul><div class="audit-events-heading"><h3>Jarayon jurnali</h3><span id="auditEventCount">0</span></div><ol id="auditEvents" class="audit-events" aria-label="Oxirgi audit hodisalari"></ol></aside></div>'+
       '<p id="auditRunNote" class="audit-run-note"></p><p id="auditAnnouncement" class="sr-only" role="status" aria-live="polite"></p></div>';
@@ -3657,7 +3701,7 @@ function toggleFullscreen(){
     settings: {}, audits: [], activeId: null, selectedId: null, snapshot: null, latest: null,
     inventory: [], inventoryVersion: 0, findings: [], vault: [], users: [], logs: [], logIntegrity: null,
     license: null, knowledge: null, policy: null, compliance: null, catalog: null,
-    query: '', category: '', severity: '', findingStatus: '', errors: {},
+    query: '', logLimit: 50, checkFilter: '', catalogQuery: '', catalogStatus: '', category: '', severity: '', findingStatus: '', errors: {},
     reportType: 'technical', pollTimer: null, pollBusy: false, loadToken: 0,
     returnFocus: null, sort: {}, authBusy: false, bootBusy: false, bootError: '', lastRefresh: null, lastActivitySent: 0
   };
@@ -3666,6 +3710,9 @@ function toggleFullscreen(){
   var pendingActions = new Set();
   var composingQuery = null;
   var roleNames = {admin: 'Administrator', auditor: 'Auditor', viewer: 'Ko‘ruvchi'};
+  var roleHelp = 'Administrator — barcha sozlamalar; Auditor — audit o‘tkazadi va topilmalarni boshqaradi; Ko‘ruvchi — natija va hisobotlarni ko‘radi, hech narsani o‘zgartirmaydi.';
+  var portNames = [[22, 'SSH'], [80, 'HTTP'], [443, 'HTTPS'], [445, 'SMB'], [3389, 'RDP'], [5986, 'WinRM'], [8080, 'HTTP-alt'], [8443, 'HTTPS-alt']];
+  var expiryPresets = [[1, '1 soat'], [8, '8 soat'], [24, '1 kun'], [72, '3 kun'], [168, '7 kun']];
   var runNames = {running: 'Bajarilmoqda', paused: 'Pauzada', complete: 'Yakunlangan', stopped: 'To‘xtatilgan', interrupted: 'Uzilgan', failed: 'Xatolik'};
   var deviceNames = {waiting: 'Navbatda', checking: 'Tekshirilmoqda', checked: 'Tekshirildi', limited: 'Cheklangan', unreachable: 'Javob olinmadi'};
   var findingNames = {discovered: 'Aniqlandi', reviewed: 'Ko‘rib chiqildi', remediation: 'Tuzatilmoqda', retest: 'Qayta tekshiruv', resolved: 'Bartaraf etildi', false_positive: 'Yolg‘on signal', risk_accepted: 'Xavf qabul qilindi', reappeared: 'Qayta aniqlandi', insufficient_evidence: 'Dalil yetarli emas'};
@@ -3680,8 +3727,19 @@ function toggleFullscreen(){
   var severityList = [['Kritik', 'critical'], ['Yuqori', 'high'], ['O‘rta', 'medium'], ['Past', 'low']];
   var reportTypes = [['management', 'Rahbariyat uchun'], ['technical', 'Texnik'], ['inventory', 'Inventar'], ['compliance', 'Muvofiqlik'], ['comparison', 'Taqqoslash'], ['action_plan', 'Chora-tadbirlar']];
   var reportFormats = [['pdf', 'PDF hujjat'], ['docx', 'Word · DOCX'], ['xlsx', 'Excel · XLSX'], ['html', 'Oflayn HTML'], ['csv', 'CSV jadval'], ['json', 'JSON ma’lumot'], ['svg', 'Topologiya · SVG'], ['png', 'Topologiya · PNG']];
-  var credentialKinds = {windows: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ad: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'Kamera / NVR · ONVIF HTTPS', restconf: 'RESTCONF HTTPS · ACL'};
+  var credentialKinds = {windows: 'Windows kompyuter · WinRM HTTPS', ssh: 'Linux server · SSH', ad: 'Active Directory · LDAPS', snmp: 'Tarmoq qurilmasi · SNMPv3', onvif: 'Kamera / NVR · ONVIF HTTPS', restconf: 'Tarmoq qurilmasi · RESTCONF HTTPS (ACL)'};
+  var credentialDefaults = {windows: ['5986', 'DOMAIN\\user yoki user'], ssh: ['22', 'Linux foydalanuvchi nomi'], ad: ['636', 'user@example.local'], snmp: ['161', 'SNMPv3 foydalanuvchi nomi'], onvif: ['443', 'Kamera foydalanuvchi nomi'], restconf: ['443', 'Qurilma foydalanuvchi nomi']};
   var equipmentProfiles = {'': 'Tizim va interfeyslar', 'bridge-lldp': 'VLAN va LLDP', 'bridge-lldp-cdp': 'VLAN, LLDP va CDP'};
+  var logActions = {'auth.succeeded': 'Tizimga kirildi', 'auth.failed': 'Kirish muvaffaqiyatsiz', 'auth.logout': 'Sessiya qulflandi', 'audit.started': 'Audit boshlandi', 'audit.pause': 'Audit pauzaga olindi', 'audit.resume': 'Audit davom ettirildi', 'audit.stop': 'Audit to‘xtatildi', 'audit.finalized': 'Audit yakunlandi', 'audit.imported': 'Natija import qilindi', 'report.exported': 'Hisobot yuklab olindi', 'backup.exported': 'Zaxira yaratildi', 'backup.created': 'Zaxira yaratildi', 'backup.restored': 'Zaxiradan tiklandi', 'knowledge.installed': 'Bilim paketi o‘rnatildi', 'license.installed': 'Litsenziya o‘rnatildi', 'license.requested': 'Litsenziya so‘rovi yaratildi', 'finding.updated': 'Topilma holati o‘zgardi', 'retention.pruned': 'Eski tarix tozalandi', 'settings.updated': 'Sozlamalar o‘zgartirildi', 'user.created': 'Foydalanuvchi yaratildi', 'user.updated': 'Foydalanuvchi o‘zgartirildi', 'user.password_changed': 'Parol o‘zgartirildi'};
+  function logDetails(value) {
+    if (value == null || value === '' || typeof value === 'object' && !Object.keys(value).length) return '—';
+    if (typeof value !== 'object') return String(value);
+    return Object.keys(value).map(function (key) { var item = typeof value[key] === 'object' ? JSON.stringify(value[key]) : String(value[key]); return key + ': ' + (item.length > 28 ? item.slice(0, 28) + '…' : item); }).join(', ');
+  }
+  var plainTerms = [[/Offline advisory mosligi/g, 'Oflayn bilim bazasi bilan solishtirish'], [/Scope va vakolat/g, 'Doira va ruxsat'], [/\bScope\b/g, 'Doira'], [/\bscope\b/g, 'doira'], [/\bread-only\b/gi, 'faqat o‘qish uchun'], [/\bpublic key\b/gi, 'ochiq kalit']];
+  function plain(value) { return typeof value === 'string' ? plainTerms.reduce(function (text, pair) { return text.replace(pair[0], pair[1]); }, value) : value; }
+  var statusHelp = {discovered: 'Topilma hozirgina aniqlangan.', reviewed: 'Ko‘rib chiqildi, qaror kutilmoqda.', remediation: 'Tuzatish boshlangan. Mas’ul va muddatni belgilang.', retest: 'Tuzatish bajarilgan, qayta tekshiruv kutilmoqda.', resolved: 'Bartaraf etildi. Tuzatish dalili majburiy.', false_positive: 'Topilma noto‘g‘ri. Buni tasdiqlovchi dalil majburiy.', risk_accepted: 'Xavf bilinib turib qabul qilinadi. Sabab va muddat majburiy; faqat administrator belgilaydi.', reappeared: 'Bartaraf etilgan topilma yana aniqlandi.', insufficient_evidence: 'Dalil yetarli emas; qo‘shimcha tekshiruv kerak.'};
+  var confidenceNames = {observed: 'Kuzatilgan dalil', suspected: 'Taxminiy — tasdiq kerak', candidate: 'Nomzod — tasdiq kerak'};
   var enc = encodeURIComponent;
   function el(id) { return document.getElementById(id); }
   function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
@@ -3735,12 +3793,67 @@ function toggleFullscreen(){
   function button(label, action, attrs, className) { return '<button type="button" class="' + esc(className || '') + '" data-real-action="' + esc(action) + '"' + (attrs || '') + '>' + label + '</button>'; }
   function attr(name, value) { return ' data-' + name + '="' + esc(value) + '"'; }
   function options(rows, selected) { return rows.map(function (row) { return '<option value="' + esc(row[0]) + '"' + (String(row[0]) === String(selected) ? ' selected' : '') + '>' + esc(row[1]) + '</option>'; }).join(''); }
-  function field(label, name, input, hint) { return '<div class="runtime-field"><label for="' + esc(name) + '">' + esc(label) + '</label>' + input + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</div>'; }
+  function isRequired(markup) { return /<(?:input|select|textarea)\b[^>]*\srequired(?=[\s>=])/.test(markup); }
+  function field(label, name, input, hint) { return '<div class="runtime-field"><label for="' + esc(name) + '">' + esc(label) + (isRequired(input) ? '<span class="req" aria-hidden="true"> *</span>' : '') + '</label>' + input + (hint ? '<small id="' + esc(name) + 'Hint">' + esc(hint) + '</small>' : '') + '</div>'; }
   function input(name, value, attributes) { return '<input id="' + esc(name) + '" name="' + esc(name) + '" value="' + esc(value == null ? '' : value) + '"' + (attributes || '') + '>'; }
   function select(name, rows, selected, attributes) { return '<select id="' + esc(name) + '" name="' + esc(name) + '"' + (attributes || '') + '>' + options(rows, selected) + '</select>'; }
   function textarea(name, value, attributes) { return '<textarea id="' + esc(name) + '" name="' + esc(name) + '"' + (attributes || '') + '>' + esc(value || '') + '</textarea>'; }
+  function group(title, body, note) { return '<fieldset class="runtime-group"><legend>' + esc(title) + '</legend>' + (note ? '<p class="runtime-muted">' + esc(note) + '</p>' : '') + body + '</fieldset>'; }
   function formError() { return '<p id="runtimeFormError" class="form-error" role="alert" hidden></p>'; }
-  function formButtons(label, cancel) { return '<div class="buttons">' + (cancel === false ? '' : button('Bekor qilish', 'close')) + '<button type="submit" class="primary">' + esc(label) + '</button></div>'; }
+  // Inline validation in Uzbek. The browser still decides what is valid (required, min/max, length);
+  // only the wording and the place of the message change, so server-side rules are untouched.
+  function validationText(node) {
+    var v = node.validity || {}, type = node.type;
+    if (v.valueMissing) return type === 'checkbox' ? 'Davom etish uchun belgilang.' : type === 'file' ? 'Faylni tanlang.' : node.tagName === 'SELECT' ? 'Variantni tanlang.' : 'Bu maydonni to‘ldiring.';
+    if (v.customError) return node.validationMessage;
+    if (v.tooShort) return 'Kamida ' + node.minLength + ' ta belgi kerak (hozir ' + String(node.value || '').length + ' ta).';
+    if (v.tooLong) return 'Ko‘pi bilan ' + node.maxLength + ' ta belgi mumkin.';
+    if (v.badInput) return 'To‘g‘ri qiymat kiriting.';
+    if (v.rangeUnderflow || v.rangeOverflow) return node.min && node.max ? 'Qiymat ' + node.min + ' va ' + node.max + ' orasida bo‘lishi kerak.' : v.rangeUnderflow ? 'Qiymat ' + node.min + ' dan kichik bo‘lmasligi kerak.' : 'Qiymat ' + node.max + ' dan katta bo‘lmasligi kerak.';
+    if (v.stepMismatch) return 'Butun son kiriting.';
+    if (v.patternMismatch) return node.title || 'Qiymat formati noto‘g‘ri.';
+    if (v.typeMismatch) return 'Qiymat formati noto‘g‘ri.';
+    return node.validationMessage || 'Qiymatni tekshiring.';
+  }
+  function showFieldError(node, message) {
+    var holder = node.closest('.runtime-field') || node.closest('label'), id = (node.id || node.name) + 'Error';
+    if (!holder) return;
+    var note = el(id);
+    if (!note) {
+      note = document.createElement('small'); note.id = id; note.className = 'field-error'; note.setAttribute('role', 'alert');
+      if (holder.tagName === 'LABEL') holder.insertAdjacentElement('afterend', note); else holder.appendChild(note);
+    }
+    note.textContent = message;
+    node.setAttribute('aria-invalid', 'true');
+    var described = (node.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+    if (described.indexOf(id) === -1) described.push(id);
+    node.setAttribute('aria-describedby', described.join(' '));
+  }
+  function clearFieldError(node) {
+    var id = (node.id || node.name) + 'Error', note = el(id);
+    if (note) note.remove();
+    node.removeAttribute('aria-invalid');
+    var described = (node.getAttribute('aria-describedby') || '').split(' ').filter(function (part) { return part && part !== id; });
+    if (described.length) node.setAttribute('aria-describedby', described.join(' ')); else node.removeAttribute('aria-describedby');
+  }
+  // After a rule is switched off (a field stopped being required or was disabled) its old message must not stay on screen.
+  function dropStaleErrors(root) {
+    (root || document).querySelectorAll('[aria-invalid="true"]').forEach(function (node) { if (node.validity && (!node.willValidate || node.validity.valid)) clearFieldError(node); });
+  }
+  // One line under the form explains the asterisk, only when the form has a required field.
+  function decorateForms(root) {
+    (root || document).querySelectorAll('form[data-real-form]').forEach(function (form) {
+      if (form.querySelector('.form-legend') || !form.querySelector('.req')) return;
+      var anchor = form.querySelector('.form-error') || form.querySelector('.buttons');
+      if (anchor) anchor.insertAdjacentHTML('beforebegin', '<p class="form-legend"><span class="req" aria-hidden="true">*</span> — to‘ldirish shart bo‘lgan maydon</p>');
+    });
+  }
+  function formButtons(label, cancel, danger) { return '<div class="buttons">' + (cancel === false ? '' : button('Bekor qilish', 'close')) + '<button type="submit" class="primary' + (danger ? ' danger' : '') + '">' + esc(label) + '</button></div>'; }
+  // Password field with a show/hide button; the toggle is handled by the 'toggle-password' action.
+  function secretInput(name, attributes) { return '<span class="input-affix">' + input(name, '', ' type="password"' + (attributes || '')) + button(glyph('eye'), 'toggle-password', ' aria-label="Parolni ko‘rsatish" aria-pressed="false"' + attr('focus-key', 'reveal-' + name), 'affix-btn') + '</span>'; }
+  // File field in Uzbek instead of the browser's own "Choose file" control; the input stays real, so required, accept and drag-and-drop keep working.
+  function filePicker(name, accept) { return '<div class="file-pick"><input id="' + esc(name) + '" name="' + esc(name) + '" type="file" accept="' + esc(accept) + '" required data-real-change="file-name"><span class="file-btn" aria-hidden="true">' + glyph('file') + 'Fayl tanlash</span><span class="file-name" id="' + esc(name) + 'Name" aria-live="polite">Fayl tanlanmagan</span></div>'; }
+  function fileSize(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB'; }
   function severityKey(value) { return String(value || '').trim().toLowerCase().replace(/[‘’ʻʼ]/g, "'"); }
   function hasSeverity(value, pair) {
     var key = severityKey(value);
@@ -3796,10 +3909,10 @@ function toggleFullscreen(){
     var snapshot = Object.assign({}, raw, {auditId: runId(raw), demo: false});
     snapshot.coverage = Object.assign({planned: 0, discovered: 0, checked: 0, limited: 0, unreachable: 0, pending: 0}, raw.coverage || {});
     snapshot.phase = Object.assign({key: 'report', label: runNames[outcome(raw)] || 'Audit natijasi', index: 3}, raw.phase || {});
-    snapshot.devices = list(raw.devices).map(function (d) { return Object.assign({}, d, {name: d.name || d.ip || 'Noma’lum', type: d.type || 'Noma’lum', category: d.category || 'other', services: list(d.services), findings: list(d.findings), checks: list(d.checks)}); });
+    snapshot.devices = list(raw.devices).map(function (d) { return Object.assign({}, d, typeof d.coverageReason === 'string' ? {coverageReason: plain(d.coverageReason)} : {}, {name: d.name || d.ip || 'Noma’lum', type: d.type || 'Noma’lum', category: d.category || 'other', services: list(d.services), findings: list(d.findings), checks: list(d.checks).map(function (c) { return Object.assign({}, c, {title: plain(c.title), name: plain(c.name), reason: plain(c.reason)}); })}); });
     snapshot.findings = list(raw.findings).map(function (f) { return Object.assign({}, f, {auditId: snapshot.auditId, workflow: raw.findingWorkflow && raw.findingWorkflow[f.id] || f.workflow || null}); });
-    snapshot.events = list(raw.events).map(function (event) { return Object.assign({}, event, {type: event.type || event.level || 'info'}); });
-    snapshot.modules = list(raw.modules).map(function (module) { return Object.assign({}, module, {label: module.label || module.name || module.id}); });
+    snapshot.events = list(raw.events).map(function (event) { return Object.assign({}, event, {type: event.type || event.level || 'info', message: plain(event.message)}); });
+    snapshot.modules = list(raw.modules).map(function (module) { return Object.assign({}, module, typeof module.reason === 'string' ? {reason: plain(module.reason)} : {}, {label: plain(module.label || module.name || module.id)}); });
     snapshot.progress = Math.max(0, Math.min(100, Number(raw.progress) || 0));
     snapshot.resultStatus = outcome(raw); snapshot.complete = outcome(raw) === 'complete';
     return snapshot;
@@ -3808,7 +3921,7 @@ function toggleFullscreen(){
   function notify(message) { if (typeof host.notify === 'function') host.notify(message); }
   function showError(error, inForm) {
     if (error && error.status === 401 && !inForm) return;
-    var message = error && error.message || 'Amal bajarilmadi. Qayta urinib ko‘ring.';
+    var message = plain(error && error.message) || 'Amal bajarilmadi. Qayta urinib ko‘ring.';
     var modal = el('modal');
     var target = inForm && (modal && modal.open ? modal.querySelector('.form-error') : el('runtimeFormError'));
     if (target) { target.textContent = message; target.hidden = false; }
@@ -3827,6 +3940,7 @@ function toggleFullscreen(){
     el('modalContent').innerHTML = '<div class="modal-head"><h2 id="modalTitle" tabindex="-1">' + esc(title) + '</h2>' + (locked ? '' : button(glyph('close'), 'close', ' aria-label="Oynani yopish"', 'icon-button')) + '</div>' + html;
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
+    decorateForms(modal);
     var focus = modal.querySelector('[autofocus]') ||
       modal.querySelector('form input:not([type="checkbox"]):not([type="hidden"]):enabled, form select:enabled, form textarea:enabled');
     if (!focus || focus.closest('[hidden]') || focus.getBoundingClientRect().bottom > modal.getBoundingClientRect().bottom) focus = el('modalTitle');
@@ -4020,12 +4134,12 @@ function toggleFullscreen(){
     var model = {
       eyebrow: latest ? sourceLabel(latest) + ' · ' + date(latest.startedAt) : 'Saqlangan inventar',
       groupMode: mode, groupModes: [['type', 'Turi bo‘yicha'], ['subnet', 'Quyi tarmoq bo‘yicha'], ['severity', 'Xavf bo‘yicha']].map(function (m) { return [m[0], m[1], act('atlas-group', attr('mode', m[0]) + attr('focus-key', 'atlas-mode-' + m[0]))]; }),
-      source: {label: !latest ? 'Jami' : offline ? 'Fayldan' : 'Tekshiruv', count: devices.length}, groups: groups,
+      source: {label: 'qurilma', count: devices.length}, groups: groups,
       chips: devices.length ? [devices.length + ' ta qurilma', Object.keys(typesPresent).length + ' xil tur', Object.keys(subnets).length + ' ta quyi tarmoq'] : [],
       coverage: {percent: latest && !offline ? coveragePercent : null,
         note: !latest ? 'Audit hali o‘tkazilmagan' : offline ? (latest.deviceCount || devices.length) + ' ta qurilma faqat fayldan yuklangan' : coveragePercent == null ? 'Hali hisoblanmagan' : planned + ' ta manzildan ' + checked + ' tasi tekshirildi'},
       kpi: {active: findingsUnavailable ? '—' : findings.length, sev: findingsUnavailable ? [] : riskCounts, attrs: call('navigate', critical ? 'risk' : 'findings'),
-        note: findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? critical + ' tasi kritik' : findings.length ? 'Kritigi yo‘q' : 'Hammasi joyida',
+        note: findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? critical + ' tasi kritik' : findings.length ? 'Kritigi yo‘q' : !latest ? 'Hali audit o‘tkazilmagan' : 'Topilma qayd etilmadi',
         stats: [
           {value: devices.length, label: 'Qurilmalar', attrs: call('showDeviceGroup', '')},
           {value: offline ? 0 : checked, label: 'Tekshirilgan', attrs: call('navigate', 'history')},
@@ -4108,10 +4222,11 @@ function toggleFullscreen(){
   function renderHistory() {
     var actions = button(glyph('refresh') + 'Yangilash', 'refresh');
     if (canWrite()) actions += button(glyph('download') + 'Import', 'import') + button(glyph('plus') + 'Yangi audit', 'new-audit', '', 'primary');
-    el('detail').innerHTML = pageHeader('Auditlar', 'Har bir natija o‘z doirasi, vaqti va kelib chiqishi bilan saqlanadi.', actions) + (S.errors.audits ? banner(S.errors.audits, 'error') : '') + '<section class="panel">' + table(['Audit / doira', 'Manba', 'Boshlangan', 'Qamrov / import', 'Holat', ''], S.audits.map(function (a) {
+    el('detail').innerHTML = pageHeader('Auditlar', 'Har bir natija o‘z doirasi, vaqti va kelib chiqishi bilan saqlanadi. Qatordagi «Ochish» tugmasi natijani ko‘rsatadi.', actions) + (S.errors.audits ? banner(S.errors.audits, 'error') : '') + '<section class="panel">' + table(['Doira', 'Manba', 'Boshlangan', 'Qamrov / import', 'Holat', ''], S.audits.map(function (a) {
       var coverage = a.coverage || {};
       var count = offlineEvidenceLabel(a) ? (a.deviceCount || 0) + ' ta import yozuvi' : (coverage.checked || 0) + ' tekshirildi / ' + (coverage.planned || 0) + ' manzil';
-      return ['<strong title="' + esc(a.scope) + '">' + esc(shortScope(a.scope)) + '</strong><small class="runtime-cell-note">' + esc(runId(a)) + '</small>', esc(sourceLabel(a)), esc(date(a.startedAt)), esc(count), status(outcome(a)), button('Ochish ' + glyph('arrow'), 'view-audit', attr('id', runId(a)), 'text-button')];
+      var found = offlineEvidenceLabel(a) ? a.deviceCount : coverage.discovered;
+      return ['<strong title="' + esc(a.scope + ' · ID ' + runId(a)) + '">' + esc(shortScope(a.scope)) + '</strong>' + (found ? '<small class="runtime-cell-note">' + esc(found + ' ta qurilma') + '</small>' : ''), esc(sourceLabel(a)), esc(date(a.startedAt)), esc(count), status(outcome(a)), button('Ochish ' + glyph('arrow'), 'view-audit', attr('id', runId(a)), 'text-button')];
     }), 'Hali saqlangan audit yo‘q. Yangi audit boshlang yoki mavjud natijani import qiling.') + '</section>';
   }
   function queryMatches(values) { return !S.query || values.join(' ').toLocaleLowerCase().includes(S.query.toLocaleLowerCase()); }
@@ -4178,7 +4293,7 @@ function toggleFullscreen(){
     var columnMenu = '<details class="menu column-menu"><summary>' + glyph('columns') + 'Ustunlar</summary><div class="menu-pop">' + inventoryColumns.map(function (pair) {
       return '<label><input type="checkbox" data-real-change="column" value="' + pair[0] + '"' + (hidden.indexOf(pair[0]) === -1 ? ' checked' : '') + '>' + esc(pair[1]) + '</label>';
     }).join('') + '</div></details>';
-    el('detail').innerHTML = pageHeader('Qurilmalar', S.inventory.length + ' ta inventar yozuvi', actions) + notice + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section id="inventoryPanel" class="panel table-panel ' + hidden.map(function (item) { return 'hide-' + item; }).join(' ') + '"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + filterSummary(rows.length, S.inventory.length, S.query || S.category) + columnMenu + '</div>' + table([['Qurilma', 'name'], ['IP manzil', 'ip'], ['Turi', 'type'], ['MAC / ishlab chiqaruvchi', 'mac'], ['Tekshiruv / manba', 'source'], ['Inventar holati', 'state'], ['Oxirgi kuzatuv', 'seen']], rows.map(function (d) {
+    el('detail').innerHTML = pageHeader('Qurilmalar', S.inventory.length + ' ta qurilma. Qatorni bosib tafsilotni oching; yangilari audit yoki fayl importi bilan qo‘shiladi.', actions) + notice + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section id="inventoryPanel" class="panel table-panel ' + hidden.map(function (item) { return 'hide-' + item; }).join(' ') + '"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + filterSummary(rows.length, S.inventory.length, S.query || S.category) + columnMenu + '</div>' + table([['Qurilma', 'name'], ['IP manzil', 'ip'], ['Turi', 'type'], ['MAC / ishlab chiqaruvchi', 'mac'], ['Tekshiruv / manba', 'source'], ['Inventar holati', 'state'], ['Oxirgi kuzatuv', 'seen']], rows.map(function (d) {
       var mac = d.identityBasis === 'ip_only' ? identityNames.ip_only : d.mac || '—';
       return [
         button(glyph(categoryIcons[d.category] || 'devices') + '<span>' + esc(d.name || d.ip) + '</span>', 'inventory-device', attr('id', d.id || d.ip), 'row-link'),
@@ -4216,7 +4331,7 @@ function toggleFullscreen(){
       var device = String(f.device || '').trim() || ip;
       return [
         severity(f.severity),
-        '<strong>' + esc(f.title) + '</strong><small class="runtime-cell-note">' + esc(f.confidence === 'observed' ? 'Kuzatilgan dalil' : f.confidence || f.ruleId || f.id) + '</small>',
+        '<strong title="' + esc('ID ' + (f.ruleId ? f.ruleId + ' · ' : '') + f.id) + '">' + esc(f.title) + '</strong>' + (confidenceNames[f.confidence] ? '<small class="runtime-cell-note">' + esc(confidenceNames[f.confidence]) + '</small>' : ''),
         esc(device) + (ip && ip !== device ? '<small class="runtime-cell-note mono">' + esc(ip) + '</small>' : ''),
         status(findingState(f), findingLabels),
         esc(wf.owner || 'Biriktirilmagan') + '<small class="runtime-cell-note">' + esc(wf.dueDate || 'Muddat belgilanmagan') + '</small>',
@@ -4380,9 +4495,12 @@ function toggleFullscreen(){
     });
     document.addEventListener('fullscreenchange', function () { if (el('topoCanvas')) host.setTimeout(function () { fitTopology(false); }, 60); });
   }
+  function checkGroup(c) { var o = c.outcome || c.status; return ['finding', 'fail', 'failed', 'non_compliant'].indexOf(o) !== -1 ? 'failed' : ['pass', 'passed', 'compliant'].indexOf(o) !== -1 ? 'pass' : o === 'not_applicable' ? 'na' : 'other'; }
   function renderCompliance() {
     var snapshot = S.snapshot || S.latest, totals = checkTotals(snapshot);
-    el('detail').innerHTML = pageHeader('Muvofiqlik', snapshot ? snapshot.scope + ' · faqat dalil bilan baholangan tekshiruvlar' : 'Dalil mavjud bo‘lmaguncha muvofiqlik foizi hisoblanmaydi.', button('Auditni tanlash', 'page', attr('page', 'history'))) + '<div class="runtime-stat-row"><div><span>Talabga mos</span><strong>' + totals.passed + '</strong></div><div><span>Talabga mos emas</span><strong>' + totals.failed + '</strong></div><div><span>Baholanmagan / kuzatuv</span><strong>' + totals.unknown + '</strong></div><div><span>Baholanganlar bo‘yicha</span><strong>' + (totals.percent == null ? '—' : totals.percent + '%') + '</strong></div></div>' + banner('Portning ochiqligi va oddiy kuzatuv muvofiqlik bahosi emas. Foiz faqat mos va mos emas natijalaridan hisoblanadi. Tatbiq etilmaydigan tekshiruvlar: ' + totals.notApplicable + ' ta.') + '<section class="panel"><h2>Tekshiruv dalillari</h2>' + table(['Qurilma / IP', 'Tekshiruv', 'Natija', 'Dalil / cheklov'], totals.rows.map(function (c) { return [esc(c.device) + '<small class="runtime-cell-note">' + esc(c.ip) + '</small>', esc(c.title || c.name || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)]; }), 'Baholash yozuvlari yo‘q. Kerakli ruxsat va qo‘llab-quvvatlanadigan tekshiruvlar bilan audit o‘tkazing.') + '</section>';
+    var groupRank = {failed: 0, other: 1, pass: 2, na: 3};
+    var shownChecks = totals.rows.filter(function (c) { return !S.checkFilter || checkGroup(c) === S.checkFilter; }).map(function (c, index) { return [groupRank[checkGroup(c)], index, c]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (item) { return item[2]; });
+    el('detail').innerHTML = pageHeader('Muvofiqlik', snapshot ? snapshot.scope + ' · faqat dalil bilan baholangan tekshiruvlar' : 'Dalil mavjud bo‘lmaguncha muvofiqlik foizi hisoblanmaydi.', button('Auditni tanlash', 'page', attr('page', 'history'))) + '<div class="runtime-stat-row"><div><span>Talabga mos</span><strong>' + totals.passed + '</strong></div><div><span>Talabga mos emas</span><strong>' + totals.failed + '</strong></div><div><span>Baholanmagan / kuzatuv</span><strong>' + totals.unknown + '</strong></div><div><span>Baholanganlar bo‘yicha</span><strong>' + (totals.percent == null ? '—' : totals.percent + '%') + '</strong></div></div>' + banner('Portning ochiqligi va oddiy kuzatuv muvofiqlik bahosi emas. Foiz faqat «Talabga mos» va «Talabga mos emas» natijalaridan hisoblanadi. Qo‘llanilmaydigan tekshiruvlar: ' + totals.notApplicable + ' ta.') + '<p class="runtime-muted runtime-guide"><strong>Qanday o‘qiladi:</strong> «Talabga mos» — tekshiruv o‘tdi; «Talabga mos emas» — kamchilik topildi; «Baholanmagan» — tekshirib bo‘lmadi yoki faqat kuzatuv qilindi. Birinchi bo‘lib kamchiliklar ko‘rsatiladi.</p><section class="panel"><div class="runtime-section-head"><h2>Tekshiruv dalillari</h2>' + (totals.rows.length ? '<div class="runtime-head-actions">' + field('Natija bo‘yicha', 'checkFilter', select('checkFilter', [['', 'Barchasi (' + totals.rows.length + ')'], ['failed', 'Talabga mos emas (' + totals.failed + ')'], ['other', 'Baholanmagan / kuzatuv (' + totals.unknown + ')'], ['pass', 'Talabga mos (' + totals.passed + ')']].concat(totals.notApplicable || S.checkFilter === 'na' ? [['na', 'Qo‘llanilmaydi (' + totals.notApplicable + ')']] : []), S.checkFilter, ' data-real-change="check-filter"')) + '</div>' : '') + '</div>' + table(['Qurilma / IP', 'Tekshiruv', 'Natija', 'Dalil / cheklov'], shownChecks.map(function (c) { return [esc(c.device) + (c.ip && c.ip !== c.device ? '<small class="runtime-cell-note">' + esc(c.ip) + '</small>' : ''), esc(c.title || c.name || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)]; }), S.checkFilter ? 'Tanlangan natijaga mos yozuv yo‘q.' : 'Baholash yozuvlari yo‘q. Kerakli ruxsat va qo‘llab-quvvatlanadigan tekshiruvlar bilan audit o‘tkazing.') + '</section>';
     if (snapshot && snapshot.compliance) {
       var compliance = snapshot.compliance;
       el('detail').innerHTML += '<section class="panel"><div class="runtime-section-head"><div><h2>Tashkilot mezonlari</h2><p>Mezonlar versiyasi: ' + esc(compliance.version || '—') + ' · ' + esc(compliance.note || 'Faqat kiritilgan va dalil bilan baholangan bandlar.') + '</p></div><span class="status-badge stopped">' + (compliance.percentage == null ? 'Baholanmagan' : esc(compliance.percentage) + '%') + '</span></div>' + table(['Band', 'Talab', 'Tekshiruvlar', 'Kuzatuvlar', 'Natija'], list(compliance.requirements).map(function (requirement) { return [esc(requirement.id), esc(requirement.title), esc(list(requirement.checkIds).join(', ') || 'Bog‘lanmagan'), esc(requirement.observations || 0), status(requirement.status, checkNames)]; }), 'Tashkilotning me’yoriy bandlari kiritilmagan. Administrator Sozlamalar → Siyosat va mezonlar orqali ularni belgilaydi.') + '</section>';
@@ -4397,21 +4515,23 @@ function toggleFullscreen(){
   }
   function renderReports() {
     var selected = S.selectedId || runId(S.audits[0]);
-    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><p class="runtime-muted">PDF, Word, Excel, HTML, CSV va JSON — backend yaratgan fayllar. SVG/PNG tanlangan auditning kuzatuv sxemasini chiqaradi. Hisob parollari hisobotga kiritilmaydi.</p>' + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
+    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><dl class="runtime-kv runtime-report-help"><div><dt>Rahbariyat uchun</dt><dd>Qisqa xulosa: eng muhim topilmalar va ko‘rilishi kerak bo‘lgan ishlar.</dd></div><div><dt>Texnik</dt><dd>Barcha topilmalar, dalillar va tekshiruvlar.</dd></div><div><dt>Inventar</dt><dd>Aniqlangan qurilmalar ro‘yxati.</dd></div><div><dt>Muvofiqlik</dt><dd>Talablar bo‘yicha holat.</dd></div><div><dt>Taqqoslash</dt><dd>Ikki audit orasidagi farq: yangi, saqlanib qolgan va bartaraf etilgan.</dd></div><div><dt>Chora-tadbirlar</dt><dd>Bartaraf etish rejasi.</dd></div></dl><p class="runtime-muted">Fayl shu kompyuterning o‘zida tayyorlanadi. PDF, Word, Excel, HTML, CSV va JSON — hisobot; SVG va PNG — auditning qurilmalar sxemasi. Hisob parollari hisobotga kiritilmaydi.</p>' + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
   }
 
   function settingsGeneral() {
     var s = S.settings;
     var editable = isAdmin();
-    return '<section class="panel"><h2>Tashkilot va audit parametrlari</h2><form data-real-form="settings"><fieldset' + (editable ? '' : ' disabled') + '><div class="runtime-form-grid">' +
-      field('Tashkilot nomi', 'organization', input('organization', s.organization || '', ' maxlength="160" required placeholder="Tashkilot nomi"')) +
-      '<div class="runtime-field-group">' + field('Boshlang‘ich audit doirasi', 'defaultScope', input('defaultScope', s.scope || '', ' maxlength="4096" placeholder="Masalan: 192.168.10.0/24"'), 'Bu maydon auditni avtomatik boshlamaydi.') + (editable ? netBox('defaultScope', false, 'Boshlang‘ich audit doirasi') : '') + '</div>' +
-      field('Istisno manzillar', 'defaultExclude', textarea('defaultExclude', Array.isArray(s.exclude) ? s.exclude.join('\n') : s.exclude || '', ' rows="3" maxlength="8192" placeholder="Har satrda bitta manzil yoki tarmoq"')) +
-      field('TCP portlari', 'defaultPorts', input('defaultPorts', (s.ports || [22, 80, 443, 445, 3389, 5986, 8080, 8443]).join(', '), ' required maxlength="4096"'), 'Portlar vergul bilan ajratiladi. Faqat shu portlar kuzatiladi.') +
-      field('Ulanish kutish vaqti (ms)', 'defaultTimeout', input('defaultTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" step="100" required')) +
-      field('Parallel ulanishlar', 'defaultConcurrency', input('defaultConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required')) +
-      field('Bir auditdagi manzillar chegarasi', 'defaultMaxHosts', input('defaultMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required'), 'Operatsion yuk chegarasi; litsenziya qurilma limiti emas.') +
-      '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Interfeys animatsiyalari<small>Tizimda harakat kamaytirilgan bo‘lsa, animatsiyalar o‘chiriladi.</small></span></label></div>' + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section><section class="panel"><h2>Ulanish imkoniyatlari</h2>' + capabilityMarkup() + '</section>';
+    return '<section class="panel"><h2>Tashkilot va audit parametrlari</h2><p class="runtime-muted">Bu qiymatlar yangi audit oynasida tayyor holda chiqadi, ularni u yerda o‘zgartirish mumkin. Audit hech qachon o‘zi boshlanmaydi.</p><form data-real-form="settings"><fieldset' + (editable ? '' : ' disabled') + '>' +
+      group('Tashkilot', field('Tashkilot nomi', 'organization', input('organization', s.organization || '', ' maxlength="160" required placeholder="Masalan: Markaziy bank filiali"'), 'Chap yuqori burchakda ko‘rinadi.')) +
+      group('Yangi audit uchun odatdagi qiymatlar',
+        '<div class="runtime-field-group">' + field('Boshlang‘ich audit doirasi · ixtiyoriy', 'defaultScope', input('defaultScope', s.scope || '', ' maxlength="4096" placeholder="Masalan: 192.168.10.0/24"'), 'Yangi audit oynasida shu doira avtomatik yoziladi.') + (editable ? netBox('defaultScope', false, 'Boshlang‘ich audit doirasi') : '') + '</div>' +
+        field('Istisno manzillar · ixtiyoriy', 'defaultExclude', textarea('defaultExclude', Array.isArray(s.exclude) ? s.exclude.join('\n') : s.exclude || '', ' rows="2" maxlength="8192" placeholder="Masalan: 192.168.10.1"'), 'Har satrda bitta manzil yoki tarmoq. Ular doira ichida bo‘lsa ham tekshirilmaydi.') +
+        field('TCP portlari', 'defaultPorts', input('defaultPorts', (s.ports || [22, 80, 443, 445, 3389, 5986, 8080, 8443]).join(', '), ' required maxlength="4096" data-port-field="1"'), 'Faqat shu portlar kuzatiladi. Tugmalar bilan tanlang yoki o‘zingiz yozing (1–65535).') + portChips('defaultPorts') +
+        '<div class="runtime-form-grid runtime-form-grid-3">' +
+        field('Javob kutish vaqti (ms)', 'defaultTimeout', input('defaultTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" step="100" required'), '100–10000. Sekin tarmoqda oshiring.') +
+        field('Bir vaqtdagi ulanishlar', 'defaultConcurrency', input('defaultConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required'), '1–64. Kam bo‘lsa, tarmoqqa yengilroq.') +
+        field('Manzillar soni chegarasi', 'defaultMaxHosts', input('defaultMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required'), 'Doira shundan katta bo‘lsa, audit boshlanmaydi. Litsenziya limiti emas.') + '</div>') +
+      group('Ko‘rinish', '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Interfeys animatsiyalari<small>Tizimda harakat kamaytirilgan bo‘lsa, animatsiyalar o‘chiriladi.</small></span></label>') + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section><section class="panel"><h2>Ulanish imkoniyatlari</h2><p class="runtime-muted">Bu kompyuterda qaysi tekshiruv turlari ishlashi mumkinligi. Bu ro‘yxat faqat ma’lumot uchun.</p>' + capabilityMarkup() + '</section>';
   }
   function capabilityMarkup() {
     var labels = {native: 'Desktop oynasi', network: 'TCP / HTTP / TLS kuzatuvi', encryptedStorage: 'Shifrlangan mahalliy baza', windows: 'Windows muhiti', winrm: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ldap: 'Active Directory · LDAPS', ldaps: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'ONVIF HTTPS', restconf: credentialKinds.restconf, vendorApis: 'Qurilma API modullari', nmap: 'Nmap import', discovery: 'Tarmoq kuzatuvi'};
@@ -4431,33 +4551,140 @@ function toggleFullscreen(){
   }
   function settingsUsers() {
     if (!isAdmin()) return '<section class="panel">' + empty('Foydalanuvchilar boshqaruvi', 'Bu bo‘lim administrator uchun. Sizning rolingiz: ' + (roleNames[S.user.role] || S.user.role)) + '</section>';
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Mahalliy foydalanuvchilar</h2><p>Administrator — sozlamalar; auditor — audit va topilmalar; ko‘ruvchi — natija va hisobot.</p></div>' + button(glyph('plus') + 'Foydalanuvchi', 'new-user', '', 'primary') + '</div>' + table(['Foydalanuvchi', 'Rol', 'Holat', 'Yaratilgan', ''], S.users.map(function (u) { return ['<strong>' + esc(u.username) + '</strong>', esc(roleNames[u.role] || u.role), status(u.disabled ? 'stopped' : 'checked', {stopped: 'O‘chirilgan', checked: 'Faol'}), esc(date(u.createdAt)), button('Boshqarish', 'edit-user', attr('id', u.id), 'text-button')]; }), 'Foydalanuvchilar ro‘yxati bo‘sh.') + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Mahalliy foydalanuvchilar</h2><p>' + esc(roleHelp) + '</p></div>' + button(glyph('plus') + 'Foydalanuvchi', 'new-user', '', 'primary') + '</div>' + table(['Foydalanuvchi', 'Rol', 'Holat', 'Yaratilgan', ''], S.users.map(function (u) { return ['<strong>' + esc(u.username) + '</strong>', esc(roleNames[u.role] || u.role), status(u.disabled ? 'stopped' : 'checked', {stopped: 'Faolsiz', checked: 'Faol'}), esc(date(u.createdAt)), button('Boshqarish', 'edit-user', attr('id', u.id), 'text-button')]; }), 'Foydalanuvchilar ro‘yxati bo‘sh.') + '</section>';
   }
   function statusDocument(value, type) {
     if (!value) return '<p class="runtime-muted">Holat ma’lumoti olinmadi.</p>';
     var claims = value.payload || value.claims || {};
-    var fields = type === 'license' ? [['Holat', value.status || (value.valid ? 'Tasdiqlangan' : 'Litsenziya kiritilmagan')], ['Tashkilot', value.organization || claims.organization], ['Amal qilish muddati', value.expiresAt || claims.expiresAt || claims.expires], ['Paket', value.edition || claims.edition], ['Qurilmaga bog‘langan', value.deviceBound === true ? 'Ha' : value.deviceBound === false ? 'Yo‘q' : null], ['Tekshiruv', value.reason || value.message]] : [['Holat', value.status || (value.installed ? 'O‘rnatilgan' : 'Paket kiritilmagan')], ['Versiya / ketma-ketlik', value.version || value.sequence || value.metadata && value.metadata.version], ['Manba', value.source || value.publisher], ['Tavsiyalar', value.advisoryCount != null ? value.advisoryCount : value.ruleCount != null ? value.ruleCount : value.rulesCount], ['Imzo', value.signatureVerified === true ? 'Tasdiqlangan' : value.configured === false ? 'Ishonchli ochiq kalit sozlanmagan' : null], ['Yangilangan', value.importedAt ? date(value.importedAt) : value.createdAt ? date(value.createdAt) : value.updatedAt], ['Tekshiruv', value.reason || value.message]];
+    var fields = type === 'license' ? [['Holat', value.status || (value.valid ? 'Tasdiqlangan' : 'Litsenziya kiritilmagan')], ['Tashkilot', value.organization || claims.organization], ['Amal qilish muddati', value.expiresAt || claims.expiresAt || claims.expires], ['Paket', value.edition || claims.edition], ['Qurilmaga bog‘langan', value.deviceBound === true ? 'Ha' : value.deviceBound === false ? 'Yo‘q' : null], ['Tekshiruv', value.reason || value.message]] : [['Holat', value.status || (value.installed ? 'O‘rnatilgan' : 'Paket kiritilmagan')], ['Versiya / ketma-ketlik', value.version || value.sequence || value.metadata && value.metadata.version], ['Manba', value.source || value.publisher], ['Zaiflik yozuvlari soni', value.advisoryCount != null ? value.advisoryCount : value.ruleCount != null ? value.ruleCount : value.rulesCount], ['Imzo', value.signatureVerified === true ? 'Tasdiqlangan' : value.configured === false ? 'Ishonchli ochiq kalit sozlanmagan' : null], ['Yangilangan', value.importedAt ? date(value.importedAt) : value.createdAt ? date(value.createdAt) : value.updatedAt], ['Tekshiruv', value.reason || value.message]];
     if (type === 'knowledge' && value.dataSchemaVersion) fields.push(['Ma’lumot sxemasi', value.dataSchemaVersion]);
-    return '<dl class="runtime-kv">' + fields.filter(function (pair) { return pair[1] != null && pair[1] !== ''; }).map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(str(pair[1])) + '</dd></div>'; }).join('') + '</dl>';
+    return '<dl class="runtime-kv">' + fields.filter(function (pair) { return pair[1] != null && pair[1] !== ''; }).map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(plain(str(pair[1]))) + '</dd></div>'; }).join('') + '</dl>';
   }
   function settingsKnowledge() {
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Mahalliy paketni tanlang. Imzo va sxema tekshiruvi natijasi xizmat tomonidan qaytariladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + '</section><section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + statusDocument(S.license, 'license') + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Zaifliklar (CVE) bo‘yicha solishtirish uchun oflayn paket kerak: uni ishonchli manbadan oling (masalan, USB orqali) va «Paket yuklash»ni bosing. Paket bo‘lmasa, zaifliklar solishtirilmaydi; boshqa tekshiruvlar ishlayveradi. Imzo va sxema avtomatik tekshiriladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + '</section><section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + statusDocument(S.license, 'license') + '</section>';
   }
+  // Policy and compliance form builders: pure functions without DOM access (covered by tests/policy-forms.test.mjs).
+  var remediationLevels = ['Kritik', 'Yuqori', 'O‘rta', 'Past'];
+  var policyThresholds = [
+    ['windowsDefenderSignatureAgeMaxDays', 'Windows Defender bazasi ko‘pi bilan (kun)', 1, 3650, 'Antivirus bazasi shu kundan eski bo‘lsa, topilma chiqadi.'],
+    ['linuxSshAuthTriesMax', 'SSH: kirish urinishlari ko‘pi bilan', 1, 65535, 'Linux serverda bir ulanishda ruxsat etilgan parol urinishlari.'],
+    ['linuxSshLoginGraceMaxSeconds', 'SSH: kirish vaqti ko‘pi bilan (soniya)', 1, 2147483647, 'Foydalanuvchi kirishi uchun ajratilgan vaqt.'],
+    ['adPasswordLengthMin', 'AD: parol uzunligi kamida', 1, 65535, 'Active Directory domenidagi eng qisqa parol.'],
+    ['adPasswordHistoryMin', 'AD: parol tarixi kamida (ta parol)', 0, 65535, 'Qayta ishlatish mumkin bo‘lmagan eski parollar soni.'],
+    ['adLockoutThresholdMax', 'AD: bloklash chegarasi ko‘pi bilan (urinish)', 1, 65535, 'Shu urinishdan keyin hisob bloklanishi kerak.']
+  ];
+  function buildPolicyDocument(base, values) {
+    var doc = Object.assign({}, base || {}), days = Object.assign({}, doc.remediationDays), limits = Object.assign({}, doc.platformThresholds), notes = String(values.notes || '').trim();
+    Object.keys(values.days || {}).forEach(function (level) { days[level] = Number(values.days[level]); });
+    Object.keys(values.thresholds || {}).forEach(function (name) { var raw = String(values.thresholds[name] == null ? '' : values.thresholds[name]).trim(); if (raw === '') delete limits[name]; else limits[name] = Number(raw); });
+    doc.version = Number(values.version); doc.name = String(values.name || '').trim(); doc.remediationDays = days; doc.platformThresholds = limits;
+    if (notes || Object.prototype.hasOwnProperty.call(doc, 'notes')) doc.notes = notes;
+    return doc;
+  }
+  function parseTokens(value) { return Array.from(new Set(String(value || '').split(/[\s,;]+/).filter(Boolean))); }
+  function toggleToken(value, token) { var tokens = parseTokens(value), at = tokens.indexOf(token); if (at === -1) tokens.push(token); else tokens.splice(at, 1); return tokens.join(', '); }
+  function upsertRequirement(doc, requirement) {
+    var next = Object.assign({}, doc, {requirements: list(doc && doc.requirements).slice()});
+    var at = next.requirements.findIndex(function (item) { return item.id === requirement.id; });
+    if (at === -1) next.requirements.push(requirement); else next.requirements[at] = Object.assign({}, next.requirements[at], requirement);
+    return next;
+  }
+  function removeRequirement(doc, id) { return Object.assign({}, doc, {requirements: list(doc && doc.requirements).filter(function (item) { return item.id !== id; })}); }
+  var catalogStatusNames = {implemented: 'Amalga oshirilgan', partial: 'Qisman', not_implemented: 'Amalga oshirilmagan', not_validated: 'Sinovdan o‘tmagan', lab_evidence_only: 'Faqat laboratoriya dalili'};
+  function filterCatalog(items, query, statusKey) {
+    var needle = String(query || '').trim().toLocaleLowerCase();
+    return list(items).filter(function (item) { return (!statusKey || item.implementation === statusKey) && (!needle || (String(item.id) + ' ' + String(item.title)).toLocaleLowerCase().indexOf(needle) !== -1); });
+  }
+  // End of policy form builders.
   function settingsPolicy() {
-    var disabled = isAdmin() ? '' : ' disabled';
-    function editor(title, name, value, endpoint, explanation) {
-      return '<section class="panel"><h2>' + esc(title) + '</h2><p>' + esc(explanation) + '</p>' + (value == null ? banner('Ushbu hujjat xizmatdan olinmadi. Xatoni tekshiring yoki yangilang.', 'error') : '<form data-real-form="json-document" data-endpoint="' + esc(endpoint) + '"><fieldset' + disabled + '>' + field('JSON hujjat', name, textarea(name, JSON.stringify(value, null, 2), ' rows="14" spellcheck="false" class="runtime-code-input" required')) + formError() + '<div class="buttons"><button type="submit" class="primary">Saqlash</button></div></fieldset></form>') + '</section>';
+    var admin = isAdmin(), disabled = admin ? '' : ' disabled';
+    var jsonEditor = function (title, name, value, endpoint) {
+      return '<details class="runtime-details"><summary>' + esc(title) + '</summary><p>Hamma maydonlarni bir butun hujjat sifatida tahrirlash. Oddiy o‘zgarishlar uchun yuqoridagi shakl yetarli; xizmat bu yerda ham sxemani tekshiradi.</p><form data-real-form="json-document" data-endpoint="' + esc(endpoint) + '"><fieldset' + disabled + '>' + field('JSON hujjat', name, textarea(name, JSON.stringify(value, null, 2), ' rows="12" spellcheck="false" class="runtime-code-input" required')) + formError() + '<div class="buttons"><button type="submit" class="primary">JSON hujjatni saqlash</button></div></fieldset></form></details>';
+    };
+    var policy = S.policy, compliance = S.compliance;
+    var policyPanel = '<section class="panel"><div class="runtime-section-head"><div><h2>Audit siyosati</h2><p>Topilma qancha vaqtda bartaraf etilishi kerakligi va tashkilotingiz uchun qo‘shimcha chegaralar. Muddatlar topilma oynasida tavsiya sifatida ko‘rinadi; platforma mezonlari esa shu mezon bo‘yicha tekshiruv natijasini belgilaydi.</p></div></div>';
+    if (policy == null) policyPanel += banner('Ushbu hujjat xizmatdan olinmadi. Xatoni tekshiring yoki yangilang.', 'error');
+    else {
+      var days = policy.remediationDays || {}, limits = policy.platformThresholds || {};
+      policyPanel += '<form data-real-form="policy"><fieldset' + disabled + '>' +
+        group('Asosiy', field('Siyosat nomi', 'policyName', input('policyName', policy.name || '', ' required maxlength="200"'), '1–200 belgi.') + '<p class="runtime-muted">Joriy versiya: <strong>' + esc(policy.version == null ? 1 : policy.version) + '</strong>. Har saqlashda xizmat uni o‘zi 1 taga oshiradi; natijalarda qaysi versiya qo‘llangani yoziladi.</p>') +
+        group('Tuzatish muddatlari', '<div class="runtime-form-grid runtime-form-grid-4">' + remediationLevels.map(function (level, index) { return field(level + ' topilma (kun)', 'policyDays' + index, input('policyDays' + index, days[level] == null ? '' : days[level], ' type="number" min="1" max="3650" step="1" required'), index === 0 ? '1–3650 kun.' : ''); }).join('') + '</div>', 'Topilma topilganidan keyin necha kun ichida bartaraf etilishi kerak. Topilma oynasida «tavsiya muddati» sifatida ko‘rinadi.') +
+        group('Platforma mezonlari · ixtiyoriy', '<div class="runtime-form-grid">' + policyThresholds.map(function (rule) { return field(rule[1], 'policyLimit-' + rule[0], input('policyLimit-' + rule[0], limits[rule[0]] == null ? '' : limits[rule[0]], ' type="number" min="' + rule[2] + '" max="' + rule[3] + '" step="1"'), rule[4] + ' ' + rule[2] + '–' + rule[3] + '.'); }).join('') + '</div>', 'Maydon bo‘sh bo‘lsa, shu mezon bo‘yicha baholash o‘tkazilmaydi. Faqat hisob orqali o‘lchangan qiymatlar solishtiriladi.') +
+        group('Izoh', field('Siyosat izohi · ixtiyoriy', 'policyNotes', textarea('policyNotes', policy.notes || '', ' rows="2" maxlength="2000"'), 'Masalan, kim va qachon tasdiqlagani.')) +
+        '<p class="runtime-muted">Aktivlar muhimligi, ruxsat etilgan xizmatlar, taqiqlangan dasturlar va istisnolar bu shaklda o‘zgarmaydi; ularni pastdagi JSON hujjat orqali tahrirlash mumkin.</p>' + formError() + (admin ? '<div class="buttons"><button type="submit" class="primary">Siyosatni saqlash</button></div>' : '') + '</fieldset></form>' + (admin ? '' : banner('Siyosatni administrator o‘zgartiradi.')) + jsonEditor('Ilg‘or: siyosatning JSON hujjati', 'policyJson', policy, '/api/policy');
     }
-    return editor('Audit siyosati', 'policyJson', S.policy, '/api/policy', 'Tekshiruv parametrlari va qoidalar. Xizmat sxemani tekshiradi; noma’lum imkoniyatlar bajarilgan deb hisoblanmaydi.') + editor('Muvofiqlik mezonlari', 'complianceJson', S.compliance, '/api/compliance', 'Tashkilot mezonlari va mavjud tekshiruvlarga bog‘lanishlar.') + (S.catalog ? '<section class="panel"><h2>Mavjud tekshiruvlar katalogi</h2>' + evidence(S.catalog) + '</section>' : '');
+    policyPanel += '</section>';
+    var compliancePanel = '<section class="panel"><div class="runtime-section-head"><div><h2>Muvofiqlik mezonlari</h2><p>Tashkilotingiz talablari (masalan, ichki siyosat bandlari) va ularni qaysi tekshiruvlar tasdiqlashi. Natija «Muvofiqlik» sahifasida chiqadi.</p></div>' + (admin && compliance != null ? button(glyph('plus') + 'Band qo‘shish', 'requirement-new', '', 'primary') : '') + '</div>';
+    if (compliance == null) compliancePanel += banner('Ushbu hujjat xizmatdan olinmadi. Xatoni tekshiring yoki yangilang.', 'error');
+    else {
+      var requirements = list(compliance.requirements), shown = requirements.slice(0, 100), documents = list(compliance.documents);
+      compliancePanel += (documents.length ? '<p class="runtime-muted">Normativ hujjatlar: ' + esc(documents.map(function (d) { return d.title || d.name || d.id || '—'; }).join(', ')) + '. Ularni JSON hujjat orqali tahrirlash mumkin.</p>' : '') +
+        table(['Band', 'Bog‘langan tekshiruvlar', 'Qo‘llanadi', ''], shown.map(function (r) {
+          var checks = list(r.checkIds);
+          return ['<strong>' + esc(r.id) + '</strong><small class="runtime-cell-note">' + esc(r.title) + '</small>', checks.length ? esc(checks.join(', ')) : '<span class="runtime-muted">Bog‘lanmagan — «Tekshirilmagan» bo‘lib qoladi</span>', r.applicable === false ? 'Yo‘q' : 'Ha', admin ? button('Tahrirlash', 'requirement-edit', attr('id', r.id), 'text-button') + button('O‘chirish', 'requirement-delete', attr('id', r.id), 'text-button runtime-danger-text') : '—'];
+        }), 'Hali band qo‘shilmagan. «Band qo‘shish» tugmasi bilan birinchi bandni kiriting.') + (requirements.length > shown.length ? '<p class="runtime-muted">Dastlabki ' + shown.length + ' ta band ko‘rsatildi; qolgan ' + (requirements.length - shown.length) + ' tasi saqlanadi va JSON hujjatda ko‘rinadi.</p>' : '') + jsonEditor('Ilg‘or: muvofiqlik mezonlarining JSON hujjati', 'complianceJson', compliance, '/api/compliance');
+    }
+    compliancePanel += '</section>';
+    var items = list(S.catalog && S.catalog.items);
+    var catalogPanel = !S.catalog ? '' : '<section class="panel"><div class="runtime-section-head"><div><h2>Texnik topshiriq talablari</h2><p>Mahsulot qamrab olishi kerak bo‘lgan ' + items.length + ' ta talab va ularning joriy holati. «Amalga oshirilgan» — kod yozilgani; qabul sinovi alohida tasdiqlanadi.</p></div></div>' +
+      '<div class="runtime-toolbar">' + field('Qidirish', 'catalogQuery', input('catalogQuery', S.catalogQuery || '', ' type="search" maxlength="150" autocomplete="off" placeholder="Kod yoki nom bo‘yicha" data-real-input="catalog-query"')) + field('Holati', 'catalogStatus', select('catalogStatus', [['', 'Barcha holatlar']].concat(Object.entries(catalogStatusNames)), S.catalogStatus || '', ' data-real-change="catalog-status"')) + '</div>' +
+      '<div id="catalogResults">' + catalogResults() + '</div></section>';
+    return policyPanel + compliancePanel + catalogPanel;
+  }
+  // Only the catalog table is redrawn while filtering, so unsaved edits in the forms above are never lost.
+  function catalogResults() {
+    var found = filterCatalog(S.catalog && S.catalog.items, S.catalogQuery, S.catalogStatus), cap = found.slice(0, 60);
+    return table(['Kod', 'Talab', 'Holati', 'Qabul sinovi'], cap.map(function (item) { return ['<strong>' + esc(item.id) + '</strong>', esc(item.title), esc(catalogStatusNames[item.implementation] || item.implementation || '—'), item.validated === true ? 'Tasdiqlangan' : 'Tasdiqlanmagan']; }), 'Bunday talab topilmadi.') +
+      '<p class="runtime-muted">' + found.length + ' ta talab' + (found.length > cap.length ? ' topildi; dastlabki ' + cap.length + ' tasi ko‘rsatildi. Qidiruv bilan toraytiring.' : ' ko‘rsatildi.') + '</p>';
+  }
+  function updateCatalogResults() { var box = el('catalogResults'); if (box) box.innerHTML = catalogResults(); }
+  function observedCheckIds() {
+    var seen = {}, rows = [];
+    allChecks(S.latest).forEach(function (check) { var id = check.id || check.code; if (id && !seen[id]) { seen[id] = 1; rows.push([id, check.title || check.name || '']); } });
+    return rows.slice(0, 60);
+  }
+  function showRequirementForm(id) {
+    if (!isAdmin()) return;
+    var current = id ? list(S.compliance && S.compliance.requirements).find(function (r) { return r.id === id; }) : null;
+    if (id && !current) return;
+    var known = observedCheckIds();
+    setDialog(current ? 'Bandni tahrirlash' : 'Yangi band', '<p>Band — tashkilotingizdagi bitta talab. Unga tekshiruv kodlari bog‘lansa, audit natijasiga qarab «Talabga mos» yoki «Talabga mos emas» deb belgilanadi.</p><form data-real-form="requirement"' + (current ? attr('editing', current.id) : '') + '>' +
+      field('Band raqami', 'reqId', input('reqId', current ? current.id : '', ' required maxlength="128"' + (current ? ' readonly' : ' autofocus') + ' placeholder="Masalan: IB-4.2"'), current ? 'Raqamni o‘zgartirib bo‘lmaydi.' : 'Takrorlanmas qisqa belgi, ko‘pi bilan 128 belgi.') +
+      field('Band nomi', 'reqTitle', textarea('reqTitle', current ? current.title : '', ' required rows="2" maxlength="1000"' + (current ? ' autofocus' : '') + ' placeholder="Masalan: Parol uzunligi kamida 12 belgi"')) +
+      field('Bog‘lanadigan tekshiruv kodlari · ixtiyoriy', 'reqChecks', input('reqChecks', current ? list(current.checkIds).join(', ') : '', ' maxlength="4000" spellcheck="false" data-token-field="1" placeholder="Masalan: AD-PASSWORD-MIN-LENGTH"'), 'Vergul bilan ajrating. Kod bo‘lmasa, band «Tekshirilmagan» bo‘lib qoladi.') +
+      (known.length ? '<details class="runtime-details"><summary>Oxirgi auditdagi tekshiruv kodlari (' + known.length + ')</summary><div class="port-chips" data-token-chips="reqChecks">' + known.map(function (pair) { return button(esc(pair[0]), 'token-toggle', attr('token', pair[0]) + attr('target', 'reqChecks') + ' aria-pressed="false" title="' + esc(pair[1]) + '"', 'pick-chip'); }).join('') + '</div></details>' : '') +
+      '<label class="runtime-check"><input type="checkbox" name="reqApplicable"' + (current && current.applicable === false ? '' : ' checked') + '><span>Bu band tashkilotimizga tegishli<small>Belgi olib tashlansa, band «Qo‘llanilmaydi» deb hisoblanadi.</small></span></label>' + formError() + formButtons('Saqlash') + '</form>');
+    var checks = el('reqChecks'); if (checks) syncTokenChips(checks);
+  }
+  function syncTokenChips(fieldNode) {
+    var group = document.querySelector('[data-token-chips="' + fieldNode.id + '"]'); if (!group) return;
+    var tokens = parseTokens(fieldNode.value);
+    group.querySelectorAll('[data-real-action="token-toggle"]').forEach(function (chip) { chip.setAttribute('aria-pressed', String(tokens.indexOf(chip.dataset.token) !== -1)); });
+  }
+  async function savePolicy(form) {
+    var fd = new FormData(form), values = {version: S.policy && S.policy.version, name: fd.get('policyName'), notes: fd.get('policyNotes'), days: {}, thresholds: {}};
+    remediationLevels.forEach(function (level, index) { values.days[level] = fd.get('policyDays' + index); });
+    policyThresholds.forEach(function (rule) { values.thresholds[rule[0]] = fd.get('policyLimit-' + rule[0]) || ''; });
+    S.policy = await api.put('/api/policy', buildPolicyDocument(S.policy, values));
+    preserveRender(); notify('Siyosat tekshirilib saqlandi.');
+  }
+  async function saveRequirement(form) {
+    var fd = new FormData(form), editing = form.dataset.editing, id = String(fd.get('reqId') || '').trim();
+    if (!editing && list(S.compliance && S.compliance.requirements).some(function (r) { return r.id === id; })) throw new Error('Bunday raqamli band allaqachon bor. Boshqa raqam kiriting yoki mavjud bandni tahrirlang.');
+    var requirement = {id: id, title: String(fd.get('reqTitle') || '').trim(), checkIds: parseTokens(fd.get('reqChecks'))};
+    if (!fd.has('reqApplicable')) requirement.applicable = false; else if (editing) requirement.applicable = true;
+    S.compliance = await api.put('/api/compliance', upsertRequirement(S.compliance, requirement));
+    closeDialog(); preserveRender(); notify('Band saqlandi.');
   }
   function settingsBackup() {
     var integrity = S.logIntegrity;
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Zaxira nusxasi</h2><p>Shifrlangan fayl va uni ochish paroli alohida saqlanadi. Tiklash mavjud ma’lumotlarni almashtiradi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('download') + 'Zaxira yaratish', 'backup') + button('Tiklash', 'restore') : '') + '</div></div>' + (!isAdmin() ? banner('Zaxira va tiklash administrator uchun.') : '') + '</section>' + (isAdmin() ? '<section class="panel"><div class="runtime-section-head"><div><h2>Audit tarixini saqlash</h2><p>Eski yakunlangan yozuvlar faqat aniq tasdiqlangan tozalash bilan o‘chiriladi.</p></div>' + button('Tarixni tozalash', 'retention') + '</div></section>' : '') + '<section class="panel"><div class="runtime-section-head"><div><h2>Amallar jurnali</h2><p>Kirish, audit, eksport va boshqaruv hodisalari.</p></div>' + button(glyph('refresh') + 'Yangilash', 'settings-tab', attr('tab', 'backup')) + '</div>' + (integrity ? banner('Jurnal yaxlitligi: ' + (integrity.valid === true || integrity.ok === true ? 'tekshiruvdan o‘tdi' : integrity.valid === false || integrity.ok === false ? 'nomuvofiqlik aniqlandi' : str(integrity.status || integrity.message, 'holat qaytarildi')), integrity.valid === false || integrity.ok === false ? 'error' : '') : '') + table(['Vaqt', 'Foydalanuvchi', 'Amal', 'Tafsilot'], S.logs.slice().map(function (l) { return [esc(date(l.createdAt || l.timestamp || l.at)), esc(l.username || l.actor || l.user || 'Tizim'), esc(l.action || l.event || l.type), '<div class="runtime-inline-evidence">' + esc(str(l.details || l.detail || l.message)) + '</div>']; }), 'Jurnal yozuvlari yo‘q.') + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Zaxira nusxasi</h2><p>Shifrlangan fayl va uni ochish paroli alohida saqlanadi. Tiklash mavjud ma’lumotlarni almashtiradi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('download') + 'Zaxira yaratish', 'backup') + button('Tiklash', 'restore') : '') + '</div></div>' + (!isAdmin() ? banner('Zaxira va tiklash administrator uchun.') : '') + '</section>' + (isAdmin() ? '<section class="panel"><div class="runtime-section-head"><div><h2>Audit tarixini saqlash</h2><p>Eski yakunlangan yozuvlar faqat aniq tasdiqlangan tozalash bilan o‘chiriladi.</p></div>' + button('Tarixni tozalash', 'retention') + '</div></section>' : '') + '<section class="panel"><div class="runtime-section-head"><div><h2>Amallar jurnali</h2><p>Kirish, audit, eksport va boshqaruv hodisalari.</p></div>' + button(glyph('refresh') + 'Yangilash', 'settings-tab', attr('tab', 'backup')) + '</div>' + (integrity ? banner('Jurnal yaxlitligi: ' + (integrity.valid === true || integrity.ok === true ? 'tekshiruvdan o‘tdi' : integrity.valid === false || integrity.ok === false ? 'nomuvofiqlik aniqlandi' : str(integrity.status || integrity.message, 'holat qaytarildi')), integrity.valid === false || integrity.ok === false ? 'error' : '') : '') + table(['Vaqt', 'Foydalanuvchi', 'Amal', 'Tafsilot'], S.logs.slice(0, S.logLimit).map(function (l) { var code = l.action || l.event || l.type; return [esc(date(l.createdAt || l.timestamp || l.at)), esc(l.username || l.actor || l.user || 'Tizim'), '<strong>' + esc(logActions[code] || code) + '</strong>' + (logActions[code] ? '<small class="runtime-cell-note mono">' + esc(code) + '</small>' : ''), '<div class="runtime-inline-evidence" title="' + esc(str(l.details || l.detail || l.message)) + '">' + esc(logDetails(l.details || l.detail || l.message)) + '</div>']; }), 'Jurnal yozuvlari yo‘q.') + (S.logs.length > S.logLimit ? '<p class="runtime-muted">Eng so‘nggi ' + S.logLimit + ' ta yozuv ko‘rsatildi (jami ' + S.logs.length + ' ta).</p><div class="buttons">' + button('Yana 50 ta ko‘rsatish', 'log-more') + '</div>' : '') + '</section>';
   }
   function renderSettings() {
     var tabs = [['general', 'Umumiy'], ['vault', 'Hisoblar ombori'], ['users', 'Foydalanuvchilar'], ['knowledge', 'Bilim va litsenziya'], ['policy', 'Siyosat va mezonlar'], ['backup', 'Zaxira va jurnal']];
     var content = {general: settingsGeneral, vault: settingsVault, users: settingsUsers, knowledge: settingsKnowledge, policy: settingsPolicy, backup: settingsBackup};
     el('detail').innerHTML = pageHeader('Sozlamalar', (S.settings.organization || 'Mahalliy o‘rnatish') + ' · ' + roleNames[S.user.role], button('Parolni o‘zgartirish', 'password') + button(glyph('key') + 'Sessiyani qulflash', 'logout')) + '<nav class="tabs runtime-settings-tabs" aria-label="Sozlamalar bo‘limlari">' + tabs.map(function (tab) { return button(esc(tab[1]), 'settings-tab', attr('tab', tab[0]) + (S.settingsTab === tab[0] ? ' aria-current="page"' : ''), S.settingsTab === tab[0] ? 'active' : ''); }).join('') + '</nav>' + (S.errors['settings-' + S.settingsTab] ? banner(S.errors['settings-' + S.settingsTab], 'error') : '') + (content[S.settingsTab] || settingsGeneral)();
+    if (S.settingsTab === 'general') { var defaultPorts = el('defaultPorts'); if (defaultPorts) syncPortChips(defaultPorts); }
     if (S.settingsTab === 'general' && isAdmin()) loadNetworkSuggestions(el('detail'));
   }
   async function loadSettingsTab(tab) {
@@ -4489,6 +4716,7 @@ function toggleFullscreen(){
     });
     var renderers = {home: renderHome, history: renderHistory, audit: renderAudit, devices: renderDevices, findings: renderFindings, topology: renderTopology, compliance: renderCompliance, reports: renderReports, settings: renderSettings};
     (renderers[S.page] || renderHome)();
+    decorateForms(detail);
     text('crumb', pageTitles[S.page] || '');
     if (S.renderedPage !== S.page && typeof host.enterPage === 'function') host.enterPage(S.page === 'home' ? home : detail);
     S.renderedPage = S.page;
@@ -4538,9 +4766,9 @@ function toggleFullscreen(){
     if (!S.enabled) return;
     el('stage').inert = true;
     var setup = S.setupRequired;
-    var secret = function (name, autocomplete, extra) { return '<span class="input-affix">' + input(name, '', ' type="password" autocomplete="' + autocomplete + '" required maxlength="256"' + (extra || '')) + button(glyph('eye'), 'toggle-password', ' aria-label="Parolni ko‘rsatish" aria-pressed="false"' + attr('focus-key', 'reveal-' + name), 'affix-btn') + '</span>'; };
+    var secret = function (name, autocomplete, extra) { return secretInput(name, ' autocomplete="' + autocomplete + '" required maxlength="256"' + (extra || '')); };
     var brand = '<aside class="auth-brand"><div class="auth-logo"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 12 4l7 16"/><path d="M8.2 14h7.6"/></svg></span><strong>ARKON</strong>Desktop</div><div class="auth-statement"><p class="auth-eyebrow">// Lokal audit stansiyasi</p><h1>Tarmoq auditi.<br><em>Faqat o‘qish rejimida.</em></h1><p>Qurilmalarni aniqlash, konfiguratsiyani tekshirish va topilmalarni dalil bilan qayd etish — barchasi shu kompyuterda.</p><div class="auth-scope" aria-hidden="true"><span><i></i>faqat o‘qish</span><span><i></i>oflayn</span><span><i></i>shifrlangan ombor</span></div></div><dl class="auth-facts"><div><dt>Xizmat</dt><dd>' + esc(host.location.host || 'mahalliy') + '</dd></div><div><dt>Versiya</dt><dd>' + esc(S.version || '—') + '</dd></div><div><dt>Ma’lumot</dt><dd>shu qurilmada</dd></div></dl><div class="auth-radar" aria-hidden="true"><svg viewBox="0 0 600 600"><defs><linearGradient id="authSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sweep-a"/><stop offset="1" class="sweep-b"/></linearGradient></defs><circle class="radar-ring" cx="300" cy="300" r="290"/><circle class="radar-ring" cx="300" cy="300" r="218"/><circle class="radar-ring" cx="300" cy="300" r="145"/><circle class="radar-ring" cx="300" cy="300" r="72"/><line class="radar-axis" x1="300" y1="10" x2="300" y2="590"/><line class="radar-axis" x1="10" y1="300" x2="590" y2="300"/><g class="auth-sweep"><path d="M300 300 L444.3 48.5 A290 290 0 0 1 590 300 Z" fill="url(#authSweep)"/><line x1="300" y1="300" x2="590" y2="300"/></g><circle class="auth-core" cx="300" cy="300" r="7"/></svg></div></aside>';
-    setDialog(setup ? 'Birinchi administrator' : 'Tizimga kirish', brand + '<div class="auth-form"><p class="auth-lead">' + (setup ? 'Mahalliy administrator hisobini yarating. Auditlar va sozlamalar shu o‘rnatishda saqlanadi.' : 'Mahalliy hisobingiz bilan kiring.') + '</p><form data-real-form="auth" autocomplete="on">' + field('Foydalanuvchi nomi', 'authUsername', input('authUsername', '', ' autocomplete="username" required minlength="3" maxlength="64" autofocus')) + field('Parol', 'authPassword', secret('authPassword', setup ? 'new-password' : 'current-password', setup ? ' minlength="12"' : ''), setup ? 'Kamida 12 ta belgi.' : '') + (setup ? field('Parolni takrorlang', 'authConfirm', secret('authConfirm', 'new-password', ' minlength="12"')) : '') + '<p class="auth-caps" id="authCaps" role="status" hidden>' + glyph('warning') + 'Caps Lock yoqilgan</p>' + formError() + formButtons(setup ? 'Hisobni yaratish' : 'Kirish', false) + '</form><p class="runtime-auth-note">' + glyph('lock') + (setup ? 'Parol faqat shu qurilmada, xesh ko‘rinishida saqlanadi.' : 'Sessiya qulflanganda audit natijalari bazada saqlanib qoladi.') + '</p></div>', true);
+    setDialog(setup ? 'Birinchi administrator' : 'Tizimga kirish', brand + '<div class="auth-form"><p class="auth-lead">' + (setup ? 'Mahalliy administrator hisobini yarating. Auditlar va sozlamalar shu o‘rnatishda saqlanadi.' : 'Mahalliy hisobingiz bilan kiring.') + '</p><form data-real-form="auth" autocomplete="on">' + field('Foydalanuvchi nomi', 'authUsername', input('authUsername', '', ' autocomplete="username" required minlength="3" maxlength="64" autofocus')) + field('Parol', 'authPassword', secret('authPassword', setup ? 'new-password' : 'current-password', setup ? ' minlength="12"' : ''), setup ? 'Kamida 12 ta belgi. Harf, raqam va belgilarni aralashtirish xavfsizroq.' : '') + (setup ? field('Parolni takrorlang', 'authConfirm', secret('authConfirm', 'new-password', ' minlength="12" data-match="authPassword"'), 'Yuqoridagi parolni yana bir marta yozing.') : '') + '<p class="auth-caps" id="authCaps" role="status" hidden>' + glyph('warning') + 'Caps Lock yoqilgan</p>' + formError() + formButtons(setup ? 'Hisobni yaratish' : 'Kirish', false) + '</form><p class="runtime-auth-note">' + glyph('lock') + (setup ? 'Parol faqat shu qurilmada, xesh ko‘rinishida saqlanadi.' : 'Sessiya qulflanganda audit natijalari bazada saqlanib qoladi.') + '</p></div>', true);
     el('modal').classList.add('auth-dialog');
     var caps = function (event) { var note = el('authCaps'); if (note && event.getModifierState) note.hidden = !event.getModifierState('CapsLock'); };
     el('modal').onkeydown = caps; el('modal').onkeyup = caps;
@@ -4673,17 +4901,22 @@ function toggleFullscreen(){
     if (!isCurrentDetail(token)) return;
     S.vault = vault;
     var scope = prefill || s.scope || '';
-    setDialog('Yangi avtomatik audit', '<p>Ruxsat berilgan doirani ko‘rsating. Audit qurilmalarni aniqlaydi, mavjud tekshiruvlarni bajaradi va natijani saqlaydi.</p><form data-real-form="audit">' +
-      field('Audit doirasi', 'auditScopeInput', textarea('auditScopeInput', scope, ' required rows="2" maxlength="4096" autofocus placeholder="192.168.10.0/24 yoki 192.168.10.10–192.168.10.30"'), 'IPv4/CIDR, IP oralig‘i, aniq IPv6 yoki host nomi. Bir nechta qiymatni vergul yoki yangi satr bilan ajrating.') + netBox('auditScopeInput', true, 'Audit doirasi') +
-      field('Istisno manzillar', 'auditExclusions', textarea('auditExclusions', Array.isArray(s.exclude) ? s.exclude.join('\n') : s.exclude || '', ' rows="2" maxlength="8192"'), 'Bu manzillar doira ichida bo‘lsa ham tekshirilmaydi.') +
-      '<details class="runtime-details"><summary>Ulanish parametrlari</summary><div class="runtime-form-grid">' +
-      field('TCP portlari', 'auditPorts', input('auditPorts', (s.ports || [22, 80, 443, 445, 3389, 5986, 8080, 8443]).join(', '), ' required maxlength="4096"')) +
-      field('Kutish vaqti (ms)', 'auditTimeout', input('auditTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" required')) +
-      field('Parallel ulanishlar', 'auditConcurrency', input('auditConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required')) +
-      field('Manzillar chegarasi', 'auditMaxHosts', input('auditMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required')) + '</div></details>' +
+    setDialog('Yangi avtomatik audit', '<p>Ruxsat berilgan doirani ko‘rsating. Audit qurilmalarni aniqlaydi, mavjud tekshiruvlarni bajaradi va natijani saqlaydi. Hech narsa o‘zgartirilmaydi — faqat o‘qiladi.</p><form data-real-form="audit">' +
+      group('1. Nimani tekshiramiz', field('Audit doirasi', 'auditScopeInput', textarea('auditScopeInput', scope, ' required rows="2" maxlength="4096" autofocus placeholder="192.168.10.0/24 yoki 192.168.10.10–192.168.10.30"'), 'Bitta qurilma (192.168.10.5), butun tarmoq (192.168.10.0/24), oraliq yoki host nomi. Bir nechtasini vergul yoki yangi qatordan ajrating.') + netBox('auditScopeInput', true, 'Audit doirasi') +
+        field('Istisno manzillar · ixtiyoriy', 'auditExclusions', textarea('auditExclusions', Array.isArray(s.exclude) ? s.exclude.join('\n') : s.exclude || '', ' rows="2" maxlength="8192" placeholder="Masalan: 192.168.10.1"'), 'Bu manzillar doira ichida bo‘lsa ham tekshirilmaydi. Har birini yangi qatordan yozing.')) +
+      '<details class="runtime-details"><summary>Ulanish parametrlari · odatdagi qiymatlar ko‘p holatda yetarli</summary>' +
+        field('TCP portlari', 'auditPorts', input('auditPorts', (s.ports || [22, 80, 443, 445, 3389, 5986, 8080, 8443]).join(', '), ' required maxlength="4096" data-port-field="1"'), 'Qaysi xizmatlar ochiqligini aniqlash uchun. Tugmalar bilan tanlang yoki o‘zingiz yozing (1–65535).') + portChips('auditPorts') +
+        '<div class="runtime-form-grid">' +
+        field('Javob kutish vaqti (ms)', 'auditTimeout', input('auditTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" required'), 'Bir ulanish uchun, 100–10000. Sekin tarmoqda oshiring.') +
+        field('Bir vaqtdagi ulanishlar', 'auditConcurrency', input('auditConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required'), '1–64. Kam bo‘lsa, tarmoqqa yengilroq.') +
+        field('Manzillar soni chegarasi', 'auditMaxHosts', input('auditMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required'), 'Doira shundan katta bo‘lsa, audit boshlanmaydi.') + '</div></details>' +
       (S.vault.length ? '<details class="runtime-details"><summary>Saqlangan hisoblar · ixtiyoriy</summary><p>Faqat mos doiraga tegishli hisob ishlatiladi. Yangi hisob Sozlamalar bo‘limida qo‘shiladi.</p><div class="runtime-credential-choices">' + S.vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"><span>' + esc(v.name || credentialLabel(v)) + '<small>' + esc(credentialLabel(v) + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div></details>' : '<p class="runtime-muted">Hisob tanlanmagan. Hisobsiz tekshiruvlar bilan davom etiladi; ruxsat talab qiladigan natijalar alohida belgilanadi.</p>') +
-      field('Ruxsatning amal qilish muddati', 'authorizationExpiry', input('authorizationExpiry', localInputDate(), ' type="datetime-local" required'), 'Vaqt ushbu qurilmaning mahalliy vaqt mintaqasida kiritiladi.') +
-      '<label class="runtime-check runtime-authorization"><input type="checkbox" name="authorizationConfirmed" required><span>Ko‘rsatilgan doiradagi qurilmalarni tekshirishga vakolatim borligini tasdiqlayman.</span></label>' + formError() + formButtons('Auditni boshlash') + '</form>', false, trigger);
+      group('2. Ruxsat', field('Ruxsat qachongacha amal qiladi', 'authorizationExpiry', input('authorizationExpiry', localInputDate(), ' type="datetime-local" required data-real-change="expiry"'), 'Vaqt shu kompyuterning mahalliy vaqti bilan. Tez tanlash:') +
+        '<div class="port-chips" role="group" aria-label="Muddatni tez tanlash">' + expiryPresets.map(function (pair) { return button(esc(pair[1]), 'expiry-preset', attr('hours', pair[0]), 'pick-chip'); }).join('') + '</div>' +
+        '<p id="authorizationExpiryText" class="runtime-muted" role="status">' + esc(expiryText(localInputDate())) + '</p>' +
+        '<label class="runtime-check runtime-authorization"><input type="checkbox" name="authorizationConfirmed" required><span>Ko‘rsatilgan doiradagi qurilmalarni tekshirishga vakolatim borligini tasdiqlayman.</span></label>') +
+      formError() + formButtons('Auditni boshlash') + '</form>', false, trigger);
+    syncPortChips(el('auditPorts'));
     loadNetworkSuggestions(el('modal'));
   }
   function splitScope(value) { return String(value || '').split(/[\n,;]+/).map(function (part) { return part.trim(); }).filter(Boolean); }
@@ -4691,6 +4924,22 @@ function toggleFullscreen(){
     var ports = String(value || '').split(/[\s,;]+/).filter(Boolean).map(function (n) { if (!/^\d+$/.test(n) || Number(n) < 1 || Number(n) > 65535) throw new Error('Portlar 1–65535 oralig‘idagi butun son bo‘lishi kerak.'); return Number(n); });
     if (!ports.length) throw new Error('Kamida bitta TCP portini kiriting.');
     return Array.from(new Set(ports));
+  }
+  function portList(value) { return String(value || '').split(/[\s,;]+/).filter(Boolean).map(Number).filter(function (n) { return Number.isInteger(n) && n >= 1 && n <= 65535; }); }
+  function togglePortList(value, port) { var ports = portList(value), at = ports.indexOf(Number(port)); if (at === -1) ports.push(Number(port)); else ports.splice(at, 1); return Array.from(new Set(ports)).sort(function (a, b) { return a - b; }).join(', '); }
+  function portChips(target) {
+    return '<div class="port-chips" role="group" aria-label="Keng tarqalgan portlar" data-port-chips="' + esc(target) + '">' + portNames.map(function (pair) { return button(pair[0] + ' <small>' + esc(pair[1]) + '</small>', 'port-toggle', attr('port', pair[0]) + attr('target', target) + ' aria-pressed="false"', 'pick-chip'); }).join('') + '</div>';
+  }
+  function syncPortChips(fieldNode) {
+    var group = document.querySelector('[data-port-chips="' + fieldNode.id + '"]'); if (!group) return;
+    var ports = portList(fieldNode.value);
+    group.querySelectorAll('[data-real-action="port-toggle"]').forEach(function (chip) { chip.setAttribute('aria-pressed', String(ports.indexOf(Number(chip.dataset.port)) !== -1)); });
+  }
+  function expiryText(value) {
+    var at = new Date(value);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(value)) || Number.isNaN(at.getTime())) return 'Muddatni kiriting.';
+    if (at.getTime() <= Date.now()) return 'Bu vaqt o‘tib ketgan. Kelajakdagi vaqtni tanlang.';
+    return 'Ruxsat ' + value.slice(8, 10) + '.' + value.slice(5, 7) + '.' + value.slice(0, 4) + ' ' + value.slice(11, 16) + ' gacha amal qiladi. Shu vaqtda audit o‘zi to‘xtaydi va olingan qisman natijalar saqlanadi.';
   }
   async function startAudit(form) {
     var fd = new FormData(form), expiry = new Date(fd.get('authorizationExpiry'));
@@ -4797,8 +5046,8 @@ function toggleFullscreen(){
     tabs.push(['checks', offlineEvidence ? 'Konfiguratsiya nazoratlari' : 'Tekshiruvlar', checks.length, checksPanel]);
     if (advisories) tabs.push(['advisories', 'CVE nomzodlari', advisoryCount || null, advisories]);
     tabs.push(['findings', 'Topilmalar', findingRows.length, findingsPanel]);
-    if (history.length) tabs.push(['history', 'Kuzatuv tarixi', history.length, evidence(d.history)]);
-    var html = '<div class="runtime-device-heading">' + glyph(categoryIcons[d.category] || 'devices') + '<div><strong class="mono">' + esc(d.ip || '—') + '</strong><span>' + esc(d.type || 'Noma’lum') + (d.vendor ? ' · ' + esc(d.vendor) : '') + '</span></div>' + deviceStatus(d) + '</div><div data-tabs class="device-tabs"><div class="tabs" role="tablist" aria-label="Qurilma bo‘limlari">' + tabs.map(function (tab, index) {
+    if (history.length) tabs.push(['history', 'Kuzatuv tarixi', history.length, table(['Vaqt', 'Holat', 'Manba'], history.slice().sort(function (a, b) { return new Date(b.at || 0) - new Date(a.at || 0); }).map(function (h) { return [esc(date(h.at)), esc(lifecycleNames[h.state] || h.state || '—'), esc(sourceLabel({source: h.source}))]; }), 'Kuzatuv tarixi yo‘q.') + '<details class="runtime-details"><summary>Xom ma’lumot</summary>' + evidence(d.history) + '</details>']);
+    var html = '<div class="runtime-device-heading">' + glyph(categoryIcons[d.category] || 'devices') + '<div>' + (d.ip && d.ip !== (d.name || d.ip) ? '<strong class="mono">' + esc(d.ip) + '</strong>' : '') + '<span>' + esc(d.type || 'Noma’lum') + (d.vendor ? ' · ' + esc(d.vendor) : '') + '</span></div>' + deviceStatus(d) + '</div><div data-tabs class="device-tabs"><div class="tabs" role="tablist" aria-label="Qurilma bo‘limlari">' + tabs.map(function (tab, index) {
       return button(esc(tab[1]) + (tab[2] == null ? '' : '<i>' + tab[2] + '</i>'), 'tab', attr('tab', tab[0]) + ' role="tab" aria-selected="' + String(index === 0) + '" tabindex="' + (index === 0 ? 0 : -1) + '"');
     }).join('') + '</div>' + tabs.map(function (tab, index) { return '<div class="tab-panel" role="tabpanel" data-tab-panel="' + tab[0] + '"' + (index === 0 ? '' : ' hidden') + '>' + tab[3] + '</div>'; }).join('') + '</div><div class="buttons drawer-actions">' + actions + '</div>';
     setDialog(d.name || d.ip || 'Qurilma', html, false, trigger);
@@ -4849,15 +5098,24 @@ function toggleFullscreen(){
     var currentStatus = findingState(finding);
     var remediation = finding.remediation || finding.recommendation || finding.recommendations;
     var risk = finding.contextRisk;
-    var riskHtml = risk ? '<h3>Kontekstual risk</h3><div class="runtime-risk-summary">' + severity(risk.level) + '<strong>' + esc(risk.priority || '') + '</strong><span>' + (risk.provisional ? 'Dastlabki baho' : 'Tasdiqlangan aktiv muhimligi bilan') + '</span><small>' + esc(risk.version || '') + ' · tavsiya muddati: ' + esc(risk.recommendedDays || '—') + ' kun</small></div><ul class="runtime-help-list">' + list(risk.reasons).map(function (reason) { return '<li>' + esc(reason) + '</li>'; }).join('') + '</ul>' : '';
-    var body = '<div class="runtime-finding-meta">' + severity(finding.severity) + '<span>' + esc(finding.device || finding.ip || '—') + '</span><span>' + esc(finding.ip || '') + '</span></div><h3>Qayd etilgan dalil</h3>' + evidence(finding.evidence || finding.description) + (finding.impact ? '<h3>Ta’sir</h3><p>' + esc(str(finding.impact)) + '</p>' : '') + (remediation ? '<h3>Tavsiya</h3><div class="finding-remediation">' + (Array.isArray(remediation) ? '<ol>' + remediation.map(function (r) { return '<li>' + esc(str(r)) + '</li>'; }).join('') + '</ol>' : esc(str(remediation))) + '</div>' : '') + riskHtml + '<h3>Topilmani boshqarish</h3><form data-real-form="finding"' + attr('id', finding.id) + attr('audit-id', auditId) + '><fieldset' + (canWrite() ? '' : ' disabled') + '><div class="runtime-form-grid">' +
-      field('Holat', 'workflowStatus', select('workflowStatus', Object.entries(findingNames).filter(function (pair) { return isAdmin() || pair[0] !== 'risk_accepted' || currentStatus === 'risk_accepted'; }), currentStatus, ' data-real-change="workflow-status"')) +
+    var riskHtml = risk ? '<h3>Tashkilot kontekstidagi xavf bahosi</h3><div class="runtime-risk-summary">' + severity(risk.level) + '<strong>' + (risk.priority ? 'Ustuvorlik ' + esc(risk.priority) : '') + '</strong><span>' + (risk.provisional ? 'Dastlabki baho: aktiv muhimligi hali belgilanmagan' : 'Tasdiqlangan aktiv muhimligi bilan') + '</span><small>Hisoblash usuli ' + esc(risk.version || '—') + ' · tavsiya etilgan muddat: ' + esc(risk.recommendedDays || '—') + ' kun</small></div><ul class="runtime-help-list">' + list(risk.reasons).map(function (reason) { return '<li>' + esc(reason) + '</li>'; }).join('') + '</ul>' : '';
+    var body = '<div class="runtime-finding-meta">' + severity(finding.severity) + '<span>' + esc(finding.device || finding.ip || '—') + '</span>' + (finding.ip && finding.ip !== (finding.device || finding.ip) ? '<span class="mono">' + esc(finding.ip) + '</span>' : '') + '</div><h3>Qayd etilgan dalil</h3>' + evidence(finding.evidence || finding.description) + (finding.impact ? '<h3>Ta’sir</h3><p>' + esc(str(finding.impact)) + '</p>' : '') + (remediation ? '<h3>Tavsiya</h3><div class="finding-remediation">' + (Array.isArray(remediation) ? '<ol>' + remediation.map(function (r) { return '<li>' + esc(str(r)) + '</li>'; }).join('') + '</ol>' : esc(str(remediation))) + '</div>' : '') + riskHtml + '<h3>Topilmani boshqarish</h3><form data-real-form="finding"' + attr('id', finding.id) + attr('audit-id', auditId) + '><fieldset' + (canWrite() ? '' : ' disabled') + '><div class="runtime-form-grid">' +
+      field('Holat', 'workflowStatus', select('workflowStatus', Object.entries(findingNames).filter(function (pair) { return isAdmin() || pair[0] !== 'risk_accepted' || currentStatus === 'risk_accepted'; }), currentStatus, ' data-real-change="workflow-status"'), statusHelp[findingNames[currentStatus] ? currentStatus : 'discovered']) +
       field('Mas’ul', 'workflowOwner', input('workflowOwner', wf.owner || '', ' maxlength="120" placeholder="F.I.Sh. yoki bo‘lim"')) +
-      field('Bajarish muddati', 'workflowDue', input('workflowDue', wf.dueDate ? String(wf.dueDate).slice(0, 10) : '', ' type="date"')) +
-      '<div id="riskExpiryField"' + (currentStatus === 'risk_accepted' ? '' : ' hidden') + '>' + field('Riskni qabul qilish muddati', 'workflowRiskExpiry', input('workflowRiskExpiry', localInputDate(wf.riskExpiresAt || undefined), ' type="datetime-local"')) + '</div></div>' +
-      field('Izoh', 'workflowNote', textarea('workflowNote', wf.note || '', ' rows="3" maxlength="10000"'), 'Xavf qabul qilinganda sabab majburiy.') +
-      field('Tuzatish yoki qaror dalili', 'workflowEvidence', textarea('workflowEvidence', wf.evidence && typeof wf.evidence === 'string' ? wf.evidence : '', ' rows="3" maxlength="20000"'), 'Bartaraf etildi va noto‘g‘ri ijobiy holatlari uchun dalil majburiy. Dastlabki audit dalili o‘zgartirilmaydi.') + formError() + (canWrite() ? '<div class="buttons"><button type="submit" class="primary">Holatni saqlash</button></div>' : '') + '</fieldset></form>' + (!canWrite() ? banner('Ko‘ruvchi roli topilma holatini o‘zgartirmaydi.') : '') + (list(wf.history).length ? '<details class="runtime-details"><summary>O‘zgarishlar tarixi</summary>' + evidence(wf.history) + '</details>' : '') + '<div class="buttons">' + button('Yopish', 'close') + (canWrite() && finding.ip ? button('Qayta audit', 'recheck-device', attr('scope', finding.ip)) : '') + '</div>';
+ '<div>' + field('Bajarish muddati · ixtiyoriy', 'workflowDue', input('workflowDue', wf.dueDate ? String(wf.dueDate).slice(0, 10) : '', ' type="date"'), 'Tez tanlash:') + '<div class="port-chips" role="group" aria-label="Muddatni tez tanlash">' + (risk && Number(risk.recommendedDays) > 0 ? button('Tavsiya: ' + esc(risk.recommendedDays) + ' kun', 'due-preset', attr('days', risk.recommendedDays), 'pick-chip') : '') + [7, 14, 30, 90].filter(function (n) { return !(risk && Number(risk.recommendedDays) === n); }).map(function (n) { return button(n + ' kun', 'due-preset', attr('days', n), 'pick-chip'); }).join('') + '</div></div>' +
+      '<div id="riskExpiryField"' + (currentStatus === 'risk_accepted' ? '' : ' hidden') + '>' + field('Riskni qabul qilish muddati', 'workflowRiskExpiry', input('workflowRiskExpiry', localInputDate(wf.riskExpiresAt || undefined), ' type="datetime-local"'), 'Qabul qilingan xavf shu vaqtgacha amal qiladi.') + '</div></div>' +
+      field('Izoh', 'workflowNote', textarea('workflowNote', wf.note || '', ' rows="3" maxlength="10000"'), 'Ixtiyoriy; «Xavf qabul qilindi» holatida sabab majburiy.') +
+      field('Tuzatish yoki qaror dalili', 'workflowEvidence', textarea('workflowEvidence', wf.evidence && typeof wf.evidence === 'string' ? wf.evidence : '', ' rows="3" maxlength="20000"'), 'Ixtiyoriy; «Bartaraf etildi» va «Yolg‘on signal» holatlarida dalil majburiy. Dastlabki audit dalili o‘zgartirilmaydi.') + formError() + (canWrite() ? '<div class="buttons"><button type="submit" class="primary">Holatni saqlash</button></div>' : '') + '</fieldset></form>' + (!canWrite() ? banner('Ko‘ruvchi roli topilma holatini o‘zgartirmaydi.') : '') + (list(wf.history).length ? '<details class="runtime-details"><summary>O‘zgarishlar tarixi</summary>' + evidence(wf.history) + '</details>' : '') + '<div class="buttons">' + button('Yopish', 'close') + (canWrite() && finding.ip ? button('Qayta audit', 'recheck-device', attr('scope', finding.ip)) : '') + '</div>';
     setDialog(finding.title || 'Topilma', body, false, trigger); el('modal').classList.add('runtime-dialog-wide');
+    syncWorkflowRequirements();
+  }
+  // Same rules saveFinding enforces, shown as required markers and inline messages before saving.
+  function syncWorkflowRequirements() {
+    var state = el('workflowStatus') && el('workflowStatus').value;
+    var rules = {workflowEvidence: ['resolved', 'false_positive'], workflowNote: ['risk_accepted'], workflowRiskExpiry: ['risk_accepted']};
+    Object.keys(rules).forEach(function (id) { var node = el(id); if (!node) return; node.required = rules[id].indexOf(state) !== -1; markRequired(node); });
+    if (el('workflowStatus')) dropStaleErrors(el('workflowStatus').form);
+    text('workflowStatusHint', statusHelp[state] || '');
   }
   async function saveFinding(form) {
     var fd = new FormData(form), state = fd.get('workflowStatus'), note = String(fd.get('workflowNote') || '').trim(), proof = String(fd.get('workflowEvidence') || '').trim();
@@ -4878,29 +5136,30 @@ function toggleFullscreen(){
 
   function showCredentialForm() {
     if (!isAdmin()) throw new Error('Hisoblar omborini administrator boshqaradi.');
-    setDialog('Hisob ma’lumotini qo‘shish', '<p>Hisob faqat belgilangan doirada ishlatiladi. Parol va kalit shifrlanadi; qayta ko‘rsatilmaydi va hisobotga chiqarilmaydi.</p><form data-real-form="credential" autocomplete="off"><div class="runtime-form-grid">' +
-      field('Hisob nomi', 'credentialName', input('credentialName', '', ' required maxlength="120" autofocus placeholder="Masalan: Serverlarni o‘qish"')) +
-      field('Ulanish turi', 'credentialKind', select('credentialKind', Object.entries(credentialKinds), 'windows', ' data-real-change="credential-kind"')) + '</div>' +
-      field('Hisob ishlatiladigan doira', 'credentialScope', textarea('credentialScope', '', ' required rows="2" maxlength="4096" aria-describedby="credentialScopeHint"'), 'Hisob boshqa manzillarga qo‘llanmaydi.') +
-      field('Foydalanuvchi nomi', 'credentialUsername', input('credentialUsername', '', ' required maxlength="256" autocomplete="off" placeholder="DOMAIN\\user yoki username"')) +
-      field('Parol', 'credentialPassword', input('credentialPassword', '', ' type="password" maxlength="2048" autocomplete="new-password"')) +
-      '<div data-credential-fields="ssh" hidden>' + field('SSH known_hosts fayli', 'credentialKnownHosts', input('credentialKnownHosts', '', ' maxlength="2048" placeholder="C:\\Users\\auditor\\.ssh\\known_hosts"'), 'Mahalliy kompyuterdagi mavjud faylning to‘liq yo‘li. Noma’lum host kaliti avtomatik qabul qilinmaydi.') +
+    setDialog('Hisob ma’lumotini qo‘shish', '<p>Hisob faqat belgilangan doirada ishlatiladi va faqat o‘qish uchun. Parol va kalit shifrlanadi; qayta ko‘rsatilmaydi va hisobotga chiqarilmaydi.</p><form data-real-form="credential" autocomplete="off">' +
+      group('Qaysi qurilmalar uchun', '<div class="runtime-form-grid">' +
+      field('Hisob nomi', 'credentialName', input('credentialName', '', ' required maxlength="120" autofocus placeholder="Masalan: Serverlarni o‘qish"'), 'Ro‘yxatda shu nom ko‘rinadi.') +
+      field('Ulanish turi', 'credentialKind', select('credentialKind', Object.entries(credentialKinds), 'windows', ' data-real-change="credential-kind"'), 'Qurilma turiga qarab tanlang.') + '</div>' +
+      field('Hisob ishlatiladigan doira', 'credentialScope', textarea('credentialScope', '', ' required rows="2" maxlength="4096" aria-describedby="credentialScopeHint"'), 'Hisob boshqa manzillarga qo‘llanmaydi.')) +
+      group('Kirish ma’lumotlari', '<div class="runtime-form-grid">' + field('Foydalanuvchi nomi', 'credentialUsername', input('credentialUsername', '', ' required maxlength="256" autocomplete="off"')) +
+      field('Parol', 'credentialPassword', secretInput('credentialPassword', ' maxlength="2048" autocomplete="new-password"')) + '</div>') +
+      '<div data-credential-fields="ssh" hidden><h3 class="runtime-subhead">Linux (SSH) sozlamalari</h3>' + field('SSH known_hosts fayli', 'credentialKnownHosts', input('credentialKnownHosts', '', ' maxlength="2048" placeholder="C:\\Users\\auditor\\.ssh\\known_hosts"'), 'Mahalliy kompyuterdagi mavjud faylning to‘liq yo‘li. Noma’lum host kaliti avtomatik qabul qilinmaydi.') +
       field('SSH yopiq kaliti · ixtiyoriy', 'credentialPrivateKey', textarea('credentialPrivateKey', '', ' rows="4" maxlength="32768" spellcheck="false" autocomplete="off"'), 'PEM/OpenSSH kalit matni; parol o‘rniga ishlatilishi mumkin.') +
-      field('Kalit paroli · ixtiyoriy', 'credentialKeyPassphrase', input('credentialKeyPassphrase', '', ' type="password" maxlength="2048" autocomplete="new-password"')) + '</div>' +
-      '<div data-credential-fields="ad" hidden><div class="runtime-form-grid">' +
+      field('Kalit paroli · ixtiyoriy', 'credentialKeyPassphrase', secretInput('credentialKeyPassphrase', ' maxlength="2048" autocomplete="new-password"')) + '</div>' +
+      '<div data-credential-fields="ad" hidden><h3 class="runtime-subhead">Active Directory sozlamalari</h3><div class="runtime-form-grid">' +
       field('Sertifikatdagi server nomi', 'credentialHostname', input('credentialHostname', '', ' maxlength="253" placeholder="dc01.example.local"'), 'IP bo‘yicha ulanishda LDAPS sertifikati shu DNS nomiga tekshiriladi.') +
       field('AD qidiruv bazasi', 'credentialBaseDn', input('credentialBaseDn', '', ' maxlength="1024" placeholder="DC=example,DC=local"')) + '</div>' +
       field('CA sertifikat fayli · ixtiyoriy', 'credentialCaPath', input('credentialCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) +
       '<label class="runtime-check"><input type="checkbox" name="credentialDomainAdmin"><span>Domain Admin hisobi · ixtiyoriy<small>Faqat shu LDAPS/AD tekshiruvlariga tegishli; haqiqiy huquq natijada tekshiriladi.</small></span></label></div>' +
-      '<div data-credential-fields="snmp" hidden><div class="runtime-form-grid">' + field('SNMPv3 autentifikatsiya kaliti', 'credentialAuthKey', input('credentialAuthKey', '', ' type="password" minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 UTF-8 bayt.') + field('SNMPv3 shifrlash kaliti', 'credentialPrivKey', input('credentialPrivKey', '', ' type="password" minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 UTF-8 bayt; AES-128.') + field('Autentifikatsiya algoritmi', 'credentialAuthProtocol', select('credentialAuthProtocol', [['SHA256', 'SHA-256'], ['SHA384', 'SHA-384'], ['SHA512', 'SHA-512'], ['SHA224', 'SHA-224'], ['SHA1', 'SHA-1']], 'SHA256')) + field('SNMP konteksti · ixtiyoriy', 'credentialContext', input('credentialContext', '', ' maxlength="128"')) + '</div>' +
+      '<div data-credential-fields="snmp" hidden><h3 class="runtime-subhead">SNMPv3 sozlamalari</h3><div class="runtime-form-grid">' + field('SNMPv3 autentifikatsiya kaliti', 'credentialAuthKey', secretInput('credentialAuthKey', ' required minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 belgi (UTF-8 bayt).') + field('SNMPv3 shifrlash kaliti', 'credentialPrivKey', secretInput('credentialPrivKey', ' required minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 belgi (UTF-8 bayt); AES-128.') + field('Autentifikatsiya algoritmi', 'credentialAuthProtocol', select('credentialAuthProtocol', [['SHA256', 'SHA-256'], ['SHA384', 'SHA-384'], ['SHA512', 'SHA-512'], ['SHA224', 'SHA-224'], ['SHA1', 'SHA-1']], 'SHA256')) + field('SNMP konteksti · ixtiyoriy', 'credentialContext', input('credentialContext', '', ' maxlength="128"')) + '</div>' +
       field('Qurilma profili · ixtiyoriy', 'credentialEquipmentProfile', select('credentialEquipmentProfile', Object.entries(equipmentProfiles), '', ' data-real-change="credential-profile"'), 'VLAN va qo‘shnilar dalili qurilma modeli mos kelganda o‘qiladi.') +
       '<div id="credentialEquipmentIdentity" hidden>' + field('Kutilgan model OID (sysObjectID)', 'credentialExpectedSysObjectId', input('credentialExpectedSysObjectId', '', ' maxlength="128" spellcheck="false" disabled'), 'Qurilma modelining nuqtalar bilan ajratilgan raqamli identifikatorini kiriting.') + '</div>' +
       banner('SNMPv3 authPriv orqali autentifikatsiya va AES-128 shifrlash bilan dalil o‘qiladi.') + '</div>' +
-      '<div data-credential-fields="onvif" hidden>' + field('Sertifikatdagi server nomi · ixtiyoriy', 'credentialOnvifHostname', input('credentialOnvifHostname', '', ' maxlength="253" placeholder="camera01.example.local"'), 'Kamera/NVR sertifikatidagi DNS nomi.') + field('CA sertifikat fayli · ixtiyoriy', 'credentialOnvifCaPath', input('credentialOnvifCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) + '</div>' +
-      '<div data-credential-fields="restconf" hidden>' + field('Kutilgan qurilma modeli', 'credentialExpectedModel', input('credentialExpectedModel', '', ' maxlength="160" required disabled'), 'Qurilma bildiradigan model nomini aynan kiriting.') +
+      '<div data-credential-fields="onvif" hidden><h3 class="runtime-subhead">Kamera / NVR sozlamalari</h3>' + field('Sertifikatdagi server nomi · ixtiyoriy', 'credentialOnvifHostname', input('credentialOnvifHostname', '', ' maxlength="253" placeholder="camera01.example.local"'), 'Kamera/NVR sertifikatidagi DNS nomi.') + field('CA sertifikat fayli · ixtiyoriy', 'credentialOnvifCaPath', input('credentialOnvifCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) + '</div>' +
+      '<div data-credential-fields="restconf" hidden><h3 class="runtime-subhead">Qurilma (RESTCONF) sozlamalari</h3>' + field('Kutilgan qurilma modeli', 'credentialExpectedModel', input('credentialExpectedModel', '', ' maxlength="160" required disabled'), 'Qurilma bildiradigan model nomini aynan kiriting.') +
       field('Sertifikatdagi server nomi · ixtiyoriy', 'credentialRestconfHostname', input('credentialRestconfHostname', '', ' maxlength="253" placeholder="switch01.example.local"'), 'Sertifikat shu DNS nomiga yoki kiritilgan IP manzilga tekshiriladi.') +
       field('CA sertifikat fayli · ixtiyoriy', 'credentialRestconfCaPath', input('credentialRestconfCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) + '</div>' +
-      field('Ulanish porti · ixtiyoriy', 'credentialPort', input('credentialPort', '', ' type="number" min="1" max="65535" placeholder="Protokolning standart porti"')) +
+      field('Ulanish porti · ixtiyoriy', 'credentialPort', input('credentialPort', '', ' type="number" min="1" max="65535"'), 'Bo‘sh qoldirsangiz, protokolning odatdagi porti ishlatiladi.') +
       '<p id="credentialTransportNote" class="runtime-muted"></p>' + formError() + formButtons('Shifrlab saqlash') + '</form>');
     changeCredentialKind('windows');
   }
@@ -4934,7 +5193,7 @@ function toggleFullscreen(){
   }
   function showUserForm() {
     if (!isAdmin()) return;
-    setDialog('Mahalliy foydalanuvchi', '<form data-real-form="user" autocomplete="off">' + field('Foydalanuvchi nomi', 'newUsername', input('newUsername', '', ' required minlength="3" maxlength="64" autocomplete="off" autofocus')) + field('Rol', 'newUserRole', select('newUserRole', Object.entries(roleNames), 'auditor')) + field('Boshlang‘ich parol', 'newUserPassword', input('newUserPassword', '', ' type="password" required minlength="12" maxlength="256" autocomplete="new-password"'), 'Kamida 12 ta belgi.') + field('Parolni takrorlang', 'newUserConfirm', input('newUserConfirm', '', ' type="password" required minlength="12" maxlength="256" autocomplete="new-password"')) + formError() + formButtons('Foydalanuvchi yaratish') + '</form>');
+    setDialog('Mahalliy foydalanuvchi', '<form data-real-form="user" autocomplete="off">' + field('Foydalanuvchi nomi', 'newUsername', input('newUsername', '', ' required minlength="3" maxlength="64" autocomplete="off" autofocus'), 'Kamida 3 ta belgi. Kirishda shu nom yoziladi.') + field('Rol', 'newUserRole', select('newUserRole', Object.entries(roleNames), 'auditor'), roleHelp) + field('Boshlang‘ich parol', 'newUserPassword', secretInput('newUserPassword', ' required minlength="12" maxlength="256" autocomplete="new-password"'), 'Kamida 12 ta belgi. Foydalanuvchi keyin o‘zi almashtirishi mumkin.') + field('Parolni takrorlang', 'newUserConfirm', secretInput('newUserConfirm', ' required minlength="12" maxlength="256" autocomplete="new-password" data-match="newUserPassword"')) + formError() + formButtons('Foydalanuvchi yaratish') + '</form>');
   }
   async function saveUser(form) {
     var fd = new FormData(form); if (fd.get('newUserPassword') !== fd.get('newUserConfirm')) throw new Error('Takrorlangan parol mos kelmadi.');
@@ -4944,7 +5203,7 @@ function toggleFullscreen(){
   function showUserEditor(id) {
     if (!isAdmin()) return;
     var user = S.users.find(function (u) { return String(u.id) === String(id); }); if (!user) return;
-    setDialog('Foydalanuvchini boshqarish', '<p>' + esc(user.username) + '</p><form data-real-form="edit-user"' + attr('id', user.id) + '>' + field('Rol', 'editUserRole', select('editUserRole', Object.entries(roleNames), user.role)) + '<label class="runtime-check"><input type="checkbox" name="editUserDisabled"' + (user.disabled ? ' checked' : '') + '><span>Hisobni o‘chirish<small>Hisob sessiyasi tugatiladi. Oxirgi faol administratorni o‘chirishga yo‘l qo‘yilmaydi.</small></span></label>' + formError() + formButtons('O‘zgarishlarni saqlash') + '</form>');
+    setDialog('Foydalanuvchini boshqarish', '<p>' + esc(user.username) + '</p><form data-real-form="edit-user"' + attr('id', user.id) + '>' + field('Rol', 'editUserRole', select('editUserRole', Object.entries(roleNames), user.role), roleHelp) + '<label class="runtime-check"><input type="checkbox" name="editUserDisabled"' + (user.disabled ? ' checked' : '') + '><span>Hisobni faolsizlantirish<small>Foydalanuvchi tizimga kira olmaydi va joriy sessiyasi tugatiladi. Ma’lumotlari saqlanadi; belgini olib tashlab, qayta yoqish mumkin. Oxirgi faol administratorni faolsizlantirib bo‘lmaydi.</small></span></label>' + formError() + formButtons('O‘zgarishlarni saqlash') + '</form>');
   }
   async function editUser(form) {
     var fd = new FormData(form), id = form.dataset.id;
@@ -4955,7 +5214,7 @@ function toggleFullscreen(){
     await loadSettingsTab('users'); notify('Foydalanuvchi holati yangilandi.');
   }
   function showPasswordForm() {
-    setDialog('Parolni o‘zgartirish', '<form data-real-form="password">' + field('Joriy parol', 'currentPassword', input('currentPassword', '', ' type="password" required maxlength="256" autocomplete="current-password" autofocus')) + field('Yangi parol', 'newPassword', input('newPassword', '', ' type="password" required minlength="12" maxlength="256" autocomplete="new-password"'), 'Kamida 12 ta belgi.') + field('Yangi parolni takrorlang', 'newPasswordConfirm', input('newPasswordConfirm', '', ' type="password" required minlength="12" maxlength="256" autocomplete="new-password"')) + formError() + formButtons('Parolni yangilash') + '</form>');
+    setDialog('Parolni o‘zgartirish', '<form data-real-form="password">' + field('Joriy parol', 'currentPassword', secretInput('currentPassword', ' required maxlength="256" autocomplete="current-password" autofocus')) + field('Yangi parol', 'newPassword', secretInput('newPassword', ' required minlength="12" maxlength="256" autocomplete="new-password"'), 'Kamida 12 ta belgi. O‘zgargach, yangi parol bilan qayta kirasiz.') + field('Yangi parolni takrorlang', 'newPasswordConfirm', secretInput('newPasswordConfirm', ' required minlength="12" maxlength="256" autocomplete="new-password" data-match="newPassword"')) + formError() + formButtons('Parolni yangilash') + '</form>');
   }
   async function changePassword(form) {
     var fd = new FormData(form); if (fd.get('newPassword') !== fd.get('newPasswordConfirm')) throw new Error('Takrorlangan parol mos kelmadi.');
@@ -4966,7 +5225,7 @@ function toggleFullscreen(){
   }
   function showRetention() {
     if (!isAdmin()) return;
-    setDialog('Eski audit tarixini tozalash', '<p>Belgilangan kundan eski, yakunlangan audit yozuvlari o‘chiriladi. Zarur natijalarni avval hisobot yoki zaxira sifatida saqlang.</p><form data-real-form="retention">' + field('Necha kunlik tarix saqlansin?', 'retentionDays', input('retentionDays', S.settings.retentionDays || 365, ' type="number" min="1" max="36500" required')) + '<label class="runtime-check"><input type="checkbox" name="retentionConfirmed" required><span>Ko‘rsatilgan muddatdan eski yakunlangan auditlar o‘chirilishini tasdiqlayman.</span></label>' + formError() + formButtons('Eski tarixni o‘chirish') + '</form>');
+    setDialog('Eski audit tarixini tozalash', '<p>Belgilangan kundan eski, yakunlangan audit yozuvlari o‘chiriladi. Zarur natijalarni avval hisobot yoki zaxira sifatida saqlang.</p><form data-real-form="retention">' + field('Necha kunlik tarix saqlansin?', 'retentionDays', input('retentionDays', S.settings.retentionDays || 365, ' type="number" min="1" max="36500" required')) + '<label class="runtime-check"><input type="checkbox" name="retentionConfirmed" required><span>Ko‘rsatilgan muddatdan eski yakunlangan auditlar o‘chirilishini tasdiqlayman.</span></label>' + formError() + formButtons('Eski tarixni o‘chirish', true, true) + '</form>');
   }
   async function pruneHistory(form) {
     var fd = new FormData(form); if (!fd.has('retentionConfirmed')) throw new Error('Tozalashni tasdiqlang.');
@@ -4990,7 +5249,7 @@ function toggleFullscreen(){
       : 'Nmap XML, CSV, JSON, XLSX yoki IP manzillari ro‘yxati (TXT) faylini tanlang.';
     var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.arkupd,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
     if (!meta) return;
-    setDialog(meta[0], '<p>' + esc(meta[2]) + '</p><form data-real-form="file-import" data-import-type="' + esc(type) + '">' + field('Fayl', 'importFile', '<input id="importFile" name="importFile" type="file" accept="' + meta[1] + '" required>') + (type === 'audit' ? field('Manba doirasi · ixtiyoriy', 'importScope', input('importScope', '', ' maxlength="4096" placeholder="Faylda doira bo‘lmasa kiriting"')) : '') + formError() + formButtons('Tekshirib import qilish') + '</form>');
+    setDialog(meta[0], '<p>' + esc(meta[2]) + '</p><form data-real-form="file-import" data-import-type="' + esc(type) + '">' + field('Fayl', 'importFile', filePicker('importFile', meta[1]), 'Ruxsat etilgan turlar: ' + meta[1].replace(/,/g, ', ') + '.') + (type === 'audit' ? field('Manba doirasi · ixtiyoriy', 'importScope', input('importScope', '', ' maxlength="4096" placeholder="Faylda doira bo‘lmasa kiriting"')) : '') + formError() + formButtons('Tekshirib import qilish') + '</form>');
   }
   async function importFile(form) {
     var fd = new FormData(form), type = form.dataset.importType;
@@ -5017,7 +5276,7 @@ function toggleFullscreen(){
   }
   function showBackup(restore) {
     if (!isAdmin()) return;
-    setDialog(restore ? 'Zaxiradan tiklash' : 'Shifrlangan zaxira', '<p>' + (restore ? 'Zaxira faylini va uning parolini kiriting. Tiklash mavjud mahalliy ma’lumotlarni almashtiradi; sessiya qayta ochilishi talab qilinishi mumkin.' : 'Zaxira fayli alohida parol bilan shifrlanadi. Fayl va parolni alohida saqlang.') + '</p><form data-real-form="' + (restore ? 'restore' : 'backup') + '">' + (restore ? field('Zaxira fayli', 'backupFile', '<input type="file" id="backupFile" name="backupFile" accept=".arkbak,.arkon,.json,.bak" required>', 'Fayl hajmi: ko‘pi bilan 128 MB.') : '') + field('Zaxira paroli', 'backupPassword', input('backupPassword', '', ' type="password" required minlength="12" maxlength="256" autocomplete="new-password"'), 'Kamida 12 ta belgi.') + (restore ? '<label class="runtime-check"><input type="checkbox" name="restoreConfirmed" required><span>Mavjud ma’lumotlar ushbu zaxiraga almashtirilishini tasdiqlayman.</span></label>' : field('Parolni takrorlang', 'backupConfirm', input('backupConfirm', '', ' type="password" required minlength="12" maxlength="256" autocomplete="new-password"'))) + formError() + formButtons(restore ? 'Tiklashni boshlash' : 'Zaxirani yuklab olish') + '</form>');
+    setDialog(restore ? 'Zaxiradan tiklash' : 'Shifrlangan zaxira', '<p>' + (restore ? 'Zaxira faylini va uning parolini kiriting. Tiklash mavjud mahalliy ma’lumotlarni almashtiradi; sessiya qayta ochilishi talab qilinishi mumkin.' : 'Zaxira fayli alohida parol bilan shifrlanadi. Fayl va parolni alohida saqlang.') + '</p><form data-real-form="' + (restore ? 'restore' : 'backup') + '">' + (restore ? field('Zaxira fayli', 'backupFile', filePicker('backupFile', '.arkbak,.arkon,.json,.bak'), 'Fayl hajmi: ko‘pi bilan 128 MB.') : '') + field('Zaxira paroli', 'backupPassword', secretInput('backupPassword', ' required minlength="12" maxlength="256" autocomplete="new-password"'), restore ? 'Zaxira yaratilganda kiritilgan parol.' : 'Kamida 12 ta belgi. Parolni yo‘qotsangiz, zaxirani ochib bo‘lmaydi.') + (restore ? '<label class="runtime-check"><input type="checkbox" name="restoreConfirmed" required><span>Mavjud ma’lumotlar ushbu zaxiraga almashtirilishini tasdiqlayman.</span></label>' : field('Parolni takrorlang', 'backupConfirm', secretInput('backupConfirm', ' required minlength="12" maxlength="256" autocomplete="new-password" data-match="backupPassword"'))) + formError() + formButtons(restore ? 'Tiklashni boshlash' : 'Zaxirani yuklab olish', true, restore) + '</form>');
   }
   async function backup(form) {
     var fd = new FormData(form); if (fd.get('backupPassword') !== fd.get('backupConfirm')) throw new Error('Takrorlangan parol mos kelmadi.');
@@ -5142,7 +5401,7 @@ function toggleFullscreen(){
     if (!['/api/policy', '/api/compliance'].includes(endpoint)) throw new Error('Hujjat manzili noto‘g‘ri.');
     var result = await api.put(endpoint, value);
     S[endpoint.endsWith('/policy') ? 'policy' : 'compliance'] = result;
-    notify('Hujjat tekshirilib saqlandi.');
+    preserveRender(); notify('Hujjat tekshirilib saqlandi.');
   }
 
   var focusTargets = '[id], [data-focus-key], [data-real-action], h1[tabindex]';
@@ -5249,6 +5508,9 @@ function toggleFullscreen(){
         node.setAttribute('aria-pressed', String(show)); node.setAttribute('aria-label', show ? 'Parolni yashirish' : 'Parolni ko‘rsatish');
         break;
       }
+      case 'due-preset': { var dueField = el('workflowDue'); if (dueField) { dueField.value = localInputDate(Date.now() + Number(node.dataset.days) * 86400000).slice(0, 10); dueField.dispatchEvent(new Event('input', {bubbles: true})); } break; }
+      case 'port-toggle': { var portField = el(node.dataset.target); if (portField) { portField.value = togglePortList(portField.value, node.dataset.port); syncPortChips(portField); portField.dispatchEvent(new Event('input', {bubbles: true})); } break; }
+      case 'expiry-preset': { var expiryField = el('authorizationExpiry'); if (expiryField) { expiryField.value = localInputDate(Date.now() + Number(node.dataset.hours) * 3600000); text('authorizationExpiryText', expiryText(expiryField.value)); expiryField.dispatchEvent(new Event('input', {bubbles: true})); } break; }
       case 'new-audit': await openAuditDialog(); break;
       case 'view-audit': await viewAudit(node.dataset.id); break;
       case 'discovery-open': showDiscovery(); break;
@@ -5259,8 +5521,13 @@ function toggleFullscreen(){
       case 'finding': await openFinding(node.dataset.id, node.dataset.auditId, node); break;
       case 'recheck-device': closeDialog(); await openAuditDialog(node.dataset.scope); break;
       case 'settings-tab': S.settingsTab = node.dataset.tab; preserveRender(); await loadSettingsTab(S.settingsTab); break;
+      case 'log-more': S.logLimit += 50; preserveRender(); break;
+      case 'requirement-new': showRequirementForm(); break;
+      case 'requirement-edit': showRequirementForm(node.dataset.id); break;
+      case 'requirement-delete': setDialog('Bandni o‘chirish', '<p>«' + esc(node.dataset.id) + '» bandi mezonlar ro‘yxatidan olib tashlanadi. Avvalgi audit natijalari o‘zgarmaydi.</p><form data-real-form="delete-requirement"' + attr('id', node.dataset.id) + '>' + formError() + formButtons('Bandni o‘chirish', true, true) + '</form>'); break;
+      case 'token-toggle': { var tokenField = el(node.dataset.target); if (tokenField) { tokenField.value = toggleToken(tokenField.value, node.dataset.token); syncTokenChips(tokenField); } break; }
       case 'new-credential': showCredentialForm(); break;
-      case 'delete-credential': setDialog('Saqlangan hisobni o‘chirish', '<p>«' + esc(node.dataset.name) + '» hisob ma’lumoti ombordan o‘chiriladi. Avvalgi audit natijalari saqlanadi.</p><form data-real-form="delete-credential"' + attr('id', node.dataset.id) + '>' + formError() + formButtons('Hisobni o‘chirish') + '</form>'); break;
+      case 'delete-credential': setDialog('Saqlangan hisobni o‘chirish', '<p>«' + esc(node.dataset.name) + '» hisob ma’lumoti ombordan o‘chiriladi. Avvalgi audit natijalari saqlanadi.</p><form data-real-form="delete-credential"' + attr('id', node.dataset.id) + '>' + formError() + formButtons('Hisobni o‘chirish', true, true) + '</form>'); break;
       case 'new-user': showUserForm(); break;
       case 'edit-user': showUserEditor(node.dataset.id); break;
       case 'password': showPasswordForm(); break;
@@ -5295,7 +5562,16 @@ function toggleFullscreen(){
       case 'restore': await restore(form); break;
       case 'report': await submitReport(form); break;
       case 'json-document': await saveJsonDocument(form); break;
+      case 'policy': await savePolicy(form); break;
+      case 'requirement': await saveRequirement(form); break;
+      case 'delete-requirement': S.compliance = await api.put('/api/compliance', removeRequirement(S.compliance, form.dataset.id)); closeDialog(); preserveRender(); notify('Band o‘chirildi.'); break;
     }
+  }
+  function markRequired(control) {
+    var label = control.id && document.querySelector('label[for="' + control.id + '"]'), mark = label && label.querySelector('.req');
+    if (!label) return;
+    if (control.required && !mark) label.insertAdjacentHTML('beforeend', '<span class="req" aria-hidden="true"> *</span>');
+    else if (!control.required && mark) mark.remove();
   }
   function changeCredentialKind(kind) {
     var form = el('credentialKind').form;
@@ -5306,13 +5582,17 @@ function toggleFullscreen(){
     if (kind !== 'ad') form.elements.credentialDomainAdmin.checked = false;
     var password = el('credentialPassword');
     password.disabled = kind === 'snmp';
-    password.required = kind === 'restconf';
+    password.required = ['windows', 'ad', 'onvif', 'restconf'].indexOf(kind) !== -1;
+    markRequired(password);
     password.closest('.runtime-field').hidden = password.disabled;
+    el('credentialUsername').placeholder = credentialDefaults[kind][1];
+    el('credentialPort').placeholder = 'Odatda ' + credentialDefaults[kind][0];
     var hasEquipmentProfile = kind === 'snmp' && !!el('credentialEquipmentProfile').value;
     el('credentialEquipmentIdentity').hidden = !hasEquipmentProfile;
     var expectedOid = el('credentialExpectedSysObjectId');
     expectedOid.disabled = !hasEquipmentProfile;
     expectedOid.required = hasEquipmentProfile;
+    markRequired(expectedOid);
 
     var singleAddress = hasEquipmentProfile || kind === 'restconf';
     var scope = el('credentialScope'), scopeHint = scope.closest('.runtime-field').querySelector('small');
@@ -5328,6 +5608,7 @@ function toggleFullscreen(){
       restconf: 'RESTCONF HTTPS sertifikati tekshiriladi. ACL dalili qurilma modeli mos kelganda o‘qiladi.'
     };
     text('credentialTransportNote', notes[kind]);
+    dropStaleErrors(form);
   }
   function bindEvents() {
     function activity(event) {
@@ -5346,6 +5627,43 @@ function toggleFullscreen(){
       try { await doAction(node.dataset.realAction, node); } catch (error) { showError(error, !!node.closest('dialog')); }
       finally { pendingActions.delete(key); node.removeAttribute('aria-busy'); }
     });
+    // The browser's own English validation bubble is replaced by an inline Uzbek message under the field.
+    // The browser fires one `invalid` event per bad control in document order, so the first event is the first
+    // bad field. A macrotask (not a microtask) keeps the guard up until all of them have fired.
+    var focusTimer = 0;
+    document.addEventListener('invalid', function (event) {
+      var node = event.target;
+      if (!S.enabled || !node || !node.form) return;
+      event.preventDefault();
+      showFieldError(node, validationText(node));
+      if (focusTimer) return;
+      focusTimer = setTimeout(function () {
+        focusTimer = 0;
+        if (!node.isConnected) return;
+        // A bad value inside a collapsed group would otherwise be invisible and the form would seem to do nothing.
+        for (var group = node.closest('details'); group; group = group.parentElement && group.parentElement.closest('details')) group.open = true;
+        node.focus();
+        if (node.scrollIntoView) node.scrollIntoView({block: 'nearest'});
+      }, 0);
+    }, true);
+    document.addEventListener('input', function (event) {
+      var node = event.target, form = node && node.form;
+      if (!S.enabled || !form) return;
+      form.querySelectorAll('[data-match]').forEach(function (confirm) {
+        var other = form.elements[confirm.dataset.match];
+        confirm.setCustomValidity(other && confirm.value && confirm.value !== other.value ? 'Parollar bir xil emas.' : '');
+        if (confirm.getAttribute('aria-invalid') === 'true' && confirm.validity.valid) clearFieldError(confirm);
+      });
+      if (node.dataset && node.dataset.portField) syncPortChips(node);
+      if (node.dataset && node.dataset.tokenField) syncTokenChips(node);
+      if (node.getAttribute && node.getAttribute('aria-invalid') === 'true') { if (node.validity.valid) clearFieldError(node); else showFieldError(node, validationText(node)); }
+    });
+    document.addEventListener('change', function (event) {
+      var node = event.target;
+      if (!S.enabled || !node || !node.form || !node.validity) return;
+      if (node.getAttribute('aria-invalid') === 'true' && node.validity.valid) clearFieldError(node);
+      else if (node.value && node.type !== 'checkbox' && node.type !== 'file' && !node.validity.valid) showFieldError(node, validationText(node));
+    });
     document.addEventListener('submit', async function (event) {
       var form = event.target.closest('[data-real-form]'); if (!S.enabled || !form) return;
       event.preventDefault(); if (form.dataset.busy === 'true') return;
@@ -5359,13 +5677,14 @@ function toggleFullscreen(){
       } finally { form.dataset.busy = 'false'; if (submit && submit.isConnected) { submit.disabled = false; submit.removeAttribute('aria-busy'); } }
     });
     function updateQuery(node) {
-      if (!S.enabled || !node.isConnected || node.dataset.realInput !== 'query') return;
-      var value = node.value.slice(0, 150);
-      if (S.query === value) return;
-      S.query = value; preserveRender();
+      var kind = node.dataset.realInput;
+      if (!S.enabled || !node.isConnected || (kind !== 'query' && kind !== 'catalog-query')) return;
+      var value = node.value.slice(0, 150), key = kind === 'query' ? 'query' : 'catalogQuery';
+      if (S[key] === value) return;
+      S[key] = value; if (key === 'catalogQuery') updateCatalogResults(); else preserveRender();
     }
     document.addEventListener('compositionstart', function (event) {
-      if (event.target.dataset.realInput === 'query') composingQuery = event.target;
+      if (event.target.dataset && event.target.dataset.realInput) composingQuery = event.target;
     });
     document.addEventListener('compositionend', function (event) {
       if (composingQuery === event.target) { composingQuery = null; updateQuery(event.target); }
@@ -5380,6 +5699,8 @@ function toggleFullscreen(){
         case 'category': S.category = node.value; preserveRender(); break;
         case 'column': toggleColumn(node.value, node.checked); break;
         case 'severity': S.severity = node.value; preserveRender(); break;
+        case 'check-filter': S.checkFilter = node.value; preserveRender(); break;
+        case 'catalog-status': S.catalogStatus = node.value; updateCatalogResults(); break;
         case 'finding-status': S.findingStatus = node.value; preserveRender(); break;
         case 'report-audit': {
           var formatNode = node.form && node.form.querySelector('#reportFormat');
@@ -5387,7 +5708,9 @@ function toggleFullscreen(){
           break;
         }
         case 'report-type': S.reportType = node.value; { var fieldNode = node.form && node.form.querySelector('#comparisonField'); if (fieldNode) fieldNode.hidden = node.value !== 'comparison'; } break;
-        case 'workflow-status': if (el('riskExpiryField')) el('riskExpiryField').hidden = node.value !== 'risk_accepted'; break;
+        case 'workflow-status': if (el('riskExpiryField')) el('riskExpiryField').hidden = node.value !== 'risk_accepted'; syncWorkflowRequirements(); break;
+        case 'expiry': text('authorizationExpiryText', expiryText(node.value)); break;
+        case 'file-name': { var picked = node.files && node.files[0]; text(node.id + 'Name', picked ? picked.name + ' · ' + fileSize(picked.size) : 'Fayl tanlanmagan'); break; }
         case 'credential-kind': changeCredentialKind(node.value); break;
         case 'credential-profile': changeCredentialKind('snmp'); break;
       }

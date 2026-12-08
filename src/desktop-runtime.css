@@ -77,6 +77,7 @@
 .runtime-field input[type=file]{min-height:46px;padding:6px;font-size:13px}
 .runtime-field input::file-selector-button{margin-right:12px;padding:7px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface-3);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
 .runtime-field input[type=datetime-local],.runtime-field input[type=date]{color-scheme:dark}
+:root[data-theme="light"] .runtime-field input[type=datetime-local],:root[data-theme="light"] .runtime-field input[type=date]{color-scheme:light}
 .runtime-form-grid .runtime-check{margin:28px 0 0}
 .runtime-check{display:flex;align-items:flex-start;gap:10px;margin:12px 0 16px;color:var(--text-2);line-height:1.55;cursor:pointer}
 dialog label.runtime-check{display:flex;margin:14px 0 16px;font-weight:400;font-size:14px}
@@ -148,7 +149,7 @@ dialog.runtime-dialog-wide form>.buttons{bottom:-32px;margin:20px -28px -32px;pa
 .runtime-capabilities small{flex-basis:100%;font-size:12.5px;color:var(--text-3);line-height:1.55}
 
 .runtime-code-input{font-family:ui-monospace,Consolas,monospace!important;font-size:13px!important;line-height:1.7!important;tab-size:2}
-.runtime-evidence{max-height:325px;margin:8px 0 18px;padding:12px 14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.7 ui-monospace,Consolas,monospace;color:#c9d6ec;background:var(--field);border:1px solid var(--border);border-radius:var(--radius)}
+.runtime-evidence{max-height:325px;margin:8px 0 18px;padding:12px 14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.7 ui-monospace,Consolas,monospace;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:var(--radius)}
 
 .runtime-device-heading{display:flex;align-items:center;gap:14px;padding:4px 0 12px}
 .runtime-device-heading>.ico{width:44px;height:44px;padding:10px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text)}
@@ -373,3 +374,44 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-net-pick small{font-size:12px;color:var(--text-2)}
 .runtime-net-warn{margin:0 0 6px;color:var(--warn-text)}
 .runtime-net-tag{font-size:12px;color:var(--text-3)}
+
+/* Forms: required marker, inline Uzbek errors, grouped sections, chips, file picker, danger action */
+.req{color:var(--critical-text);font-weight:700}
+.form-legend{margin:0 0 12px;color:var(--text-3);font-size:12.5px;line-height:1.5}
+.field-error{display:block;margin-top:5px;padding-left:9px;border-left:3px solid var(--critical);color:var(--critical-text);font-size:12.5px;font-weight:600;line-height:1.5}
+.runtime-field [aria-invalid=true]{border-color:var(--critical)}
+.runtime-check [aria-invalid=true]{outline:2px solid var(--critical);outline-offset:1px}
+/* Flat groups: a mono eyebrow aligned with the labels below it and a clear gap above and below. The selector is
+   as specific as the reset on `.real-runtime fieldset`, so these margins really apply. */
+.real-runtime .runtime-group,.runtime-dialog .runtime-group{margin:18px 0 0}
+.real-runtime .runtime-group:first-child,.runtime-dialog .runtime-group:first-child{margin-top:8px}
+.runtime-group>legend{float:none;width:100%;margin:0 0 10px;padding:0;font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+.runtime-group>p.runtime-muted{margin:0 0 12px;font-size:13px;line-height:1.55}
+.runtime-subhead{margin:6px 0 12px;font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text)}
+.runtime-form-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.runtime-form-grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.port-chips{display:flex;flex-wrap:wrap;margin:-6px 0 14px}
+.pick-chip{min-height:30px;margin:0 6px 6px 0;padding:2px 12px;border:1px solid var(--border-strong);border-radius:999px;background:var(--field);color:var(--text);font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12.5px;font-weight:500}
+.pick-chip small{margin-left:5px;font-family:inherit;font-size:12px;color:var(--text-3)}
+.pick-chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+.pick-chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.pick-chip[aria-pressed=true] small{color:var(--accent-text)}
+.file-pick{position:relative;display:flex;align-items:center;min-height:46px;padding:6px 10px;border:1px dashed var(--border-strong);border-radius:var(--radius);background:var(--field);overflow:hidden}
+.file-pick:hover{border-color:var(--accent)}
+.file-pick:focus-within{outline:2px solid var(--accent-ring);outline-offset:2px}
+.file-pick>input[type=file]{position:absolute;top:0;left:0;width:100%;height:100%;min-height:0;padding:0;opacity:0;cursor:pointer;font-size:0}
+.file-btn{display:inline-flex;align-items:center;flex:none;min-height:30px;margin-right:12px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-3);color:var(--text);font-size:13px;font-weight:600}
+.file-btn .ico{width:15px;height:15px;margin-right:7px}
+.file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2);font-size:13px}
+.primary.danger{background:var(--critical);border-color:var(--critical);color:#05080d}
+.primary.danger:hover{background:var(--critical-text);border-color:var(--critical-text)}
+:root[data-theme="light"] .primary.danger{background:var(--critical-text);border-color:var(--critical-text);color:#fff}
+:root[data-theme="light"] .primary.danger:hover{background:#8a2c42;border-color:#8a2c42}
+:root:not([data-theme="light"]) .primary.danger{box-shadow:0 0 18px rgba(255,61,113,.35)}
+@media (max-width:900px){.runtime-form-grid-3,.runtime-form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#catalogResults .data-table td:first-child,#catalogResults .data-table td:last-child{white-space:nowrap}
+.runtime-section-head .runtime-field{min-width:240px;margin:0}
+.runtime-guide{margin:0 0 16px;font-size:13px;line-height:1.6}
+.runtime-report-help{margin:4px 0 12px;font-size:13px}
+.runtime-report-help dt{color:var(--text);font-weight:600}
+.runtime-report-help dd{margin:2px 0 0;color:var(--text-2)}
