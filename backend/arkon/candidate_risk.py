@@ -93,6 +93,13 @@ def _epss(scores):
     return {"id": "epss", "label": "EPSS", "state": "unknown", "text": "Paketda EPSS ma’lumoti yo‘q."}, None
 
 
+def technical_severity(candidate):
+    """The technical severity name (Kritik..Past) of a candidate from its pinned CVSS score, or None when the base carries none (the label is never invented)."""
+    scores = candidate.get("scores") if isinstance(candidate.get("scores"), dict) else None
+    rated = _cvss(scores)[1]
+    return _LEVEL_OF_RATING[rated] if rated else None
+
+
 def candidate_risk(candidate, device, policy, risk_for):
     """The explained review priority of one candidate; ``risk_for`` is the matrix function findings use."""
     scores = candidate.get("scores") if isinstance(candidate.get("scores"), dict) else None

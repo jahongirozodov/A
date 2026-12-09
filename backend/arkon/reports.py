@@ -115,6 +115,12 @@ def _context(snapshot, settings):
         limitations.append("CVE nomzodining versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak.")
         if any(item.get("scores") for item in candidates):
             limitations.append("KEV va EPSS faqat CVE nomzodini ko‘rib chiqish tartibini belgilaydi; nomzodni tasdiqlangan topilmaga aylantirmaydi. Har bir ball o‘z manbasi va sanasi bilan ko‘rsatilgan.")
+    base = snapshot.get("knowledgeBase") if isinstance(snapshot.get("knowledgeBase"), dict) else None
+    if base and (base.get("state") in {"stale", "unknown"} or (base.get("state") == "absent" and kind == "technical")):
+        limitations.append(base.get("text") or "CVE bazasi holati noma’lum.")
+    if kind == "technical" and isinstance(snapshot.get("vulnerabilities"), list) and snapshot["vulnerabilities"]:
+        limitations.append("Ishonchlilik darajasi (tasdiqlangan, yuqori ehtimolli, taxminiy, tekshirib bo‘lmadi, soxta topilma) har bir yozuvda qoidasi va sababi bilan ko‘rsatilgan; "
+                           "faqat versiya mosligi hech qachon «taxminiy»dan yuqori bo‘lmaydi.")
     limitations.extend([
         "Ochiq port yoki banner o‘zi zaiflik isboti emas; topilmaning dalili va tekshirish natijasini o‘qing.",
         "Muvofiqlik faqat bajarilgan nazoratlar bo‘yicha ko‘rsatiladi; tekshirilmagan yoki huquq yetishmagan holatlar pass emas.",
@@ -169,8 +175,59 @@ def _summary(ctx):
         ("Topilmalar", len(ctx["findings"])), ("Hisobot yaratilgan", ctx["generatedAt"]),
         ("Kontekstual risk", run.get("risk", {}).get("highest") or "Baholanmagan"),
         ("Risk dastlabki bahomi", "Ha" if run.get("risk", {}).get("provisional") else "—"),
+        *_vulnerability_rows(run),
         ("Snapshot SHA-256", ctx["sha256"]), ("Hisobot ma’lumotlari SHA-256", ctx["reportDataSha256"]),
     ]
+
+
+def _vulnerability_rows(run):
+    """Summary rows of the CVE base date (VUL-19), the V2 confirmation (VUL-16) and the confidence of the vulnerability records (VUL-11)."""
+    rows = []
+    base = run.get("knowledgeBase") if isinstance(run.get("knowledgeBase"), dict) else None
+    if base:
+        label = {"fresh": "dolzarb", "stale": "ESKIRGAN", "absent": "bazasiz", "unknown": "noma’lum"}.get(base.get("state"), "—")
+        rows.append(("CVE bazasi sanasi", f"{base.get('date') or '—'} ({label}; yoshi {base.get('ageDays', '—')} kun, chegara {base.get('staleAfterDays', '—')} kun)"))
+    verification = run.get("verification") if isinstance(run.get("verification"), dict) else None
+    if verification:
+        v2 = verification.get("v2") if isinstance(verification.get("v2"), dict) else None
+        rows.append(("Tasdiqlash darajalari", ", ".join(verification.get("levels") or []) + (f" · V2 ruxsat hujjati: {v2.get('documentRef')}" if v2 else "")))
+    summary = (run.get("risk") or {}).get("vulnerabilities") if isinstance(run.get("risk"), dict) else None
+    if isinstance(summary, dict) and isinstance(summary.get("byConfidence"), dict):
+        names = {"confirmed": "tasdiqlangan", "likely": "yuqori ehtimolli", "tentative": "taxminiy", "unverifiable": "tekshirib bo‘lmadi", "false_positive": "soxta topilma"}
+        rows.append(("Zaiflik yozuvlari", f"{summary.get('total', 0)}: " + ", ".join(f"{names[key]} {value}" for key, value in summary["byConfidence"].items() if key in names)))
+    return rows
+
+
+def _vulnerability_tables(ctx):
+    run = ctx["snapshot"]
+    records = [item for item in run.get("vulnerabilities", []) if isinstance(item, dict)] if isinstance(run.get("vulnerabilities"), list) else []
+    tables = []
+    if records:
+        rows = []
+        for item in records:
+            confidence = item.get("confidence") or {}
+            mark = confidence.get("falsePositive") if isinstance(confidence.get("falsePositive"), dict) else None
+            workflow = item.get("workflow") if isinstance(item.get("workflow"), dict) else {}
+            sources = "; ".join(f"{src.get('label')} [{src.get('levelLabel')}]" + (f" SHA-256 {src['evidenceSha256'][:12]}" if src.get("evidenceSha256") else "") for src in item.get("sources", []))
+            rows.append([item.get("ip"), item.get("issueId"), item.get("severity") or "Noma’lum", confidence.get("label"),
+                         f"{confidence.get('rule')}: {confidence.get('reason')}", sources, item.get("merge"),
+                         workflow.get("status", "discovered"), len(workflow.get("retests") or []),
+                         f"{mark['reason']} ({mark.get('by')}, {str(mark.get('at', ''))[:10]})" if mark else "—"])
+        tables.append(("Zaiflik yozuvlari va ishonchlilik", ["IP", "Zaiflik / tekshiruv", "Eng yuqori daraja", "Ishonchlilik", "Qoida va sabab", "Dalil manbalari",
+                                                           "Birlashtirish", "Jarayon", "Qayta tekshiruv", "Soxta topilma belgisi"], rows))
+        retests = [[item.get("ip"), item.get("issueId"), entry.get("id"), entry.get("at"), entry.get("by"), entry.get("label") or entry.get("outcome"), entry.get("reason"),
+                    ", ".join(sha[:12] for source in entry.get("sources", []) for sha in source.get("evidenceSha256", [])) or "—", entry.get("sha256")]
+                   for item in records for entry in (item.get("workflow") or {}).get("retests", [])]
+        if retests:
+            tables.append(("Qayta tekshiruvlar (yangi dalil)", ["IP", "Zaiflik", "Qayta tekshiruv ID", "Vaqt", "Operator", "Natija", "Sabab", "Yangi dalil SHA-256", "Yozuv SHA-256"], retests))
+    view = run.get("webServices") if isinstance(run.get("webServices"), dict) else None
+    if view and view.get("services"):
+        rows = [[row.get("ip"), row.get("port"), row.get("scheme"), "Ha" if row.get("identified") else "Yo‘q",
+                 ", ".join(f"{key} {value}" for key, value in row.get("checks", {}).items() if value) or "—",
+                 f"topilma {row.get('findings', 0)}, nomzod {row.get('candidates', 0)}, tasdiqlangan {row.get('confirmed', 0)}"] for row in view["services"]]
+        tables.append(("Ichki veb-xizmatlar", ["IP", "Port", "Sxema", "Aniqlangan", "WEB-* tekshiruvlar", "Zaiflik yozuvlari"], rows))
+        tables.append(("Veb-xizmatlar bo‘yicha qamrab olinmagan", ["Izoh"], [[text] for text in view.get("notCovered", [])]))
+    return tables
 
 
 def _tables(ctx):
@@ -240,6 +297,8 @@ def _tables(ctx):
                                item.get("knowledgeSequence")])
         selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi",
                                           "Tuzatish versiyasi", "Baholar (manba, sana)", "Ko‘rib chiqish ustuvorligi", "Paket ketma-ketligi"], candidates))
+    if ctx["kind"] == "technical":
+        selected.extend(_vulnerability_tables(ctx))
     if ctx["kind"] == "management":
         # Executive export still retains every finding in JSON; narrative/table shows highest severity first.
         priorities = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "unknown": 5,

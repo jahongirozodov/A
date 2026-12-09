@@ -195,6 +195,7 @@ class RealSourcePackagingTests(unittest.TestCase):
     SCORING_MODULES = (
         "cvss", "knowledge_scores", "knowledge_search", "simple_yaml", "nuclei_templates",
         "nuclei_adapter", "vendor_advisories", "candidate_risk",
+        "vuln_confidence", "vuln_records", "vuln_history", "vuln_web", "retest", "safe_confirmation", "knowledge_age",
     )
 
     @classmethod

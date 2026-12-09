@@ -50,6 +50,8 @@ DEFAULT_SETTINGS = {
     "timeoutMs": 1500, "concurrency": 16, "maxHosts": 4096, "exclude": [],
     "animationEnabled": True, "language": "uz", "retentionDays": 365,
     "sessionMinutes": 30, "reportType": "technical",
+    "knowledgeStaleDays": 30,  # VUL-19: a vulnerability base older than this is shown as stale (warning, never a silent block)
+    "v2Permissions": [],       # VUL-16: written-permission records for V2 safe confirmation; changed only through add/revoke_v2_permission
 }
 
 
@@ -366,6 +368,8 @@ class Store:
             raise ValueError("Sozlamalar noto‘g‘ri yoki juda katta.")
         if SECRET_FIELDS.intersection(settings):
             raise ValueError("Hisob ma’lumotlarini sozlamaga emas, credential vault’ga kiriting.")
+        if "v2Permissions" in settings:
+            raise ValueError("Yozma ruxsat yozuvlari faqat alohida «yozma ruxsat qo‘shish» va «bekor qilish» amallari bilan o‘zgaradi.")
         with self._lock, self._db:
             current = self.get_settings()
             merged = {**current, **settings}
@@ -376,7 +380,7 @@ class Store:
                     raise ValueError("Siyosat JSON obyekti bo‘lishi kerak.")
                 merged["policy"] = {**settings["policy"], "version": version + 1}
             for key, lower, upper in (("timeoutMs", 100, 10000), ("concurrency", 1, 64), ("maxHosts", 1, 65536),
-                                      ("sessionMinutes", 5, 1440), ("retentionDays", 1, 3650)):
+                                      ("sessionMinutes", 5, 1440), ("retentionDays", 1, 3650), ("knowledgeStaleDays", 1, 365)):
                 val = merged[key]
                 if isinstance(val, bool) or not isinstance(val, int) or not lower <= val <= upper:
                     raise ValueError(f"{key}: {lower}–{upper} oralig‘idagi butun son kerak.")
@@ -387,6 +391,39 @@ class Store:
             self._put("settings", "main", merged)
             self._append(actor, "settings.updated", details={"fields": sorted(settings)})
             return merged
+
+    # -- VUL-16: written permission records for V2 safe confirmation ----------------------------------------
+    def list_v2_permissions(self):
+        with self._lock:
+            return copy.deepcopy(self.get_settings().get("v2Permissions", []))
+
+    def get_v2_permission(self, ident):
+        return next((item for item in self.list_v2_permissions() if item.get("id") == ident), None)
+
+    def add_v2_permission(self, record, actor="system"):
+        with self._lock, self._db:
+            current = self.get_settings()
+            items = list(current.get("v2Permissions", []))
+            if len(items) >= 200 or any(item.get("id") == record.get("id") for item in items):
+                raise ValueError("Yozma ruxsat yozuvlari soni chegaraga yetdi yoki ID takrorlandi.")
+            items.append(copy.deepcopy(record))
+            self._put("settings", "main", {**current, "v2Permissions": items})
+            self._append(actor, "v2permission.created", record["id"], {"documentRef": record.get("documentRef"), "expiresAt": record.get("expiresAt"),
+                                                                      "scope": record.get("scope"), "exclusions": record.get("exclusions")})
+            return copy.deepcopy(record)
+
+    def revoke_v2_permission(self, ident, actor="system"):
+        with self._lock, self._db:
+            current = self.get_settings()
+            items = copy.deepcopy(current.get("v2Permissions", []))
+            target = next((item for item in items if item.get("id") == ident), None)
+            if target is None:
+                raise KeyError("Yozma ruxsat yozuvi topilmadi.")
+            if not target.get("revokedAt"):
+                target["revokedAt"], target["revokedBy"] = utcnow(), str(actor)[:128]
+                self._put("settings", "main", {**current, "v2Permissions": items})
+                self._append(actor, "v2permission.revoked", ident, {"documentRef": target.get("documentRef")})
+            return target
 
     def has_users(self):
         with self._lock:
@@ -721,25 +758,35 @@ class Store:
                                     "ORDER BY updated_at DESC,id LIMIT ?", (max(1, min(int(limit), 10000)),)).fetchall()
             return [self.get_run(row[0]) for row in rows]
 
+    @staticmethod
+    def workflow_ids(run) -> set:
+        """Identifiers the finding workflow may be kept for in one audit: its findings and its candidate-only vulnerability records."""
+        from .vuln_records import build_records
+        ids = set()
+        for item in list(run.get("findings", [])) + [f for device in run.get("devices", []) if isinstance(device, dict) for f in device.get("findings", [])]:
+            if isinstance(item, dict):
+                ids.add(str(item.get("id") or item.get("findingId")))
+        records = run.get("vulnerabilities") if isinstance(run.get("vulnerabilities"), list) else build_records(run)
+        ids.update(str(item["workflowId"]) for item in records if isinstance(item, dict) and item.get("workflowId"))
+        return ids
+
     def update_finding(self, run_id, finding_id, patch, actor="system"):
         run_id, finding_id = _identifier(run_id), _identifier(finding_id)
         if not isinstance(patch, dict) or len(canonical(patch)) > 65536:
             raise ValueError("Finding o‘zgarishi noto‘g‘ri yoki juda katta.")
-        allowed = {"status", "owner", "dueDate", "note", "evidence", "riskExpiresAt"}
+        allowed = {"status", "owner", "dueDate", "note", "evidence", "riskExpiresAt", "falsePositiveReason"}
         if set(patch) - allowed:
             raise ValueError("O‘zgartirishga ruxsat etilmagan finding maydoni bor.")
         with self._lock, self._db:
             run = self._get("runs", run_id)
             if run is None:
                 raise KeyError("Audit topilmadi.")
-            findings = list(run.get("findings", []))
-            for device in run.get("devices", []):
-                findings.extend(device.get("findings", []))
-            if not any(str(item.get("id") or item.get("findingId")) == finding_id for item in findings if isinstance(item, dict)):
+            if finding_id not in self.workflow_ids(run):
                 raise KeyError("Finding shu auditda topilmadi.")
             key = f"{run_id}:{finding_id}"
             old = self._get("workflow", key) or {"auditId": run_id, "findingId": finding_id, "status": "discovered", "history": []}
-            value = {**old, **patch}
+            reason = patch.get("falsePositiveReason")
+            value = {**old, **{field: item for field, item in patch.items() if field != "falsePositiveReason"}}
             if not isinstance(value["status"], str) or value["status"] not in FINDING_STATES:
                 raise ValueError("Finding holati noto‘g‘ri.")
             if any(field in value and value[field] is not None and not isinstance(value[field], str) for field in ("owner", "note", "dueDate", "riskExpiresAt")):
@@ -758,10 +805,63 @@ class Store:
             if len(str(value.get("owner", ""))) > 120 or len(str(value.get("note", ""))) > 10000:
                 raise ValueError("Owner yoki izoh juda katta.")
             event = {"at": utcnow(), "actor": str(actor)[:128], "changes": copy.deepcopy(patch)}
+            if patch.get("status") == "false_positive":
+                # VUL-12: an explicit operator decision with a written reason, its author and date; the evidence of the finding is never touched.
+                text = " ".join(reason.split()) if isinstance(reason, str) else ""
+                if not 10 <= len(text) <= 2000 or not text.isprintable():
+                    raise ValueError("«Soxta topilma» uchun sabab (10–2000 belgi, oddiy matn) majburiy: nega bu topilma noto‘g‘ri ekanini yozing.")
+                value["falsePositive"] = {"reason": text, "by": event["actor"], "at": event["at"]}
+            elif isinstance(reason, str) and reason.strip():
+                raise ValueError("Sabab faqat «Soxta topilma» holati bilan beriladi.")
+            if old.get("status") == "false_positive" and value["status"] != "false_positive" and isinstance(old.get("falsePositive"), dict):
+                value["falsePositiveHistory"] = list(old.get("falsePositiveHistory") or []) + [
+                    {**old["falsePositive"], "withdrawnAt": event["at"], "withdrawnBy": event["actor"], "newStatus": value["status"]}]
+                value["falsePositive"] = None
             value["history"] = old["history"] + [event]
             value["updatedAt"] = event["at"]
             self._put("workflow", key, value)
             self._append(actor, "finding.updated", key, {"status": value["status"], "fields": sorted(patch)})
+            return value
+
+    def record_retest(self, run_id, finding_id, entry, actor="system"):
+        """VUL-17: keep one retest result in the finding workflow of an audit; the audit snapshot itself is never changed.
+
+        Only a ``closed`` outcome (fresh pass evidence, verified device) may mark the finding resolved. ``present`` reopens a
+        resolved finding and sends a "retest" one back to remediation; ``insufficient`` never closes anything.
+        """
+        run_id, finding_id = _identifier(run_id), _identifier(finding_id)
+        if not isinstance(entry, dict) or entry.get("outcome") not in {"closed", "present", "insufficient"} or len(canonical(entry)) > 1024 * 1024:
+            raise ValueError("Qayta tekshiruv natijasi noto‘g‘ri yoki juda katta.")
+        with self._lock, self._db:
+            run = self._get("runs", run_id)
+            if run is None:
+                raise KeyError("Audit topilmadi.")
+            if finding_id not in self.workflow_ids(run):
+                raise KeyError("Finding shu auditda topilmadi.")
+            key = f"{run_id}:{finding_id}"
+            old = self._get("workflow", key) or {"auditId": run_id, "findingId": finding_id, "status": "discovered", "history": []}
+            status = old.get("status", "discovered")
+            if entry["outcome"] == "closed":
+                status = "resolved"
+            elif entry["outcome"] == "present":
+                status = "reappeared" if status == "resolved" else ("remediation" if status == "retest" else status)
+            elif status in {"retest", "remediation"}:
+                status = "insufficient_evidence"
+            at = utcnow()
+            value = {**old, "status": status, "retests": list(old.get("retests") or []) + [entry]}
+            if entry["outcome"] == "closed":
+                value["evidence"] = "Qayta tekshiruv " + entry["id"] + ": " + str(entry.get("reason", ""))[:1000]
+            if old.get("status") == "false_positive" and status != "false_positive" and isinstance(old.get("falsePositive"), dict):
+                # The same rule as an operator's own status change: a «soxta topilma» mark that no longer holds moves to the history, it is not deleted.
+                value["falsePositiveHistory"] = list(old.get("falsePositiveHistory") or []) + [
+                    {**old["falsePositive"], "withdrawnAt": at, "withdrawnBy": str(actor)[:128], "newStatus": status, "withdrawnByRetest": entry["id"]}]
+                value["falsePositive"] = None
+            event = {"at": at, "actor": str(actor)[:128], "changes": {"retest": {"id": entry["id"], "outcome": entry["outcome"], "sha256": entry.get("sha256")},
+                                                                        **({"status": status} if status != old.get("status", "discovered") else {})}}
+            value["history"] = list(old["history"]) + [event]
+            value["updatedAt"] = at
+            self._put("workflow", key, value)
+            self._append(actor, "finding.retested", key, {"outcome": entry["outcome"], "status": status, "retest": entry["id"]})
             return value
 
     def get_inventory(self):

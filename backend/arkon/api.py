@@ -9,7 +9,9 @@ import importlib.util
 import json
 import os
 import platform
+import re
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,15 +22,22 @@ from fastapi.concurrency import run_in_threadpool
 
 from . import __version__
 from .nuclei_adapter import NucleiSession, validate_settings as validate_nuclei_settings
+from .safe_confirmation import confirmation_from_request, validate_permission
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
 from .configuration_evidence import configuration_snapshot_format
 from .engine import AuditEngine
 from .imports import parse_import
 from .neighbor_correlation import read_neighbor_rows
 from .knowledge import KnowledgeStore, verify_license
+from .knowledge_age import base_state, stale_days, with_threshold
 from .local_networks import local_network_suggestions
 from .neighbor_inventory import capture_neighbors
 from .reports import render_report
+from .retest import OUTCOMES as RETEST_OUTCOMES, device_of, evaluate as evaluate_retest, plan_for as retest_plan, seal as seal_retest
+from .scope import address_in_scope
+from .vuln_history import build_history
+from .vuln_records import apply_workflow, build_records
+from .vuln_web import web_services
 from .security import COOKIE, LocalBoundary, Sessions, attach_cookie
 from .storage import Store, utcnow
 from .windows_neighbors import NeighborTableError, read_windows_neighbors
@@ -87,6 +96,16 @@ def overlay(run):
     for f in result.get("findings", []):
         if f.get("id") in workflow:
             f["workflow"] = workflow[f["id"]]
+    if not isinstance(result.get("vulnerabilities"), list):
+        # An audit saved before vulnerability records existed: derive them from its own evidence, nothing is stored or changed.
+        result["vulnerabilities"] = build_records(result)
+        result.setdefault("webServices", web_services(result, result["vulnerabilities"]))
+        result.setdefault("knowledgeBase", base_state(result.get("knowledgeVersion"), threshold_days=stale_days({}), at=result.get("startedAt")))
+    result["vulnerabilities"] = apply_workflow(result["vulnerabilities"], workflow)
+    levels = {ident: record["confidence"]["level"] for record in result["vulnerabilities"] for ident in record.get("findingIds", [])}
+    for f in result.get("findings", []):
+        if f.get("id") in levels:
+            f["confidenceLevel"] = levels[f["id"]]
     return result
 
 
@@ -100,6 +119,7 @@ class Application:
         self.enforce_license = enforce_license
         self.lock = threading.RLock()
         self.inventory_lock = threading.Lock()
+        self.retest_lock = threading.Lock()  # one retest at a time; a new audit and a retest never run together
         self.run_context: dict[str, dict] = {}
         self.next_context = None
         self.persistence_error = None
@@ -121,7 +141,7 @@ class Application:
             ident = snapshot["auditId"]
             context = self.run_context.get(ident) or self.next_context or {"settings": self.store.get_settings(), "operator": "system"}
             self.run_context[ident] = context
-            value = enrich(snapshot, context["settings"])
+            value = enrich({**snapshot, "knowledgeVersion": context.get("knowledge", {})}, context["settings"])
             value["operator"] = context["operator"]
             value["authorization"] = context.get("authorization", {})
             value["knowledgeVersion"] = context.get("knowledge", {})
@@ -354,8 +374,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                     raise HTTPException(401, "Sessiya o‘zgargan. Qayta kiring.")
                 if enforce_license and not context.license_status()["valid"]:
                     raise HTTPException(403, "Yangi audit uchun amaldagi litsenziya kerak.")
-                if context.engine.is_busy():
-                    raise HTTPException(409, "Bitta audit bajarilmoqda yoki xavfsiz to‘xtatilmoqda. Yakunlanishini kuting.")
+                if context.engine.is_busy() or context.retest_lock.locked():
+                    raise HTTPException(409, "Bitta audit yoki qayta tekshiruv bajarilmoqda yoki xavfsiz to‘xtatilmoqda. Yakunlanishini kuting.")
                 settings = context.store.get_settings()
                 for key in ("ports", "timeoutMs", "concurrency", "maxHosts"):
                     payload.setdefault(key, settings.get(key))
@@ -368,6 +388,11 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                         raise ValueError("Tanlangan audit hisobi mavjud emas.")
                 knowledge_status, catalogue = context.knowledge.pin()
                 nuclei = nuclei_session(settings, catalogue)
+                confirmation = confirmation_from_request(
+                    payload.get("safeConfirmation"), context.store.get_v2_permission, session.user["username"],
+                    still_valid=lambda ident: not (context.store.get_v2_permission(ident) or {}).get("revokedAt"))
+                if confirmation is not None and not nuclei.enabled:
+                    raise ValueError("Xavfsiz tasdiqlash (V2) tanlandi, lekin Nuclei Sozlamalarda yoqilmagan; bajariladigan V2 qadam yo‘q.")
                 context.next_context = {"settings": settings, "operator": session.user["username"],
                     "authorization": payload.get("authorization", {}), "knowledge": knowledge_status}
                 if nuclei.enabled:
@@ -376,7 +401,11 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                     snapshot = context.engine.start(payload, knowledge_matcher=catalogue.match_inventory if catalogue else None,
                                                 lifecycle_lookup=catalogue.lifecycle_for if catalogue else None,
                                                 camera_lifecycle_lookup=catalogue.onvif_lifecycle_for if catalogue else None,
-                                                windows_knowledge=catalogue, nuclei=nuclei if nuclei.enabled else None)
+                                                windows_knowledge=catalogue, nuclei=nuclei if nuclei.enabled else None,
+                                                safe_confirmation=confirmation)
+                    if confirmation is not None:
+                        context.store.log_event(session.user["username"], "audit.v2_confirmed", snapshot["auditId"],
+                                                {"permissionId": confirmation.permission["id"], "documentRef": confirmation.permission["documentRef"]})
                     context.run_context[snapshot["auditId"]] = context.next_context
                     if context.store.get_run(snapshot["auditId"]) is None:
                         context.checkpoint(snapshot)
@@ -453,6 +482,123 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         if session.user["role"] != "admin" and (payload.get("status", old.get("status")) == "risk_accepted" or "riskExpiresAt" in payload):
             raise HTTPException(403, "Xavfni faqat admin qabul qiladi.")
         return context.store.update_finding(ident, finding_id, payload, actor=session.user["username"])
+
+    @app.post("/api/audits/{ident}/findings/{finding_id}/retest")
+    async def retest_finding(ident: str, finding_id: str, request: Request):
+        """VUL-17: re-run only the checks that produced this finding, against that device, and keep the result as new evidence in the finding workflow."""
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        if enforce_license and not context.license_status()["valid"]:
+            raise HTTPException(403, "Qayta tekshirish uchun amaldagi litsenziya kerak. Tarix va eksport ochiq.")
+        if context.persistence_error:
+            raise HTTPException(503, "Natijani saqlash muammosi hal qilinmaguncha qayta tekshirish boshlanmaydi.")
+
+        def retest_exclusive():
+            if not context.retest_lock.acquire(blocking=False):
+                raise HTTPException(409, "Boshqa qayta tekshiruv bajarilmoqda. Yakunlanishini kuting.")
+            try:
+                return execute_retest(session, ident, finding_id, payload)
+            finally:
+                context.retest_lock.release()
+        return await run_in_threadpool(retest_exclusive)
+
+    def execute_retest(session, ident, finding_id, payload):
+        username = session.user["username"]
+        with context.lock:
+            live = context.sessions.get(session.token)
+            if not live or not live.user or live.user.get("role") not in {"admin", "auditor"}:
+                raise HTTPException(401, "Sessiya o‘zgargan. Qayta kiring.")
+            if context.engine.is_busy():
+                raise HTTPException(409, "Audit bajarilmoqda yoki xavfsiz to‘xtatilmoqda; qayta tekshirish uning tugashini kutadi.")
+        snapshot = context.snapshot(ident)
+        record = next((item for item in snapshot.get("vulnerabilities", []) if item.get("workflowId") == finding_id), None)
+        if record is None:
+            raise KeyError("Finding shu auditda topilmadi.")
+        plan = retest_plan(record, snapshot)
+        device = device_of(snapshot, record)
+        base = {"id": "rt-" + hashlib.sha256(os.urandom(16)).hexdigest()[:12], "at": utcnow(), "by": username, "recordId": record["id"],
+                "snapshotUnchanged": True}
+
+        def skipped(reason, plan_value=None):
+            entry = seal_retest({**base, "outcome": "insufficient", "label": RETEST_OUTCOMES["insufficient"], "reason": reason, "sources": [], "evidence": [],
+                                 "identity": None, "plan": plan_value, "networkRequests": False})
+            return {"retest": entry, "workflow": context.store.record_retest(ident, finding_id, entry, actor=username)}
+        if "unsupported" in plan or device is None:
+            return skipped(plan.get("unsupported") or "Qurilma audit yozuvida topilmadi; qayta tekshirib bo‘lmaydi.")
+        settings = context.store.get_settings()
+        address = device["ip"]
+        configuration = snapshot.get("configuration") if isinstance(snapshot.get("configuration"), dict) else {}
+        exclusions = list(settings.get("exclude") or []) + list(configuration.get("exclusions") or [])
+        resolved = configuration.get("resolvedHostnames") if isinstance(configuration.get("resolvedHostnames"), dict) else {}
+        if not (address_in_scope(address, snapshot.get("scope") or "") or address in resolved):
+            raise ValueError("Qurilma shu auditning scope doirasida emas; qayta tekshirish rad etildi.")
+        if exclusions and address_in_scope(address, exclusions):
+            raise ValueError("Qurilma istisnolar ro‘yxatida; qayta tekshirish rad etildi.")
+        ids = payload.get("credentialIds", [])
+        if not isinstance(ids, list) or len(ids) > 32 or any(not isinstance(item, str) for item in ids):
+            raise ValueError("credentialIds ro‘yxati noto‘g‘ri.")
+        if plan["needsCredentials"] and not ids:
+            raise ValueError("Bu topilma hisob bilan o‘qiladi: qayta tekshirish uchun scope ichidagi hisobni tanlang.")
+        for item in ids:
+            if context.store.vault_get(item) is None:
+                raise ValueError("Tanlangan audit hisobi mavjud emas.")
+        knowledge_status, catalogue = context.knowledge.pin()
+        confirmation = None
+        if plan["needsV2"]:
+            nuclei = nuclei_session(settings, catalogue)
+            confirmation = confirmation_from_request(payload.get("safeConfirmation"), context.store.get_v2_permission, username,
+                                                     still_valid=lambda value: not (context.store.get_v2_permission(value) or {}).get("revokedAt"))
+            if confirmation is None or not nuclei.enabled:
+                return skipped(("Bu topilma Nuclei shabloni (V2) bilan topilgan: qayta tekshirish uchun yozma ruxsat yozuvi tanlanib, har safar operator tasdiqlashi kerak."
+                                if confirmation is None else "Nuclei Sozlamalarda yoqilmagan; shablon qayta ishga tushirilmadi.") + " Hech qanday so‘rov yuborilmadi.", plan)
+        else:
+            nuclei = None
+        if plan["needsKnowledge"] and catalogue is None:
+            return skipped("Faol imzolangan oflayn bilim bazasi yo‘q; CVE nomzodini qayta solishtirib bo‘lmadi. Hech qanday so‘rov yuborilmadi.", plan)
+        engine = AuditEngine(on_snapshot=None, credential_lookup=context.store.vault_get, neighbor_reader=read_neighbor_rows,
+                             credential_release=context.store.vault_release_session)
+        try:
+            ports = plan["ports"] or list(configuration.get("ports") or [443])[:1]
+            started = engine.start(
+                {"scope": address, "ports": ports, "exclusions": exclusions, "maxHosts": 1, "timeoutMs": settings.get("timeoutMs", 500), "concurrency": 1,
+                 "credentialIds": ids if plan["needsCredentials"] else [], "authorization": payload.get("authorization")},
+                knowledge_matcher=catalogue.match_inventory if catalogue and plan["needsKnowledge"] else None,
+                lifecycle_lookup=catalogue.lifecycle_for if catalogue else None, camera_lifecycle_lookup=catalogue.onvif_lifecycle_for if catalogue else None,
+                windows_knowledge=catalogue, nuclei=nuclei, safe_confirmation=confirmation, focus={"stages": plan["stages"], "ports": plan["ports"]})
+            deadline = time.monotonic() + 600
+            while engine.is_busy() and time.monotonic() < deadline:
+                time.sleep(0.1)
+            if engine.is_busy():
+                engine.control(started["auditId"], "stop")
+                for _ in range(100):
+                    if not engine.is_busy():
+                        break
+                    time.sleep(0.1)
+            fresh = engine.snapshot(started["auditId"])
+        finally:
+            engine.shutdown()
+        result = evaluate_retest(record, snapshot, fresh)
+        entry = seal_retest({**base, **{key: result[key] for key in ("outcome", "label", "reason", "sources", "evidence", "identity")},
+                             "plan": {"stages": plan["stages"], "ports": plan["ports"]}, "networkRequests": True,
+                             "authorization": {"expiresAt": (payload.get("authorization") or {}).get("expiresAt")},
+                             "knowledge": ({"sequence": knowledge_status.get("sequence"), "createdAt": knowledge_status.get("createdAt")}
+                                           if plan["needsKnowledge"] else None),
+                             "v2": confirmation.summary() if confirmation is not None else None,
+                             "complete": bool(fresh.get("complete")), "note": "Qayta tekshiruv audit snapshotini o‘zgartirmaydi; natija topilma jarayonida saqlandi."})
+        if confirmation is not None:
+            context.store.log_event(username, "retest.v2_confirmed", f"{ident}:{finding_id}",
+                                    {"permissionId": confirmation.permission["id"], "documentRef": confirmation.permission["documentRef"]})
+        return {"retest": entry, "workflow": context.store.record_retest(ident, finding_id, entry, actor=username)}
+
+    @app.get("/api/vulnerabilities")
+    def vulnerability_history(request: Request, assetId: str | None = None, cve: str | None = None):
+        """VUL-18: first seen, last seen, closed and reopened for each vulnerability record, per device (assetId) or per CVE, across audits."""
+        session_for(request)
+        if cve is not None and not re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,19}", cve.strip(), re.IGNORECASE):
+            raise ValueError("CVE raqami CVE-YYYY-NNNN shaklida bo‘lishi kerak.")
+        if assetId is not None and not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", assetId):
+            raise ValueError("Aktiv identifikatori noto‘g‘ri.")
+        return build_history(context.store.list_runs(10000), asset_id=assetId, cve=cve)
 
     @app.get("/api/audits/{ident}/report")
     def report(ident: str, request: Request, format: str = "json", type: str = "technical", compareId: str | None = None):
@@ -601,7 +747,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     @app.get("/api/knowledge")
     def knowledge(request: Request):
         session_for(request)
-        return context.knowledge.status()
+        return with_threshold(context.knowledge.status(), stale_days(context.store.get_settings()))
 
     @app.get("/api/knowledge/search")
     async def knowledge_search(request: Request, q: str = "", limit: int = 50):
@@ -619,6 +765,22 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         result = await run_in_threadpool(rollback_exclusive)
         context.store.log_event(session.user["username"], "knowledge.rolled_back", details=result)
         return result
+
+    @app.get("/api/v2-permissions")
+    def v2_permissions(request: Request):
+        session_for(request, roles={"admin", "auditor"})
+        return {"items": context.store.list_v2_permissions(), "now": utcnow()}
+
+    @app.post("/api/v2-permissions")
+    async def v2_permission_add(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        record = validate_permission(await body(request), actor=session.user["username"])
+        return context.store.add_v2_permission(record, actor=session.user["username"])
+
+    @app.post("/api/v2-permissions/{ident}/revoke")
+    def v2_permission_revoke(ident: str, request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        return context.store.revoke_v2_permission(ident, actor=session.user["username"])
 
     @app.get("/api/nuclei")
     async def nuclei_status(request: Request):

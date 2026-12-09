@@ -240,6 +240,32 @@ def _knowledge_observations(checks):
     return list(products.values())
 
 
+def _product_rows(products, matched, limit):
+    """The products one offline knowledge lookup was asked about, each with ``checked``.
+
+    ``checked`` is True only when the signed base could compare the product (it holds a rule for it) and no comparison for
+    exactly this product was left open (an ambiguous CPE binding, or an installed version a fix rule could not be ordered
+    against). A retest closes a CVE candidate only for a product that was positively checked: a product the base could not
+    compare is unknown, never "version changed, so fixed".
+    """
+    open_names = {(str(row.get("observedProduct")).casefold(), str(row.get("observedVersion")), str(row.get("evidenceKind")))
+                  for row in getattr(matched, "ambiguous", []) if isinstance(row, dict)}
+    open_sources = {(row.get("sourcePackage"), row.get("installedSourceVersion"), row.get("inventoryEvidenceSha256"))
+                    for row in getattr(matched, "unsupported", []) if isinstance(row, dict)}
+    rows = []
+    for index, item in enumerate(products[:limit]):
+        left_open = ((item.product.casefold(), item.version, item.kind) in open_names
+                     or (item.source_package, item.source_version, item.sha256) in open_sources)
+        rows.append({"product": item.product, "version": item.version, "kind": item.kind,
+                     "checked": index in matched.checked and not left_open})
+    return rows
+
+
+def _candidates_cut(device) -> bool:
+    """True when the device's candidate list reached its size limit: a candidate missing from it is then not evidence of absence."""
+    return any("500 yozuv chegarasiga" in str(note) for note in device.get("limitations", []))
+
+
 def _web_banner_observations(checks):
     """Product and version a web server announced in a response header (WEB-02), numeric versions only.
 
@@ -321,12 +347,31 @@ def _web_targets(device: dict, approved_ports) -> list[tuple[str, str, int]]:
     return targets
 
 
+FOCUS_STAGES = frozenset({"network", "authenticated", "knowledge", "nuclei"})
+
+
+def _focus(value):
+    """A retest's focus: the one device stage set and the ports to probe (or None for a full audit)."""
+    if value is None:
+        return None
+    stages = value.get("stages") if isinstance(value, dict) else None
+    ports = value.get("ports") if isinstance(value, dict) else None
+    if (not isinstance(stages, (set, frozenset, list, tuple)) or not stages or not set(stages) <= FOCUS_STAGES
+            or not isinstance(ports, list) or len(ports) > 8 or any(type(port) is not int or not 1 <= port <= 65535 for port in ports)
+            or ("network" in stages and not ports)):
+        raise ValueError("Qayta tekshirish doirasi noto‘g‘ri.")
+    return {"stages": frozenset(stages), "ports": list(dict.fromkeys(ports))}
+
+
 _NUCLEI_REASONS = {
     "timeout": "Nuclei belgilangan vaqt chegarasida tugamadi; qisman natijalar nomzod sifatida saqlandi, tekshiruv to‘liq emas.",
     "cancelled": "Audit to‘xtatildi yoki pauza qilindi; Nuclei to‘xtatildi, tekshiruv to‘liq emas.",
     "truncated": "Nuclei chiqishi hajm chegarasidan oshdi va to‘xtatildi; tekshiruv to‘liq emas.",
     "unusable": "Nuclei ishga tushirilmadi; tekshiruv bajarilmadi.",
+    "hash_mismatch": "Nuclei fayli skan boshlanishidan oldin o‘zgargan (SHA-256 mos emas); ishga tushirilmadi, tekshiruv bajarilmadi.",
 }
+V2_REQUIRED = ("Xavfsiz tasdiqlash (V2) bajarilmadi: bu auditda yozma ruxsat yozuvi tanlanmagan va operator tasdiqlamagan. "
+               "Nuclei shablonlari faqat ruxsat yozuvi va har bir auditdagi operator tasdig‘i bilan ishga tushadi.")
 
 
 class _Run:
@@ -350,6 +395,10 @@ class _Run:
         self.lifecycle_lookup: Callable[[str], dict | None] | None = None
         self.camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None
         self.windows_knowledge = None
+        self.nuclei = None
+        self.safe_confirmation = None
+        self.focus: dict | None = None
+        self.noted: set = set()
         self.completed = 0
         self.snapshot = {
             "schemaVersion": "2.0", "auditId": "AUD-" + uuid.uuid4().hex[:16].upper(),
@@ -407,7 +456,7 @@ class AuditEngine:
     def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None,
               lifecycle_lookup: Callable[[str], dict | None] | None = None,
               camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None,
-              windows_knowledge=None, nuclei=None) -> dict:
+              windows_knowledge=None, nuclei=None, safe_confirmation=None, focus=None) -> dict:
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
@@ -447,6 +496,13 @@ class AuditEngine:
             run.camera_lifecycle_lookup = camera_lifecycle_lookup
             run.windows_knowledge = windows_knowledge
             run.nuclei = nuclei
+            run.safe_confirmation = safe_confirmation
+            run.focus = _focus(focus)
+            if run.focus is not None:
+                run.snapshot["focus"] = {"ports": run.focus["ports"], "stages": sorted(run.focus["stages"])}
+            run.snapshot["verification"] = {"levels": ["O", "V1"] + (["V2"] if safe_confirmation is not None else []),
+                                            "v2": safe_confirmation.summary() if safe_confirmation is not None else None,
+                                            "note": "V2 faqat oldindan ko‘rib chiqilgan, zarar yetkazmaydigan tekshiruvlar; ekspluatatsiya (E) mavjud emas."}
             audit_id = run.snapshot["auditId"]
             self._runs[audit_id] = run
             self._latest = audit_id
@@ -608,10 +664,12 @@ class AuditEngine:
 
     def _inspect(self, run: _Run, ip: str) -> dict:
         gate = lambda: self._gate(run)
-        device = inspect_host(ip, run.request["ports"], run.request["timeoutMs"] / 1000,
-                              gate=gate, server_name=run.plan.hostnames.get(ip))
+        # VUL-17: a retest runs only the stages (and the one port) of the checks that produced the finding.
+        stages = run.focus["stages"] if run.focus else FOCUS_STAGES
+        device = inspect_host(ip, (run.focus["ports"] if run.focus else run.request["ports"]) if "network" in stages else [],
+                              run.request["timeoutMs"] / 1000, gate=gate, server_name=run.plan.hostnames.get(ip))
         selected = [credential for credential in run.credentials
-                    if address_in_scope(ip, credential.get("scope") or credential.get("scopes") or [])]
+                    if "authenticated" in stages and address_in_scope(ip, credential.get("scope") or credential.get("scopes") or [])]
         if selected and gate():
             auth = collect_for_host(ip, selected, run.request["collectorTimeoutMs"] / 1000, gate)
             device["checks"].extend(auth["checks"])
@@ -649,8 +707,12 @@ class AuditEngine:
         for item in device["findings"]:
             item["deviceId"], item["device"], item["ip"] = device["id"], device["name"], device["ip"]
         self._correlate_neighbor(run, device)
-        self._match_knowledge(run, device)
-        self._nuclei_scan(run, device)
+        if "knowledge" in stages:
+            self._match_knowledge(run, device)
+        else:
+            device["advisories"] = []
+        if "nuclei" in stages:
+            self._nuclei_scan(run, device)
         lifecycle, lifecycle_findings = lifecycle_checks(ip, device["checks"], run.lifecycle_lookup)
         device["checks"].extend(lifecycle)
         for item in lifecycle_findings:
@@ -763,6 +825,15 @@ class AuditEngine:
         self._match_device_firmware(run, device)
         self._match_windows_software(run, device)
 
+    def _note_once(self, run: _Run, key: str, message: str):
+        """One event per run and reason (a skipped step is reported once, not once per device)."""
+        if key in run.noted:
+            return
+        run.noted.add(key)
+        with self._commit_guard(run) as allowed:
+            if allowed:
+                self._event(run, "warning", message)
+
     def _nuclei_scan(self, run: _Run, device: dict):
         """VUL-07/08: reviewed read-only Nuclei templates against the confirmed web services of this in-scope device.
 
@@ -777,18 +848,25 @@ class AuditEngine:
         if not targets:
             device["checks"].append(check("NUCLEI-SCAN", title, "not_applicable", reason="Qurilmada tasdiqlangan veb-xizmat topilmadi."))
             return
+        confirmation = run.safe_confirmation
+        if confirmation is None:
+            device["checks"].append(check("NUCLEI-SCAN", title, "not_checked", reason=V2_REQUIRED))
+            self._note_once(run, "v2_noted", V2_REQUIRED)
+            return
+        permitted, why = confirmation.allows(device["ip"], "nuclei_template")
+        if not permitted:
+            device["checks"].append(check("NUCLEI-SCAN", title, "not_checked", reason=why))
+            self._note_once(run, "v2_noted_" + why[:40], why)
+            return
         ready, reason = session.usable()
         if not ready:
             device["checks"].append(check("NUCLEI-SCAN", title, "not_checked", reason=reason))
-            if not getattr(run, "nuclei_noted", False):
-                run.nuclei_noted = True
-                with self._commit_guard(run) as allowed:
-                    if allowed:
-                        self._event(run, "warning", reason)
+            self._note_once(run, "nuclei_noted", reason)
             return
         if not self._gate(run):
             return
-        alive = lambda: run.resume_event.is_set() and not run.stop_event.is_set() and datetime.now(timezone.utc) < run.expiry
+        alive = lambda: (run.resume_event.is_set() and not run.stop_event.is_set() and datetime.now(timezone.utc) < run.expiry
+                         and confirmation.allows(device["ip"], "nuclei_template")[0])
         try:
             result = session.scan(targets, alive, lambda ip: ip == device["ip"] and ip in run.neighbor_wanted)
         except Exception:
@@ -809,7 +887,11 @@ class AuditEngine:
                        "reviewer": match["reviewer"], "reviewedAt": match["reviewedAt"], "templateSeverity": match["severity"],
                        "templateTags": match["tags"], "cve": cves, "matchedAt": match["matchedAt"], "extractedResults": match["extracted"],
                        "nucleiVersion": result.version, "readOnlyRequestsOnly": True, "exploited": False,
-                       "knowledgeSequence": provenance.get("knowledgeSequence"), "knowledgeSha256": provenance.get("knowledgeSha256")}
+                       "knowledgeSequence": provenance.get("knowledgeSequence"), "knowledgeSha256": provenance.get("knowledgeSha256"),
+                       "verificationLevel": "V2", "safeConfirmation": {"permissionId": confirmation.permission["id"],
+                                                                      "documentRef": confirmation.permission["documentRef"],
+                                                                      "grantedBy": confirmation.permission["grantedBy"],
+                                                                      "confirmedBy": confirmation.confirmed_by, "confirmedAt": confirmation.confirmed_at}}
             if match["timestamp"]:
                 details["scannerTimestamp"] = match["timestamp"]
             proof = evidence("nuclei_template_match", f"{device['ip']}:{match['port']}", details, source="nuclei")
@@ -929,6 +1011,8 @@ class AuditEngine:
                 return
             proof = evidence("offline_knowledge_lookup", device["ip"],
                 {"queriedProductVersions": len(matched.checked), "candidateCount": len(device["advisories"]),
+                 "products": _product_rows(products, matched, 200),
+                 "productsTruncated": len(products) > 200, "candidatesTruncated": _candidates_cut(device),
                  "fixThresholdCount": len(matched.backports), "fixThresholds": matched.backports[:50],
                  "unsupportedComparisonCount": len(getattr(matched, "unsupported", [])),
                  "unsupportedComparisons": list(getattr(matched, "unsupported", []))[:50],
@@ -981,7 +1065,8 @@ class AuditEngine:
                 return
             proof = evidence("offline_knowledge_lookup", device["ip"],
                 {"evidenceKind": "web-banner", "queriedProductVersions": len(products), "coveredByKnowledge": len(matched.checked),
-                 "products": [{"product": item.product, "version": item.version} for item in products[:20]],
+                 "products": _product_rows(products, matched, 20), "productsTruncated": len(products) > 20,
+                 "candidatesTruncated": _candidates_cut(device),
                  "candidateCount": candidates, "confirmedVulnerabilities": 0}, source="offline_knowledge")
             reason = (f"{candidates} ta CVE nomzodi topildi: bu versiya moslik, zaiflik tasdig‘i emas. Banner soxta bo‘lishi, tuzatish esa "
                       "versiyani o‘zgartirmasdan kiritilgan bo‘lishi mumkin; qo‘lda tekshiring."

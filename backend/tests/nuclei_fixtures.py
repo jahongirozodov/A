@@ -99,6 +99,23 @@ def install_fake(directory: Path, **behaviour) -> Path:
     return directory
 
 
+def binary_of(directory: Path) -> str:
+    """Absolute path of the fake executable installed by ``install_fake`` (the file the operator would configure in Settings)."""
+    directory = Path(directory)
+    return str(directory / ("nuclei.cmd" if os.name == "nt" else "nuclei"))
+
+
+def sha256_of(path: str) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def pinned(directory: Path) -> dict:
+    """The two Settings values (binaryPath, binarySha256) that pin the fake executable."""
+    path = binary_of(directory)
+    return {"binaryPath": path, "binarySha256": sha256_of(path)}
+
+
 def set_behaviour(directory: Path, **behaviour):
     (Path(directory) / "behaviour.json").write_text(json.dumps(behaviour), encoding="utf-8")
 

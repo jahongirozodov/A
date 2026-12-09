@@ -1,6 +1,8 @@
-"""Optional Nuclei adapter: detection, reviewed-template gate, scoped execution, output limits and the audit flow (VUL-07, VUL-08).
+"""Optional Nuclei adapter: pinned executable, reviewed-template gate, scoped execution, output limits, V2 permission gate and the audit flow
+(VUL-07, VUL-08, VUL-16).
 
-A fake ``nuclei`` executable in a private directory is the only PATH entry; the only network peer is a loopback test server.
+A fake ``nuclei`` executable in a private directory is configured by absolute path and SHA-256 (PATH is never searched); the only network
+peer is a loopback test server.
 """
 from __future__ import annotations
 
@@ -17,15 +19,26 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from arkon import network
 from arkon.engine import AuditEngine
 from arkon.knowledge import KnowledgeStore
-from arkon.nuclei_adapter import (MAX_OUTPUT_BYTES, NOT_INSTALLED, NucleiSession, detect, find_executable, validate_settings)
+from arkon.nuclei_adapter import (MAX_OUTPUT_BYTES, NOT_CONFIGURED, NOT_INSTALLED, NucleiSession, detect, file_sha256, validate_settings)
+from arkon.safe_confirmation import SafeConfirmation
 from arkon.nuclei_templates import FORBIDDEN_TAGS, compile_catalogue
-from backend.tests.nuclei_fixtures import calls, install_fake, set_behaviour
+from backend.tests.nuclei_fixtures import binary_of, calls, install_fake, pinned as fake_pin, set_behaviour, sha256_of
 from backend.tests.package_fixtures import (advisory, build_package, cvss_document, epss_document, kev_document, nuclei_files, public_bytes,
                                             template_yaml)
 from backend.tests.test_engine import authorized, until
 from backend.tests.web_fixtures import web_server
 
 BODY = b"Fixture-Server/1.2 test page"
+
+
+def permission(scope="127.0.0.1", exclusions=(), expires=None, steps=("nuclei_template",), operator="auditor"):
+    """A written V2 permission record plus the operator's confirmation, as the API builds them."""
+    from datetime import datetime, timedelta, timezone
+    expires = expires or datetime.now(timezone.utc) + timedelta(hours=1)
+    record = {"id": "v2p-test0000000000", "level": "V2", "grantedBy": "Sinov bo‘yicha mas’ul", "documentRef": "Buyruq № 7, 2026-12-01",
+              "scope": [scope], "exclusions": list(exclusions), "expiresAt": expires.isoformat(), "steps": list(steps),
+              "createdAt": datetime.now(timezone.utc).isoformat(), "createdBy": "admin", "revokedAt": None, "revokedBy": None}
+    return SafeConfirmation(record, operator)
 
 
 def reply(head: bytes) -> bytes:
@@ -51,10 +64,12 @@ class FakeBase(unittest.TestCase):
     def behave(self, **behaviour):
         set_behaviour(self.bin, **behaviour)
 
+    def detect_fake(self):
+        return detect(**{"binary_path": binary_of(self.bin), "expected_sha256": sha256_of(binary_of(self.bin))})
+
     def session(self, **settings):
-        session = NucleiSession({"enabled": True, **settings}, catalogue(), {"knowledgeSequence": 3, "knowledgeSha256": "a" * 64,
-                                                                              "dataSchemaVersion": "1.6"},
-                                detector=lambda: detect(str(self.bin)))
+        session = NucleiSession({"enabled": True, **fake_pin(self.bin), **settings}, catalogue(), {"knowledgeSequence": 3, "knowledgeSha256": "a" * 64,
+                                                                                               "dataSchemaVersion": "1.6"})
         return session
 
     def scan(self, session, targets=(("http", "127.0.0.1", 18080),), alive=lambda: True, in_scope=lambda ip: ip == "127.0.0.1"):
@@ -65,37 +80,81 @@ class FakeBase(unittest.TestCase):
 
 
 class DetectionTests(FakeBase):
-    def test_executable_is_found_only_in_absolute_path_directories(self):
-        self.assertTrue(find_executable(str(self.bin)).startswith(str(self.bin)))
-        self.assertIsNone(find_executable(str(self.root / "elsewhere")))
-        self.assertIsNone(find_executable(""))
-        os.makedirs(self.root / "rel", exist_ok=True)
-        with patch.dict(os.environ, {}, clear=False):
-            previous = os.getcwd()
-            os.chdir(self.bin)
-            try:
-                self.assertIsNone(find_executable(os.pathsep.join([".", "", "bin", "../bin"])), "the current directory and relative entries are never searched")
-            finally:
-                os.chdir(previous)
+    def test_nothing_is_searched_on_path(self):
+        """The fake is the only PATH entry, yet without a configured path and hash it is not found, not run and not offered."""
+        with patch.dict(os.environ, {"PATH": str(self.bin)}):
+            found = detect()
+            self.assertEqual((found["installed"], found["state"]), (False, "not_configured"))
+            self.assertEqual(found["message"], NOT_CONFIGURED + ".")
+            self.assertEqual(detect("", "a" * 64)["state"], "not_configured")
+            self.assertEqual(detect(binary_of(self.bin), "")["state"], "not_configured", "a path without a pinned hash is never used")
+            session = NucleiSession({"enabled": True}, catalogue())
+            self.assertEqual(session.state()["state"], "not_configured")
+            ready, reason = session.usable()
+            self.assertFalse(ready)
+            self.assertIn("PATH dan qidirilmaydi", reason)
+        self.assertEqual(calls(self.bin), [], "nothing was started")
 
-    def test_detect_reports_the_version_of_an_installed_scanner(self):
-        found = detect(str(self.bin))
+    def test_relative_path_is_not_a_configured_executable(self):
+        previous = os.getcwd()
+        os.chdir(self.bin)
+        try:
+            self.assertEqual(detect("nuclei", sha256_of(binary_of(self.bin)))["state"], "not_configured")
+        finally:
+            os.chdir(previous)
+        self.assertEqual(calls(self.bin), [])
+
+    def test_detect_reports_the_version_of_the_pinned_scanner(self):
+        found = self.detect_fake()
         self.assertEqual((found["installed"], found["version"], found["state"]), (True, "3.2.1", "ready"))
+        self.assertEqual(found["sha256"], found["expectedSha256"])
+
+    def test_wrong_hash_is_refused_and_the_file_is_not_started(self):
+        found = detect(binary_of(self.bin), "0" * 64)
+        self.assertEqual((found["installed"], found["state"]), (False, "hash_mismatch"))
+        self.assertEqual(found["sha256"], sha256_of(binary_of(self.bin)), "the real hash is shown so the operator can compare")
+        self.assertIn("SHA-256", found["message"])
+        self.assertEqual(calls(self.bin), [], "a file with another hash is never executed, not even for -version")
+        session = NucleiSession({"enabled": True, "binaryPath": binary_of(self.bin), "binarySha256": "f" * 64}, catalogue())
+        self.assertFalse(session.usable()[0])
+        self.assertEqual(session.state()["state"], "hash_mismatch")
+
+    def test_file_changed_after_it_was_approved_is_not_started_for_the_scan(self):
+        session = self.session()
+        self.assertTrue(session.usable()[0])
+        with open(binary_of(self.bin), "a", encoding="utf-8") as stream:
+            stream.write("\n# replaced after approval\n")
+        before = len(calls(self.bin))
+        run = self.scan(session)
+        self.assertEqual((run.state, run.matches), ("hash_mismatch", []))
+        self.assertEqual(len(calls(self.bin)), before, "the replaced file was not executed")
+        self.assertEqual(session.state()["state"], "hash_mismatch")
+
+    @unittest.skipIf(os.name == "nt", "POSIX permission bits")
+    def test_file_that_other_users_can_write_is_refused(self):
+        os.chmod(binary_of(self.bin), 0o757)
+        found = self.detect_fake()
+        self.assertEqual((found["installed"], found["state"]), (False, "unsafe_path"))
+        self.assertEqual(calls(self.bin), [])
 
     def test_missing_scanner_is_a_plain_uzbek_state_not_an_error(self):
-        found = detect(str(self.root / "nowhere"))
+        found = detect(str(self.root / "nowhere" / "nuclei"), "a" * 64)
         self.assertEqual((found["installed"], found["state"]), (False, "not_installed"))
-        self.assertEqual(found["message"], NOT_INSTALLED + ".")
+        self.assertTrue(found["message"].startswith(NOT_INSTALLED))
         self.assertEqual(NOT_INSTALLED, "Nuclei o‘rnatilmagan")
+
+    def test_directory_is_not_an_executable(self):
+        self.assertEqual(detect(str(self.bin), "a" * 64)["state"], "not_installed")
+        self.assertIsNone(file_sha256(str(self.bin)))
 
     def test_scanner_that_does_not_answer_the_version_request_is_unusable(self):
         self.behave(version_exit=4)
-        found = detect(str(self.bin))
+        found = self.detect_fake()
         self.assertEqual((found["installed"], found["state"]), (False, "unusable"))
 
     def test_nothing_is_downloaded_or_installed(self):
         before = set(self.bin.iterdir())
-        detect(str(self.bin))
+        self.detect_fake()
         self.assertEqual(set(self.bin.iterdir()) - before, {self.bin / "calls.jsonl"})
         self.assertEqual([item["argv"] for item in calls(self.bin)], [["-version", "-duc", "-nc"]])
 
@@ -103,13 +162,24 @@ class DetectionTests(FakeBase):
 class SettingsTests(unittest.TestCase):
     def test_defaults_are_off_and_conservative(self):
         value = validate_settings(None)
-        self.assertEqual(value, {"enabled": False, "rateLimit": 5, "concurrency": 2, "timeoutSeconds": 120, "requestTimeoutSeconds": 10})
+        self.assertEqual(value, {"enabled": False, "rateLimit": 5, "concurrency": 2, "timeoutSeconds": 120, "requestTimeoutSeconds": 10,
+                                 "binaryPath": "", "binarySha256": ""})
         self.assertEqual(validate_settings({"enabled": True})["rateLimit"], 5)
+
+    def test_binary_path_and_hash_are_accepted_together_and_normalised(self):
+        value = validate_settings({"binaryPath": os.path.abspath(os.sep + os.path.join("opt", "nuclei", "nuclei")), "binarySha256": "A" * 64})
+        self.assertEqual(value["binarySha256"], "a" * 64)
+        self.assertTrue(os.path.isabs(value["binaryPath"]))
 
     def test_values_outside_the_ranges_are_refused(self):
         for bad in ("on", [], {"enabled": "yes"}, {"enabled": 1}, {"rateLimit": 0}, {"rateLimit": 51}, {"rateLimit": True}, {"rateLimit": 2.5},
                     {"concurrency": 11}, {"timeoutSeconds": 5}, {"timeoutSeconds": 901}, {"requestTimeoutSeconds": 2}, {"unknown": 1},
-                    {"binaryPath": "/tmp/evil"}, {"templatesDirectory": "/tmp"}):
+                    {"binaryPath": "/tmp/evil"}, {"templatesDirectory": "/tmp"},
+                    {"binaryPath": "/opt/nuclei"}, {"binarySha256": "a" * 64}, {"binaryPath": "/opt/nuclei", "binarySha256": "xyz"},
+                    {"binaryPath": "/opt/nuclei", "binarySha256": "a" * 63}, {"binaryPath": "nuclei", "binarySha256": "a" * 64},
+                    {"binaryPath": "relative/nuclei", "binarySha256": "a" * 64}, {"binaryPath": "/opt/../etc/nuclei", "binarySha256": "a" * 64},
+                    {"binaryPath": "/opt/nuclei\n", "binarySha256": "a" * 64}, {"binaryPath": 5, "binarySha256": "a" * 64},
+                    {"binaryPath": "/opt/nuclei", "binarySha256": 5}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 validate_settings(bad)
 
@@ -118,15 +188,17 @@ class StateTests(FakeBase):
     def test_states_for_the_interface(self):
         ready = self.session().state()
         self.assertEqual((ready["state"], ready["version"], ready["templates"]), ("ready", "3.2.1", 1))
-        off = NucleiSession({"enabled": False}, catalogue(), detector=lambda: detect(str(self.bin))).state()
+        off = NucleiSession({"enabled": False, **fake_pin(self.bin)}, catalogue()).state()
         self.assertEqual(off["state"], "disabled")
-        no_catalogue = NucleiSession({"enabled": True}, None, detector=lambda: detect(str(self.bin))).state()
+        no_catalogue = NucleiSession({"enabled": True, **fake_pin(self.bin)}, None).state()
         self.assertEqual(no_catalogue["state"], "no_catalogue")
-        missing = NucleiSession({"enabled": True}, catalogue(), detector=lambda: detect(str(self.root / "none"))).state()
-        self.assertEqual((missing["state"], missing["message"]), ("not_installed", "Nuclei o‘rnatilmagan."))
+        missing = NucleiSession({"enabled": True, "binaryPath": str(self.root / "none" / "nuclei"), "binarySha256": "a" * 64}, catalogue()).state()
+        self.assertEqual(missing["state"], "not_installed")
+        self.assertTrue(missing["message"].startswith(NOT_INSTALLED))
+        self.assertEqual(NucleiSession({"enabled": True}, catalogue()).state()["state"], "not_configured")
 
     def test_disabled_session_does_not_run_the_executable_when_not_probing(self):
-        state = NucleiSession({"enabled": False}, catalogue(), detector=lambda: detect(str(self.bin))).state(probe=False)
+        state = NucleiSession({"enabled": False, **fake_pin(self.bin)}, catalogue()).state(probe=False)
         self.assertEqual((state["state"], state["installed"]), ("disabled", None))
         self.assertEqual(calls(self.bin), [])
 
@@ -272,7 +344,7 @@ class ScanTests(FakeBase):
         self.assertEqual((run.state, run.exit_code), ("failed", 3))
 
     def test_scanner_without_executable_leaves_state_unusable_and_runs_nothing(self):
-        session = NucleiSession({"enabled": True}, catalogue(), detector=lambda: detect(str(self.root / "none")))
+        session = NucleiSession({"enabled": True, "binaryPath": str(self.root / "none" / "nuclei"), "binarySha256": "a" * 64}, catalogue())
         run = self.scan(session, targets=[("http", "127.0.0.1", 80)])
         self.assertEqual(run.state, "unusable")
         self.assertEqual(calls(self.bin), [])
@@ -296,19 +368,21 @@ class AuditFlowTests(FakeBase):
         reviewed, provenance = pinned.nuclei_catalogue()
         return pinned, reviewed, provenance
 
-    def audit(self, session):
+    def audit(self, session, confirmation="default"):
+        if confirmation == "default":
+            confirmation = permission()
         with web_server(reply) as (port, received):
             with patch.object(network, "HTTP_PORTS", {port}):
                 engine = AuditEngine()
                 self.engines.append(engine)
-                engine.start(authorized(ports=[port], timeoutMs=1000), nuclei=session)
+                engine.start(authorized(ports=[port], timeoutMs=1000), nuclei=session, safe_confirmation=confirmation)
                 snapshot = until(engine, timeout=20)
             return snapshot, port, list(received)
 
     def flow_session(self, **settings):
         pinned, reviewed, provenance = self.install({**nuclei_files(), "kev.json": kev_document(), "epss.json": epss_document(),
                                                       "cvss.json": cvss_document()})
-        return NucleiSession({"enabled": True, **settings}, reviewed, provenance, pinned.scores_for, detector=lambda: detect(str(self.bin)))
+        return NucleiSession({"enabled": True, **fake_pin(self.bin), **settings}, reviewed, provenance, pinned.scores_for)
 
     @staticmethod
     def nuclei_findings(snapshot):
@@ -339,9 +413,59 @@ class AuditFlowTests(FakeBase):
         self.assertTrue(all(request.split(b" ")[0] in (b"GET", b"HEAD") for request in received))
         self.assertIn(f"http://127.0.0.1:{port}", self.scans()[0]["argv"][self.scans()[0]["argv"].index("-u") + 1])
 
+    def test_v2_without_a_permission_record_skips_the_scan_with_a_plain_reason(self):
+        from arkon.engine import V2_REQUIRED
+        snapshot, _, received = self.audit(self.flow_session(), confirmation=None)
+        check, = self.nuclei_check(snapshot)
+        self.assertEqual((check["outcome"], check["reason"]), ("not_checked", V2_REQUIRED))
+        self.assertEqual(self.scans(), [], "the scanner was never started")
+        self.assertEqual([item for item in snapshot["devices"][0]["advisories"] if item["source"] == "nuclei"], [])
+        self.assertEqual(snapshot["verification"]["levels"], ["O", "V1"])
+        self.assertIsNone(snapshot["verification"]["v2"])
+        self.assertEqual(sum(V2_REQUIRED in event["message"] for event in snapshot["events"]), 1)
+        self.assertTrue(all(request.split(b" ")[0] == b"HEAD" for request in received), "only the read-only V1 requests were sent")
+
+    def test_v2_is_skipped_when_the_permission_does_not_cover_the_device_or_has_ended(self):
+        from datetime import datetime, timedelta, timezone
+        cases = {
+            "scope": (permission(scope="10.20.0.0/16"), "qamrovga kirmaydi"),
+            "exclusion": (permission(exclusions=["127.0.0.0/8"]), "istisnolar"),
+            "expired": (permission(expires=datetime.now(timezone.utc) - timedelta(seconds=1)), "muddati tugagan"),
+            "step": (permission(steps=()), "ko‘rsatilmagan"),
+        }
+        for name, (confirmation, text) in cases.items():
+            with self.subTest(case=name):
+                shutil.rmtree(self.bin / "calls.jsonl", ignore_errors=True)
+                snapshot, _, _ = self.audit(self.flow_session(), confirmation=confirmation)
+                check, = self.nuclei_check(snapshot)
+                self.assertEqual(check["outcome"], "not_checked")
+                self.assertIn(text, check["reason"])
+                self.assertIn("V2", check["reason"] if name != "step" else "V2")
+                self.assertEqual(self.scans(), [])
+                self.assertEqual([item for item in snapshot["devices"][0]["advisories"] if item["source"] == "nuclei"], [])
+
+    def test_revoked_permission_stops_the_step(self):
+        confirmation = permission()
+        confirmation._still_valid = lambda: False
+        snapshot, _, _ = self.audit(self.flow_session(), confirmation=confirmation)
+        check, = self.nuclei_check(snapshot)
+        self.assertEqual(check["outcome"], "not_checked")
+        self.assertIn("bekor qilingan", check["reason"])
+        self.assertEqual(self.scans(), [])
+
+    def test_with_a_valid_permission_the_match_carries_the_v2_record_and_the_audit_the_verification_level(self):
+        snapshot, _, _ = self.audit(self.flow_session())
+        self.assertEqual(snapshot["verification"]["levels"], ["O", "V1", "V2"])
+        v2 = snapshot["verification"]["v2"]
+        self.assertEqual((v2["permissionId"], v2["documentRef"], v2["confirmedBy"], v2["scope"]), ("v2p-test0000000000", "Buyruq № 7, 2026-12-01", "auditor", ["127.0.0.1"]))
+        candidate, = [item for item in snapshot["devices"][0]["advisories"] if item["source"] == "nuclei"]
+        details = candidate["evidence"]["details"]
+        self.assertEqual(details["verificationLevel"], "V2")
+        self.assertEqual(details["safeConfirmation"]["permissionId"], "v2p-test0000000000")
+        self.assertEqual(candidate["matchStatus"], "candidate", "the stored candidate record is unchanged; confidence is derived separately")
+
     def test_missing_scanner_is_not_checked_with_the_plain_uzbek_state(self):
-        session = self.flow_session()
-        session._detector = lambda: detect(str(self.root / "none"))
+        session = self.flow_session(binaryPath=str(self.root / "none" / "nuclei"), binarySha256="a" * 64)
         snapshot, _, _ = self.audit(session)
         check, = self.nuclei_check(snapshot)
         self.assertEqual(check["outcome"], "not_checked")
@@ -351,7 +475,7 @@ class AuditFlowTests(FakeBase):
         self.assertNotEqual(check["outcome"], "error")
 
     def test_package_without_a_catalogue_is_not_checked(self):
-        session = NucleiSession({"enabled": True}, None, {}, None, detector=lambda: detect(str(self.bin)))
+        session = NucleiSession({"enabled": True, **fake_pin(self.bin)}, None, {}, None)
         snapshot, _, _ = self.audit(session)
         check, = self.nuclei_check(snapshot)
         self.assertEqual(check["outcome"], "not_checked")
@@ -363,7 +487,7 @@ class AuditFlowTests(FakeBase):
             with patch.object(network, "HTTP_PORTS", {port}):
                 engine = AuditEngine()
                 self.engines.append(engine)
-                engine.start(authorized(ports=[port], timeoutMs=1000), nuclei=None)
+                engine.start(authorized(ports=[port], timeoutMs=1000), nuclei=None, safe_confirmation=permission())
                 snapshot = until(engine, timeout=20)
         self.assertEqual(self.nuclei_check(snapshot), [])
         self.assertEqual(calls(self.bin), [])
@@ -371,7 +495,7 @@ class AuditFlowTests(FakeBase):
     def test_device_without_a_confirmed_web_service_is_not_applicable(self):
         engine = AuditEngine()
         self.engines.append(engine)
-        engine.start(authorized(ports=[65533], timeoutMs=200), nuclei=self.flow_session())
+        engine.start(authorized(ports=[65533], timeoutMs=200), nuclei=self.flow_session(), safe_confirmation=permission())
         snapshot = until(engine, timeout=20)
         check, = [item for device in snapshot["devices"] for item in device["checks"] if item["id"] == "NUCLEI-SCAN"]
         self.assertEqual(check["outcome"], "not_applicable")

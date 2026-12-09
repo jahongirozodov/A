@@ -7,12 +7,15 @@ from datetime import datetime, timezone
 from .camera_links import apply_camera_links
 from .candidate_risk import candidate_risk, summarize as summarize_candidates
 from .device_policy_links import apply_device_links
+from .knowledge_age import base_state, compact as compact_base, stale_days
 from .network_policy import apply_network_policy, validate_network_policy
 from .platform_policy import apply_platform_thresholds, validate_platform_thresholds
 from .web_policy import apply_web_policy, validate_web_access
 from .linux_policy import apply_linux_policy, validate_linux_policy
 from .windows_policy import apply_windows_policy, validate_windows_policy
 from .ad_org_policy import apply_ad_policy, validate_ad_policy
+from .vuln_records import build_records, summarize as summarize_records
+from .vuln_web import web_services
 
 RISK_VERSION = "arkon-matrix-1.0"
 LEVELS = ["Past", "O‘rta", "Yuqori", "Kritik"]
@@ -163,6 +166,21 @@ def enrich(snapshot, settings):
                       "candidates": summarize_candidates(candidates),
                       "note": "Topilma yo‘qligi barcha tekshiruvlar bajarilganini anglatmaydi."}
     result["checkMetrics"] = check_metrics(result)
+    # VUL-13/19/20: one merged record per device and issue, the age of the CVE base, and the internal web services view.
+    records = build_records(result)
+    by_finding = {ident: record for record in records for ident in record["findingIds"]}
+    for finding in findings:
+        record = by_finding.get(finding.get("id"))
+        if record is not None:
+            finding["vulnerabilityId"] = record["id"]
+            finding["confidenceLevel"] = record["confidence"]["level"]
+    result["vulnerabilities"] = records
+    result["risk"]["vulnerabilities"] = summarize_records(records)
+    base = base_state(result.get("knowledgeVersion"), threshold_days=stale_days(settings), at=result.get("startedAt"))
+    result["knowledgeBase"] = base
+    result["risk"]["knowledgeBase"] = compact_base(base)
+    result["checkMetrics"]["knowledgeBase"] = compact_base(base)
+    result["webServices"] = web_services(result, records)
     result["policy"] = deepcopy(policy)
     result["compliance"] = compliance_for(result, settings.get("compliance", DEFAULT_COMPLIANCE))
     return result

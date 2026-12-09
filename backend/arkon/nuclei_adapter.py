@@ -2,8 +2,10 @@
 
 What this module does and does not do:
 
-* It never downloads, installs or updates anything. ``detect`` only looks for an executable named ``nuclei`` in
-  the absolute directories of ``PATH``; without one the state is "Nuclei o‘rnatilmagan", which is an ordinary state.
+* It never downloads, installs or updates anything. The executable is the one the operator configured in Settings
+  as an absolute path together with its pinned SHA-256: ``PATH`` is never searched. The file is hashed before
+  it is used and again right before every scan; a different hash, a missing file or a file that other users can
+  write to is a plain "not usable" state, never a silent fallback.
 * It runs only templates of the signed, reviewed catalogue of the pinned knowledge package. Every template is
   hashed and inspected again right before it is written to a private temporary directory, and the same
   read-only gate (``nuclei_templates``) that the package passed applies: GET/HEAD only, no body, raw request,
@@ -20,12 +22,14 @@ binary has to be validated by the issuer in an isolated laboratory before the fe
 """
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -35,7 +39,11 @@ from urllib.parse import urlsplit
 from .nuclei_templates import FORBIDDEN_TAGS, NucleiCatalogue
 
 NOT_INSTALLED = "Nuclei o‘rnatilmagan"
-DEFAULTS = {"enabled": False, "rateLimit": 5, "concurrency": 2, "timeoutSeconds": 120, "requestTimeoutSeconds": 10}
+NOT_CONFIGURED = "Nuclei dasturining to‘liq yo‘li va SHA-256 xeshi Sozlamalarda belgilanmagan (PATH dan qidirilmaydi)"
+MAX_BINARY_BYTES = 512 * 1024 * 1024
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+DEFAULTS = {"enabled": False, "rateLimit": 5, "concurrency": 2, "timeoutSeconds": 120, "requestTimeoutSeconds": 10,
+            "binaryPath": "", "binarySha256": ""}
 LIMITS = {"rateLimit": (1, 50), "concurrency": (1, 10), "timeoutSeconds": (10, 900), "requestTimeoutSeconds": (3, 60)}
 MAX_TARGETS = 8
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
@@ -55,12 +63,25 @@ def _extracted_value(item) -> str:
     return REDACTED if _SECRET_LOOKING.search(text) else text
 
 
+def _binary_path(value) -> str:
+    """The operator's absolute path of the executable; relative, empty-segment, ``..`` and control-character paths are refused."""
+    if not isinstance(value, str) or len(value) > 1024 or not value.isprintable():
+        raise ValueError("Nuclei dasturi yo‘li 1024 belgigacha bo‘lgan oddiy matn bo‘lishi kerak.")
+    path = value.strip()
+    if not path:
+        return ""
+    parts = re.split(r"[\\/]+", path)
+    if not os.path.isabs(path) or ".." in parts or path != os.path.normpath(path) and os.name != "nt":
+        raise ValueError("Nuclei dasturi yo‘li to‘liq (absolyut) bo‘lishi va «..» qismlarisiz yozilishi kerak.")
+    return path
+
+
 def validate_settings(value) -> dict:
     """Normalise the ``nuclei`` settings object; raises ValueError (Uzbek text) for anything outside the allowed ranges."""
     if value is None:
         return dict(DEFAULTS)
     if not isinstance(value, dict) or set(value) - set(DEFAULTS):
-        raise ValueError("Nuclei sozlamalarida faqat enabled, rateLimit, concurrency, timeoutSeconds va requestTimeoutSeconds bo‘lishi mumkin.")
+        raise ValueError("Nuclei sozlamalarida faqat enabled, rateLimit, concurrency, timeoutSeconds, requestTimeoutSeconds, binaryPath va binarySha256 bo‘lishi mumkin.")
     result = dict(DEFAULTS)
     result.update(value)
     if type(result["enabled"]) is not bool:
@@ -68,6 +89,16 @@ def validate_settings(value) -> dict:
     for key, (low, high) in LIMITS.items():
         if type(result[key]) is not int or not low <= result[key] <= high:
             raise ValueError(f"Nuclei {key}: {low}–{high} oralig‘idagi butun son bo‘lishi kerak.")
+    result["binaryPath"] = _binary_path(result["binaryPath"])
+    digest = result["binarySha256"]
+    if not isinstance(digest, str):
+        raise ValueError("Nuclei SHA-256 xeshi matn bo‘lishi kerak.")
+    digest = digest.strip().lower()
+    if digest and _SHA256.fullmatch(digest) is None:
+        raise ValueError("Nuclei SHA-256 xeshi 64 ta o‘n oltilik belgi bo‘lishi kerak.")
+    if bool(result["binaryPath"]) != bool(digest):
+        raise ValueError("Nuclei dasturining yo‘li va SHA-256 xeshi birga kiritiladi: xeshsiz yo‘l ishlatilmaydi.")
+    result["binarySha256"] = digest
     return result
 
 
@@ -87,20 +118,36 @@ def _private_directory() -> str:
     return path
 
 
-def find_executable(search_path: str | None = None) -> str | None:
-    """First ``nuclei`` executable in the absolute directories of PATH. The current directory is never searched."""
-    raw = os.environ.get("PATH", "") if search_path is None else search_path
-    extensions = [""]
+def file_sha256(path: str) -> str | None:
+    """SHA-256 of a regular file, read in blocks; None when the file is missing, not a regular file or larger than the limit."""
+    try:
+        digest, size = hashlib.sha256(), 0
+        with open(path, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return None
+            while True:
+                block = stream.read(1024 * 1024)
+                if not block:
+                    return digest.hexdigest()
+                size += len(block)
+                if size > MAX_BINARY_BYTES:
+                    return None
+                digest.update(block)
+    except OSError:
+        return None
+
+
+def _writable_by_others(path: str) -> bool:
+    """POSIX: the file, or its directory without the sticky bit, can be changed by users other than the owner and group."""
     if os.name == "nt":
-        extensions = [item.lower() for item in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(";") if item] or [".exe"]
-    for directory in raw.split(os.pathsep):
-        if not directory or not os.path.isabs(directory):
-            continue
-        for extension in extensions:
-            candidate = os.path.join(directory, "nuclei" + extension)
-            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
-                return candidate
-    return None
+        return False
+    try:
+        if os.stat(path).st_mode & stat.S_IWOTH:
+            return True
+        parent = os.stat(os.path.dirname(path)).st_mode
+        return bool(parent & stat.S_IWOTH and not parent & stat.S_ISVTX)
+    except OSError:
+        return True
 
 
 def _terminate(process: subprocess.Popen):
@@ -127,11 +174,26 @@ def _spawn(command, env, cwd):
     return subprocess.Popen(command, **options)
 
 
-def detect(search_path: str | None = None) -> dict:
-    """Is a usable Nuclei present? Runs ``nuclei -version`` only; nothing is downloaded."""
-    path = find_executable(search_path)
-    if path is None:
-        return {"installed": False, "path": None, "version": None, "state": "not_installed", "message": NOT_INSTALLED + "."}
+def detect(binary_path: str = "", expected_sha256: str = "") -> dict:
+    """Is the configured Nuclei present, unchanged and usable? Runs ``nuclei -version`` only; nothing is downloaded or searched for.
+
+    The state is ``not_configured`` (no path/hash), ``not_installed`` (no regular file there), ``unsafe_path`` (other users can change it),
+    ``hash_mismatch`` (the file is not the one that was pinned), ``unusable`` (it does not answer a version request) or ``ready``.
+    """
+    pinned = (expected_sha256 or "").strip().lower()
+    base = {"installed": False, "path": None, "version": None, "sha256": None, "expectedSha256": pinned or None}
+    if not binary_path or _SHA256.fullmatch(pinned) is None or not os.path.isabs(binary_path):
+        return {**base, "state": "not_configured", "message": NOT_CONFIGURED + "."}
+    path = os.path.realpath(binary_path)
+    if not os.path.isfile(path) or not os.access(path, os.X_OK):
+        return {**base, "path": binary_path, "state": "not_installed", "message": NOT_INSTALLED + ": belgilangan yo‘lda ishga tushiriladigan fayl yo‘q."}
+    if _writable_by_others(path):
+        return {**base, "path": binary_path, "state": "unsafe_path",
+                "message": "Nuclei fayli yoki uning katalogini boshqa foydalanuvchilar o‘zgartira oladi; xavfsizlik uchun ishlatilmaydi."}
+    actual = file_sha256(path)
+    if actual is None or actual != pinned:
+        return {**base, "path": binary_path, "sha256": actual, "state": "hash_mismatch",
+                "message": "Nuclei fayli Sozlamalarda belgilangan SHA-256 xeshiga mos kelmaydi (almashtirilgan yoki boshqa versiya); ishlatilmaydi."}
     home = _private_directory()
     try:
         process = _spawn([path, "-version", "-duc", "-nc"], _scrubbed_env(home), home)
@@ -143,14 +205,13 @@ def detect(search_path: str | None = None) -> dict:
             timer.cancel()
         text = (out + err)[:4096].decode("utf-8", "replace")
         if process.returncode != 0:
-            return {"installed": False, "path": path, "version": None, "state": "unusable",
+            return {**base, "path": path, "sha256": actual, "state": "unusable",
                     "message": "Nuclei topildi, lekin versiya so‘roviga javob bermadi; ishlatilmaydi."}
         match = _VERSION.search(text)
-        return {"installed": True, "path": path, "version": match.group(1) if match else None, "state": "ready",
-                "message": "Nuclei o‘rnatilgan."}
+        return {**base, "installed": True, "path": path, "sha256": actual, "version": match.group(1) if match else None, "state": "ready",
+                "message": "Nuclei o‘rnatilgan va xeshi tasdiqlangan."}
     except OSError:
-        return {"installed": False, "path": path, "version": None, "state": "unusable",
-                "message": "Nuclei topildi, lekin ishga tushmadi; ishlatilmaydi."}
+        return {**base, "path": path, "sha256": actual, "state": "unusable", "message": "Nuclei topildi, lekin ishga tushmadi; ishlatilmaydi."}
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
@@ -193,10 +254,10 @@ class NucleiRun:
 class NucleiSession:
     """Everything an audit needs to run Nuclei: settings, the pinned catalogue and the detected executable."""
 
-    def __init__(self, settings, catalogue: NucleiCatalogue | None, provenance: dict | None = None, scores_for=None, detector=detect):
+    def __init__(self, settings, catalogue: NucleiCatalogue | None, provenance: dict | None = None, scores_for=None, detector=None):
         self.settings = validate_settings(settings)
         self.catalogue, self.provenance, self.scores_for = catalogue, provenance or {}, scores_for
-        self._detector = detector
+        self._detector = detector or (lambda: detect(self.settings["binaryPath"], self.settings["binarySha256"]))
         self._binary: dict | None = None
         self._lock = threading.Lock()
         self._slot = threading.Semaphore(1)  # one scanner process at a time, so the configured rate limit is the audit's rate limit
@@ -232,6 +293,8 @@ class NucleiSession:
         """(ready, reason) for an audit that has Nuclei enabled."""
         binary = self.binary()
         if not binary["installed"]:
+            if binary.get("state") in {"hash_mismatch", "unsafe_path", "not_configured"}:
+                return False, binary["message"] + " Bu ixtiyoriy tekshiruv; ilova uni yuklab olmaydi va o‘rnatmaydi."
             return False, NOT_INSTALLED + ". Bu ixtiyoriy tekshiruv; ilova uni yuklab olmaydi va o‘rnatmaydi."
         if self.catalogue is None or not self.catalogue.verified_templates():
             return False, "Imzolangan paketda ko‘rib chiqilgan va tekshiruvdan o‘tgan Nuclei shablonlari yo‘q."
@@ -257,6 +320,13 @@ class NucleiSession:
             if not alive():
                 run.state = "cancelled"
                 return run
+        if file_sha256(binary["path"]) != binary.get("expectedSha256"):
+            # The file changed after it was approved (or between detection and this scan): it is not started.
+            with self._lock:
+                self._binary = None
+            self._slot.release()
+            run.state = "hash_mismatch"
+            return run
         home = _private_directory()
         started = time.monotonic()
         try:

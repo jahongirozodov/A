@@ -1405,7 +1405,7 @@
     {
       "id": "VUL-11",
       "title": "Topilma ishonchliligi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1440,14 +1440,14 @@
     {
       "id": "VUL-16",
       "title": "Ruxsatli xavfsiz tasdiqlash.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-17",
       "title": "Alohida topilmani qayta tekshirish.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1461,7 +1461,7 @@
     {
       "id": "VUL-19",
       "title": "Eskirgan baza haqida ogohlantirish.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

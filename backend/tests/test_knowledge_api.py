@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
 from arkon.api import create_app
-from backend.tests.nuclei_fixtures import install_fake
+from backend.tests.nuclei_fixtures import binary_of, calls, install_fake, pinned as fake_pin, sha256_of
 from backend.tests.package_fixtures import build_package, cvss_document, epss_document, kev_document, nuclei_files
 
 
@@ -92,52 +92,92 @@ class KnowledgeApiTest(unittest.TestCase):
     def test_nuclei_settings_are_validated_and_stored_normalised(self):
         bad = self.put("/api/settings", {"nuclei": {"enabled": True, "rateLimit": 500}})
         self.assertEqual(bad.status_code, 400)
-        bad = self.put("/api/settings", {"nuclei": {"enabled": True, "binaryPath": "/tmp/x"}})
-        self.assertEqual(bad.status_code, 400)
         good = self.put("/api/settings", {"nuclei": {"enabled": True, "rateLimit": 3}})
         self.assertEqual(good.status_code, 200, good.text)
-        self.assertEqual(good.json()["nuclei"], {"enabled": True, "rateLimit": 3, "concurrency": 2, "timeoutSeconds": 120, "requestTimeoutSeconds": 10})
+        self.assertEqual(good.json()["nuclei"], {"enabled": True, "rateLimit": 3, "concurrency": 2, "timeoutSeconds": 120, "requestTimeoutSeconds": 10,
+                                                 "binaryPath": "", "binarySha256": ""})
 
-    def test_nuclei_status_missing_binary_is_the_plain_state(self):
-        empty = Path(self.tmp.name) / "empty-bin"
-        empty.mkdir()
-        with patch.dict(os.environ, {"PATH": str(empty)}):
+    def test_nuclei_binary_path_and_hash_are_pinned_together_and_validated(self):
+        fake = install_fake(Path(self.tmp.name) / "fake-bin")
+        pin = fake_pin(fake)
+        for bad in ({"binaryPath": pin["binaryPath"]}, {"binarySha256": pin["binarySha256"]}, {**pin, "binaryPath": "nuclei"},
+                    {**pin, "binaryPath": "/opt/../tmp/nuclei"}, {**pin, "binarySha256": "xyz"}, {**pin, "binarySha256": "A" * 63}):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.put("/api/settings", {"nuclei": {"enabled": True, **bad}}).status_code, 400)
+        good = self.put("/api/settings", {"nuclei": {"enabled": True, **pin}})
+        self.assertEqual(good.status_code, 200, good.text)
+        self.assertEqual((good.json()["nuclei"]["binaryPath"], good.json()["nuclei"]["binarySha256"]), (pin["binaryPath"], pin["binarySha256"]))
+
+    def test_nuclei_status_without_a_configured_path_is_the_plain_state_and_never_reads_path(self):
+        fake = install_fake(Path(self.tmp.name) / "fake-bin")
+        with patch.dict(os.environ, {"PATH": str(fake)}):  # a runnable "nuclei" on PATH must not be picked up
             response = self.client.get("/api/nuclei")
         self.assertEqual(response.status_code, 200, response.text)
         value = response.json()
-        self.assertEqual((value["state"], value["installed"], value["enabled"]), ("not_installed", False, False))
-        self.assertEqual(value["message"], "Nuclei o‘rnatilmagan.")
+        self.assertEqual((value["state"], value["installed"], value["enabled"]), ("not_configured", False, False))
+        self.assertIn("PATH dan qidirilmaydi", value["message"])
 
-    def test_nuclei_status_with_reviewed_catalogue_and_fake_binary(self):
+    def test_nuclei_status_with_reviewed_catalogue_and_pinned_fake_binary(self):
         fake = install_fake(Path(self.tmp.name) / "fake-bin")
         self.assertEqual(self.upload(files=nuclei_files()).status_code, 200)
         self.assertEqual(self.client.get("/api/knowledge").json()["nucleiTemplates"], 1)
-        self.assertEqual(self.put("/api/settings", {"nuclei": {"enabled": True}}).status_code, 200)
-        with patch.dict(os.environ, {"PATH": str(fake)}):
-            value = self.client.get("/api/nuclei").json()
+        self.assertEqual(self.put("/api/settings", {"nuclei": {"enabled": True, **fake_pin(fake)}}).status_code, 200)
+        value = self.client.get("/api/nuclei").json()
         self.assertEqual((value["state"], value["version"], value["templates"]), ("ready", "3.2.1", 1))
+        self.assertEqual(value["settings"]["binarySha256"], sha256_of(binary_of(fake)))
+
+    def test_nuclei_status_with_a_wrong_pinned_hash_is_refused_and_not_ready(self):
+        fake = install_fake(Path(self.tmp.name) / "fake-bin")
+        self.assertEqual(self.put("/api/settings", {"nuclei": {"enabled": True, "binaryPath": binary_of(fake), "binarySha256": "0" * 64}}).status_code, 200)
+        value = self.client.get("/api/nuclei").json()
+        self.assertEqual((value["state"], value["installed"]), ("hash_mismatch", False))
+        self.assertIsNone(value["version"])
+        self.assertEqual(calls(fake), [], "a binary whose hash does not match is never executed")
 
     def test_audit_record_keeps_the_nuclei_state_when_enabled(self):
-        empty = Path(self.tmp.name) / "empty-bin"
-        empty.mkdir()
         self.assertEqual(self.put("/api/settings", {"nuclei": {"enabled": True}}).status_code, 200)
         expires = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
-        with patch.dict(os.environ, {"PATH": str(empty)}):
-            response = self.post("/api/audits", {"scope": "127.0.0.1", "ports": [65531], "timeoutMs": 200, "concurrency": 1,
-                                                 "authorization": {"confirmed": True, "expiresAt": expires}})
-            self.assertEqual(response.status_code, 200, response.text)
-            ident = response.json()["auditId"]
-            end = time.monotonic() + 10
-            run = {}
-            while time.monotonic() < end:
-                run = self.client.get("/api/audits/" + ident).json()
-                if run.get("complete"):
-                    break
-                time.sleep(0.05)
+        response = self.post("/api/audits", {"scope": "127.0.0.1", "ports": [65531], "timeoutMs": 200, "concurrency": 1,
+                                             "authorization": {"confirmed": True, "expiresAt": expires}})
+        self.assertEqual(response.status_code, 200, response.text)
+        ident = response.json()["auditId"]
+        end = time.monotonic() + 10
+        run = {}
+        while time.monotonic() < end:
+            run = self.client.get("/api/audits/" + ident).json()
+            if run.get("complete"):
+                break
+            time.sleep(0.05)
         self.assertTrue(run["complete"], run)
-        self.assertEqual((run["nuclei"]["state"], run["nuclei"]["enabled"]), ("not_installed", True))
+        self.assertEqual((run["nuclei"]["state"], run["nuclei"]["enabled"]), ("not_configured", True))
         nuclei = [item for device in run["devices"] for item in device["checks"] if item["id"] == "NUCLEI-SCAN"]
         self.assertEqual([item["outcome"] for item in nuclei], ["not_applicable"], "no confirmed web service: nothing to scan, and not a pass")
+
+    def test_stale_base_warning_follows_the_configured_threshold_and_is_attached_to_the_audit(self):
+        old = (datetime.now(timezone.utc) - timedelta(days=20)).isoformat().replace("+00:00", "Z")
+        self.assertEqual(self.upload(created_at=old).status_code, 200)
+        status = self.client.get("/api/knowledge").json()
+        self.assertEqual((status["stale"], status["baseState"]["state"], status["baseState"]["ageDays"]), (False, "fresh", 20))
+        self.assertEqual(self.put("/api/settings", {"knowledgeStaleDays": 10}).status_code, 200)
+        status = self.client.get("/api/knowledge").json()
+        self.assertEqual((status["stale"], status["staleAfterDays"], status["baseState"]["state"]), (True, 10, "stale"))
+        self.assertIn("eskirgan", status["baseState"]["text"])
+        expires = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        started = self.post("/api/audits", {"scope": "127.0.0.1", "ports": [65529], "timeoutMs": 200, "concurrency": 1,
+                                            "authorization": {"confirmed": True, "expiresAt": expires}})
+        self.assertEqual(started.status_code, 200, started.text)
+        end, run = time.monotonic() + 10, {}
+        while time.monotonic() < end:
+            run = self.client.get("/api/audits/" + started.json()["auditId"]).json()
+            if run.get("complete"):
+                break
+            time.sleep(0.05)
+        self.assertEqual((run["knowledgeBase"]["state"], run["knowledgeBase"]["staleAfterDays"], run["knowledgeBase"]["sequence"]), ("stale", 10, 1))
+        self.assertEqual(run["risk"]["knowledgeBase"]["date"], run["knowledgeBase"]["date"])
+        self.assertEqual(run["checkMetrics"]["knowledgeBase"]["state"], "stale")
+        self.assertEqual(self.put("/api/settings", {"knowledgeStaleDays": 60}).status_code, 200)
+        later = self.client.get("/api/audits/" + run["auditId"]).json()
+        self.assertEqual(later["knowledgeBase"]["state"], "stale", "the stored statement of a finished audit does not change")
 
     def test_a_disabled_nuclei_does_not_read_the_pinned_catalogue_or_reach_the_engine(self):
         context = self.client.app.state.arkon
