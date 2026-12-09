@@ -59,6 +59,11 @@ def run(checks, knowledge=None):
     return {item["id"]: item for item in results}, findings
 
 
+# Controls that read the controller's own Windows checks, or the legacy domain-head check, which this directory-only fixture does not contain.
+NEEDS_WINDOWS = {"AD-033", "AD-034", "AD-036", "AD-037", "AD-038", "AD-041", "AD-044"}
+NEEDS_HEAD = {"AD-025", "AD-027", "AD-028", "AD-029", "AD-030"}
+
+
 def codes(findings):
     return sorted(item["checkId"] for item in findings)
 
@@ -79,12 +84,16 @@ class Base(unittest.TestCase):
 class WholeDirectoryTests(Base):
     def test_every_control_gets_exactly_one_derived_result_linked_to_its_sources(self):
         self.assertEqual(sorted(self.results), sorted(ac.CONTROL_IDS))
-        self.assertEqual(len(ac.CONTROL_IDS), 24)
+        self.assertEqual(len(ac.CONTROL_IDS), 44)
         by_hash = {item["evidence"]["sha256"]: item["id"] for item in self.checks if item.get("evidence")}
         for identifier, item in self.results.items():
             self.assertEqual(item["port"], 0, identifier)
             self.assertEqual(item["title"], ac.TITLES[identifier])
             if identifier in ("AD-009", "AD-010"):
+                continue
+            if identifier in NEEDS_WINDOWS or identifier in NEEDS_HEAD:
+                # This lab forest has no WinRM answers and no domain-head check: the control is "not read", with no evidence of its own to name.
+                self.assertEqual((item["outcome"], item.get("evidence")), ("not_checked", None), identifier)
                 continue
             proof = item["evidence"]
             self.assertEqual((proof["method"], proof["details"]["control"]), (ac.DERIVED_METHOD, identifier))
@@ -106,9 +115,11 @@ class WholeDirectoryTests(Base):
             self.assertIn(record["checkId"], ac.CONTROL_IDS)
             self.assertEqual(record["port"], 0)
             self.assertEqual(record["evidence"], self.results[record["checkId"]]["evidence"])
-            self.assertEqual(self.results[record["checkId"]]["outcome"], "finding")
+            # AD CS template patterns are candidates, not vulnerabilities: the result and the finding both say "tentative".
+            self.assertEqual(self.results[record["checkId"]]["outcome"], "tentative" if record["checkId"] == "AD-039" else "finding")
+            self.assertEqual(record["confidence"], "tentative" if record["checkId"] == "AD-039" else "confirmed")
         self.assertEqual(len(codes(self.findings)), len(set(codes(self.findings))))
-        self.assertEqual(codes(self.findings), ["AD-005", "AD-006", "AD-019", "AD-020"])
+        self.assertEqual(codes(self.findings), ["AD-005", "AD-006", "AD-019", "AD-020", "AD-026", "AD-032", "AD-039"])
 
     def test_nothing_secret_reaches_a_derived_result(self):
         stored = json.dumps([self.results, self.findings])
@@ -119,14 +130,18 @@ class WholeDirectoryTests(Base):
         expected = {"AD-001": "observed", "AD-002": "observed", "AD-003": "observed", "AD-004": "pass", "AD-005": "finding", "AD-006": "finding",
                     "AD-007": "pass", "AD-008": "pass", "AD-009": "not_checked", "AD-010": "not_checked", "AD-011": "observed", "AD-012": "observed",
                     "AD-013": "observed", "AD-014": "observed", "AD-015": "observed", "AD-016": "observed", "AD-017": "observed", "AD-018": "observed",
-                    "AD-019": "finding", "AD-020": "finding", "AD-021": "observed", "AD-022": "tentative", "AD-023": "observed", "AD-024": "observed"}
+                    "AD-019": "finding", "AD-020": "finding", "AD-021": "observed", "AD-022": "tentative", "AD-023": "observed", "AD-024": "observed",
+                    "AD-025": "not_checked", "AD-026": "finding", "AD-027": "not_checked", "AD-028": "not_checked", "AD-029": "not_checked", "AD-030": "not_checked",
+                    "AD-031": "observed", "AD-032": "finding", "AD-033": "not_checked", "AD-034": "not_checked", "AD-035": "finding", "AD-036": "not_checked",
+                    "AD-037": "not_checked", "AD-038": "not_checked", "AD-039": "tentative", "AD-040": "observed", "AD-041": "not_checked", "AD-042": "observed",
+                    "AD-043": "not_checked", "AD-044": "not_checked"}
         self.assertEqual({key: item["outcome"] for key, item in self.results.items()}, expected)
 
     def test_summary_counts_come_only_from_what_was_read(self):
         summary = ac.ad_summary(self.checks)
         self.assertEqual((summary["domain"], summary["forestRoot"], summary["domainControllers"], summary["sites"], summary["trusts"]),
                          ("corp.example.test", "corp.example.test", 2, 2, 2))
-        self.assertEqual((summary["users"], summary["enabledUsers"], summary["computers"], summary["groups"], summary["serviceAccounts"]), (12, 11, 7, 15, 1))
+        self.assertEqual((summary["users"], summary["enabledUsers"], summary["computers"], summary["groups"], summary["serviceAccounts"]), (13, 11, 7, 15, 1))
         self.assertEqual({item["label"]: item["members"] for item in summary["privilegedGroups"]}["Domain Admins"], 5)
         damaged = ac.ad_summary(alter(self.checks, "AD-DIR-USERS", outcome="not_checked", complete=False))
         self.assertEqual((damaged["users"], damaged["enabledUsers"], damaged["serviceAccounts"]), (None, None, None))
@@ -511,7 +526,7 @@ class PrivilegedGroupTests(Base):
 class AccountTests(Base):
     def test_inactivity_counts_are_cumulative_and_say_the_policy_is_missing(self):
         users, computers = self.details(self.results, "AD-016"), self.details(self.results, "AD-017")
-        self.assertEqual((users["enabled"], users["disabled"], users["neverLoggedOn"], users["agedAtLeast"]["90"]), (11, 1, 1, 3))
+        self.assertEqual((users["enabled"], users["disabled"], users["neverLoggedOn"], users["agedAtLeast"]["90"]), (11, 2, 1, 3))
         self.assertEqual((computers["enabled"], computers["agedAtLeast"]["90"]), (7, 1))
         self.assertIn("lastLogonTimestamp 14 kungacha kechikadi", self.results["AD-016"]["reason"])
         self.assertEqual({self.outcome(self.results, "AD-016"), self.outcome(self.results, "AD-017")}, {"observed"})

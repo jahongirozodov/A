@@ -52,11 +52,13 @@ class PlanTests(unittest.TestCase):
 
     def test_the_delegation_search_reads_the_dacl_only(self):
         _sections, connection, _queries = collect()
-        calls = [options for _base, query, options in connection.calls if "organizationalUnit" in query]
+        calls = [options for _base, query, options in connection.calls if "organizationalUnit" in query and options["attributes"] == ["nTSecurityDescriptor"]]
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0]["attributes"], ["nTSecurityDescriptor"])
         self.assertTrue(calls[0]["controls"])
-        self.assertTrue(all("controls" not in options for _base, query, options in connection.calls if "organizationalUnit" not in query))
+        # the DACL-only control is used by the OU delegation search and by the certificate template search, and by nothing else
+        with_controls = [(base, query) for base, query, options in connection.calls if options.get("controls")]
+        self.assertEqual(len(with_controls), 2)
+        self.assertEqual(sorted(query for _base, query in with_controls), sorted(["(objectClass=organizationalUnit)", "(objectClass=pKICertificateTemplate)"]))
 
     def test_the_forest_is_described_from_what_was_read(self):
         sections, _connection, _queries = collect()
@@ -74,7 +76,7 @@ class PlanTests(unittest.TestCase):
     def test_account_aggregates_are_exact_and_samples_are_bounded(self):
         sections, _connection, _queries = collect()
         users, computers = details(sections, "AD-DIR-USERS"), details(sections, "AD-DIR-COMPUTERS")
-        self.assertEqual((users["total"], users["enabled"], users["disabled"], users["service"]), (12, 11, 1, 1))
+        self.assertEqual((users["total"], users["enabled"], users["disabled"], users["service"]), (13, 11, 2, 1))  # 13 = 12 + the disabled krbtgt account
         self.assertEqual(users["agedAtLeast"]["90"], 3)
         self.assertEqual(users["neverAgedAtLeast"]["90"], 1)
         self.assertEqual({name: entry["count"] for name, entry in users["flags"].items() if entry["count"]},

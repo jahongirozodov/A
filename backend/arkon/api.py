@@ -107,7 +107,7 @@ class Application:
         self.license_key = (trust / "license-public.pem").read_bytes() if (trust / "license-public.pem").exists() else None
         self.knowledge = KnowledgeStore(self.data_dir / "knowledge", public_key=update_key.read_bytes() if update_key.exists() else None)
         self.engine = AuditEngine(on_snapshot=self.checkpoint, credential_lookup=self.store.vault_get,
-                                  neighbor_reader=read_neighbor_rows)
+                                  neighbor_reader=read_neighbor_rows, credential_release=self.store.vault_release_session)
         # Restart restores evidence, never re-launches a scan.
         for record in self.store.list_runs(10000):
             if record.get("resultStatus") in {"running", "paused"}:

@@ -84,6 +84,44 @@ def filetime(value):
         return None
 
 
+def interval(value):
+    """A negative number of 100 ns ticks (or 0) from an AD interval attribute such as ``maxPwdAge``; None for anything that is not an interval.
+
+    The directory stores a duration as a negative 64 bit number (``-(ticks)``); the minimum value means "never" and 0 means "none". ``ldap3`` may hand
+    the value over as that number, as digits (text or bytes) or, when it knows the attribute, as a ``timedelta`` (``timedelta.max`` for "never"). A positive
+    number is an absolute time, not a duration, so it is refused."""
+    if isinstance(value, list):
+        if len(value) != 1:
+            return None
+        value = value[0]
+    if isinstance(value, timedelta):
+        if value < timedelta(0):
+            return None
+        if value == timedelta.max:
+            return -(1 << 63)
+        return -((value.days * 86_400 + value.seconds) * 10_000_000 + value.microseconds * 10)
+    number = integer(value)
+    return number if number is not None and number <= 0 else None
+
+
+def boolean(value):
+    """True or False from a bool or the LDAP booleans ``TRUE`` / ``FALSE`` (text or bytes, any case); None for anything else."""
+    if isinstance(value, list):
+        if len(value) != 1:
+            return None
+        value = value[0]
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = bytes(value).decode("ascii")
+        except UnicodeError:
+            return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.strip().upper() in ("TRUE", "FALSE"):
+        return value.strip().upper() == "TRUE"
+    return None
+
+
 def generalized_time(value):
     """A UTC datetime from LDAP generalized time (``20240131120000.0Z``) or an aware datetime object; None otherwise."""
     if isinstance(value, datetime):
@@ -413,6 +451,66 @@ def parse_replication_neighbors(values):
             return None
         neighbors.append(row)
     return neighbors
+
+
+# ---- Kerberos encryption types ---------------------------------------------------------------------------------------
+
+ETYPE_DES_CRC, ETYPE_DES_MD5, ETYPE_RC4, ETYPE_AES128, ETYPE_AES256, ETYPE_AES256_SK = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20
+ETYPE_DES = ETYPE_DES_CRC | ETYPE_DES_MD5
+ETYPE_AES = ETYPE_AES128 | ETYPE_AES256
+_ETYPE_MASK = ETYPE_DES | ETYPE_RC4 | ETYPE_AES | ETYPE_AES256_SK
+
+
+def etype_class(value):
+    """How ``msDS-SupportedEncryptionTypes`` reads for one account: ``"default"`` (attribute absent or 0: the domain default applies), ``"des"`` (DES is
+    allowed), ``"rc4_only"`` (RC4 without AES), ``"aes_and_rc4"``, ``"aes_only"``; None for a value that is not a set of the known bits."""
+    if value is None:
+        return "default"
+    if type(value) is not int or value < 0 or value & ~_ETYPE_MASK:
+        return None
+    if value == 0:
+        return "default"
+    if value & ETYPE_DES:
+        return "des"
+    if value & ETYPE_RC4:
+        return "aes_and_rc4" if value & ETYPE_AES else "rc4_only"
+    return "aes_only" if value & ETYPE_AES else None
+
+
+# ---- Group Policy links ----------------------------------------------------------------------------------------------
+
+_GPLINK = re.compile(r"\[LDAP://([^;\]]{1,1024});([0-9]{1,3})\]", re.IGNORECASE)
+GPLINK_DISABLED, GPLINK_ENFORCED = 0x1, 0x2
+_GPO_DN = re.compile(r"cn=(\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}),cn=policies,cn=system,", re.IGNORECASE)
+
+
+def parse_gplink(text):
+    """The links of a ``gPLink`` value as ``[{"guid", "disabled", "enforced", "dn"}]``; None when the text is not made only of ``[LDAP://dn;options]`` items.
+
+    ``guid`` is the GPO's GUID in braces, upper case, taken from a ``CN={GUID},CN=Policies,CN=System,...`` DN; a link to anything else is malformed."""
+    if not isinstance(text, str) or len(text) > 65536:
+        return None
+    body = text.strip()
+    if not body:
+        return []
+    links, position = [], 0
+    for match in _GPLINK.finditer(body):
+        if match.start() != position:
+            return None
+        position = match.end()
+        dn, options = match.group(1), int(match.group(2))
+        guid = _GPO_DN.match(dn)
+        if guid is None or options > 3:
+            return None
+        links.append({"guid": guid.group(1).upper(), "disabled": bool(options & GPLINK_DISABLED), "enforced": bool(options & GPLINK_ENFORCED), "dn": dn})
+    return links if position == len(body) else None
+
+
+def gpo_guid(value):
+    """``{GUID}`` in upper case from a GPO container name; None when it is not a GUID in braces."""
+    if isinstance(value, str) and re.fullmatch(r"\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}", value.strip()):
+        return value.strip().upper()
+    return None
 
 
 # ---- well-known SIDs -------------------------------------------------------------------------------------------------

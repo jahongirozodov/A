@@ -49,7 +49,7 @@ PHASES = [
 KnowledgeMatcher = Callable[[list[InventoryVersion]], InventoryMatches]
 # Windows controls judged from the stored raw checks (which already decide the module status), like the CAM-/PRN-/IOT- controls.
 # The raw checks of optional components (TPM, RSoP, VSS, Run keys ...) are excluded too: a machine without one must not make the module "limited".
-WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | frozenset(WINDOWS_HARDENING_IDS) | WINDOWS_OPTIONAL_RAW_IDS | {"WIN-05"}
+WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | frozenset(WINDOWS_HARDENING_IDS) | WINDOWS_OPTIONAL_RAW_IDS | {"WIN-05", "WIN-DCSETTINGS"}
 AD_DERIVED_IDS = frozenset(AD_CONTROL_IDS)  # AD-001 ... AD-024 are judged from the raw AD-DIR-* checks, which decide the module status themselves
 
 
@@ -369,11 +369,13 @@ class AuditEngine:
     def __init__(self, on_snapshot: Callable[[dict], None] | None = None,
                  credential_lookup: Callable[[str], dict] | None = None,
                  neighbor_reader: Callable[[], list] | None = None,
-                 preflight_reader: Callable[[], tuple[list, str]] | None = None):
+                 preflight_reader: Callable[[], tuple[list, str]] | None = None,
+                 credential_release: Callable[[list], None] | None = None):
         self._on_snapshot = on_snapshot
         self._preflight_reader = preflight_reader or _read_preflight_sources
         self._neighbor_reader = neighbor_reader
         self._credential_lookup = credential_lookup
+        self._credential_release = credential_release  # forgets in-memory (session-only) secrets once the audit that used them has ended
         self._lock = threading.RLock()
         self._publish_lock = threading.Lock()
         self._runs: dict[str, _Run] = {}
@@ -568,6 +570,12 @@ class AuditEngine:
                     raise ValueError("Credential scope mavjud emas.")
                 # Keep decrypted secrets only inside this run, never snapshot.
                 run.credentials.append(dict(credential))
+                if credential.get("domainAdmin") and not credential.get("password"):
+                    with self._commit_guard(run) as allowed:
+                        if not allowed:
+                            return
+                        self._event(run, "warning", "Domain Admin hisobi uchun parol sessiyada yo‘q: standart holatda u doimiy saqlanmaydi va dastur qayta ishga tushganda yoki "
+                                                    "audit tugagach unutiladi. Parolni Sozlamalar → Hisoblar omborida qayta kiriting. Shu hisobga bog‘liq tekshiruvlar bajarilmaydi.")
             except Exception:
                 with self._commit_guard(run) as allowed:
                     if not allowed:
@@ -1120,6 +1128,11 @@ class AuditEngine:
         finally:
             # Drop this run's references to decrypted vault values.
             run.credentials.clear()
+            if self._credential_release is not None:
+                try:
+                    self._credential_release(list(run.request.get("credentialIds") or []))
+                except Exception:
+                    pass  # forgetting a session secret must never turn into an audit failure
             run.knowledge_matcher = None
             run.lifecycle_lookup = None
             run.camera_lifecycle_lookup = None

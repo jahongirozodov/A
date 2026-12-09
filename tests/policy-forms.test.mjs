@@ -22,6 +22,7 @@ const code = [
   between('  // Policy and compliance form builders', '  // End of policy form builders.'),
   between('  function validationText(', '  function showFieldError('),
   between('  // Active Directory panel model', '  // End of Active Directory panel model.'),
+  between('  var adPatternNames', '  function adPanelHtml('),
   oneLine('portList'), oneLine('togglePortList'), oneLine('checkGroup'),
   between('  var logActions =', '  var plainTerms ='),
   between('  var plainTerms =', '  var confidenceNames ='),
@@ -30,6 +31,8 @@ const code = [
 const context = vm.createContext({});
 vm.runInContext(code, context);
 const api = context.api;
+// The AD security view renders its tables through the runtime's ``table``; here it is replaced by a plain recorder so the cells can be inspected.
+vm.runInContext('function table(headers, rows, emptyText) { return JSON.stringify({headers: headers, rows: rows, empty: emptyText}); }', context);
 
 const base = () => ({
   version: 3, name: 'ARKON asosiy siyosati', remediationDays: { Kritik: 3, Yuqori: 7, 'O‘rta': 30, Past: 90 },
@@ -468,9 +471,25 @@ test('Active Directory policy form rejects what the service would reject, with a
   assert.doesNotThrow(() => api.parseAdPolicy({ inactiveAdminDays: '3650', maxPrivilegedAccounts: '10000', inactiveUserDays: '730' }));
 });
 
+test('the password, lockout, Kerberos, NTLM, LAPS and GPO rules are accepted only inside the ranges the service enforces', () => {
+  const ok = { maxPasswordAgeDays: '3650', minPasswordAgeDays: '998', lockoutDurationMinutes: '99999', krbtgtMaxAgeDays: '30', lmCompatibilityMin: '0', lapsCoverageMinPercent: '100' };
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseAdPolicy(ok))), { maxPasswordAgeDays: 3650, minPasswordAgeDays: 998, lockoutDurationMinutes: 99999, krbtgtMaxAgeDays: 30, lmCompatibilityMin: 0, lapsCoverageMinPercent: 100 });
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseAdPolicy({ lmCompatibilityMin: '5', lapsCoverageMinPercent: '1', minPasswordAgeDays: '1' }))), { lmCompatibilityMin: 5, lapsCoverageMinPercent: 1, minPasswordAgeDays: 1 });
+  for (const [name, bad] of [['maxPasswordAgeDays', '0'], ['maxPasswordAgeDays', '3651'], ['minPasswordAgeDays', '999'], ['lockoutDurationMinutes', '0'], ['lockoutDurationMinutes', '100000'],
+    ['krbtgtMaxAgeDays', '29'], ['krbtgtMaxAgeDays', '3651'], ['lmCompatibilityMin', '6'], ['lmCompatibilityMin', '-1'], ['lapsCoverageMinPercent', '0'], ['lapsCoverageMinPercent', '101'],
+    ['lapsCoverageMinPercent', '50.5'], ['maxPasswordAgeDays', '1e2']]) {
+    assert.throws(() => api.parseAdPolicy({ [name]: bad }), /oralig‘idagi butun son/, name + '=' + bad);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseAdPolicy({ requiredGpos: 'Default Domain Policy\nDomain Controllers Baseline' }))), { requiredGpos: ['Default Domain Policy', 'Domain Controllers Baseline'] });
+  assert.throws(() => api.parseAdPolicy({ requiredGpos: 'A\na' }), /takrorlangan/);
+  assert.throws(() => api.parseAdPolicy({ requiredGpos: Array.from({ length: 201 }, (_, i) => 'GPO ' + i).join('\n') }), /ko‘pi bilan 200/);
+  assert.equal('requiredGpos' in api.parseAdPolicy({ requiredGpos: ' \n ' }), false, 'a blank list is no rule');
+});
+
 test('Active Directory form fields equal the fields and ranges the service enforces', () => {
-  assert.deepEqual(Array.from(api.adNumberFields, rule => [rule[0], rule[2], rule[3]]), [['inactiveAdminDays', 30, 3650], ['maxPrivilegedAccounts', 1, 10000]]);
-  assert.deepEqual(Array.from(api.adListFields, rule => [rule[0], rule[3]]), [['approvedDomainControllers', 200], ['approvedTrusts', 200], ['approvedDelegates', 500]]);
+  assert.deepEqual(Array.from(api.adNumberFields, rule => [rule[0], rule[2], rule[3]]), [['inactiveAdminDays', 30, 3650], ['maxPrivilegedAccounts', 1, 10000], ['maxPasswordAgeDays', 1, 3650],
+    ['minPasswordAgeDays', 1, 998], ['lockoutDurationMinutes', 1, 99999], ['krbtgtMaxAgeDays', 30, 3650], ['lmCompatibilityMin', 0, 5], ['lapsCoverageMinPercent', 1, 100]]);
+  assert.deepEqual(Array.from(api.adListFields, rule => [rule[0], rule[3]]), [['approvedDomainControllers', 200], ['approvedTrusts', 200], ['approvedDelegates', 500], ['requiredGpos', 200]]);
   assert.deepEqual(Array.from(api.adPrivilegedFields, rule => rule[0]), ['domainAdmins', 'enterpriseAdmins', 'schemaAdmins', 'builtin', 'any']);
   assert.deepEqual(Array.from(api.adEdgeDays), [30, 45, 60, 90, 120, 180, 270, 365, 730]);
   assert.deepEqual(Array.from(api.adEdgeFields, rule => rule[0]), ['inactiveUserDays', 'inactiveComputerDays']);
@@ -526,7 +545,128 @@ test('a device without directory evidence has no Active Directory panel, and dam
   assert.deepEqual([model.chains.rows.length, model.chains.complete, model.controllers.length], [0, false, 0]);
 });
 
+test('the directory security figures come only from stored checks, and an unread control keeps its reason with no rows or numbers', () => {
+  const detail = (id, details, outcome = 'observed', reason = '') => ({ id, title: id, outcome, reason, evidence: details === null ? null : { details } });
+  const full = api.adPanelModel(adDevice({ checks: [
+    detail('AD-031', { psos: [{ name: 'Admins-PSO', precedence: 1, minLength: 16, appliesCount: 2, maxAgeSeconds: 7776000, maxAgeNever: false }], effective: { read: true, total: 5, withPso: 2, accounts: [{ sam: 'admin1', resultantPso: 'CN=Admins-PSO' }, { sam: 'admin2', resultantPso: null }] } }),
+    detail('AD-035', { krbtgtAgeDays: 400, krbtgtDisabled: false, controllers: [{ sam: 'DC01$', class: 'rc4_only' }], desOnlyFlag: { users: 1, computers: 0 }, noPreauth: { users: null, computers: 2 } }),
+    detail('AD-039', { caCount: 1, templateCount: 9, published: 4, undecided: 2, candidates: [{ name: 'WebServer', patterns: ['esc1'], published: true }] }),
+    detail('AD-040', { eligible: 10, covered: 7, coveragePercent: 70, overdue: 1, unreadable: 0, uncovered: 3, windowsSchema: true, legacySchema: false }),
+    detail('AD-042', { count: 3, gpos: [{ name: 'Default Domain Policy', linkCount: 1, linkedEnabled: true }], linkPoints: [{ container: 'DC=corp', kind: 'domain', links: [] }], unlinked: ['Old'], brokenLinks: [], listTruncated: false })
+  ] })).security;
+  assert.deepEqual([full.pso.rows.length, full.pso.effectiveRead, full.pso.total, full.pso.withPso, full.pso.accounts.length], [1, true, 5, 2, 1], 'only accounts with a resultant PSO are listed');
+  assert.deepEqual([full.kerberos.age, full.kerberos.disabled, full.kerberos.controllers.length, full.kerberos.desOnly.users, full.kerberos.noPreauth.users], [400, false, 1, 1, null]);
+  assert.deepEqual([full.adcs.cas, full.adcs.templates, full.adcs.undecided, full.adcs.candidates[0].patterns[0]], [1, 9, 2, 'esc1']);
+  assert.deepEqual([full.laps.eligible, full.laps.covered, full.laps.percent, full.laps.windows, full.laps.legacy], [10, 7, 70, true, false]);
+  assert.deepEqual([full.gpo.count, full.gpo.rows.length, full.gpo.points.length, full.gpo.unlinked.length, full.gpo.truncated], [3, 1, 1, 1, false]);
+  const unread = api.adPanelModel(adDevice({ checks: [detail('AD-040', null, 'not_checked', 'Kompyuter atributlari o‘qilmadi'), detail('AD-042', { count: 'many', gpos: 'x' }, 'permission_denied', 'GPO konteyneri o‘qilmadi')] })).security;
+  assert.deepEqual([unread.laps.eligible, unread.laps.covered, unread.laps.percent, unread.laps.control.reason], [null, null, null, 'Kompyuter atributlari o‘qilmadi']);
+  assert.deepEqual([unread.gpo.count, unread.gpo.rows.length, unread.gpo.control.outcome], [null, 0, 'permission_denied']);
+  assert.deepEqual([unread.pso.control, unread.kerberos.age, unread.adcs.cas], [null, null, null], 'a control the audit never stored is absent, not empty');
+});
+
+test('the AD control list covers every directory control AD-001 to AD-044', () => {
+  assert.equal(api.adControlOrder.length, 44);
+  assert.deepEqual([api.adControlOrder[0], api.adControlOrder[24], api.adControlOrder[43]], ['AD-001', 'AD-025', 'AD-044']);
+});
+
 test('an unread chain list gives its reason instead of an empty "no chains" claim', () => {
   const model = api.adPanelModel(adDevice({ checks: [{ id: 'AD-015', title: 'Bilvosita', outcome: 'permission_denied', reason: 'Guruhlar o‘qilmadi', evidence: null }] }));
   assert.deepEqual([model.chains.rows.length, model.chains.outcome, model.chains.reason], [0, 'permission_denied', 'Guruhlar o‘qilmadi']);
+});
+
+// ---- AD CS table of the AD security view (AD-039): who may request or change a template ----------------------------------------------------------------
+const adcsView = (candidates, outcome = 'observed') => {
+  const model = api.adPanelModel(adDevice({ checks: [{ id: 'AD-039', title: 'AD CS', outcome, reason: 'Sabab matni', evidence: { details: { caCount: 1, templateCount: 3, published: 2, undecided: 0, candidates } } }] }));
+  const rendered = context.adSecurityHtml(model.security, (title, body) => '\n' + title + '\n' + body + '\n', (rows, render, headers, emptyText) => context.table(headers, rows.map(render), emptyText), value => value === true ? 'Ha' : value === false ? 'Yo‘q' : '—');
+  const line = rendered.split('\n').find(text => text.includes('{"headers":["Shablon"'));
+  assert.ok(line, 'the AD CS table is rendered');
+  return JSON.parse(line.slice(line.indexOf('{"headers":["Shablon"')));  // the table is the last thing of its section body
+};
+const DOMAIN = 'S-1-5-21-1111111111-2222222222-3333333333';
+
+test('the AD CS table names the broad trustees the DACL grants request and change rights to instead of a yes/no that the data never carries', () => {
+  const view = adcsView([{ name: 'WebServer', patterns: ['esc1', 'esc4'], published: true, ekuClass: 'client_auth', enrolleeSuppliesSubject: true,
+    broadEnroll: ['S-1-1-0', DOMAIN + '-513'], broadWrite: ['S-1-5-11'], otherEnroll: 2, otherWrite: 0 }]);
+  const cell = view.rows[0][4];
+  assert.match(cell, /So‘rash: Everyone: barcha foydalanuvchilar; Domain Users: barcha domen foydalanuvchilari \(…-513\); boshqa 2 ta hisob yoki guruh/);
+  assert.match(cell, /O‘zgartirish: Authenticated Users: tizimga kirgan har bir hisob<\/small>/);
+  assert.doesNotMatch(cell, /—/, 'a read list is never shown as "not read"');
+  assert.doesNotMatch(cell, /: Ha|: Yo‘q/);
+  assert.equal(view.rows[0][1], 'ESC1, ESC4');
+});
+
+test('an empty trustee list reads "Yo‘q" and only a missing or damaged one reads "—"', () => {
+  const none = adcsView([{ name: 'A', patterns: ['esc4'], broadEnroll: [], broadWrite: [] }]).rows[0][4];
+  assert.match(none, /^So‘rash: Yo‘q<small[^>]*>O‘zgartirish: Yo‘q<\/small>$/);
+  const unread = adcsView([{ name: 'B', patterns: ['esc4'] }, { name: 'C', patterns: ['esc4'], broadEnroll: null, broadWrite: null }, { name: 'D', patterns: ['esc4'], broadEnroll: 'S-1-1-0', broadWrite: { sid: 'S-1-1-0' } }]).rows;
+  for (const row of unread) assert.match(row[4], /^So‘rash: —<small[^>]*>O‘zgartirish: —<\/small>$/, row[0]);
+  const damaged = adcsView([{ name: 'E', patterns: ['esc4'], broadEnroll: [null, 5, '<b>x</b>'], broadWrite: ['not-a-sid'] }]).rows[0][4];
+  assert.match(damaged, /^So‘rash: —<small[^>]*>O‘zgartirish: —<\/small>$/, 'a list with no valid SID is not read');
+  assert.doesNotMatch(damaged, /<b>/);
+  const others = adcsView([{ name: 'F', patterns: ['esc4'], broadEnroll: [], broadWrite: [], otherEnroll: 3, otherWrite: 1 }]).rows[0][4];
+  assert.match(others, /So‘rash: Yo‘q; boshqa 3 ta hisob yoki guruh<small[^>]*>O‘zgartirish: Yo‘q; boshqa 1 ta hisob yoki guruh/);
+});
+
+test('trustees are escaped, an unknown SID is shown as written and long lists are cut with a count', () => {
+  const many = Array.from({ length: 9 }, (_, index) => DOMAIN + '-' + (2000 + index));
+  const text = context.adTrusteeText(many, undefined);
+  assert.equal(text.split('; ').length, 6);
+  assert.match(text, new RegExp(DOMAIN + '-2005 va yana 3 ta$'));
+  assert.equal(context.adTrusteeText(['S-1-5-32-546'], 0), 'Guests: mehmon guruhi');
+  assert.equal(context.adTrusteeText([DOMAIN + '-515'], null), 'Domain Computers: barcha domen kompyuterlari (…-515)');
+  assert.equal(context.adTrusteeText(['S-1-5-32-' + '515'], null), 'S-1-5-32-515', 'a RID name is only given to a domain SID');
+});
+
+test('the AD CS table labels the certificate purpose in Uzbek and keeps an unknown class as read', () => {
+  const rows = adcsView([{ name: 'A', patterns: ['esc2'], ekuClass: 'any_purpose' }, { name: 'B', patterns: ['esc2'], ekuClass: 'no_eku' }, { name: 'C', patterns: ['esc1'], ekuClass: 'client_auth' },
+    { name: 'D', patterns: ['esc1'], ekuClass: 'other' }, { name: 'E', patterns: ['esc1'], ekuClass: 'new_class' }, { name: 'F', patterns: ['esc1'] }]).rows;
+  assert.match(rows[0][0], /Maqsad \(EKU\): istalgan maqsad</);
+  assert.match(rows[1][0], /Maqsad \(EKU\): belgilanmagan \(istalgan maqsad\)</);
+  assert.match(rows[2][0], /Maqsad \(EKU\): mijoz kirishi</);
+  assert.match(rows[3][0], /Maqsad \(EKU\): boshqa maqsad</);
+  assert.match(rows[4][0], /: new_class</);
+  assert.match(rows[5][0], /: —</);
+  for (const row of rows) assert.doesNotMatch(row[0], /EKU sinfi/);
+});
+
+test('the AD CS table without candidates shows the control reason and not an empty claim', () => {
+  const view = adcsView([], 'permission_denied');
+  assert.deepEqual(view.rows, []);
+  assert.equal(view.empty, 'Sabab matni');
+  assert.equal(adcsView([], 'observed').empty, 'Nomzod naqsh topilmadi (bu xavfsizlik isboti emas).');
+  assert.deepEqual(adcsView([{ name: 'Z', patterns: ['esc1'] }]).headers.slice(3), ['Nomni so‘rovchi beradi', 'Keng doira huquqi']);
+});
+
+// ---- PSO table and krbtgt row of the AD security view (AD-031, AD-035) -----------------------------------------------------------------------------------
+const securityHtml = checks => {
+  const model = api.adPanelModel(adDevice({ checks }));
+  return context.adSecurityHtml(model.security, (title, body) => '\n' + title + '\n' + body + '\n', (rows, render, headers, emptyText) => context.table(headers, rows.map(render), emptyText), value => value === true ? 'Ha' : value === false ? 'Yo‘q' : '—');
+};
+const psoRows = unknown => {
+  const rendered = securityHtml([{ id: 'AD-031', title: 'PSO', outcome: 'observed', reason: 'Sabab', evidence: { details: { psos: [{ name: 'Admins-PSO', precedence: 1, minLength: 16, history: 24, appliesCount: 2, maxAgeSeconds: 7776000, maxAgeNever: false, lockoutThreshold: 5, unknown }] } } }]);
+  const line = rendered.split('\n').find(text => text.includes('{"headers":["PSO"'));
+  assert.ok(line, 'the PSO table is rendered');
+  const start = line.indexOf('{"headers":["PSO"'), end = line.indexOf('}<p class="runtime-muted">', start);  // a note about the effective PSO follows the table on the same line
+  return JSON.parse(line.slice(start, end + 1)).rows;
+};
+
+test('the PSO table says some values were not read only when the audit listed unread values, never for an empty list', () => {
+  const note = /Ba’zi qiymatlar o‘qilmadi/;
+  assert.doesNotMatch(psoRows([])[0][4], note, 'an empty list of unread values is a fully read PSO');
+  assert.doesNotMatch(psoRows(undefined)[0][4], note);
+  assert.doesNotMatch(psoRows(null)[0][4], note);
+  assert.doesNotMatch(psoRows('maxAge')[0][4], note, 'a damaged (non-list) value is not trusted as a note');
+  assert.match(psoRows(['maxAge'])[0][4], note);
+  assert.match(psoRows(['maxAge', 'history'])[0][4], note);
+  assert.equal(psoRows([])[0][4], '2', 'a fully read PSO shows only the number of objects it applies to');
+  assert.match(psoRows(['maxAge'])[0][4], /^2<small/, 'the number of objects the PSO applies to is still shown next to the note');
+});
+
+test('the krbtgt row names the account state in words instead of an ambiguous yes/no', () => {
+  const view = (disabled) => securityHtml([{ id: 'AD-035', title: 'Kerberos', outcome: 'observed', reason: 'Sabab', evidence: { details: { krbtgtAgeDays: 90, krbtgtDisabled: disabled, controllers: [] } } }]);
+  assert.match(view(true), /krbtgt hisobi holati<\/dt><dd>O‘chirilgan \(bu odatiy holat\)/);
+  assert.match(view(false), /krbtgt hisobi holati<\/dt><dd>Yoqilgan/);
+  assert.match(view(null), /krbtgt hisobi holati<\/dt><dd class="runtime-muted">O‘qilmadi/);
+  assert.doesNotMatch(view(true), /o‘chirilganmi/);
 });

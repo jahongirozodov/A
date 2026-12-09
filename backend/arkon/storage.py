@@ -20,6 +20,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import time
 from datetime import datetime, timezone, timedelta
 from uuid import uuid4
 
@@ -42,6 +43,8 @@ FINDING_STATES = {"discovered", "reviewed", "remediation", "retest", "resolved",
 SECRET_FIELDS = {"password", "privateKey", "privateKeyPassword", "privateKeyPassphrase", "authKey", "privKey",
                  "authPassword", "privPassword", "community", "token", "clientKey", "clientKeyPassword"}
 COLLECTIONS = {"settings", "runs", "vault", "users", "workflow"}
+# A Domain Admin password that is not saved to the vault (the default) is kept in memory only, for at most this long.
+SESSION_SECRET_SECONDS = 3600
 DEFAULT_SETTINGS = {
     "organization": "", "scope": "", "ports": [22, 80, 443, 445, 3389, 5985, 5986],
     "timeoutMs": 1500, "concurrency": 16, "maxHosts": 4096, "exclude": [],
@@ -182,6 +185,7 @@ class Store:
         self._lock = threading.RLock()
         self._db = sqlite3.connect(self.directory / "arkon.sqlite3", check_same_thread=False)
         self._failures = {}
+        self._session_secrets: dict[str, tuple[str, float]] = {}  # credential id -> (password, monotonic time); never written to disk
         try:
             version = self._schema_version()
             self._db.execute("PRAGMA journal_mode=WAL")
@@ -543,6 +547,30 @@ class Store:
             value["domainAdmin"] = value.get("domainAdmin", False)
             if value["domainAdmin"] and value["kind"] != "ad":
                 raise ValueError("Domain Admin faqat AD tekshiruvlari uchun alohida hisob bo‘lishi mumkin.")
+            if "savePassword" in value and type(value["savePassword"]) is not bool:
+                raise ValueError("savePassword true/false bo‘lishi kerak.")
+            if value.get("savePassword") and not value["domainAdmin"]:
+                raise ValueError("Parolni omborda saqlash tanlovi faqat Domain Admin hisobiga tegishli: boshqa hisoblar doim shifrlangan omborda saqlanadi.")
+            # TZ 8.1: a Domain Admin password is not stored permanently unless the administrator explicitly chooses so. By default the profile
+            # keeps only its non-secret fields in the vault and the password lives in this process's memory (see ``vault_get``).
+            # The default applies to profiles created with the new flag. A Domain Admin record written before the opt-in existed has no ``savePassword`` key; when it
+            # already holds a vault-encrypted password, that password keeps being honoured (an edit never discards it). Only an explicit ``savePassword: false`` moves it to memory.
+            legacy_saved = (value["domainAdmin"] and old.get("domainAdmin") is True and "savePassword" not in value
+                            and isinstance(old.get("password"), str) and bool(old["password"]))
+            if legacy_saved:
+                value["savePassword"] = True
+            session_only = value["domainAdmin"] and value.get("savePassword") is not True
+            session_secret = None
+            if value["domainAdmin"]:
+                value["savePassword"] = not session_only
+            else:
+                value.pop("savePassword", None)
+            if session_only:
+                supplied = record.get("password")
+                session_secret = supplied if isinstance(supplied, str) and supplied else None
+                value.pop("password", None)
+            elif value["domainAdmin"] and not (isinstance(value.get("password"), str) and value["password"]):
+                raise ValueError("Domain Admin parolini shifrlangan omborda saqlash tanlandi: parolni kiriting.")
             if value.get("community"):
                 raise ValueError("SNMP hisoblari uchun SNMPv3 ishlatiladi; community saqlanmaydi.")
             if value.get("port") is not None and (type(value["port"]) is not int or not 1 <= value["port"] <= 65535):
@@ -554,32 +582,82 @@ class Store:
             value["createdAt"] = old.get("createdAt", utcnow())
             value["updatedAt"] = utcnow()
             self._put("vault", ident, value)
-            self._append(actor, "credential.updated" if old else "credential.created", ident,
-                         {"kind": value["kind"], "scope": value["scope"], "domainAdmin": value["domainAdmin"]})
-            return self._redact_credential(value)
+            if session_only:
+                if session_secret is not None:
+                    self._session_secrets[ident] = (session_secret, time.monotonic())
+            else:
+                self._session_secrets.pop(ident, None)
+            meta = {"kind": value["kind"], "scope": value["scope"], "domainAdmin": value["domainAdmin"]}
+            if value["domainAdmin"]:
+                meta["passwordStorage"] = "session" if session_only else "vault"
+                if legacy_saved:
+                    meta["legacySavedPassword"] = True  # an older record: its encrypted vault password was kept and is now marked as saved
+            self._append(actor, "credential.updated" if old else "credential.created", ident, meta)
+            return self._redact_credential(value, self._session_secret(ident) is not None)
 
     @staticmethod
-    def _redact_credential(value):
+    def _is_session_only(value):
+        """True for a Domain Admin profile whose password is held only in memory. A record without the ``savePassword`` key is older than the opt-in: if it holds a
+        vault-encrypted password the password is saved (``vault``), not session-only; without one it follows the new default."""
+        if not isinstance(value, dict) or value.get("domainAdmin") is not True:
+            return False
+        if "savePassword" not in value:
+            return not (isinstance(value.get("password"), str) and bool(value["password"]))
+        return value["savePassword"] is not True
+
+    def _session_secret(self, ident):
+        """The in-memory password of a session-only Domain Admin profile, or None when absent or older than ``SESSION_SECRET_SECONDS``."""
+        held = self._session_secrets.get(ident)
+        if held is None:
+            return None
+        if time.monotonic() - held[1] > SESSION_SECRET_SECONDS:
+            self._session_secrets.pop(ident, None)
+            return None
+        return held[0]
+
+    @staticmethod
+    def _redact_credential(value, session_secret=False):
         secret_names = {field.casefold() for field in SECRET_FIELDS | {"knownHosts"}}
         redacted = {k: v for k, v in value.items() if str(k).casefold() not in secret_names}
-        redacted.update({"hasPassword": bool(value.get("password")), "hasPrivateKey": bool(value.get("privateKey")),
+        session_only = Store._is_session_only(value)
+        redacted.update({"hasPassword": bool(value.get("password")) or (session_only and session_secret), "hasPrivateKey": bool(value.get("privateKey")),
                          "hasKnownHosts": bool(value.get("knownHosts")), "hasAuthKey": bool(value.get("authKey")),
-                         "hasPrivKey": bool(value.get("privKey"))})
+                         "hasPrivKey": bool(value.get("privKey")),
+                         # where the password is kept: the encrypted vault, or (Domain Admin default) only in memory for the running audit
+                         "passwordStorage": "session" if session_only else ("vault" if value.get("password") else None)})
         return redacted
 
     def vault_list(self):
         with self._lock:
-            return [self._redact_credential(value) for value in self._all("vault")]
+            return [self._redact_credential(value, self._is_session_only(value) and self._session_secret(value.get("id")) is not None)
+                    for value in self._all("vault")]
 
     def vault_get(self, ident):
-        """Engine-only secret retrieval. Never expose directly as an HTTP endpoint."""
+        """Engine-only secret retrieval. Never expose directly as an HTTP endpoint.
+
+        A session-only Domain Admin profile gets its password from process memory; once that is gone (restart, release, expiry) the profile has none."""
         with self._lock:
-            return self._get("vault", _identifier(ident))
+            ident = _identifier(ident)
+            value = self._get("vault", ident)
+            if self._is_session_only(value):
+                secret = self._session_secret(ident)
+                value.pop("password", None)
+                if secret is not None:
+                    value["password"] = secret
+            return value
+
+    def vault_release_session(self, identifiers):
+        """Forget the in-memory passwords of session-only profiles (called when the audit that used them ends)."""
+        with self._lock:
+            for ident in identifiers if isinstance(identifiers, (list, tuple, set)) else ():
+                if isinstance(ident, str):
+                    self._session_secrets.pop(ident, None)
 
     def vault_delete(self, ident, actor="system"):
         ident = _identifier(ident)
         with self._lock, self._db:
             found = self._get("vault", ident) is not None
+            self._session_secrets.pop(ident, None)
             if found:
                 self._db.execute("DELETE FROM records WHERE collection='vault' AND id=?", (ident,))
                 self._append(actor, "credential.deleted", ident)
@@ -932,9 +1010,11 @@ class Store:
             if token:
                 self._recover_restore()
             self._failures.clear()
+            self._session_secrets.clear()
         return {"restored": True, "records": len(seen), "createdAt": data.get("createdAt"),
                 "knowledgeRestored": knowledge_blob is not None, "sessionsMustBeRevoked": True}
 
     def close(self):
         with self._lock:
+            self._session_secrets.clear()
             self._db.close()

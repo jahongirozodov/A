@@ -5,7 +5,7 @@ import hashlib
 import json
 
 from .device_configuration import DEVICE_EVALUATORS
-from .fgpp_configuration import evaluate_fgpp_configuration
+from .ad_gpo_configuration import evaluate_active_directory
 from .linux_configuration import evaluate_linux_configuration
 from .network import check
 from .storage import canonical
@@ -20,7 +20,7 @@ _EVALUATORS = {
     PLATFORM_CONFIGURATION_FORMAT: {
         "windows": evaluate_windows_configuration,
         "linux": evaluate_linux_configuration,
-        "activeDirectory": evaluate_fgpp_configuration,
+        "activeDirectory": evaluate_active_directory,
     },
     DEVICE_CONFIGURATION_FORMAT: DEVICE_EVALUATORS,
 }

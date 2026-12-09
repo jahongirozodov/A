@@ -1,4 +1,4 @@
-"""AD-001 ... AD-024 judged from the directory evidence already stored for one domain controller (TZ section 7).
+"""AD-001 ... AD-044 judged from the directory evidence already stored for one domain controller (TZ sections 7 and 8).
 
 ``ad_directory`` reads the directory through one verified, read-only LDAPS connection and stores raw ``AD-DIR-*`` checks. This module opens
 no connection and asks nothing: it reads those checks (and, for AD-005, AD-009 and AD-010, the Windows checks of the same device) and
@@ -24,6 +24,7 @@ import re
 
 from . import ad_values as v
 from .ad_directory import EDGES, METHOD as RAW_METHOD, NEVER_EMPTY, PRIVILEGED, SECTION_IDS, membership_proven
+from . import ad_directory_controls, ad_host_controls, ad_password_controls
 from .camera_controls import single, unavailable
 from .network import check, evidence, finding
 
@@ -41,6 +42,7 @@ TITLES = {
     "AD-019": "Muddati cheklanmagan parollar", "AD-020": "Siyosatga zid hisob sozlamalari", "AD-021": "Ortiqcha vakolatli xizmat hisoblari",
     "AD-022": "Takrorlangan yoki eskirgan hisoblar", "AD-023": "Delegatsiya qilingan huquqlar", "AD-024": "Tasdiqlangan vakolatlar ro‘yxatiga nomuvofiqlik",
 }
+TITLES = dict(sorted({**TITLES, **ad_password_controls.TITLES, **ad_host_controls.TITLES, **ad_directory_controls.TITLES}.items()))
 CONTROL_IDS = tuple(TITLES)
 RAW_IDS = frozenset(SECTION_IDS)
 ROLE_LABELS = {"pdc": "PDC emulator", "rid": "RID master", "infrastructure": "Infrastructure master", "naming": "Domain naming master", "schema": "Schema master"}
@@ -99,6 +101,21 @@ class Context:
         outcome, reason = unavailable(self.checks, identifier, what)
         item = single(self.checks, identifier)
         return self.derive(control, outcome, reason, [item] if item and item.get("evidence") else [])
+
+    def result(self, identifier):
+        """The derived result already produced for ``identifier`` in this run; None unless there is exactly one."""
+        found = [item for item in self.results if item.get("id") == identifier]
+        return found[0] if len(found) == 1 else None
+
+    def held(self, *identifiers):
+        """True when the stored raw check or the derived result of one of ``identifiers`` already carries a finding.
+
+        A cause that is already recorded there is not written a second time as a finding of another control (the result then names the other check)."""
+        for identifier in identifiers:
+            item = self.result(identifier) or single(self.checks, identifier)
+            if item is not None and item.get("outcome") == "finding":
+                return True
+        return False
 
 
 # ---- helpers over the stored sections --------------------------------------------------------------------------------
@@ -919,6 +936,8 @@ STEPS = (
     (nested_chains, ("AD-015",)), (inactive_users, ("AD-016",)), (inactive_computers, ("AD-017",)), (inactive_admins, ("AD-018",)),
     (password_never_expires, ("AD-019",)), (account_settings, ("AD-020",)), (service_accounts, ("AD-021",)), (duplicates_and_stale, ("AD-022",)),
     (delegation, ("AD-023",)), (approval_inputs, ("AD-024",)),
+    # AD-025 ... AD-044 (TZ section 8): read the same stored sections (and, for the controller's own settings, its Windows checks); AD-020 is judged above, so they can name it.
+    *ad_password_controls.STEPS, *ad_host_controls.STEPS, *ad_directory_controls.STEPS,
 )
 _STAGE_ERRORS = (TypeError, AttributeError, KeyError, ValueError, IndexError, ArithmeticError)
 

@@ -27,7 +27,7 @@ def directory(count=0):
 class RequestChecksTests(unittest.TestCase):
     def test_every_secret_attribute_is_refused_by_name(self):
         for name in ("unicodePwd", "UNICODEPWD", "dBCSPwd", "ntPwdHistory", "lmPwdHistory", "supplementalCredentials", "userPassword", "ms-Mcs-AdmPwd",
-                     "ms-Mcs-AdmPwdExpirationTime", "msLAPS-Password", "msLAPS-EncryptedPassword", "msLAPS-PasswordExpirationTime", "msDS-ManagedPassword",
+                     "msLAPS-Password", "msLAPS-EncryptedPassword", "msLAPS-EncryptedPasswordHistory", "msLAPS-EncryptedDSRMPassword", "msDS-ManagedPassword",
                      "msDS-GroupMSAMembership", "msDS-KeyCredentialLink", "msFVE-RecoveryPassword", "msTPM-OwnerInformation", "trustAuthIncoming", "trustAuthOutgoing",
                      "priorValue", "currentValue", "someServiceSecret"):
             with self.assertRaises(ValueError, msg=name):
@@ -40,13 +40,51 @@ class RequestChecksTests(unittest.TestCase):
 
     def test_every_allow_listed_attribute_passes_and_is_not_a_secret(self):
         reader.check_request(list(reader.ATTRIBUTES), "(objectClass=*)")
-        self.assertFalse([name for name in reader.ATTRIBUTES if reader.SECRET_ATTRIBUTE.match(name)])
+        self.assertFalse([name for name in reader.ATTRIBUTES if reader.secret_name(name)])
+        # the raw pattern still matches the two expiry names; they are readable only because they are named exactly in EXPIRY_ONLY
+        self.assertEqual({name for name in reader.ATTRIBUTES if reader.SECRET_ATTRIBUTE.match(name)},
+                         {"ms-Mcs-AdmPwdExpirationTime", "msLAPS-PasswordExpirationTime"})
+        self.assertEqual(reader.EXPIRY_ONLY, {"ms-mcs-admpwdexpirationtime", "mslaps-passwordexpirationtime"})
+
+    def test_only_the_two_laps_expiry_times_are_readable_and_never_a_laps_password(self):
+        reader.check_request(["ms-Mcs-AdmPwdExpirationTime", "msLAPS-PasswordExpirationTime", "MS-MCS-ADMPWDEXPIRATIONTIME"], "(objectCategory=computer)")
+        reader.check_request(["cn"], "(&(objectCategory=computer)(ms-Mcs-AdmPwdExpirationTime=*))")
+        for name in ("ms-Mcs-AdmPwd", "ms-Mcs-AdmPwdExpirationTimeX", "ms-Mcs-AdmPwdExpirationTime;range=0-1", "msLAPS-Password", "msLAPS-PasswordExpirationTimes",
+                     "msLAPS-EncryptedPassword", "msLAPS-EncryptedPasswordHistory", "msLAPS-EncryptedDSRMPassword", "msLAPS-PasswordExpirationTime;binary"):
+            with self.assertRaises(ValueError, msg=name):
+                reader.check_request([name], "(objectClass=*)")
+        for query in ("(ms-Mcs-AdmPwd=*)", "(&(objectClass=computer)(msLAPS-Password=*))", "(!(msLAPS-EncryptedPassword=*))"):
+            with self.assertRaises(ValueError, msg=query):
+                reader.check_request(["cn"], query)
+
+    def test_interval_and_boolean_attributes_are_normalised_from_every_shape_ldap3_returns(self):
+        from datetime import timedelta
+        row = reader.normalise({"dn": "CN=p," + BASE, "attributes": {
+            "msDS-MaximumPasswordAge": timedelta(days=42), "msDS-MinimumPasswordAge": timedelta(0), "msDS-LockoutDuration": timedelta.max,
+            "msDS-LockoutObservationWindow": b"-18000000000", "msDS-PasswordComplexityEnabled": "TRUE", "msDS-PasswordReversibleEncryptionEnabled": False,
+            "msDS-LockoutThreshold": "5"}, "raw_attributes": {"msDS-MaximumPasswordAge": [b"-36288000000000"]}})
+        a = row["a"]
+        self.assertEqual(a["msDS-MaximumPasswordAge"], -42 * 864_000_000_000)
+        self.assertEqual((a["msDS-MinimumPasswordAge"], a["msDS-LockoutDuration"]), (0, -(1 << 63)))
+        self.assertEqual(a["msDS-LockoutObservationWindow"], -18_000_000_000)
+        self.assertEqual((a["msDS-PasswordComplexityEnabled"], a["msDS-PasswordReversibleEncryptionEnabled"], a["msDS-LockoutThreshold"]), (True, False, 5))
+
+    def test_a_positive_interval_a_garbled_boolean_and_several_values_are_unknown_not_guessed(self):
+        row = reader.normalise({"dn": "CN=p," + BASE, "attributes": {
+            "msDS-MaximumPasswordAge": 132000000000000000, "msDS-MinimumPasswordAge": "soon", "msDS-LockoutDuration": [-1, -2],
+            "msDS-PasswordComplexityEnabled": "maybe", "msDS-PasswordReversibleEncryptionEnabled": 1}, "raw_attributes": {}})
+        self.assertEqual(row["a"], {})
+        self.assertIn("msDS-LockoutDuration", row["partial"])
 
     def test_a_filter_that_names_a_secret_attribute_is_refused_but_values_are_not_names(self):
         with self.assertRaises(ValueError):
             reader.check_request(["cn"], "(&(objectClass=user)(unicodePwd=*))")
         with self.assertRaises(ValueError):
             reader.check_request(["cn"], "(!(msLAPS-Password=x))")
+        for query in ("( ms-Mcs-AdmPwd =*)", "(&(objectClass=user)(unicodePwd\t=x))", "(! ( msLAPS-Password  >=1))"):
+            with self.assertRaises(ValueError, msg=query):
+                reader.check_request(["cn"], query)  # a space before the operator does not hide the name
+        reader.check_request(["cn"], "(&(cn=John Smith)(displayName =Ada Lovelace)(objectCategory=person))")
         reader.check_request(["cn"], "(&(memberOf=CN=Secret=Group\\5c,DC=x)(objectCategory=person))")
         reader.check_request(["cn"], "(userAccountControl:1.2.840.113556.1.4.803:=8192)")
 

@@ -28,6 +28,7 @@ from typing import Callable
 
 from . import ad_values as v
 from .ad_reader import Reader, escape_filter
+from .ad_security_read import LEGACY_EXPIRY, OVERDUE_DAYS, SECURITY_TITLES, WINDOWS_EXPIRY, read_security
 from .network import check, evidence
 
 METHOD = "ldaps_directory"
@@ -36,7 +37,7 @@ TITLES = {
     "AD-DIR-FSMO": "FSMO rollari egalari", "AD-DIR-SITES": "Saytlar va katalog nusxalari", "AD-DIR-DCS": "Domen kontroller hisoblari",
     "AD-DIR-TRUSTS": "Domen trust obyektlari", "AD-DIR-REPLICATION": "Kiruvchi replikatsiya holati", "AD-DIR-DNS": "AD-integratsiyalangan DNS zonalari",
     "AD-DIR-PRIVILEGED": "Imtiyozli guruhlar a’zoligi", "AD-DIR-DELEGATION": "OU delegatsiyasi (DACL)", "AD-DIR-USERS": "Foydalanuvchi hisoblari (jamlanma)",
-    "AD-DIR-COMPUTERS": "Kompyuter hisoblari (jamlanma)", "AD-DIR-GROUPS": "Guruhlar soni",
+    "AD-DIR-COMPUTERS": "Kompyuter hisoblari (jamlanma)", "AD-DIR-GROUPS": "Guruhlar soni", **SECURITY_TITLES,
 }
 SECTION_IDS = tuple(TITLES)
 EMPTY_ANSWER = ("Katalog bo‘sh yoki o‘qib bo‘lmaydigan javob qaytardi. Bunday obyektlar domenda doim bo‘ladi, shu sababli bu «yo‘q» degani emas: "
@@ -134,6 +135,9 @@ class Accounts:
         self.duplicates: dict[str, list] = {}
         self.admin_count = {"count": 0, "samples": []}
         self.rbcd_unreadable = 0
+        # LAPS expiry timestamps of the enabled, non-controller Windows computers. Only the *time* is read; a password attribute is never requested.
+        self.laps = {"eligible": 0, "legacy": 0, "windows": 0, "covered": 0, "uncovered": 0, "unreadable": 0, "overdue": 0, "osUnknown": 0, "otherOs": 0,
+                     "samples": [], "overdueAfterDays": OVERDUE_DAYS}
         self.duplicates_capped = False  # True once a key could not be tracked: duplicates beyond the cap may be missed
         self._seq = 0
 
@@ -192,6 +196,8 @@ class Accounts:
             self.admin_count["count"] += 1
             if len(self.admin_count["samples"]) < 500:
                 self.admin_count["samples"].append({"sam": sam, "sid": a.get("objectSid")})
+        if self.kind == "computer" and not is_dc:
+            self._laps(row, sample)
         if is_dc:
             return  # a domain controller is judged by AD-003 ... AD-010, not by the inactivity of its account
         days, never = _activity(row, self.now)
@@ -216,6 +222,33 @@ class Accounts:
             self._duplicate("employeeID:" + a["employeeID"].casefold(), sam)
         if key:
             self._duplicate(("displayName:" if self.kind == "user" else "dNSHostName:") + key.casefold(), sam)
+
+    def _laps(self, row, sample):
+        a, laps = row["a"], self.laps
+        os_name = a.get("operatingSystem")
+        if not isinstance(os_name, str) or not os_name.strip():
+            laps["osUnknown"] += 1
+            return
+        if "windows" not in os_name.casefold():
+            laps["otherOs"] += 1  # LAPS manages Windows local administrators only
+            return
+        laps["eligible"] += 1
+        if LEGACY_EXPIRY in row["partial"] or WINDOWS_EXPIRY in row["partial"]:
+            laps["unreadable"] += 1
+            return
+        stamps = {name: v.filetime(a.get(name)) for name in (LEGACY_EXPIRY, WINDOWS_EXPIRY)}
+        legacy, windows = stamps[LEGACY_EXPIRY], stamps[WINDOWS_EXPIRY]
+        laps["legacy"] += int(legacy is not None)
+        laps["windows"] += int(windows is not None)
+        known = [stamp for stamp in (legacy, windows) if stamp is not None]
+        if not known:
+            laps["uncovered"] += 1
+            if len(laps["samples"]) < SAMPLE:
+                laps["samples"].append({"sam": sample["sam"], "sid": sample["sid"], "os": os_name})
+            return
+        laps["covered"] += 1
+        if v.age_days(max(known), self.now) >= OVERDUE_DAYS:
+            laps["overdue"] += 1
 
     def _flag(self, name, condition, sample, service):
         if not condition:
@@ -247,6 +280,7 @@ class Accounts:
             result["adminCount"] = self.admin_count
         else:
             result["operatingSystems"] = dict(sorted(self.os.items(), key=lambda item: (-item[1], item[0]))[:40])
+            result["laps"] = self.laps
         return result
 
 
@@ -326,8 +360,10 @@ class Collector:
         self.accounts("AD-DIR-USERS", "user", "(&(objectCategory=person)(objectClass=user))", MAX_USERS,
                       _ACCOUNT + ["displayName", "employeeID", "msDS-AllowedToDelegateTo", "msDS-AllowedToActOnBehalfOfOtherIdentity"])
         self.accounts("AD-DIR-COMPUTERS", "computer", "(objectCategory=computer)", MAX_COMPUTERS,
-                      _ACCOUNT + ["dNSHostName", "operatingSystem", "msDS-AllowedToDelegateTo", "msDS-AllowedToActOnBehalfOfOtherIdentity"])
+                      _ACCOUNT + ["dNSHostName", "operatingSystem", "msDS-AllowedToDelegateTo", "msDS-AllowedToActOnBehalfOfOtherIdentity",
+                                  LEGACY_EXPIRY, WINDOWS_EXPIRY])
         self.groups()
+        read_security(self)
         return self.checks
 
     def root(self):

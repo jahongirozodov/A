@@ -256,7 +256,7 @@ class SummaryTests(unittest.TestCase):
         item["evidence"]["details"].pop("dnsName")
         summary = ac.ad_summary(checks)
         self.assertIsNone(summary["domain"])
-        self.assertEqual((summary["users"], summary["computers"], summary["domainControllers"]), (12, 7, 2))
+        self.assertEqual((summary["users"], summary["computers"], summary["domainControllers"]), (13, 7, 2))
         results, _findings = run(checks, Knowledge())
         self.assertEqual(sorted(results), sorted(ac.CONTROL_IDS))
         self.assertEqual(results["AD-001"]["outcome"], "not_checked")
@@ -280,7 +280,7 @@ class SummaryTests(unittest.TestCase):
         summary = ac.ad_summary(alter(checks, "AD-DIR-PRIVILEGED", groups=groups))
         self.assertIsNone(summary["privilegedAccounts"])
         self.assertIsNone(summary["privilegedGroups"])
-        self.assertEqual(summary["users"], 12)
+        self.assertEqual(summary["users"], 13)
 
 
 class SummaryFlowTests(FlowBase):

@@ -427,140 +427,140 @@
       "title": "Parol minimal uzunligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi minimal uzunlik kuzatiladi va tashkilot mezoni kiritilgan bo‘lsa baholanadi. Real AD qabuli ochiq."
+      "acceptanceNote": "Domenning asosiy siyosatidagi minimal parol uzunligi (minPwdLength) va domendagi PSO lar o‘qiladi. Tashkilot mezoni (platforma chegarasi adPasswordLengthMin) berilgan bo‘lsa, domen yoki hisoblarga tatbiq etilgan PSO mezondan past bo‘lganda topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi; mezon bo‘lmasa faqat kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Har bir hisobning amaldagi qiymati faqat imtiyozli hisoblar uchun (msDS-ResultantPSO, AD-031) o‘qiladi. Parol qoidasining o‘zi sinab ko‘rilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-026",
       "title": "Parol murakkabligi talablari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "AD-PASSWORD-COMPLEXITY asosiy domen siyosatidagi murakkablik belgisini baholaydi. Maxsus yoki hisobga tatbiq etilgan siyosat baholanmagan."
+      "acceptanceNote": "Domen siyosatidagi murakkablik biti (pwdProperties, DOMAIN_PASSWORD_COMPLEX) va PSO larning murakkablik bayrog‘i o‘qiladi: o‘chirilgan bo‘lsa (yoki hisobga tatbiq etilgan PSO da o‘chirilgan bo‘lsa) topilma; domen va barcha PSO to‘liq o‘qilgan va yoqilgan bo‘lsa o‘tdi. Murakkablik qoidasining mazmuni (belgi sinflari, ism qismlari) tekshirilmaydi. Tatbiq etilmagan PSO ta’sir qilmaydi deb alohida aytiladi. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-027",
       "title": "Parollar tarixi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi tarix uzunligi kuzatiladi va tashkilot mezoni kiritilgan bo‘lsa baholanadi. Real AD qabuli ochiq."
+      "acceptanceNote": "Parollar tarixi uzunligi (pwdHistoryLength) va PSO tarixi o‘qiladi va tashkilot mezoni (adPasswordHistoryMin) bilan solishtiriladi: domen yoki hisobga tatbiq etilgan PSO mezondan qisqa bo‘lsa topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi, mezon bo‘lmasa kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-028",
       "title": "Parolning amal qilish siyosati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi minimal va maksimal amal qilish muddati kuzatuv sifatida qayd etiladi. Hisob istisnolari baholanmagan."
+      "acceptanceNote": "Parolning eng uzun (maxPwdAge; «hech qachon tugamaydi» alohida) va eng qisqa (minPwdAge) muddati domen siyosati va PSO lardan o‘qiladi. Tashkilot mezoni (Sozlamalar → Siyosat → Active Directory: maxPasswordAgeDays, minPasswordAgeDays) berilgan bo‘lsa, mezondan uzun yoki cheklanmagan hamda mezondan qisqa muddat topilma; to‘liq o‘qilgan va mos bo‘lsa o‘tdi; mezon bo‘lmasa faqat kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-029",
       "title": "Hisobni bloklash chegarasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi bloklash chegarasi, shu jumladan nol qiymati, tashkilot mezoniga tekshirilishi mumkin. Real AD qabuli ochiq."
+      "acceptanceNote": "Hisobni bloklash chegarasi (lockoutThreshold) domen siyosati va PSO lardan o‘qiladi va tashkilot mezoni (adLockoutThresholdMax) bilan solishtiriladi: 0 (bloklash o‘chirilgan) yoki mezondan katta qiymat topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi, mezon bo‘lmasa kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-030",
       "title": "Hisobni bloklash muddati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi bloklash muddati va qo‘lda ochish holati kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
+      "acceptanceNote": "Bloklash muddati (lockoutDuration; administrator ochadigan blok alohida) va kuzatuv oynasi domen siyosati va PSO lardan o‘qiladi. Tashkilot mezoni (lockoutDurationMinutes) berilgan bo‘lsa, mezondan qisqa muddat topilma, faqat administrator ochadigan blok mezonga mos; bloklash chegarasi 0 bo‘lsa muddat qo‘llanilmaydi va solishtirilmaydi (kuzatuv); mezon bo‘lmasa kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-031",
       "title": "Maxsus (Fine-Grained) parol siyosatlari va amaldagi tatbiqi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Import qilingan anonim maxsus siyosat ta’riflari bo‘yicha murakkablik, qaytariladigan shaklda saqlash, uzunlik, tarix va bloklash qiymatlari ko‘rsatiladi. Hisobga amalda tatbiq etilgan siyosat va jonli AD qabuli ochiq."
+      "acceptanceNote": "Password Settings Container dagi PSO lar (ustuvorlik, uzunlik, tarix, murakkablik, qaytariladigan shifr, muddatlar, bloklash, tatbiq etilgan obyektlar soni) o‘qiladi; imtiyozli hisoblar uchun amaldagi PSO msDS-ResultantPSO atributidan so‘raladi. Tatbiq etilgan PSO tashkilot mezonlaridan (uzunlik, tarix, bloklash chegarasi va muddatlari) zaif bo‘lsa topilma; PSO yo‘q deyilishi faqat konteyner o‘qilgan bo‘lsagina, atribut yo‘qligi esa «PSO yo‘q» ni isbotlamaydi. Konteyner o‘qilmasa (odatda Domain Admins huquqi kerak) holat noma’lum yoki ruxsatsiz. Oflayn import orqali kelgan AD-FGPP-* konfiguratsiya natijasi alohida (e’lon) qoladi va bu dalil bilan aralashmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-032",
       "title": "Parolni qaytariladigan shaklda saqlash sozlamasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "AD-REVERSIBLE asosiy domen siyosatidagi sozlamani dalil bilan baholaydi. Hisobga tatbiq etilgan maxsus siyosat va real AD qabuli ochiq."
+      "acceptanceNote": "Qaytariladigan shifrlash (ENCRYPTED_TEXT_PWD_ALLOWED) uch joyda tekshiriladi: domen siyosati (pwdProperties biti), PSO lar va foydalanuvchi hamda kompyuter hisoblari bayrog‘i. Birortasida yoqilgan bo‘lsa topilma; hammasi to‘liq o‘qilgan va yoqilmagan bo‘lsagina o‘tdi; PSO yoki hisob ro‘yxati o‘qilmagan, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi emas (kuzatuv). Parolning haqiqiy saqlanish shakli (hash turi) bu yerda tekshirilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-033",
       "title": "ZeroLogon bo‘yicha yangilanish va himoya konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerining Netlogon FullSecureChannelProtection reyestr qiymati shu qurilmaning Windows (WinRM HTTPS, faqat o‘qish) tekshiruvidan olinadi: 0 qiymati topilma (ZeroLogon nomzodi), boshqa hollarda kuzatuv; qiymat belgilanmagani xavfsiz deb olinmaydi. CVE-2020-1472 hech qachon tasdiqlanmaydi va «o‘tdi» berilmaydi: yamoq dalilini imzolangan katalog bermaydi (u yangilanish raqamlarini ro‘yxatlaydi), Netlogon xavfsiz kanalida autentifikatsiya yoki ekspluatatsiya urinilmaydi. Windows tekshiruvi yoki DC roli noma’lum bo‘lsa holat noma’lum. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-034",
       "title": "PrintNightmare bo‘yicha yangilanish va Print Spooler siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Print Spooler xizmati (holati va ishga tushirish turi) hamda Point and Print siyosat qiymatlari domen kontrolleridan faqat o‘qiladi: xizmat yoqilgan bo‘lsa topilma; faqat to‘xtagan va o‘chirilgan (Disabled) bo‘lsa o‘tdi (hujum yuzasi yo‘q). Yamoq o‘rnatilganligi isbotlanmaydi, CVE-2021-34527 nomzod bo‘lib qoladi; GPO e’loni (oflayn import) bilan kontrollerdagi amaldagi reyestr qiymati alohida natijalar. Drayver o‘rnatilmaydi va hech narsa chop etilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-035",
       "title": "Kerberos autentifikatsiyasi va shifrlash konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Kerberos sozlamalari faqat katalog atributlaridan o‘qiladi (hech qanday Kerberos bileti so‘ralmaydi): domen kontrolleri va SPN li xizmat hisoblarining msDS-SupportedEncryptionTypes sinflari (DES, faqat RC4, AES), USE_DES_KEY_ONLY va DONT_REQ_PREAUTH bayroqlari hamda krbtgt parolining yoshi. DES ruxsat etilgan yoki faqat RC4 sozlangan kontroller/xizmat hisobi topilma; tashkilot mezoni (krbtgtMaxAgeDays) bo‘lsa eski krbtgt paroli topilma. Natija hech qachon «o‘tdi» emas: atribut belgilanmagan hisobning amaldagi shifr turi Windows standartiga bog‘liq va bu yerda noma’lum. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-036",
       "title": "NTLM autentifikatsiya siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerining LmCompatibilityLevel va NTLM cheklash reyestr qiymatlari (RestrictNTLMInDomain, RestrictSending/ReceivingNTLMTraffic, audit) shu qurilmaning Windows tekshiruvidan faqat o‘qiladi: daraja 3 dan past (LM/NTLMv1 ruxsat etilgan) bo‘lsa topilma; tashkilot mezoni (lmCompatibilityMin) bo‘lsa mezondan past daraja topilma, mezonga mos bo‘lsa va Windows sozlamalari javobi to‘liq bo‘lsagina o‘tdi (to‘liq bo‘lmasa kuzatuv); mezonsiz kuzatuv. Belgilanmagan qiymat xavfsiz deb olinmaydi. GPO e’loni oflayn importda alohida. Qiymatlarning raqamli ma’nolari hujjatlashtirilgan jadvaldan olingan. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-037",
       "title": "LDAP imzolash va himoyalangan ulanish.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "AD-LDAPS-VERIFIED audit foydalanayotgan himoyalangan ulanishni baholaydi. Serverning LDAP imzolash talabi alohida nazorat."
+      "acceptanceNote": "LDAP server imzolash (LDAPServerIntegrity) va LDAPS kanal bog‘lash (LdapEnforceChannelBinding) qiymatlari domen kontrolleri reyestridan (WinRM HTTPS, faqat o‘qish) olinadi: imzo majburiy emas yoki kanal bog‘lash o‘chirilgan bo‘lsa topilma; ikkalasi majburiy (2) bo‘lsa va reyestr javobi to‘liq (kesilmagan, takrorlanmagan, yaroqsiz yozuvsiz, jadvaldagi hamma qiymat bor) bo‘lsagina o‘tdi, aks holda kuzatuv; belgilanmagan yoki yaroqsiz qiymat noma’lum (Windows standartiga tegishli). Auditning o‘z LDAPS ulanishi alohida; imzosiz bog‘lanish sinab ko‘rilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-038",
       "title": "SMBv1 va SMB imzolash siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "SMBv1 server protokoli va SMB serveri imzosi shu domen kontrolleri uchun saqlangan Windows natijalaridan (WIN-SMB1, WIN-SMB-SIGNING) olinadi va ularga havola qiladi: SMBv1 yoqilgan yoki imzo majburiy emas bo‘lsa topilma (ikkinchi marta yozilmaydi), ikkalasi to‘g‘ri bo‘lsa o‘tdi; Windows tekshiruvi yo‘q yoki to‘liq emas bo‘lsa noma’lum. SMBv1 mijoz komponenti va SMB shifrlash bu yerda baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-039",
       "title": "AD CS shablonlar va ruxsatlar tahlili.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Sertifikat xizmatlari obyektlari (pKIEnrollmentService, sertifikat shablonlari, ularning bayroqlari, EKU va DACL) katalogdan faqat o‘qiladi va bayroq hamda DACL dan ESC1-ESC4 uslubidagi nomzod naqshlar chiqariladi (tentative). Sertifikat so‘ralmaydi, CA ning o‘z sozlamalari (masalan, EDITF bayroqlari) va ESC5-ESC8 naqshlari tekshirilmaydi; nomzod qo‘lda tasdiqlanadi. Baholab bo‘lmagan shablon bo‘lsa «nomzod yo‘q» deyilmaydi. Natija hech qachon «o‘tdi» emas. Enroll huquqi GUID i real AD da tasdiqlanmagan. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-040",
       "title": "Windows LAPS konfiguratsiyasi (sirlarni yig‘masdan).",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LAPS sxemasi (Windows LAPS va eski Microsoft LAPS atributlari) bor-yo‘qligi va faol Windows kompyuterlarning LAPS muddat atributi (faqat vaqt tamg‘asi) ko‘rinishi sanaladi: qamrov foizi va muddati o‘tganlar soni dalilga yoziladi. LAPS parol atributlari hech qachon so‘ralmaydi va o‘qilmaydi (testlar buni isbotlaydi). Tashkilot mezoni (lapsCoverageMinPercent) bo‘lsa, past qamrov topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi; mezonsiz kuzatuv. Ko‘rinmaslik «LAPS yo‘q» yoki «atribut o‘qib bo‘lmaydi» degani bo‘lishi mumkin va ular farqlanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-041",
       "title": "Credential Guard holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Credential Guard holati shu domen kontrollerining Windows tekshiruvi (WIN-28) natijasidan olinadi va unga havola qiladi (kuzatuv). Domen kontrollerlarida Credential Guard qo‘llab-quvvatlanmaydi, shu sababli natija «o‘tdi» emas va yo‘qligi topilma emas; Windows tekshiruvi mavjud bo‘lmasa holat noma’lum. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-042",
       "title": "GPO xavfsizlik siyosatlari va tatbiq etilish doirasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Guruh siyosati obyektlari (groupPolicyContainer: nomi, bayroqlari, versiya, WMI filtri) va domen, OU hamda saytlardagi gPLink ulanishlari (o‘chirilgan, majburiy, meros bloklangan) katalogdan faqat o‘qiladi; mavjud bo‘lmagan GPO ga ulanish va hech qayerga ulanmagan GPO ro‘yxatlanadi. Tashkilotning majburiy GPO ro‘yxati (requiredGpos) berilgan bo‘lsa, katalogda yo‘q yoki ulanmagan/o‘chirilgan GPO topilma; GPO kimga amalda tatbiq etilishi (xavfsizlik filtri, meros, WMI) va ichidagi sozlamalar tekshirilmaydi. GPO e’loni SYSVOL dan o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-043",
       "title": "GPO orqali Firewall, USB, antivirus, audit jurnali va ekran bloklash talablari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Katalogdan o‘qilgan GPO obyektlari va ulanishlari (AD-042) bilan GPO ichidagi e’lon qilingan sozlamalar alohida: GptTmpl.inf va Registry.pol matni faqat oflayn importdan (activeDirectory.gpos) o‘qiladi, SYSVOL tarmoq orqali o‘qilmaydi, shu sababli jonli AD tekshiruvida bu nazorat har doim «tekshirilmadi». Import natijalari (AD-GPO-*) «GPO e’loni» deb belgilanadi va kompyuterdagi amaldagi sozlama (RSoP) emas; to‘liq eksport va ziddiyatsiz bo‘lsagina e’lon «mos» deyiladi, zaif e’lon topilma. Shikastlangan, kesilgan yoki takroriy fayl o‘tdi bermaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-044",
       "title": "Domen kontrolleri ichki konfiguratsiyasi va ruxsatli xavfsizlik jurnallari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerining ichki konfiguratsiyasi shu qurilmaning Windows tekshiruvidan (WinRM HTTPS, faqat o‘qish) olinadi: DSRM hisobi bilan kirish tartibi (DsrmAdminLogonBehavior), NTDS bazasi, NTDS jurnallari va SYSVOL yo‘llari hamda Security jurnalining o‘lchami va to‘lganda yozish tartibi (WIN-21 natijasi). DSRM hisobi bilan tarmoq orqali doim kirish mumkin bo‘lsa (qiymat 2) topilma; qolgan hollarda kuzatuv, ruxsat berilmasa ruxsatsiz. Hodisalar mazmuni va jonli audit siyosati (auditpol) o‘qilmaydi, tashkilot mezoni yo‘q: natija hech qachon «o‘tdi» emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "WIN-01",

@@ -20,13 +20,14 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Callable
 
-from .ad_values import FILETIME_EPOCH, integer, sid_text
+from .ad_values import FILETIME_EPOCH, boolean, integer, interval, sid_text
 from .network import clean_text
 
 PAGED_CONTROL = "1.2.840.113556.1.4.319"
 LIST_LIMIT = 50  # values kept of one multi-valued attribute (the true count is kept beside it)
 
-# attribute -> kind. ``binary`` values are returned raw; every other kind is normalised here.
+# attribute -> kind. ``binary`` values are returned raw; every other kind is normalised here. ``interval`` is a negative duration in 100 ns ticks
+# (``ad_values.interval``), ``bool`` an LDAP boolean.
 ATTRIBUTES = {
     # RootDSE
     "defaultNamingContext": "text", "rootDomainNamingContext": "text", "configurationNamingContext": "text",
@@ -43,6 +44,22 @@ ATTRIBUTES = {
     "fSMORoleOwner": "text", "msDS-Behavior-Version": "int", "serverReference": "text", "options": "int",
     "nCName": "text", "dnsRoot": "text", "nETBIOSName": "text", "systemFlags": "int", "trustParent": "text",
     "dnsProperty": "binary", "nTSecurityDescriptor": "binary", "msDS-NCReplInboundNeighbors": "textlist",
+    # fine-grained password settings objects (msDS-PasswordSettings): the policy values only, never an account secret
+    "msDS-MinimumPasswordLength": "int", "msDS-PasswordHistoryLength": "int", "msDS-PasswordComplexityEnabled": "bool",
+    "msDS-PasswordReversibleEncryptionEnabled": "bool", "msDS-MaximumPasswordAge": "interval", "msDS-MinimumPasswordAge": "interval",
+    "msDS-LockoutThreshold": "int", "msDS-LockoutDuration": "interval", "msDS-LockoutObservationWindow": "interval",
+    "msDS-PasswordSettingsPrecedence": "int", "msDS-PSOAppliesTo": "textlist", "msDS-ResultantPSO": "text",
+    # Kerberos encryption types published on accounts
+    "msDS-SupportedEncryptionTypes": "int",
+    # Active Directory Certificate Services (templates and enrollment services in the Configuration partition)
+    "certificateTemplates": "textlist", "msPKI-Certificate-Name-Flag": "int", "msPKI-Enrollment-Flag": "int", "msPKI-Private-Key-Flag": "int",
+    "msPKI-RA-Signature": "int", "msPKI-Template-Schema-Version": "int", "pKIExtendedKeyUsage": "textlist",
+    "msPKI-Certificate-Application-Policy": "textlist", "flags": "int", "lDAPDisplayName": "text",
+    # LAPS: only the expiry timestamps (SECRET_ATTRIBUTE refuses every password attribute; see EXPIRY_ONLY)
+    "ms-Mcs-AdmPwdExpirationTime": "int", "msLAPS-PasswordExpirationTime": "int",
+    # Group Policy objects and their links
+    "gPLink": "text", "gPOptions": "int", "gPCFileSysPath": "text", "gPCFunctionalityVersion": "int", "gPCMachineExtensionNames": "text",
+    "gPCUserExtensionNames": "text", "gPCWQLFilter": "text", "versionNumber": "int", "msWMI-Name": "text", "msWMI-Parm2": "text",
 }
 _CANONICAL = {name.casefold(): name for name in ATTRIBUTES}
 # Names (case-insensitive, without ``;options``) that carry a secret. The match is by name pattern and is not an allow-list: the
@@ -52,8 +69,19 @@ SECRET_ATTRIBUTE = re.compile(
     r"priorvalue|currentvalue|trustauthincoming|trustauthoutgoing|initialauthincoming|initialauthoutgoing|"
     r"ms-mcs-admpwd[a-z]*|mslaps-(encrypted)?password[a-z]*|msds-managedpassword[a-z]*|msds-groupmsamembership|msds-keycredentiallink|"
     r"msfve-[a-z]+|mstpm-[a-z]+|ms-ds-[a-z-]*password[a-z-]*|[a-z-]*secret[a-z-]*)$", re.IGNORECASE)
+# The only two names that match SECRET_ATTRIBUTE and are still readable: the *expiry time* of a LAPS password (legacy and Windows LAPS). They are exact names; the
+# password attributes themselves (ms-Mcs-AdmPwd, msLAPS-Password, msLAPS-EncryptedPassword and its history) stay refused.
+EXPIRY_ONLY = frozenset({"ms-mcs-admpwdexpirationtime", "mslaps-passwordexpirationtime"})
+
+
+def secret_name(name) -> bool:
+    """True when ``name`` is an attribute whose value is a secret (an exact LAPS expiry-time name is not)."""
+    base = str(name).partition(";")[0]
+    return base.casefold() not in EXPIRY_ONLY and SECRET_ATTRIBUTE.match(base) is not None
+
+
 # The attribute name of each filter item: "(" [!] name [;option] [:matching-rule] operator. Values (escaped by ``escape_filter``) are not names.
-_FILTER_NAME = re.compile(r"\(\s*!?\s*([A-Za-z][A-Za-z0-9-]*)(?:;[A-Za-z0-9=-]+)?(?::[^=()]*)?(?=[=<>~:])")
+_FILTER_NAME = re.compile(r"\(\s*!?\s*([A-Za-z][A-Za-z0-9-]*)(?:;[A-Za-z0-9=-]+)?(?::[^=()]*)?(?=\s*[=<>~:])")
 SCOPES = ("BASE", "LEVEL", "SUBTREE")
 _DENIED = {"InsufficientAccess", "InvalidCredentials", "StrongerAuthRequired"}
 
@@ -82,10 +110,10 @@ def check_request(attributes, query):
     """ValueError when a requested attribute is not on the allow-list or a name in the filter is a secret attribute."""
     for name in attributes:
         base = str(name).partition(";")[0]
-        if SECRET_ATTRIBUTE.match(base) or base.casefold() not in _CANONICAL or ";" in str(name):
+        if secret_name(base) or base.casefold() not in _CANONICAL or ";" in str(name):
             raise ValueError("AD so‘rovida ruxsat etilmagan atribut: " + clean_text(name, 80))
     for name in _FILTER_NAME.findall(query):
-        if SECRET_ATTRIBUTE.match(name):
+        if secret_name(name):
             raise ValueError("AD filtrida maxfiy atribut nomi bor.")
 
 
@@ -140,7 +168,17 @@ def normalise(entry) -> dict:
                 row["partial"].append(name)  # several values of a single-valued attribute: ambiguous, so unknown
                 continue
             value = value[0]
-        if kind == "int":
+        if kind == "interval":
+            raw, _ = _lookup(raw_attributes, name)
+            number = interval(raw[0]) if isinstance(raw, list) and len(raw) == 1 else None
+            number = interval(value) if number is None else number
+            if number is not None:
+                row["a"][name] = number
+        elif kind == "bool":
+            flag = boolean(value)
+            if flag is not None:
+                row["a"][name] = flag
+        elif kind == "int":
             if isinstance(value, datetime):
                 value = int((value.astimezone(timezone.utc) - FILETIME_EPOCH).total_seconds() * 10_000_000) if value.tzinfo else None
             number = integer(value)

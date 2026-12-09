@@ -478,6 +478,12 @@ def _windows_hardening_pass(ip: str, payload: dict, timeout: float, credential: 
     return hardening_pass(ip, payload, timeout, credential, gate, _windows_process)
 
 
+def _windows_dc_pass(ip: str, payload: dict, timeout: float, credential: dict, gate: Callable[[], bool], inventory: dict) -> dict:
+    """Fifth read-only pass, only on a machine the first pass reported as a domain controller (registry values of AD-033, AD-034, AD-036, AD-037, AD-044)."""
+    from .windows_dc_read import dc_pass
+    return dc_pass(ip, payload, timeout, credential, gate, _windows_process, inventory)
+
+
 def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
                     gate: Callable[[], bool] = lambda: True) -> dict:
     if sys.platform != "win32":
@@ -503,9 +509,10 @@ def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
         result = _interpret_windows_records(ip, target_port, observations)
         extended = _windows_extended_pass(ip, payload, timeout, credential, gate)
         hardening = _windows_hardening_pass(ip, payload, timeout, credential, gate)
+        domain_controller = _windows_dc_pass(ip, payload, timeout, credential, gate, result["inventory"])
     finally:
         payload.clear()
-    for later in (extended, hardening):
+    for later in (extended, hardening, domain_controller):
         result["checks"].extend(later["checks"])
         result["inventory"].update(later["inventory"])
         result["limitations"].extend(later.get("limitations", []))
@@ -633,8 +640,9 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
 
 AD_ROOT_ATTRIBUTES = ["defaultNamingContext", "rootDomainNamingContext", "dnsHostName", "domainFunctionality", "forestFunctionality"]
 AD_ROOT_LEVELS = ["domainFunctionality", "forestFunctionality"]
-AD_POLICY_ATTRIBUTES = ["minPwdLength", "pwdProperties", "maxPwdAge", "minPwdAge", "pwdHistoryLength", "lockoutThreshold", "lockoutDuration", "objectSid"]
-AD_POLICY_INTERVALS = ["maxPwdAge", "minPwdAge", "lockoutDuration"]
+AD_POLICY_ATTRIBUTES = ["minPwdLength", "pwdProperties", "maxPwdAge", "minPwdAge", "pwdHistoryLength", "lockoutThreshold", "lockoutDuration",
+                        "lockOutObservationWindow", "objectSid"]
+AD_POLICY_INTERVALS = ["maxPwdAge", "minPwdAge", "lockoutDuration", "lockOutObservationWindow"]
 
 def _scalar(value):
     return value[0] if isinstance(value, list) and value else (None if isinstance(value, list) else value)
@@ -821,7 +829,7 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
             result["inventory"]["domainPasswordPolicy"] = attrs
         if credential.get("advanced") is False:
             result["checks"].append(check("AD-ADVANCED", "AD katalogini o‘qish", "not_checked",
-                reason="Hisob uchun katalog o‘qish o‘chirib qo‘yilgan (advanced=false); AD-001…AD-024 nazoratlari baholanmaydi."))
+                reason="Hisob uchun katalog o‘qish o‘chirib qo‘yilgan (advanced=false); katalogga tayangan AD nazoratlari (AD-001…AD-032, AD-035, AD-039, AD-040, AD-042) baholanmaydi."))
         elif not isinstance(base_dn, str) or not base_dn.strip():
             result["checks"].append(check("AD-DIR-ROOT", "Katalog xizmati metama’lumoti (RootDSE)", "not_checked",
                 reason="defaultNamingContext aniqlanmagani sababli katalog o‘qilmadi."))
@@ -830,7 +838,7 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
                 directory, queries = collect_directory(connection, ldap3, ip, base_dn.strip(), gate, deadline)
             except Exception as error:  # an unexpected directory answer must not erase what the bind and the policy read already proved
                 directory, queries = [check("AD-DIR-ROOT", "Katalog xizmati metama’lumoti (RootDSE)", "error",
-                                            reason=f"Katalogni o‘qishda kutilmagan xato ({type(error).__name__}); AD-001…AD-024 baholanmaydi.")], 0
+                                            reason=f"Katalogni o‘qishda kutilmagan xato ({type(error).__name__}); katalogga tayangan AD nazoratlari baholanmaydi.")], 0
             result["checks"].extend(directory)
             result["inventory"]["directoryQueries"] = queries
             result["limitations"].append("Katalog faqat shu LDAPS serverdan o‘qiladi (yo‘naltirishlarga ergashilmaydi, boshqa DC yoki trust manziliga ulanilmaydi); "

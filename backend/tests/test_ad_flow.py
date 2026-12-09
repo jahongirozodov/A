@@ -64,9 +64,14 @@ class AuditFlowTests(FlowBase):
                          {"AD-001": "observed", "AD-002": "observed", "AD-003": "observed", "AD-004": "pass", "AD-005": "observed", "AD-006": "finding",
                           "AD-007": "pass", "AD-008": "pass", "AD-009": "not_checked", "AD-010": "not_checked", "AD-011": "observed", "AD-012": "observed",
                           "AD-013": "observed", "AD-014": "observed", "AD-015": "observed", "AD-016": "observed", "AD-017": "observed", "AD-018": "observed",
-                          "AD-019": "finding", "AD-020": "finding", "AD-021": "observed", "AD-022": "tentative", "AD-023": "observed", "AD-024": "observed"})
+                          "AD-019": "finding", "AD-020": "finding", "AD-021": "observed", "AD-022": "tentative", "AD-023": "observed", "AD-024": "observed",
+                          # AD-025 ... AD-044: the lab domain head and PSO are read; the controller's registry and Windows checks are not (no WinRM in this audit)
+                          "AD-025": "observed", "AD-026": "finding", "AD-027": "observed", "AD-028": "observed", "AD-029": "observed", "AD-030": "observed",
+                          "AD-031": "observed", "AD-032": "finding", "AD-033": "not_checked", "AD-034": "not_checked", "AD-035": "finding", "AD-036": "not_checked",
+                          "AD-037": "not_checked", "AD-038": "not_checked", "AD-039": "tentative", "AD-040": "observed", "AD-041": "not_checked", "AD-042": "observed",
+                          "AD-043": "not_checked", "AD-044": "not_checked"})
         codes = sorted(item["checkId"] for item in snapshot["findings"])
-        self.assertEqual(codes, ["AD-006", "AD-019", "AD-020"])
+        self.assertEqual(codes, ["AD-006", "AD-019", "AD-020", "AD-026", "AD-032", "AD-039"])
         for item in snapshot["findings"]:
             self.assertEqual((item["deviceId"], item["device"]), (device["id"], device["name"]))
         self.assertGreater(len(fixture.calls), 20)
@@ -76,7 +81,7 @@ class AuditFlowTests(FlowBase):
         summary = device["inventory"]["activeDirectory"]
         self.assertEqual((summary["domain"], summary["domainControllers"], summary["sites"], summary["trusts"]), ("corp.example.test", 2, 2, 2))
         self.assertEqual((summary["users"], summary["enabledUsers"], summary["computers"], summary["groups"], summary["serviceAccounts"], summary["privilegedAccounts"]),
-                         (12, 11, 7, 15, 1, 5))
+                         (13, 11, 7, 15, 1, 5))
         raw = by_id(device)["AD-DIR-USERS"]["evidence"]["details"]
         self.assertEqual((raw["total"], raw["enabled"]), (summary["users"], summary["enabledUsers"]))
 
@@ -196,6 +201,20 @@ class PolicyAndReportTests(FlowBase):
         self.assertGreaterEqual(metrics["executed"], metrics["known"])
         self.assertLess(metrics["compliancePercent"], 100)
 
+    def test_the_compliance_page_counts_only_judged_policy_and_protection_controls(self):
+        snapshot, device, _fixture = self.audit(fx.forest(pso=True, adcs=True, laps_schema=True))
+        outcomes = {item["id"]: item["outcome"] for item in device["checks"] if item["id"].startswith("AD-0")}
+        self.assertEqual([outcomes[name] for name in ("AD-026", "AD-032", "AD-035")], ["finding"] * 3)
+        self.assertEqual([outcomes[name] for name in ("AD-025", "AD-040", "AD-042")], ["observed"] * 3)
+        self.assertEqual(outcomes["AD-039"], "tentative")
+        self.assertEqual([outcomes[name] for name in ("AD-033", "AD-043")], ["not_checked"] * 2)  # no WinRM result for this controller, and SYSVOL is never read
+        spec = {"requirements": [{"id": f"R{name[3:]}", "title": name, "checkIds": [name]} for name in outcomes if int(name[3:]) >= 25]}
+        status = {item["title"]: item["status"] for item in enrich(snapshot, {"compliance": spec})["compliance"]["requirements"]}
+        self.assertEqual({name for name, value in status.items() if value == "finding"}, {"AD-026", "AD-032", "AD-035"})
+        self.assertEqual({name for name, value in status.items() if value == "compliant"}, set(), "no new control passes without a complete reading and a criterion")
+        self.assertEqual(status["AD-039"], "not_checked", "a candidate is not a verdict")
+        self.assertEqual(status["AD-043"], "not_checked")
+
     def test_the_report_lists_the_ad_controls_and_findings_without_secrets(self):
         snapshot, _device, _fixture = self.audit()
         policy = validate_policy({**DEFAULT_POLICY, "version": 2, "adPolicy": {"minDomainLevel": 10}})
@@ -241,6 +260,21 @@ class ApiTests(unittest.TestCase):
             rejected = self.client.put("/api/policy", json={**policy, "adPolicy": broken}, headers=headers)
             self.assertEqual(rejected.status_code, 400, broken)
         self.assertEqual(self.client.get("/api/policy").json()["adPolicy"], rules)
+
+    def test_the_security_criteria_of_ad_025_to_044_are_saved_and_range_checked_through_the_api(self):
+        headers = {"X-CSRF-Token": self.csrf}
+        policy = self.client.get("/api/policy").json()
+        rules = {"maxPasswordAgeDays": 90, "minPasswordAgeDays": 1, "lockoutDurationMinutes": 15, "krbtgtMaxAgeDays": 180, "lmCompatibilityMin": 5, "lapsCoverageMinPercent": 95,
+                 "requiredGpos": ["Default Domain Policy", "Firewall siyosati"]}
+        saved = self.client.put("/api/policy", json={**policy, "adPolicy": rules}, headers=headers)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(self.client.get("/api/policy").json()["adPolicy"], rules)
+        for broken in ({"maxPasswordAgeDays": 0}, {"maxPasswordAgeDays": 5000}, {"krbtgtMaxAgeDays": 3651}, {"lmCompatibilityMin": 6}, {"lmCompatibilityMin": "5"},
+                       {"lapsCoverageMinPercent": 0}, {"lapsCoverageMinPercent": 101}, {"lockoutDurationMinutes": -1}, {"requiredGpos": "Default Domain Policy"},
+                       {"requiredGpos": ["a", "A"]}, {"requiredGpos": [""]}, {"maxPasswordAgeDays": True}):
+            rejected = self.client.put("/api/policy", json={**policy, "adPolicy": broken}, headers=headers)
+            self.assertEqual(rejected.status_code, 400, broken)
+        self.assertEqual(self.client.get("/api/policy").json()["adPolicy"], rules, "a rejected policy changes nothing")
 
     def test_the_directory_option_of_an_ad_credential_is_a_plain_boolean(self):
         headers = {"X-CSRF-Token": self.csrf}

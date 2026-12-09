@@ -20,22 +20,31 @@ never called excessive or compliant for want of a rule.
 * ``inactiveUserDays`` / ``inactiveComputerDays`` (AD-016, AD-017): one of 30, 45, 60, 90, 120, 180, 270, 365, 730 (the thresholds the stored counts support).
 * ``inactiveAdminDays`` (AD-018): 30 ... 3650.
 * ``maxPrivilegedAccounts`` (AD-011): the most accounts that may hold privileged groups.
+* ``maxPasswordAgeDays`` / ``minPasswordAgeDays`` (AD-028, AD-031): the longest and the shortest accepted password age in days ("never expires" is outside the longest).
+* ``lockoutDurationMinutes`` (AD-030, AD-031): the shortest accepted lockout; a lockout only an administrator can lift satisfies it.
+* ``krbtgtMaxAgeDays`` (AD-035): the oldest accepted ``krbtgt`` password. ``lmCompatibilityMin`` (AD-036): the lowest accepted ``LmCompatibilityLevel`` (0 ... 5).
+* ``lapsCoverageMinPercent`` (AD-040): the lowest share of active Windows computers whose LAPS expiry attribute is visible.
+* ``requiredGpos`` (AD-042): names of the Group Policy objects the organisation requires (linked and enabled); what a GPO declares is judged only from an offline import.
+
+The password length, history and lockout-threshold criteria (AD-025, AD-027, AD-029, AD-031) are the ``platformThresholds`` ``adPasswordLengthMin``,
+``adPasswordHistoryMin`` and ``adLockoutThresholdMax``; all of them are applied in ``ad_security_policy``.
 """
 from __future__ import annotations
 
+from . import ad_security_policy as security
 from .ad_controls import DERIVED_METHOD
 from .ad_directory import EDGES, PRIVILEGED
 from .windows_policy import _criterion, _intact, _listed, _record
 
-_LISTS = {"approvedDomainControllers": 200, "approvedTrusts": 200, "approvedDelegates": 500}
+_LISTS = {"approvedDomainControllers": 200, "approvedTrusts": 200, "approvedDelegates": 500, **security.LISTS}
 _GROUP_KEYS = ("domainAdmins", "enterpriseAdmins", "schemaAdmins", "builtin", "any")
-_NUMBERS = {"minDomainLevel": (0, 10), "minForestLevel": (0, 10), "inactiveAdminDays": (30, 3650), "maxPrivilegedAccounts": (1, 10000)}
+_NUMBERS = {"minDomainLevel": (0, 10), "minForestLevel": (0, 10), "inactiveAdminDays": (30, 3650), "maxPrivilegedAccounts": (1, 10000), **security.NUMBERS}
 _EDGE_FIELDS = ("inactiveUserDays", "inactiveComputerDays")
 _FIELDS = set(_LISTS) | set(_NUMBERS) | set(_EDGE_FIELDS) | {"approvedPrivileged"}
 _LABELS = {"approvedDomainControllers": "AD: tasdiqlangan domen kontrollerlari", "approvedTrusts": "AD: tasdiqlangan trustlar", "approvedDelegates": "AD: OU huquqi delegatsiya qilingan tasdiqlangan hisoblar",
            "minDomainLevel": "Domen funksional darajasi kamida", "minForestLevel": "Forest funksional darajasi kamida", "inactiveAdminDays": "Faol bo‘lmagan administrator (kun)",
            "maxPrivilegedAccounts": "Imtiyozli hisoblar soni ko‘pi bilan", "inactiveUserDays": "Faol bo‘lmagan foydalanuvchi (kun)", "inactiveComputerDays": "Faol bo‘lmagan kompyuter (kun)",
-           "approvedPrivileged": "AD: imtiyozli guruhlarda tasdiqlangan hisoblar"}
+           "approvedPrivileged": "AD: imtiyozli guruhlarda tasdiqlangan hisoblar", **security.LABELS}
 _GROUP_OF = {"domainAdmins": "domainAdmins", "enterpriseAdmins": "enterpriseAdmins", "schemaAdmins": "schemaAdmins"}
 _BUILTIN = frozenset({"administrators", "accountOperators", "serverOperators", "printOperators", "backupOperators", "groupPolicyCreatorOwners"})
 _KEY_OF = {item[1]: item[0] for item in PRIVILEGED}  # group label -> key
@@ -518,10 +527,14 @@ def apply_ad_policy(snapshot, policy):
     if snapshot.get("demo") or snapshot.get("source") != "network":
         return
     rules = _usable(policy.get("adPolicy"))
-    if rules is None:
+    found = security.limits(policy)  # the platform thresholds that also judge the password policy (AD-025, AD-027, AD-029, AD-031)
+    if rules is None and not found:
         return
     for device in snapshot.get("devices", []):
-        for step, identifiers in _STEPS:
-            _safely(snapshot, device, identifiers, step, snapshot, device, policy, rules)
-        for identifier, key in _GROUP_STEPS:
-            _safely(snapshot, device, (identifier,), _group_control, snapshot, device, policy, rules, identifier, key)
+        if rules is not None:
+            for step, identifiers in _STEPS:
+                _safely(snapshot, device, identifiers, step, snapshot, device, policy, rules)
+            for identifier, key in _GROUP_STEPS:
+                _safely(snapshot, device, (identifier,), _group_control, snapshot, device, policy, rules, identifier, key)
+        for step, identifiers in security.STEPS:
+            _safely(snapshot, device, identifiers, step, snapshot, device, policy, rules or {}, found)

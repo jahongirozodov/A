@@ -85,6 +85,11 @@
     return device.source === 'neighbor_cache' || format === 'windows_neighbor_csv' || format === 'windows_neighbor_cache';
   }
   function deviceStatus(device) { return isWindowsNeighbor(device) || offlineEvidenceLabel(device) ? status('not_checked', checkNames) : status(device.status, deviceNames); }
+  // Where a stored password is kept: "session" is a Domain Admin password held only in the server's memory (it may have expired), "vault" the encrypted vault.
+  function passwordStorageLabel(v) {
+    if (v.passwordStorage === 'session') return v.hasPassword ? 'Parol sessiyada (faqat xotirada)' : 'Parol sessiyada yo‘q (muddat tugagan, audit tugagan yoki dastur qayta ishga tushgan): qayta kiriting';
+    return v.hasPassword ? (v.domainAdmin ? 'Parol shifrlangan omborda saqlangan' : 'Parol saqlangan') : '';
+  }
   function credentialLabel(value) {
     var protocol = credentialKinds[value.kind] || value.kind, profile = value.equipmentProfile;
     var label = value.kind === 'snmp' && profile && equipmentProfiles[profile] ? protocol + ' · ' + equipmentProfiles[profile] : protocol;
@@ -857,7 +862,7 @@
   }
   function settingsVault() {
     if (!canWrite()) return '<section class="panel">' + empty('Hisoblar ombori', 'Ko‘ruvchi roli hisoblar omboriga kira olmaydi. Natijalar va hisobotlar boshqa bo‘limlarda ochiq.') + '</section>';
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || credentialLabel(v)) + '</strong><small class="runtime-cell-note">' + esc(credentialLabel(v)) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>', esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([v.hasPassword ? 'Parol saqlangan' : '', v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || credentialLabel(v)), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi; faqat Domain Admin paroli standart holda omborga yozilmaydi va xotirada turadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || credentialLabel(v)) + '</strong><small class="runtime-cell-note">' + esc(credentialLabel(v)) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>', esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([passwordStorageLabel(v), v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || credentialLabel(v)), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Uning paroli standart holda faqat dastur xotirasida saqlanadi (taxminan 1 soat, audit tugagach o‘chiriladi) va diskka, snapshotga yoki eksportga yozilmaydi; shifrlangan omborda saqlash alohida tanlanadi. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
   }
   function settingsUsers() {
     if (!isAdmin()) return '<section class="panel">' + empty('Foydalanuvchilar boshqaruvi', 'Bu bo‘lim administrator uchun. Sizning rolingiz: ' + (roleNames[S.user.role] || S.user.role)) + '</section>';
@@ -1091,7 +1096,8 @@
   var adListFields = [
     ['approvedDomainControllers', 'AD: tasdiqlangan domen kontrollerlari', 'DNS yoki qisqa nom, har qatorda bitta (masalan, dc01). Ro‘yxatda yo‘q kontroller topilma bo‘ladi.', 200],
     ['approvedTrusts', 'AD: tasdiqlangan trustlar', 'Sherik domen nomi yoki NetBIOS nomi, har qatorda bitta. Forest ichidagi trustlar tekshirilmaydi; ro‘yxatda yo‘q boshqa trust topilma bo‘ladi.', 200],
-    ['approvedDelegates', 'AD: OU huquqi delegatsiya qilingan tasdiqlangan hisoblar', 'Hisob yoki guruh nomi yoki SID, har qatorda bitta. Ro‘yxatda yo‘q hisobga berilgan OU huquqi topilma bo‘ladi.', 500]
+    ['approvedDelegates', 'AD: OU huquqi delegatsiya qilingan tasdiqlangan hisoblar', 'Hisob yoki guruh nomi yoki SID, har qatorda bitta. Ro‘yxatda yo‘q hisobga berilgan OU huquqi topilma bo‘ladi.', 500],
+    ['requiredGpos', 'AD: majburiy GPO lar (nomi)', 'Guruh siyosati obyektining nomi, har qatorda bitta. Ro‘yxatdagi GPO katalogda yo‘q, hech qayerga ulanmagan yoki o‘chirilgan bo‘lsa, topilma chiqadi. GPO ichidagi sozlama faqat import qilingan GptTmpl.inf va Registry.pol matnidan o‘qiladi (SYSVOL o‘qilmaydi).', 200]
   ];
   var adPrivilegedFields = [
     ['domainAdmins', 'Domain Admins guruhida ruxsat etilgan hisoblar', 'Hisob nomi, «DOMEN\\nom» yoki SID. Ichma-ich guruh orqali kirgan hisoblar ham shu ro‘yxat bilan solishtiriladi.'],
@@ -1107,7 +1113,13 @@
   ];
   var adNumberFields = [
     ['inactiveAdminDays', 'AD: faol bo‘lmagan administrator (kun)', 30, 3650, 'Yoqilgan imtiyozli hisob shuncha kundan beri kirmagan bo‘lsa, topilma chiqadi.'],
-    ['maxPrivilegedAccounts', 'AD: imtiyozli hisoblar soni ko‘pi bilan', 1, 10000, 'Imtiyozli guruhlardagi hisoblar (ichma-ich a’zolar bilan) shundan ko‘p bo‘lsa, topilma chiqadi.']
+    ['maxPrivilegedAccounts', 'AD: imtiyozli hisoblar soni ko‘pi bilan', 1, 10000, 'Imtiyozli guruhlardagi hisoblar (ichma-ich a’zolar bilan) shundan ko‘p bo‘lsa, topilma chiqadi.'],
+    ['maxPasswordAgeDays', 'AD: parolning eng uzun amal qilish muddati (kun)', 1, 3650, 'Domen yoki PSO da muddat undan uzun yoki «hech qachon tugamaydi» bo‘lsa, topilma chiqadi.'],
+    ['minPasswordAgeDays', 'AD: parolning eng qisqa amal qilish muddati (kun)', 1, 998, 'Eng qisqa muddat 0 (cheklov yo‘q) yoki bundan kam bo‘lsa, topilma chiqadi.'],
+    ['lockoutDurationMinutes', 'AD: hisobni bloklash muddati kamida (daqiqa)', 1, 99999, 'Blok muddati bundan qisqa bo‘lsa, topilma chiqadi; faqat administrator ochadigan blok mezonga mos.'],
+    ['krbtgtMaxAgeDays', 'AD: krbtgt parolining eng katta yoshi (kun)', 30, 3650, 'krbtgt paroli shundan eski bo‘lsa, topilma chiqadi. Hech qanday Kerberos bileti so‘ralmaydi.'],
+    ['lmCompatibilityMin', 'AD: LmCompatibilityLevel kamida (0–5)', 0, 5, 'Kontrollerda LmCompatibilityLevel bundan past bo‘lsa, topilma chiqadi.'],
+    ['lapsCoverageMinPercent', 'AD: LAPS qamrovi kamida (%)', 1, 100, 'Faol Windows kompyuterlarning shundan kami LAPS muddat atributiga ega bo‘lsa, topilma chiqadi. Parol atributlari o‘qilmaydi.']
   ];
   function adEntries(label, text, limit) {
     var rows = policyLines(text), seen = {};
@@ -1214,7 +1226,7 @@
           'Tizim yangilanishlari, SSH sozlamalari, xavfsizlik devori, fayl huquqlari va boshqa nazoratlar mezon talab qilmaydi. Bu yerdagi mezonlar bo‘sh bo‘lsa, tegishli nazorat «kuzatildi» bo‘lib qoladi va hech qachon «mos» deb belgilanmaydi. Mezonlar audit saqlanayotganda yoki fayl import qilinayotganda qo‘llanadi; keyin o‘zgartirsangiz, tugagan audit qayta baholanmaydi. Audit Linux serverda hech narsani o‘zgartirmaydi va xizmatni to‘xtatmaydi.') +
         group('Active Directory siyosati · ixtiyoriy',
           '<div class="runtime-form-grid">' + adLevelFields.map(function (rule) { return field(rule[1], 'policyAd-' + rule[0], select('policyAd-' + rule[0], adLevelRows(ad[rule[0]]), ad[rule[0]] == null ? '' : String(ad[rule[0]])), rule[2]); }).join('') + '</div>' +
-          adListFields.map(function (rule) { return field(rule[1], 'policyAd-' + rule[0], textarea('policyAd-' + rule[0], formatWindowsList(ad[rule[0]]), ' rows="3" spellcheck="false" class="runtime-code-input" maxlength="64000"' + (rule[0] === 'approvedDomainControllers' ? ' placeholder="dc01\ndc02.example.local"' : rule[0] === 'approvedTrusts' ? ' placeholder="partner.example.com"' : ' placeholder="Helpdesk\nDOMEN\\ou-admin"')), rule[2]); }).join('') +
+          adListFields.map(function (rule) { return field(rule[1], 'policyAd-' + rule[0], textarea('policyAd-' + rule[0], formatWindowsList(ad[rule[0]]), ' rows="3" spellcheck="false" class="runtime-code-input" maxlength="64000"' + (rule[0] === 'approvedDomainControllers' ? ' placeholder="dc01\ndc02.example.local"' : rule[0] === 'approvedTrusts' ? ' placeholder="partner.example.com"' : rule[0] === 'requiredGpos' ? ' placeholder="Default Domain Policy\nDomain Controllers Baseline"' : ' placeholder="Helpdesk\nDOMEN\\ou-admin"')), rule[2]); }).join('') +
           adPrivilegedFields.map(function (rule) { return field(rule[1], 'policyAd-priv-' + rule[0], textarea('policyAd-priv-' + rule[0], formatWindowsList(adPriv[rule[0]]), ' rows="3" spellcheck="false" class="runtime-code-input" maxlength="64000" placeholder="Administrator\nDOMEN\\ali"'), rule[2]) +
             '<label class="runtime-check"><input type="checkbox" name="policyAd-none-' + esc(rule[0]) + '"' + (Array.isArray(adPriv[rule[0]]) && adPriv[rule[0]].length === 0 ? ' checked' : '') + '><span>Hech kimga ruxsat berilmagan<small>Belgi qo‘yilsa va ro‘yxat bo‘sh bo‘lsa, bu guruhdagi har bir hisob tasdiqlanmagan hisoblanadi.</small></span></label>'; }).join('') +
           '<div class="runtime-form-grid">' + adEdgeFields.map(function (rule) { return field(rule[1], 'policyAd-' + rule[0], select('policyAd-' + rule[0], [['', 'Baholanmaydi']].concat(adEdgeDays.map(function (day) { return [String(day), day + ' kun']; })), ad[rule[0]] == null ? '' : String(ad[rule[0]])), rule[2]); }).join('') +
@@ -1628,7 +1640,7 @@
   }
   // Active Directory panel model: figures and lists read from the directory checks stored for one domain controller. A figure the audit did not
   // read completely is null and is shown as "o‘qilmadi"; nothing is estimated, summed from partial lists or filled in.
-  var adControlOrder = Array.from({length: 24}, function (_, index) { return 'AD-' + String(index + 1).padStart(3, '0'); });
+  var adControlOrder = Array.from({length: 44}, function (_, index) { return 'AD-' + String(index + 1).padStart(3, '0'); });
   var adTrustClasses = {external: 'Tashqi', forest: 'Forest', within_forest: 'Forest ichida', realm: 'Kerberos realm'};
   function adStored(checks, id) {
     var found = list(checks).filter(function (item) { return item && item.id === id; });
@@ -1657,10 +1669,92 @@
       groups: adRows(summary && summary.privilegedGroups).map(function (row) { return {label: String(row.label || '—'), members: typeof row.members === 'number' ? row.members : null, complete: row.complete === true}; }),
       chains: {rows: chains, complete: chainDetails.complete === true, outcome: chainStored ? chainStored.check.outcome : null, reason: chainStored ? chainStored.check.reason || '' : '', count: typeof chainDetails.chainCount === 'number' ? chainDetails.chainCount : chains.length},
       controllers: adRows(detailsOf('AD-003').dcs), fsmo: adRows(detailsOf('AD-004').roles), trusts: adRows(detailsOf('AD-006').trusts), delegations: adRows(detailsOf('AD-023').delegations),
+      security: adSecurityModel(detailsOf, function (id) { return controls.filter(function (row) { return row.id === id; })[0] || null; }),
       controls: controls
     };
   }
+  // Directory-based security figures (AD-031, AD-035, AD-039, AD-040, AD-042). Every figure is read from the stored derived check; a control the audit
+  // did not store, or stored with an outcome that is not a reading, contributes no rows and shows only its reason.
+  function adSecurityModel(detailsOf, control) {
+    var pso = detailsOf('AD-031'), kerberos = detailsOf('AD-035'), adcs = detailsOf('AD-039'), laps = detailsOf('AD-040'), gpo = detailsOf('AD-042');
+    var effective = pso.effective && typeof pso.effective === 'object' && !Array.isArray(pso.effective) ? pso.effective : {};
+    var whole = function (value) { return typeof value === 'number' && isFinite(value) ? value : null; };
+    return {
+      pso: {control: control('AD-031'), rows: adRows(pso.psos), effectiveRead: effective.read === true, effectiveReason: typeof effective.reason === 'string' ? effective.reason : '',
+        withPso: whole(effective.withPso), total: whole(effective.total), accounts: adRows(effective.accounts).filter(function (row) { return row.resultantPso; })},
+      kerberos: {control: control('AD-035'), age: whole(kerberos.krbtgtAgeDays), disabled: typeof kerberos.krbtgtDisabled === 'boolean' ? kerberos.krbtgtDisabled : null,
+        controllers: adRows(kerberos.controllers), desOnly: kerberos.desOnlyFlag && typeof kerberos.desOnlyFlag === 'object' ? kerberos.desOnlyFlag : null,
+        noPreauth: kerberos.noPreauth && typeof kerberos.noPreauth === 'object' ? kerberos.noPreauth : null},
+      adcs: {control: control('AD-039'), cas: whole(adcs.caCount), templates: whole(adcs.templateCount), published: whole(adcs.published), undecided: whole(adcs.undecided),
+        candidates: adRows(adcs.candidates)},
+      laps: {control: control('AD-040'), eligible: whole(laps.eligible), covered: whole(laps.covered), percent: whole(laps.coveragePercent), overdue: whole(laps.overdue),
+        unreadable: whole(laps.unreadable), uncovered: whole(laps.uncovered), legacy: laps.legacySchema === true, windows: laps.windowsSchema === true},
+      gpo: {control: control('AD-042'), count: whole(gpo.count), rows: adRows(gpo.gpos), points: adRows(gpo.linkPoints), unlinked: list(gpo.unlinked), broken: list(gpo.brokenLinks),
+        truncated: gpo.listTruncated === true}
+    };
+  }
   // End of Active Directory panel model.
+  var adPatternNames = {esc1: 'ESC1', esc2: 'ESC2', esc3: 'ESC3', esc4: 'ESC4'};
+  // Certificate purpose class of a template (AD-039) in plain words; an unknown value is shown as read.
+  var adEkuClasses = {client_auth: 'mijoz kirishi', any_purpose: 'istalgan maqsad', no_eku: 'belgilanmagan (istalgan maqsad)', other: 'boshqa maqsad'};
+  // Broad trustees a template DACL can name: well-known SIDs and the relative ids (RID) of domain groups. Only these are ever reported as "broad".
+  var adBroadSids = {'S-1-1-0': 'Everyone: barcha foydalanuvchilar', 'S-1-5-11': 'Authenticated Users: tizimga kirgan har bir hisob', 'S-1-5-32-545': 'Users: mahalliy Users guruhi',
+    'S-1-5-32-546': 'Guests: mehmon guruhi'};
+  var adBroadRids = {'501': 'Guest: mehmon hisobi', '513': 'Domain Users: barcha domen foydalanuvchilari', '514': 'Domain Guests: domen mehmonlari', '515': 'Domain Computers: barcha domen kompyuterlari'};
+  // One "who may ..." cell of the AD CS table. ``value`` is the list of broad trustee SIDs the DACL grants the right to: a non-empty list names them, an empty list
+  // means none was found ("Yo‘q"), and anything else (null, absent, damaged) means the DACL was not read ("—"). ``others`` is the count of other, narrower trustees.
+  function adTrusteeText(value, others) {
+    if (!Array.isArray(value)) return '—';
+    var sids = value.filter(function (sid) { return typeof sid === 'string' && /^S-1-\d+(-\d+)+$/.test(sid); });
+    if (value.length && !sids.length) return '—';
+    var named = sids.slice(0, 6).map(function (sid) {
+      var parts = sid.split('-'), rid = parts[parts.length - 1], domain = sid.indexOf('S-1-5-21-') === 0 && parts.length >= 8;
+      return adBroadSids[sid] || (domain && adBroadRids[rid] ? adBroadRids[rid] + ' (…-' + rid + ')' : sid);
+    });
+    var text = named.length ? named.join('; ') + (sids.length > named.length ? ' va yana ' + (sids.length - named.length) + ' ta' : '') : 'Yo‘q';
+    return text + (typeof others === 'number' && others > 0 ? '; boshqa ' + others + ' ta hisob yoki guruh' : '');
+  }
+  var adKerberosClasses = {default: 'Standart (atribut belgilanmagan)', des: 'DES ruxsat etilgan', rc4_only: 'Faqat RC4', aes_and_rc4: 'AES va RC4', aes_only: 'Faqat AES'};
+  function adSecurityHtml(security, section, cut, yes) {
+    var cell = function (value) { return value == null || value === '' ? '—' : esc(value); };
+    var why = function (item, fallback) { return item && item.reason ? item.reason : fallback; };
+    var note = function (item, fallback) { return '<p class="runtime-muted">' + esc(why(item, fallback)) + '</p>'; };
+    var ageText = function (never, seconds) { return never === true ? 'Cheklanmagan' : typeof seconds === 'number' ? String(Math.round(seconds / 86400)) : '—'; };
+    var count = function (value) { return value == null ? 'O‘qilmadi' : String(value); };
+    var kv = function (pairs) { return '<dl class="kv">' + pairs.map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd' + (pair[1] == null ? ' class="runtime-muted"' : '') + '>' + (pair[1] == null ? 'O‘qilmadi' : esc(pair[1])) + '</dd></div>'; }).join('') + '</dl>'; };
+    var pso = security.pso, psoBody = cut(pso.rows, function (row) {
+      return ['<strong>' + cell(row.name) + '</strong><small class="runtime-cell-note">Ustuvorlik: ' + cell(row.precedence) + '</small>', cell(row.minLength) + ' · ' + cell(row.history), ageText(row.maxAgeNever, row.maxAgeSeconds),
+        cell(row.lockoutThreshold), cell(row.appliesCount) + (row.appliesTruncated ? '+' : '') + (Array.isArray(row.unknown) && row.unknown.length ? '<small class="runtime-cell-note">Ba’zi qiymatlar o‘qilmadi</small>' : '')];
+    }, ['PSO', 'Uzunlik · tarix', 'Parol muddati (kun)', 'Bloklash chegarasi', 'Tatbiq etilgan'], pso.control && pso.control.outcome === 'observed' ? 'Domenda PSO yo‘q.' : why(pso.control, 'PSO ro‘yxati o‘qilmadi.'));
+    psoBody += pso.effectiveRead && pso.total != null
+      ? '<p class="runtime-muted">Imtiyozli hisoblardan ' + esc(pso.total) + ' tasining amaldagi PSO si (msDS-ResultantPSO) so‘raldi; PSO biriktirilgani: ' + esc(pso.withPso == null ? '—' : pso.withPso) + '. Atribut yo‘qligi «PSO yo‘q» ni isbotlamaydi.</p>' +
+        (pso.accounts.length ? cut(pso.accounts, function (row) { return [cell(row.sam), '<span class="mono">' + cell(row.resultantPso) + '</span>']; }, ['Imtiyozli hisob', 'Amaldagi PSO'], '') : '')
+      : '<p class="runtime-muted">' + esc(pso.effectiveReason || 'Imtiyozli hisoblarning amaldagi PSO si o‘qilmadi.') + '</p>';
+    var kerberos = security.kerberos, kerberosBody = kv([['krbtgt parolining yoshi (kun)', kerberos.age], ['krbtgt hisobi holati', kerberos.disabled == null ? null : kerberos.disabled ? 'O‘chirilgan (bu odatiy holat)' : 'Yoqilgan'],
+      ['Faqat DES kaliti bayrog‘i (hisoblar)', kerberos.desOnly ? [kerberos.desOnly.users, kerberos.desOnly.computers].map(function (value) { return value == null ? '—' : value; }).join(' / ') : null],
+      ['Oldindan autentifikatsiyasiz (hisoblar)', kerberos.noPreauth ? [kerberos.noPreauth.users, kerberos.noPreauth.computers].map(function (value) { return value == null ? '—' : value; }).join(' / ') : null]]) +
+      '<p class="runtime-muted">Hisoblar soni: foydalanuvchilar / kompyuterlar. Hech qanday Kerberos bileti so‘ralmaydi: ma’lumot faqat hisob atributlaridan olinadi.</p>' +
+      cut(kerberos.controllers, function (row) { return [cell(row.sam), cell(row.dns), cell(row.etypes), esc(adKerberosClasses[row.class] || row.class || '—')]; }, ['Kontroller', 'DNS nomi', 'Shifr turlari (msDS-SupportedEncryptionTypes)', 'Shifr sinfi'], why(kerberos.control, 'Kerberos ma’lumoti o‘qilmadi.'));
+    var adcs = security.adcs, adcsBody = kv([['Sertifikat xizmatlari (CA)', adcs.cas], ['Shablonlar', adcs.templates], ['Nashr etilgan shablonlar', adcs.published], ['Baholanmagan shablonlar', adcs.undecided]]) +
+      '<p class="runtime-muted">Bular shablon bayroqlari va DACL idan chiqarilgan nomzodlar: sertifikat so‘ralmaydi, CA sozlamalari tekshirilmaydi, qo‘lda tasdiqlash kerak.</p>' +
+      '<p class="runtime-muted">Naqshlar: ESC1 — so‘rovchi sertifikat egasining nomini o‘zi yozadi; ESC2 — sertifikat istalgan maqsadga yaroqli; ESC3 — boshqa nomdan so‘rash huquqi beriladi; ESC4 — shablonni keng doira o‘zgartira oladi. EKU — sertifikat nima uchun ishlatilishi mumkinligi: «mijoz kirishi» sertifikat bilan tizimga kirish (Client Authentication) degani.</p>' +
+      cut(adcs.candidates, function (row) { return ['<strong>' + cell(row.name) + '</strong><small class="runtime-cell-note">Maqsad (EKU): ' + esc(adEkuClasses[row.ekuClass] || (row.ekuClass == null || row.ekuClass === '' ? '—' : row.ekuClass)) + '</small>',
+        esc(list(row.patterns).map(function (name) { return adPatternNames[name] || name; }).join(', ') || '—'),
+        row.published === true ? 'Ha' : row.published === false ? 'Yo‘q' : '—', row.enrolleeSuppliesSubject === true ? 'Ha' : row.enrolleeSuppliesSubject === false ? 'Yo‘q' : '—',
+        'So‘rash: ' + esc(adTrusteeText(row.broadEnroll, row.otherEnroll)) + '<small class="runtime-cell-note">O‘zgartirish: ' + esc(adTrusteeText(row.broadWrite, row.otherWrite)) + '</small>'];
+      }, ['Shablon', 'Nomzod naqsh', 'Nashr etilgan', 'Nomni so‘rovchi beradi', 'Keng doira huquqi'], adcs.control && adcs.control.outcome === 'observed' ? 'Nomzod naqsh topilmadi (bu xavfsizlik isboti emas).' : why(adcs.control, 'AD CS ma’lumoti o‘qilmadi.'));
+    var laps = security.laps, lapsBody = kv([['Windows LAPS sxemasi', laps.control && laps.control.outcome !== 'not_checked' ? (laps.windows ? 'Bor' : 'Yo‘q') : null], ['Eski Microsoft LAPS sxemasi', laps.control && laps.control.outcome !== 'not_checked' ? (laps.legacy ? 'Bor' : 'Yo‘q') : null],
+      ['Faol Windows kompyuterlar', laps.eligible], ['Muddat atributi ko‘rinadigan', laps.covered], ['Qamrov (%)', laps.percent], ['Muddati o‘tgan', laps.overdue], ['Atributi o‘qilmagan', laps.unreadable]]) +
+      note(laps.control, 'LAPS ma’lumoti o‘qilmadi.') + '<p class="runtime-muted">Faqat muddat atributlari o‘qiladi; LAPS parol atributlari hech qachon so‘ralmaydi.</p>';
+    var gpo = security.gpo, gpoBody = kv([['GPO obyektlari', gpo.count], ['Hech qayerga ulanmaganlar', gpo.control && gpo.control.outcome !== 'not_checked' ? gpo.unlinked.length : null], ['Mavjud emas GPO ga ulanishlar', gpo.control && gpo.control.outcome !== 'not_checked' ? gpo.broken.length : null]]) +
+      '<p class="runtime-muted">Bu faqat katalogdagi GPO obyektlari va ulanishlari (e’lon). GPO ichidagi sozlamalar SYSVOL dan o‘qilmaydi; ular faqat import qilingan GptTmpl.inf va Registry.pol matnidan olinadi va kompyuterdagi amaldagi sozlama emas.</p>' +
+      cut(gpo.rows, function (row) { return [cell(row.name), cell(row.linkCount), row.linkedEnabled === true ? 'Ha' : row.linkedEnabled === false ? 'Yo‘q' : '—', row.computerDisabled && row.userDisabled ? 'Ikkala qismi o‘chirilgan' : row.computerDisabled ? 'Kompyuter qismi o‘chirilgan' : row.userDisabled ? 'Foydalanuvchi qismi o‘chirilgan' : 'Yoqilgan', cell(row.wmiFilter ? 'Bor' : '')]; },
+        ['GPO', 'Ulanishlar', 'Yoqilgan ulanish', 'Holati', 'WMI filtri'], why(gpo.control, 'GPO obyektlari o‘qilmadi.')) + (gpo.truncated ? '<p class="runtime-muted">GPO ro‘yxati cheklovga yetdi: to‘liq emas.</p>' : '') +
+      cut(gpo.points, function (row) { return ['<span class="mono">' + cell(row.container) + '</span>', cell(row.kind), row.blockInheritance === true ? 'Ha' : '—', esc(list(row.links).map(function (link) { return (link.name || link.guid || '?') + (link.disabled ? ' (o‘chirilgan)' : '') + (link.enforced ? ' (majburiy)' : ''); }).join(', ') || '—')]; },
+        ['Ulanish nuqtasi', 'Turi', 'Meros bloklangan', 'Ulangan GPO lar'], 'Ulanish nuqtalari o‘qilmadi yoki yo‘q.');
+    return section('Parol sozlamalari obyektlari (PSO, AD-031)', psoBody) + section('Kerberos (AD-035)', kerberosBody) + section('AD CS shablonlari (AD-039)', adcsBody) +
+      section('LAPS qamrovi (AD-040)', lapsBody) + section('Guruh siyosati obyektlari (AD-042)', gpoBody);
+  }
   function adPanelHtml(model) {
     var shown = 40;
     var section = function (title, body) { return '<section class="kv-group"><h3>' + esc(title) + '</h3>' + body + '</section>'; };
@@ -1687,6 +1781,7 @@
       section('FSMO rollari', cut(model.fsmo, function (row) { return [esc(row.label || row.role || '—'), esc(row.server || (row.known === false ? 'Mavjud emas' : '—')), esc(row.site || '—')]; }, ['Rol', 'Egasi', 'Sayt'], 'FSMO rollari o‘qilmadi.')) +
       section('Trustlar', cut(model.trusts, function (row) { return [esc(row.partner || '—'), esc(row.direction || '—'), esc(adTrustClasses[row.class] || row.class || '—'), row.sidFiltering == null ? '—' : yes(row.sidFiltering)]; }, ['Sherik domen', 'Yo‘nalish', 'Turi', 'SID filtrlash'], 'Trust ro‘yxati o‘qilmadi yoki trust yo‘q.')) +
       section('OU delegatsiyalari', cut(model.delegations, function (row) { return [esc(row.name || row.sid || '—'), '<span class="mono">' + esc(row.ou || '—') + '</span>', esc(list(row.rights).join(', ') || '—')]; }, ['Kimga', 'Qaysi OU', 'Huquq'], 'Standart bo‘lmagan delegatsiya ko‘rsatilmadi yoki o‘qilmadi.')) +
+      adSecurityHtml(model.security, section, cut, yes) +
       section('AD nazoratlari', table(['Kod', 'Holat', 'Natija'], model.controls.map(function (row) { return ['<strong>' + esc(row.id) + '</strong><small class="runtime-cell-note">' + esc(row.title) + '</small>', status(row.outcome, checkNames), '<div class="runtime-inline-evidence">' + esc(row.reason) + '</div>']; }), 'AD nazoratlari qayd etilmagan.'));
   }
   function showDevice(device, auditId, trigger) {
@@ -1822,7 +1917,7 @@
 
   function showCredentialForm() {
     if (!isAdmin()) throw new Error('Hisoblar omborini administrator boshqaradi.');
-    setDialog('Hisob ma’lumotini qo‘shish', '<p>Hisob faqat belgilangan doirada ishlatiladi va faqat o‘qish uchun. Parol va kalit shifrlanadi; qayta ko‘rsatilmaydi va hisobotga chiqarilmaydi.</p><form data-real-form="credential" autocomplete="off">' +
+    setDialog('Hisob ma’lumotini qo‘shish', '<p>Hisob faqat belgilangan doirada ishlatiladi va faqat o‘qish uchun. Parol va kalit shifrlangan omborda saqlanadi, qayta ko‘rsatilmaydi va hisobotga chiqarilmaydi. Istisno: Domain Admin paroli standart holda omborga yozilmaydi (quyidagi Domain Admin belgisiga qarang).</p><form data-real-form="credential" autocomplete="off">' +
       group('Qaysi qurilmalar uchun', '<div class="runtime-form-grid">' +
       field('Hisob nomi', 'credentialName', input('credentialName', '', ' required maxlength="120" autofocus placeholder="Masalan: Serverlarni o‘qish"'), 'Ro‘yxatda shu nom ko‘rinadi.') +
       field('Ulanish turi', 'credentialKind', select('credentialKind', Object.entries(credentialKinds), 'windows', ' data-real-change="credential-kind"'), 'Qurilma turiga qarab tanlang.') + '</div>' +
@@ -1836,8 +1931,9 @@
       field('Sertifikatdagi server nomi', 'credentialHostname', input('credentialHostname', '', ' maxlength="253" placeholder="dc01.example.local"'), 'IP bo‘yicha ulanishda LDAPS sertifikati shu DNS nomiga tekshiriladi.') +
       field('AD qidiruv bazasi', 'credentialBaseDn', input('credentialBaseDn', '', ' maxlength="1024" placeholder="DC=example,DC=local"')) + '</div>' +
       field('CA sertifikat fayli · ixtiyoriy', 'credentialCaPath', input('credentialCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) +
-      '<label class="runtime-check"><input type="checkbox" name="credentialDirectory" checked><span>Katalogni o‘qish (domen, kontrollerlar, guruhlar, hisoblar)<small>Oddiy domen hisobi yetarli. Faqat o‘qish qidiruvlari ishlatiladi: LDAPS, sahifalab, ruxsat etilgan atributlar bilan; parol va kalit atributlari o‘qilmaydi. Belgi olib tashlansa, AD-001…AD-024 nazoratlari baholanmaydi.</small></span></label>' +
-      '<label class="runtime-check"><input type="checkbox" name="credentialDomainAdmin"><span>Domain Admin hisobi · ixtiyoriy<small>Shart emas. Hisob boshqa hisoblar kabi shifrlangan omborda saqlanadi; kerak bo‘lmasa Hisoblar omboridan o‘chiring. Faqat shu LDAPS/AD tekshiruvlariga tegishli; haqiqiy huquq natijada tekshiriladi.</small></span></label></div>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialDirectory" checked><span>Katalogni o‘qish (domen, kontrollerlar, guruhlar, hisoblar)<small>Oddiy domen hisobi yetarli. Faqat o‘qish qidiruvlari ishlatiladi: LDAPS, sahifalab, ruxsat etilgan atributlar bilan; parol va kalit atributlari o‘qilmaydi. Belgi olib tashlansa, katalogga tayangan AD nazoratlari (domen tuzilmasi, imtiyozli hisoblar, parol siyosati, Kerberos, sertifikat shablonlari, LAPS va guruh siyosati) baholanmaydi.</small></span></label>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialDomainAdmin" data-real-change="credential-domain-admin"><span>Domain Admin hisobi · ixtiyoriy<small>Shart emas. Domain Admin paroli standart holda faqat shu dastur xotirasida saqlanadi (taxminan 1 soat, audit tugagach o‘chiriladi): diskka, shifrlangan omborga, snapshotga va eksportga yozilmaydi. Dastur qayta ishga tushsa yoki muddat tugasa, hisobni qayta kiriting. Faqat shu LDAPS/AD tekshiruvlariga tegishli; haqiqiy huquq natijada tekshiriladi.</small></span></label>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialSavePassword" disabled><span>Domain Admin parolini shifrlangan omborda saqlash · ixtiyoriy<small>Faqat Domain Admin belgisi qo‘yilganda tanlanadi. Belgi qo‘yilsa, parol boshqa hisoblar kabi shifrlangan omborda diskka yoziladi va keyingi auditlarda qayta kiritilmaydi; kerak bo‘lmasa Hisoblar omboridan o‘chiring. Belgi qo‘yilmasa, parol faqat xotirada turadi.</small></span></label></div>' +
       '<div data-credential-fields="snmp" hidden><h3 class="runtime-subhead">SNMPv3 sozlamalari</h3><div class="runtime-form-grid">' + field('SNMPv3 autentifikatsiya kaliti', 'credentialAuthKey', secretInput('credentialAuthKey', ' required minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 belgi (UTF-8 bayt).') + field('SNMPv3 shifrlash kaliti', 'credentialPrivKey', secretInput('credentialPrivKey', ' required minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 belgi (UTF-8 bayt); AES-128.') + field('Autentifikatsiya algoritmi', 'credentialAuthProtocol', select('credentialAuthProtocol', [['SHA256', 'SHA-256'], ['SHA384', 'SHA-384'], ['SHA512', 'SHA-512'], ['SHA224', 'SHA-224'], ['SHA1', 'SHA-1']], 'SHA256')) + field('SNMP konteksti · ixtiyoriy', 'credentialContext', input('credentialContext', '', ' maxlength="128"')) + '</div>' +
       field('Qurilma profili · ixtiyoriy', 'credentialEquipmentProfile', select('credentialEquipmentProfile', Object.entries(equipmentProfiles), '', ' data-real-change="credential-profile"'), 'VLAN va qo‘shnilar dalili qurilma modeli mos kelganda o‘qiladi.') +
       '<label class="runtime-check"><input type="checkbox" name="credentialDeviceProfile"><span>Printer va IT IoT qurilma ma’lumotini ham o‘qish · ixtiyoriy<small>Standart HOST-RESOURCES, Printer-MIB, ENTITY-MIB va UPS-MIB jadvallari faqat o‘qiladi (GET/GETNEXT). Hujjat, ish nomi, foydalanuvchi va ekran matni o‘qilmaydi. Qurilma o‘zini printer yoki UPS deb e’lon qilsa, PRN/IOT nazoratlari chiqariladi.</small></span></label>' +
@@ -1848,7 +1944,7 @@
       field('Sertifikatdagi server nomi · ixtiyoriy', 'credentialRestconfHostname', input('credentialRestconfHostname', '', ' maxlength="253" placeholder="switch01.example.local"'), 'Sertifikat shu DNS nomiga yoki kiritilgan IP manzilga tekshiriladi.') +
       field('CA sertifikat fayli · ixtiyoriy', 'credentialRestconfCaPath', input('credentialRestconfCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) + '</div>' +
       field('Ulanish porti · ixtiyoriy', 'credentialPort', input('credentialPort', '', ' type="number" min="1" max="65535"'), 'Bo‘sh qoldirsangiz, protokolning odatdagi porti ishlatiladi.') +
-      '<p id="credentialTransportNote" class="runtime-muted"></p>' + formError() + formButtons('Shifrlab saqlash') + '</form>');
+      '<p id="credentialTransportNote" class="runtime-muted"></p>' + formError() + formButtons('Saqlash') + '</form>');
     changeCredentialKind('windows');
   }
   async function saveCredential(form) {
@@ -1856,6 +1952,7 @@
     if (kind === 'ssh' && !String(fd.get('credentialKnownHosts') || '').trim()) throw new Error('SSH uchun mavjud known_hosts faylining to‘liq yo‘lini kiriting.');
     if (!['ssh', 'snmp'].includes(kind) && !password || kind === 'ssh' && !password && !privateKey) throw new Error('Parol yoki SSH yopiq kalitini kiriting.');
     var payload = {name: String(fd.get('credentialName') || '').trim(), kind: kind, scope: String(fd.get('credentialScope') || '').trim(), username: String(fd.get('credentialUsername') || '').trim(), password: password, domainAdmin: kind === 'ad' && fd.has('credentialDomainAdmin')};
+    if (payload.domainAdmin) payload.savePassword = fd.has('credentialSavePassword');
     if (kind === 'ssh') { payload.knownHostsPath = String(fd.get('credentialKnownHosts') || '').trim(); if (privateKey) payload.privateKey = privateKey; if (fd.get('credentialKeyPassphrase')) payload.privateKeyPassphrase = fd.get('credentialKeyPassphrase'); }
     if (kind === 'ad') { payload.expectedHostname = String(fd.get('credentialHostname') || '').trim(); payload.baseDn = String(fd.get('credentialBaseDn') || '').trim(); payload.caCertPath = String(fd.get('credentialCaPath') || '').trim(); payload.advanced = fd.has('credentialDirectory'); }
     if (kind === 'snmp') {
@@ -1878,7 +1975,8 @@
     }
     if (fd.get('credentialPort')) payload.port = Number(fd.get('credentialPort'));
     await api.post('/api/vault', payload); form.reset(); password = privateKey = ''; closeDialog();
-    await loadSettingsTab('vault'); notify('Hisob omborda saqlandi. Maxfiy qiymatlar ko‘rsatilmaydi.');
+    await loadSettingsTab('vault');
+    notify(payload.domainAdmin && !payload.savePassword ? 'Domain Admin hisobi saqlandi; parol faqat xotirada turadi va diskka yozilmaydi.' : 'Hisob omborda saqlandi. Maxfiy qiymatlar ko‘rsatilmaydi.');
   }
   function showUserForm() {
     if (!isAdmin()) return;
@@ -2262,6 +2360,15 @@
     if (control.required && !mark) label.insertAdjacentHTML('beforeend', '<span class="req" aria-hidden="true"> *</span>');
     else if (!control.required && mark) mark.remove();
   }
+  // Saving the Domain Admin password in the encrypted vault is a separate opt-in: it is selectable (and sent) only while the Domain Admin box is ticked.
+  function changeCredentialDomainAdmin() {
+    var form = document.querySelector('form[data-real-form="credential"]');
+    if (!form || !form.elements.credentialSavePassword) return;
+    var admin = form.elements.credentialDomainAdmin, save = form.elements.credentialSavePassword;
+    var available = !!admin && admin.checked && !admin.disabled;
+    if (!available) save.checked = false;
+    save.disabled = !available;
+  }
   function changeCredentialKind(kind) {
     var form = el('credentialKind').form;
     form.querySelectorAll('[data-credential-fields]').forEach(function (node) {
@@ -2269,6 +2376,7 @@
       node.querySelectorAll('input, select, textarea').forEach(function (control) { control.disabled = node.hidden; });
     });
     if (kind !== 'ad') form.elements.credentialDomainAdmin.checked = false;
+    changeCredentialDomainAdmin();
     var password = el('credentialPassword');
     password.disabled = kind === 'snmp';
     password.required = ['windows', 'ad', 'onvif', 'restconf'].indexOf(kind) !== -1;
@@ -2401,6 +2509,7 @@
         case 'expiry': text('authorizationExpiryText', expiryText(node.value)); break;
         case 'file-name': { var picked = node.files && node.files[0]; text(node.id + 'Name', picked ? picked.name + ' · ' + fileSize(picked.size) : 'Fayl tanlanmagan'); break; }
         case 'credential-kind': changeCredentialKind(node.value); break;
+        case 'credential-domain-admin': changeCredentialDomainAdmin(); break;
         case 'credential-profile': changeCredentialKind('snmp'); break;
       }
     });
@@ -2434,7 +2543,7 @@
     host.setReportType = function (type) { S.reportType = reportTypes.some(function (pair) { return pair[0] === type; }) ? type : 'technical'; if (S.page === 'reports') renderReports(); };
     host.recheckFinding = caught(function () { return openAuditDialog(); });
     host.recheckAudit = caught(function () { return openAuditDialog(S.snapshot && S.snapshot.scope); });
-    host.setDomainAdmin = function () { notify('Domain Admin hisobi Sozlamalar → Hisoblar omborida ixtiyoriy qo‘shiladi.'); };
+    host.setDomainAdmin = function () { notify('Domain Admin hisobi Sozlamalar → Hisoblar omborida ixtiyoriy qo‘shiladi; paroli standart holda faqat xotirada turadi.'); };
     host.renderHistory = function () { if (S.page === 'history') renderHistory(); };
     host.auditStatus = function () { return runNames[outcome(S.snapshot)] || 'Audit tanlanmagan'; };
     host.toggleAuditMenu = host.toggleAudit = caught(openAuditDialog);

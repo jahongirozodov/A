@@ -280,7 +280,8 @@ def forest(**flags):
           serverName=f"CN=DC01,CN=Servers,{site1}", dNSHostName="dc01.corp.example.test", domainFunctionality=7, forestFunctionality=7,
           domainControllerFunctionality=7)
     d.add(BASE, ["top", "domain", "domainDNS"], name="corp", objectSid=DOMAIN_SID, fSMORoleOwner=ntds1, **{"msDS-Behavior-Version": 7,
-          "msDS-NCReplInboundNeighbors": neighbors, "minPwdLength": 14})
+          "msDS-NCReplInboundNeighbors": neighbors, "minPwdLength": 14, "pwdProperties": 1, "pwdHistoryLength": 24, "lockoutThreshold": 5, "maxPwdAge": timedelta(days=42),
+          "minPwdAge": timedelta(days=1), "lockoutDuration": timedelta(minutes=30), "lockOutObservationWindow": timedelta(minutes=30)})
     d.add(f"CN=RID Manager$,CN=System,{BASE}", ["rIDManager"], fSMORoleOwner=ntds1)
     d.add(f"CN=Infrastructure,{BASE}", ["infrastructureUpdate"], fSMORoleOwner=owner)
     d.add(f"CN=Partitions,{CONFIG}", ["crossRefContainer"], fSMORoleOwner=ntds1)
@@ -356,6 +357,97 @@ def forest(**flags):
         (5, 0, 0x100, helpers_sid, "00299570-246d-11d0-a768-00aa006e0529"),
         (0, 0x10, 0x10000000, "S-1-5-11", None), (0, 0, 0x20094, "S-1-5-11", None)])]})
     d.add(f"OU=Staff,OU=Finance,{BASE}", ["organizationalUnit"], ou="Staff", raw={"nTSecurityDescriptor": [make_descriptor([(0, 0, 0x20094, "S-1-5-11", None)])]})
+    if flags.get("security", True):
+        add_security(d, **flags)
+    return d
+
+
+# ---- security objects: password settings, Kerberos, AD CS, LAPS, Group Policy -------------------------------------------
+
+PKI = "CN=Public Key Services,CN=Services," + CONFIG
+PSO_CONTAINER = "CN=Password Settings Container,CN=System," + BASE
+POLICIES = "CN=Policies,CN=System," + BASE
+GPO_DEFAULT_DOMAIN = "{31B2F340-016D-11D2-945F-00C04FB984F9}"
+GPO_DEFAULT_DC = "{6AC1786C-016F-11D2-945F-00C04FB984F9}"
+GPO_HARDENING = "{A1B2C3D4-0000-4000-8000-000000000001}"
+GPO_UNLINKED = "{A1B2C3D4-0000-4000-8000-000000000002}"
+ENROLL = "0e10c968-78fb-11d2-90d4-00805f689b19"
+CLIENT_AUTH, ANY_PURPOSE, SERVER_AUTH = "1.3.6.1.5.5.7.3.2", "2.5.29.37.0", "1.3.6.1.5.5.7.3.1"
+DOMAIN_USERS, DOMAIN_COMPUTERS = f"{DOMAIN_SID}-513", f"{DOMAIN_SID}-515"
+
+
+def gpo_dn(guid):
+    return f"CN={guid},{POLICIES}"
+
+
+def gplink(*items):
+    """``[LDAP://dn;options]`` text of a gPLink value: items are ``(guid, options)``."""
+    return "".join(f"[LDAP://{gpo_dn(guid)};{options}]" for guid, options in items)
+
+
+def _entry(directory, dn):
+    return next(entry for entry in directory.entries if entry["dn"] == dn)
+
+
+def add_template(directory, name, *, name_flag=0, enroll_flag=0, ra=0, version=2, eku=(CLIENT_AUTH,), aces=(), **extra):
+    """A certificate template; ``aces`` is ``make_descriptor`` input (the standard administrators are added)."""
+    standard = [(0, 0, 0x10000000, "S-1-5-18", None), (0, 0, 0xF01FF, f"{DOMAIN_SID}-512", None), (0, 0, 0xF01FF, f"{DOMAIN_SID}-519", None)]
+    return directory.add(f"CN={name},CN=Certificate Templates,{PKI}", ["pKICertificateTemplate"], cn=name, displayName=name, flags=131680,
+                         **{"msPKI-Certificate-Name-Flag": name_flag, "msPKI-Enrollment-Flag": enroll_flag, "msPKI-RA-Signature": ra,
+                            "msPKI-Template-Schema-Version": version, "pKIExtendedKeyUsage": list(eku), **extra},
+                         raw={"nTSecurityDescriptor": [make_descriptor(standard + list(aces))]})
+
+
+def enroll_ace(sid):
+    return (5, 0, 0x100, sid, ENROLL)
+
+
+def add_security(d, **flags):
+    """Password settings, krbtgt and Kerberos encryption types, AD CS, the LAPS schema and Group Policy on top of ``forest`` (same lab, same names).
+
+    ``flags`` switch pieces off: ``pso=False`` (no password settings object), ``adcs=False`` (no certificate authority), ``laps_schema=False``."""
+    add_user(d, "krbtgt", 502, uac=514, logon_days=None, created_days=2000, displayName="krbtgt", pwdLastSet=ticks(400))
+    _entry(d, f"CN=DC01,OU=Domain Controllers,{BASE}")["attrs"]["msDS-SupportedEncryptionTypes"] = 28
+    _entry(d, f"CN=svc-sql,CN=Users,{BASE}")["attrs"]["msDS-SupportedEncryptionTypes"] = 4
+    _entry(d, f"CN=alice.admin,CN=Users,{BASE}")["attrs"]["msDS-SupportedEncryptionTypes"] = 24
+    d.add(PSO_CONTAINER, ["msDS-PasswordSettingsContainer"], cn="Password Settings Container")
+    if flags.get("pso", True):
+        d.add(f"CN=PSO-Admins,{PSO_CONTAINER}", ["msDS-PasswordSettings"], cn="PSO-Admins", **{
+            "msDS-MinimumPasswordLength": 8, "msDS-PasswordHistoryLength": 5, "msDS-PasswordComplexityEnabled": "FALSE", "msDS-PasswordReversibleEncryptionEnabled": "TRUE",
+            "msDS-MaximumPasswordAge": "-36288000000000", "msDS-MinimumPasswordAge": "-864000000000", "msDS-LockoutThreshold": 0, "msDS-LockoutDuration": "-18000000000",
+            "msDS-LockoutObservationWindow": "-18000000000", "msDS-PasswordSettingsPrecedence": 10, "msDS-PSOAppliesTo": [f"CN=Domain Admins,CN=Users,{BASE}"]})
+        _entry(d, f"CN=alice.admin,CN=Users,{BASE}")["attrs"]["msDS-ResultantPSO"] = f"CN=PSO-Admins,{PSO_CONTAINER}"
+    d.add(PKI, ["container"], cn="Public Key Services")
+    d.add("CN=Enrollment Services," + PKI, ["container"], cn="Enrollment Services")
+    d.add("CN=Certificate Templates," + PKI, ["container"], cn="Certificate Templates")
+    if flags.get("adcs", True):
+        d.add(f"CN=CORP-CA,CN=Enrollment Services,{PKI}", ["pKIEnrollmentService"], cn="CORP-CA", dNSHostName="ca01.corp.example.test",
+              certificateTemplates=["User", "WebServer-ESC1", "Machine", "OpenWrite", "ManagerApproval"])
+        add_template(d, "User", name_flag=0x82000000, enroll_flag=0x20, version=1, eku=(CLIENT_AUTH, "1.3.6.1.5.5.7.3.4"), aces=[enroll_ace(DOMAIN_USERS)])
+        add_template(d, "WebServer-ESC1", name_flag=1, version=2, eku=(CLIENT_AUTH,), aces=[enroll_ace("S-1-5-11")])
+        add_template(d, "Machine", name_flag=0x20000000, version=1, eku=(CLIENT_AUTH, SERVER_AUTH), aces=[enroll_ace(DOMAIN_COMPUTERS)])
+        add_template(d, "OpenWrite", name_flag=0, version=2, eku=(SERVER_AUTH,), aces=[(0, 0, 0xF01FF, DOMAIN_USERS, None)])
+        add_template(d, "ManagerApproval", name_flag=1, enroll_flag=2, version=2, eku=(CLIENT_AUTH,), aces=[enroll_ace("S-1-5-11")])
+        add_template(d, "AnyPurpose", name_flag=0, version=2, eku=(ANY_PURPOSE,), aces=[enroll_ace(DOMAIN_COMPUTERS)])
+    d.add(f"CN=Pwd-Last-Set,{SCHEMA}", ["attributeSchema"], cn="Pwd-Last-Set", lDAPDisplayName="pwdLastSet")
+    if flags.get("laps_schema", True):
+        d.add(f"CN=ms-Mcs-AdmPwdExpirationTime,{SCHEMA}", ["attributeSchema"], cn="ms-Mcs-AdmPwdExpirationTime", lDAPDisplayName="ms-Mcs-AdmPwdExpirationTime")
+        for name in ("WS01", "OLDSRV"):
+            _entry(d, f"CN={name},CN=Computers,{BASE}")["attrs"]["ms-Mcs-AdmPwdExpirationTime"] = ticks(-20)
+        _entry(d, f"CN=RBCD01,CN=Computers,{BASE}")["attrs"]["ms-Mcs-AdmPwdExpirationTime"] = ticks(30)  # an overdue timestamp: expired 30 days ago
+    d.add(POLICIES, ["container"], cn="Policies")
+    for guid, name, version, flags_value in ((GPO_DEFAULT_DOMAIN, "Default Domain Policy", 0x00020003, 0), (GPO_DEFAULT_DC, "Default Domain Controllers Policy", 0x00010002, 0),
+                                              (GPO_HARDENING, "Workstation hardening", 0x00030005, 1), (GPO_UNLINKED, "Old test GPO", 0x00000001, 0)):
+        attrs = {"cn": guid, "displayName": name, "gPCFileSysPath": f"\\\\corp.example.test\\sysvol\\corp.example.test\\Policies\\{guid}", "flags": flags_value,
+                 "versionNumber": version, "gPCMachineExtensionNames": "[{35378EAC-683F-11D2-A89A-00C04FBBCFA2}{D02B1F72-3407-48AE-BA88-E8213C6761F1}]",
+                 "whenChanged": when(30)}
+        if guid == GPO_HARDENING:
+            attrs["gPCWQLFilter"] = "[corp.example.test;{B1B2C3D4-0000-4000-8000-0000000000AA};0]"
+        d.add(gpo_dn(guid), ["groupPolicyContainer"], **attrs)
+    _entry(d, BASE)["attrs"]["gPLink"] = gplink((GPO_DEFAULT_DOMAIN, 0))
+    _entry(d, f"OU=Domain Controllers,{BASE}")["attrs"]["gPLink"] = gplink((GPO_DEFAULT_DC, 0))
+    _entry(d, f"OU=Finance,{BASE}")["attrs"]["gPLink"] = gplink((GPO_HARDENING, 2))
+    _entry(d, f"OU=Finance,{BASE}")["attrs"]["gPOptions"] = 1
     return d
 
 
