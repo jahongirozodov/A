@@ -28,7 +28,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
 from .inventory_identity import inventory_id, normalize_mac
-from .network_profiles import (SNMP_EQUIPMENT_PROFILES, certificate_name, expected_model, local_ca_path, model_oid,
+from .network_profiles import (DEVICE_PROFILES, SNMP_EQUIPMENT_PROFILES, certificate_name, expected_model, local_ca_path, model_oid,
                                single_target_ip)
 
 PBKDF_ROUNDS = 600_000
@@ -507,6 +507,11 @@ class Store:
                 value.pop("expectedSysObjectId", None)
             elif value.get("expectedSysObjectId") not in (None, ""):
                 raise ValueError("sysObjectID faqat SNMPv3 qurilma profili bilan saqlanadi.")
+            device_profile = value.get("deviceProfile")
+            if device_profile in (None, ""):
+                value.pop("deviceProfile", None)
+            elif kind != "snmp" or not isinstance(device_profile, str) or device_profile not in DEVICE_PROFILES:
+                raise ValueError("Printer va IT IoT profili faqat SNMPv3 hisobiga tegishli bo‘lishi kerak.")
             if kind == "restconf" or profile not in (None, ""):
                 address = single_target_ip(scope)
                 if address is None:

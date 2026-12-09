@@ -13,16 +13,23 @@ from datetime import datetime, timezone
 from typing import Callable
 from urllib.parse import urlsplit, urlunsplit
 
+from .tls_versions import probe_protocols
+from .web_http import INVALID_REDIRECT, https_redirect_state, parse_head
+
 DEFAULT_PORTS = [22, 80, 443, 445, 3389, 5986, 8080, 8443]
 PORT_HINTS = {21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS/TCP",
               80: "HTTP", 110: "POP3", 135: "MS RPC", 139: "NetBIOS", 143: "IMAP",
               389: "LDAP", 443: "HTTPS", 445: "SMB", 465: "SMTPS", 636: "LDAPS",
               993: "IMAPS", 995: "POP3S", 1433: "MS SQL", 3306: "MySQL",
               3389: "RDP", 5432: "PostgreSQL", 5900: "VNC", 5985: "WinRM HTTP",
-              5986: "WinRM HTTPS", 8080: "HTTP", 8443: "HTTPS"}
-HTTP_PORTS = {80, 8080, 8000, 8008, 8888, 5985}
-TLS_PORTS = {443, 8443, 5986, 636, 465, 993, 995}
-HTTPS_PORTS = {443, 8443, 5986}
+              5986: "WinRM HTTPS", 8080: "HTTP", 8443: "HTTPS",
+              # Printer service names are labels only: no print, IPP or LPD data is ever sent, the connection is opened and closed.
+              515: "LPD", 631: "IPP", 9100: "RAW/JetDirect"}
+# Only ports whose conventional service is HTTP receive an HTTP request. A raw print or
+# control port is never sent HTTP, so web identification stays limited to this fixed list.
+HTTP_PORTS = {80, 81, 8000, 8001, 8008, 8080, 8081, 8082, 8090, 8181, 8888, 5985}
+HTTPS_PORTS = {443, 444, 4443, 5986, 8443, 9443, 10443}
+TLS_PORTS = HTTPS_PORTS | {636, 465, 993, 995}
 
 
 def utc_now() -> str:
@@ -77,12 +84,16 @@ def _redirect_without_secrets(value: str) -> str:
         netloc = hostname + (f":{parsed.port}" if parsed.port else "")
         return clean_text(urlunsplit((parsed.scheme, netloc, parsed.path, "", "")))
     except ValueError:
-        return "[noto‘g‘ri redirect; kuzatilmadi]"
+        return INVALID_REDIRECT
 
 
 def _http_observation(connection: socket.socket, ip: str, port: int, timeout: float,
-                      server_name: str | None = None) -> dict:
-    """One HEAD request; no body, redirects, cookies, authentication or retries."""
+                      server_name: str | None = None, scheme: str = "http") -> dict:
+    """One HEAD request; no body, redirects, cookie values, authentication or retries.
+
+    Interim ``1xx`` answers (100, 102, 103 Early Hints) are read past, up to a small bound, so that the
+    headers are taken from the final response head and not from a preliminary one.
+    """
     host = server_name or (f"[{ip}]" if ":" in ip else ip)
     if port not in (80, 443):
         host += f":{port}"
@@ -93,35 +104,87 @@ def _http_observation(connection: socket.socket, ip: str, port: int, timeout: fl
                         "Accept: */*\r\nConnection: close\r\n\r\n").encode("ascii"))
     data = bytearray()
     deadline = time.monotonic() + timeout
-    while b"\r\n\r\n" not in data:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError("HTTP javob vaqti tugadi.")
-        connection.settimeout(remaining)
-        chunk = connection.recv(min(4096, 32768 - len(data)))
-        if not chunk:
-            break
-        data.extend(chunk)
-        if len(data) >= 32768 and b"\r\n\r\n" not in data:
-            raise ValueError("HTTP sarlavhasi 32 KiB chegarasidan oshdi.")
-    if b"\r\n\r\n" not in data:
-        raise ValueError("To‘liq HTTP sarlavhasi olinmadi.")
-    lines = bytes(data).split(b"\r\n\r\n", 1)[0].decode("iso-8859-1").split("\r\n")
-    match = re.fullmatch(r"HTTP/(1\.[01]|2(?:\.0)?) ([1-5]\d\d)(?: .*)?", lines[0])
-    if not match:
-        raise ValueError("Javob HTTP protokoli sifatida tasdiqlanmadi.")
-    headers = {}
-    for line in lines[1:]:
-        if ":" in line:
-            name, value = line.split(":", 1)
-            name = name.strip().lower()
-            # Never capture cookies, auth challenges with nonces, or token headers.
-            if name in {"server", "content-type", "strict-transport-security", "x-content-type-options", "location"}:
-                headers[name] = (_redirect_without_secrets(value.strip()) if name == "location"
-                                 else clean_text(value.strip()))
-    return {"statusCode": int(match.group(2)), "protocol": f"HTTP/{match.group(1)}",
-            "headers": headers, "method": "HEAD", "path": "/", "redirectFollowed": False,
+    position, interim = 0, 0
+    while True:
+        end = data.find(b"\r\n\r\n", position)
+        while end < 0:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("HTTP javob vaqti tugadi.")
+            connection.settimeout(remaining)
+            chunk = connection.recv(min(4096, 32768 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+            end = data.find(b"\r\n\r\n", position)
+            if end < 0 and len(data) >= 32768:
+                raise ValueError("HTTP sarlavhasi 32 KiB chegarasidan oshdi.")
+        if end < 0:
+            raise ValueError("To‘liq HTTP sarlavhasi olinmadi.")
+        lines = bytes(data[position:end]).decode("iso-8859-1").split("\r\n")
+        match = re.fullmatch(r"HTTP/(1\.[01]|2(?:\.0)?) ([1-5]\d\d)(?: .*)?", lines[0])
+        if not match:
+            raise ValueError("Javob HTTP protokoli sifatida tasdiqlanmadi.")
+        status = int(match.group(2))
+        if 100 <= status < 200 and status != 101:
+            interim += 1
+            if interim > 4:
+                raise ValueError("Yakuniy HTTP javobi o‘rniga ko‘p oraliq (1xx) javob keldi.")
+            position = end + 4
+            continue
+        break
+    # Only allow-listed headers are kept; cookies are reduced to attribute flags, challenges to scheme names.
+    parsed = parse_head(lines[1:], _redirect_without_secrets)
+    return {"statusCode": status, "protocol": f"HTTP/{match.group(1)}", "scheme": scheme,
+            **parsed, "interimResponses": interim, "method": "HEAD", "path": "/", "redirectFollowed": False,
             "responseBodyCollected": False}
+
+
+def _certificate_strength(certificate) -> dict:
+    """Public key, signature hash and self-signature facts; each is omitted when it cannot be read.
+
+    ``signatureReadable`` says whether the signature algorithm could be read at all. ``signatureHash`` is
+    ``None`` only when the signature has no separate hash (Ed25519, Ed448); when the algorithm could not be
+    read, ``signatureHash`` is absent and ``signatureReadable`` is false, so the two cases are never confused.
+    """
+    from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, rsa
+    details = {}
+    try:
+        key = certificate.public_key()
+        if isinstance(key, rsa.RSAPublicKey):
+            details["publicKey"] = {"algorithm": "RSA", "bits": key.key_size}
+        elif isinstance(key, ec.EllipticCurvePublicKey):
+            details["publicKey"] = {"algorithm": "EC", "bits": key.curve.key_size, "curve": clean_text(key.curve.name, 40)}
+        elif isinstance(key, dsa.DSAPublicKey):
+            details["publicKey"] = {"algorithm": "DSA", "bits": key.key_size}
+        elif isinstance(key, ed25519.Ed25519PublicKey):
+            details["publicKey"] = {"algorithm": "Ed25519", "bits": 256}
+        elif isinstance(key, ed448.Ed448PublicKey):
+            details["publicKey"] = {"algorithm": "Ed448", "bits": 456}
+    except Exception:
+        pass
+    try:
+        algorithm = certificate.signature_hash_algorithm
+        name = algorithm.name if algorithm is not None else None
+        if name is not None and not isinstance(name, str):
+            raise TypeError("unexpected signature hash name")
+        details["signatureHash"] = name
+        details["signatureReadable"] = True
+    except Exception:
+        details["signatureReadable"] = False  # e.g. a signature algorithm this runtime does not know
+    if certificate.subject != certificate.issuer:
+        details["selfSigned"] = False
+    else:
+        try:
+            from cryptography.exceptions import InvalidSignature
+            try:
+                certificate.verify_directly_issued_by(certificate)
+                details["selfSigned"] = True
+            except InvalidSignature:
+                details["selfSigned"] = False
+        except Exception:
+            details["selfSigned"] = None  # The runtime could not verify the self-signature.
+    return details
 
 
 def _certificate(der: bytes) -> dict:
@@ -142,6 +205,7 @@ def _certificate(der: bytes) -> dict:
             result["subjectAlternativeNames"] = [clean_text(name.value, 253) for name in names][:100]
         except x509.ExtensionNotFound:
             result["subjectAlternativeNames"] = []
+        result.update(_certificate_strength(certificate))
     except ImportError:
         result["metadataLimitation"] = "cryptography moduli o‘rnatilmagan; faqat sertifikat fingerprint olindi."
     except Exception:
@@ -174,7 +238,7 @@ def _tls_probe(ip: str, port: int, timeout: float, server_name: str | None,
                                 "certificate": _certificate(secure.getpeercert(binary_form=True))})
                 if port in HTTPS_PORTS and gate():
                     try:
-                        http_details = _http_observation(secure, ip, port, timeout, server_name)
+                        http_details = _http_observation(secure, ip, port, timeout, server_name, "https")
                     except (OSError, ValueError, TimeoutError) as error:
                         details["httpLimitation"] = clean_text(error)
     except ssl.SSLCertVerificationError as error:
@@ -277,8 +341,8 @@ def inspect_host(ip: str, ports: list[int], timeout: float = 0.5,
                                     "url": _url(ip, port), "evidence": proof})
                     service["observations"].append(proof)
                     device["checks"].append(check(f"HTTP-{port}", "HTTP javobi", "observed", proof))
-                    secure_redirect = details["statusCode"] in (301, 302, 303, 307, 308) and details["headers"].get("location", "").lower().startswith("https://")
-                    if not secure_redirect:
+                    # Only one complete https Location counts; a duplicated, cut or hostless one does not suppress the finding.
+                    if https_redirect_state(details) != "secure":
                         device["findings"].append(finding(ip, port, "NET-HTTP-CLEARTEXT",
                             "HTTP xizmati shifrlanmagan kanal orqali javob berdi", "Past", proof,
                             "Maxfiy ma’lumot va autentifikatsiya uchun HTTPS ishlating; bu HEAD tekshiruvi login yoki ma’lumot uzatilishini baholamaydi."))
@@ -323,10 +387,20 @@ def inspect_host(ip: str, ports: list[int], timeout: float = 0.5,
                 service.update({"name": "HTTPS", "url": _url(ip, port, True), "evidence": http_proof})
                 service["observations"].append(http_proof)
                 device["checks"].append(check(f"HTTPS-{port}", "HTTPS javobi", "observed", http_proof))
+            if port in HTTPS_PORTS and gate():
+                # One handshake per protocol version; no application data is sent on any of them.
+                matrix = probe_protocols(ip, port, timeout, gate, server_name)
+                service["observations"].append(evidence("tls_version_matrix", f"{ip}:{port}", matrix))
         if port in (21, 23):
             label = PORT_HINTS[port]
             device["checks"].append(check(f"LEGACY-{port}", f"{label} porti kuzatuvi", "observed", tcp_evidence,
                 "Port ochiq; protokol va shifrlash usuli autentifikatsiyasiz tasdiqlanmadi."))
+
+    # WEB-01 … WEB-12 are evaluated from the evidence above; no further connection is opened.
+    from .web_controls import evaluate_web
+    web_checks, web_findings = evaluate_web(device, ports, attempted, refused, timed_out, errors)
+    device["checks"].extend(web_checks)
+    device["findings"].extend(web_findings)
 
     reachability = evidence("tcp_connect_summary", ip,
         {"attemptedPorts": attempted, "openPorts": [service["port"] for service in device["services"]],

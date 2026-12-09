@@ -11,6 +11,7 @@
   <script type="text/plain" id="font-license">{{FONT_LICENSE}}</script>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Asosiy mazmunga o‘tish</a>
 <div id="stageTools" class="stage-tools" hidden>
   <button type="button" id="stageZoom" aria-controls="stageScroll">{{icon:expand}}<span id="stageZoomLabel">Kattalashtirish</span></button>
   <span id="stagePanHint" hidden>Yon tomonga suring.</span>
@@ -41,36 +42,47 @@
     <span class="crumb" id="crumb">Bosh sahifa</span>
     <div class="context-actions"><span class="offline"><i class="status-dot"></i>Lokal rejim</span><button type="button" class="top-button" id="themeToggle" aria-label="Mavzuni almashtirish" title="Yorug‘ / qorong‘i mavzu"><span class="theme-dark-icon">{{icon:moon}}</span><span class="theme-light-icon">{{icon:sun}}</span></button><button class="notification" onclick="showNotifications()" aria-label="Uchta namunaviy bildirishnoma" title="Bildirishnomalar">{{icon:bell}}<i></i></button><div id="userMenu" hidden></div></div>
   </div>
-  <main class="workspace">
-    <section id="home" class="page active dashboard" aria-label="Bosh sahifa">
-      <div class="dashboard-header"><div><h1>Umumiy ko‘rinish</h1><p>Audit qamrovi, xavf taqsimoti va ustuvor topilmalar</p></div><div class="header-actions"><button class="report-button" onclick="navigate('reports')">{{icon:file}}Hisobot</button><button class="primary new-audit" onclick="openAudit()">{{icon:plus}}Yangi audit</button></div></div>
-      <div class="metrics" aria-label="Namunaviy audit ko‘rsatkichlari">
-        <button class="metric metric-total" onclick="showDeviceGroup('')"><span class="metric-icon">{{icon:devices}}</span><span class="metric-copy"><strong>254</strong><span>Qurilmalar</span><small>5 turdagi qurilma</small></span><span class="kpi-viz" id="kpiTypes" aria-hidden="true"><i class="c0" style="flex-grow:18"></i><i class="c1" style="flex-grow:147"></i><i class="c2" style="flex-grow:27"></i><i class="c3" style="flex-grow:14"></i><i class="c4" style="flex-grow:48"></i></span></button>
-        <button class="metric metric-coverage" onclick="navigate('history')"><span class="metric-icon">{{icon:checkcircle}}</span><span class="metric-copy"><strong>236</strong><span>Tekshirilgan</span><small>93% qamrov</small></span><span class="kpi-viz" id="kpiCoverage" aria-hidden="true"><i class="ok" style="flex-grow:236"></i><i class="warn" style="flex-grow:11"></i><i style="flex-grow:7"></i></span></button>
-        <button class="metric metric-critical has-critical" onclick="navigate('risk')"><span class="metric-icon">{{icon:warning}}</span><span class="metric-copy"><strong>12</strong><span>Kritik topilmalar</span><small>167 ta topilmadan</small></span><span class="kpi-viz" id="kpiSeverity" aria-hidden="true"><i class="bad" style="flex-grow:12"></i><i class="rest" style="flex-grow:155"></i></span></button>
-        <button class="metric metric-compliance" onclick="navigate('compliance')"><span class="metric-icon">{{icon:shield}}</span><span class="metric-copy"><strong>82%</strong><span>Muvofiqlik</span><small>Baholangan tekshiruvlar bo‘yicha</small></span><span class="kpi-viz" id="kpiCompliance" aria-hidden="true"><i class="ok" style="flex-grow:82"></i><i class="bad" style="flex-grow:18"></i></span></button>
+  <main class="workspace" id="mainContent" tabindex="-1">
+    <section id="home" class="page active dashboard atlas" aria-label="Bosh sahifa">
+      <div class="atlas-top">
+        <section class="panel atlas-map" id="atlasMap" aria-label="Qurilmalar xaritasi">{{ATLAS_MAP}}</section>
+        <div class="atlas-side">
+          <div class="header-actions atlas-actions"><button class="report-button" onclick="navigate('reports')">{{icon:file}}Hisobot</button><button class="primary new-audit" onclick="openAudit()">{{icon:plus}}Yangi audit</button></div>
+          <section class="panel atlas-kpi" id="atlasKpi" aria-label="Asosiy ko‘rsatkichlar">{{ATLAS_KPI}}</section>
+          <section class="panel atlas-queue" aria-labelledby="queueTitle">
+            <div class="panel-heading"><h2 id="queueTitle">Birinchi navbatda</h2><button class="panel-link" onclick="navigate('findings')">Barchasi {{icon:arrow}}</button></div>
+            <div class="atlas-list" id="atlasQueue">{{ATLAS_QUEUE}}</div>
+          </section>
+        </div>
       </div>
-      <div class="home-grid">
-        <section class="panel risk-panel" aria-labelledby="riskTitle">
-          <div class="panel-heading"><h2 id="riskTitle">Xavf taqsimoti</h2><p>167 ta topilma</p></div>
-          <div class="risk-overview">{{RISK_DONUT}}<div class="risk-bars">{{RISK_BARS}}</div></div>
+      <div class="atlas-row atlas-row-2">
+        <section class="panel atlas-heat-panel" aria-labelledby="heatTitle">
+          <div class="panel-heading"><h2 id="heatTitle">Qurilmalar holati</h2><p>Har bir katak — bitta qurilma. Rangi eng jiddiy topilmasini bildiradi</p></div>
+          <div id="atlasHeat">{{ATLAS_HEAT}}</div>
         </section>
-        <section class="panel audits-panel" aria-labelledby="auditsTitle">
-          <div class="panel-heading"><h2 id="auditsTitle">So‘nggi auditlar</h2><button class="panel-link" onclick="navigate('history')">Barchasi {{icon:arrow}}</button></div>
+        <section class="panel audits-panel atlas-process" aria-labelledby="auditsTitle">
+          <div class="panel-heading"><h2 id="auditsTitle">Ish bosqichlari</h2><button class="panel-link" onclick="navigate('history')">Auditlar {{icon:arrow}}</button></div>
           <div class="latest-audit"><div class="latest-icon">{{icon:clipboard}}</div><div class="latest-copy"><h3 id="latestAuditTitle">Oxirgi audit yakunlandi</h3><div class="latest-meta"><span id="latestAuditScope">192.168.0.0/24</span><span id="latestAuditDate">07.12.2026 · 14:20</span><span id="latestAuditDuration">04:32</span></div></div></div>
           <div class="latest-progress progress" role="progressbar" aria-label="Oxirgi audit qamrovi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="93"><span id="latestAuditProgress" style="transform:scaleX(.93)"></span></div>
-          <div class="recent-audits" id="recentAudits"></div>
+          <div id="atlasSteps">{{ATLAS_STEPS}}</div>
         </section>
-        <section class="panel findings-panel" aria-labelledby="findingsTitle">
-          <header><h2 id="findingsTitle">Ustuvor topilmalar</h2><button class="all-findings" onclick="navigate('findings')">Barchasi {{icon:arrow}}</button></header>
-          <div class="findings-table" role="table" aria-label="Uchta namunaviy topilma">
-            <div class="finding-head" role="row"><span role="columnheader">Daraja</span><span role="columnheader">Topilma</span><span role="columnheader">Qurilma</span><span role="columnheader">Holat</span><span role="columnheader" class="sr-only">Tafsilotlar</span></div>
-            {{FINDINGS_ROWS}}
-          </div>
+        <section class="panel atlas-todo" aria-labelledby="todoTitle">
+          <div class="panel-heading"><h2 id="todoTitle">Navbatdagi ishlar</h2></div>
+          <div class="atlas-list" id="atlasTodo">{{ATLAS_TODO}}</div>
         </section>
-        <section class="panel types-panel" aria-labelledby="networkTitle">
-          <div class="panel-heading"><h2 id="networkTitle">Qurilma turlari</h2><p id="typesSummary">254 qurilma</p></div>
-          {{NETWORK}}
+      </div>
+      <div class="atlas-row atlas-row-3">
+        <section class="panel atlas-types" aria-labelledby="networkTitle">
+          <div class="panel-heading"><h2 id="networkTitle">Qurilma turlari bo‘yicha</h2><p id="typesSummary">254 qurilma</p></div>
+          <div class="atlas-list" id="atlasTypes">{{ATLAS_TYPES}}</div>
+        </section>
+        <section class="panel atlas-risky" aria-labelledby="riskyTitle">
+          <div class="panel-heading"><h2 id="riskyTitle">Eng xavfli qurilmalar</h2><button class="panel-link" onclick="navigate('devices')">Barcha qurilmalar {{icon:arrow}}</button></div>
+          <div class="atlas-list" id="atlasRisky">{{ATLAS_RISKY}}</div>
+        </section>
+        <section class="panel atlas-recent" aria-labelledby="recentTitle">
+          <div class="panel-heading"><h2 id="recentTitle">Oldingi auditlar</h2></div>
+          <div class="recent-audits" id="recentAudits"><p class="atlas-quiet">Oldingi auditlar shu yerda ko‘rinadi.</p></div>
         </section>
       </div>
     </section>
@@ -81,6 +93,7 @@
 <dialog id="modal" aria-labelledby="modalTitle"><div id="modalContent"></div></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script>{{ICONS}}</script>
+<script>{{ATLAS}}</script>
 <script>{{AUDIT_ADAPTER}}</script>
 <script>{{AUDIT_VIEW}}</script>
 <script>{{APP}}</script>

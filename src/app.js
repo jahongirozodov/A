@@ -1127,6 +1127,7 @@
     }
   });
   function initialize() {
+    if (window.ARKONAtlas && byId('home')) window.ARKONAtlas.bind(byId('home'));
     var viewportMeta = document.querySelector('meta[name="viewport"]');
     if (viewportMeta) viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1');
     bindStaticActions();

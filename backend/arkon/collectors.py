@@ -42,7 +42,7 @@ def capabilities() -> list[dict]:
         {"id": "restconf", "name": "RESTCONF HTTPS · ACL", "available": True, "readOnly": True,
          "reason": "Bitta IPga bog‘langan hisob, mos model va ishonchli TLS sertifikati talab qilinadi."},
         {"id": "onvif", "name": "ONVIF HTTPS", "available": True, "readOnly": True,
-         "reason": "Tekshirilgan TLS va mos ONVIF hisobi; faqat beshta Device Management Get amali."},
+         "reason": "Tekshirilgan TLS va mos ONVIF hisobi; faqat o‘qish uchun Get amallari (qurilma, xizmatlar, media, yozuv, qabul qilgich)."},
         {"id": "vendor", "name": "Vendor API", "available": False, "readOnly": True,
          "reason": "Vendor-specific API connectorlari amalga oshirilmagan."},
     ]
@@ -977,7 +977,8 @@ def collect_for_host(ip: str, credentials: list[dict], timeout: float = 15.0,
     from .restconf_acl import collect_restconf
     combined = _result()
     handlers = {"windows": collect_windows, "ssh": collect_ssh, "ad": collect_ad, "snmp": collect_snmp,
-                "onvif": collect_onvif, "restconf": collect_restconf}
+                "onvif": lambda target, credential, limit, stop: collect_onvif(target, credential, limit, stop, extended=True),
+                "restconf": collect_restconf}
     for credential in credentials:
         if not gate():
             break

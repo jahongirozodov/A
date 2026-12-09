@@ -7,6 +7,8 @@ import re
 
 
 SNMP_EQUIPMENT_PROFILES = frozenset({"bridge-lldp", "bridge-lldp-cdp"})
+# Standard HOST-RESOURCES / Printer / ENTITY / UPS MIB reads for printers and IT IoT devices (see snmp_device_mibs).
+DEVICE_PROFILES = frozenset({"printer-iot"})
 _DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.IGNORECASE | re.ASCII)
 
 

@@ -1,7 +1,10 @@
-"""Read-only ONVIF Device Management over verified, IP-pinned HTTPS.
+"""Read-only ONVIF over verified, IP-pinned HTTPS.
 
-Only five Get operations are allowed. No discovery broadcasts, returned XAddr
-requests, video, PTZ, configuration, Basic auth or TLS-validation bypass.
+The base read is five Device Management Get operations. ``extended=True`` adds the read-only service queries of
+``onvif_services`` (accounts without passwords, services, media profiles and stream addresses, recording and
+receiver state). No discovery broadcasts, XAddr to another host, video, PTZ, configuration, Basic auth or
+TLS-validation bypass: a reported service address is used only as a path on the already approved endpoint, and
+only when it names the audited host.
 """
 from __future__ import annotations
 
@@ -18,15 +21,14 @@ import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from typing import Callable
-from urllib.parse import urlsplit, urlunsplit
 from urllib.request import parse_http_list, parse_keqv_list
 
 from .network import check, clean_text, evidence, finding
+from .onvif_services import (BY_NAME, TDS, TOKEN, TT, SERVICE_NAMESPACES, capability_endpoints,  # TT, TDS: namespaces other modules read from here
+                             children_of as _children, safe_url as _safe_url, text_of as _text)
 from .scope import address_in_scope
 
 SOAP = "http://www.w3.org/2003/05/soap-envelope"
-TDS = "http://www.onvif.org/ver10/device/wsdl"
-TT = "http://www.onvif.org/ver10/schema"
 WSSE = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd"
 WSU = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd"
 PASSWORD_DIGEST = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest"
@@ -45,14 +47,34 @@ class ProtocolError(ValueError):
     """A controlled explanation that contains no untrusted response payload."""
 
 
+class UnsupportedOperation(ProtocolError):
+    """The device answered with a SOAP fault that says it does not implement the operation."""
+
+
+class HttpDenied(PermissionError):
+    """The HTTP layer refused the credentials (401/403), not a SOAP NotAuthorized fault about one operation."""
+
+
+class RequestBudget(RuntimeError):
+    """The per-device request limit was reached; nothing more is sent."""
+
+
+MAX_REQUESTS = 80
+_ENDPOINT_PATH = re.compile(r"/onvif/[A-Za-z0-9/_\-.]{1,150}", re.IGNORECASE)
+
+
 def _empty(reason: str, outcome="not_checked") -> dict:
     return {"checks": [check("ONVIF-CONNECT", "ONVIF HTTPS", outcome, reason=reason)],
             "findings": [], "inventory": {}, "limitations": [reason]}
 
 
-def _envelope(operation: str, username: str, password: str) -> bytes:
-    if operation not in {item[0] for item in OPERATIONS}:
+def _envelope(operation: str, username: str, password: str, params: dict | None = None) -> bytes:
+    extended = BY_NAME.get(operation)
+    if operation not in {item[0] for item in OPERATIONS} and extended is None:
         raise ProtocolError("ONVIF operation allowlist rad etdi.")
+    for value in (params or {}).values():
+        if not isinstance(value, str) or not TOKEN.fullmatch(value):
+            raise ProtocolError("ONVIF so‘rov belgisi yaroqsiz.")
     envelope = ET.Element(f"{{{SOAP}}}Envelope")
     header = ET.SubElement(envelope, f"{{{SOAP}}}Header")
     security = ET.SubElement(header, f"{{{WSSE}}}Security", {f"{{{SOAP}}}mustUnderstand": "true"})
@@ -67,10 +89,18 @@ def _envelope(operation: str, username: str, password: str) -> bytes:
     ET.SubElement(token, f"{{{WSSE}}}Nonce", {"EncodingType": BASE64_BINARY}).text = base64.b64encode(nonce).decode()
     ET.SubElement(token, f"{{{WSU}}}Created").text = created
     body = ET.SubElement(envelope, f"{{{SOAP}}}Body")
-    action = ET.SubElement(body, f"{{{TDS}}}{operation}")
+    namespace = SERVICE_NAMESPACES[extended.service] if extended else TDS
+    action = ET.SubElement(body, f"{{{namespace}}}{operation}")
     if operation == "GetCapabilities":
         ET.SubElement(action, f"{{{TDS}}}Category").text = "All"
+    elif extended is not None and extended.request is not None:
+        extended.request(action, params or {})
     return ET.tostring(envelope, encoding="utf-8", xml_declaration=True)
+
+
+def _namespace(operation: str) -> str:
+    extended = BY_NAME.get(operation)
+    return SERVICE_NAMESPACES[extended.service] if extended else TDS
 
 
 class _DeadlineReader(io.RawIOBase):
@@ -98,13 +128,16 @@ class _ResponseSocket:
 
 def _post(ip: str, port: int, identity: str, path: str, operation: str, body: bytes,
           context: ssl.SSLContext, timeout: float, authorization: str | None = None):
-    """One HTTPS POST. DNS, redirects and application-defined URLs are unused."""
+    """One HTTPS POST. DNS, redirects and application-defined URLs are unused.
+
+    Returns the status, the authentication challenges, the body and what the verified handshake showed
+    (protocol, cipher and the certificate the server presented)."""
     deadline = time.monotonic() + timeout
     host = f"[{identity}]" if ":" in identity else identity
     if port != 443:
         host += f":{port}"
     headers = [f"POST {path} HTTP/1.1", f"Host: {host}", "User-Agent: ARKON-Audit/2.0",
-        f'Content-Type: application/soap+xml; charset=utf-8; action="{TDS}/{operation}"',
+        f'Content-Type: application/soap+xml; charset=utf-8; action="{_namespace(operation)}/{operation}"',
         "Accept: application/soap+xml, text/xml", "Accept-Encoding: identity", "Connection: close",
         f"Content-Length: {len(body)}"]
     if authorization:
@@ -114,6 +147,8 @@ def _post(ip: str, port: int, identity: str, path: str, operation: str, body: by
         raw.settimeout(max(.01, deadline - time.monotonic()))
         with context.wrap_socket(raw, server_hostname=identity) as connection:
             connection.settimeout(max(.01, deadline - time.monotonic()))
+            handshake = {"protocol": connection.version(), "cipher": (connection.cipher() or (None,))[0],
+                         "certificate": connection.getpeercert(binary_form=True)}
             connection.sendall(request)  # Sent only after certificate/name validation.
             response = http.client.HTTPResponse(_ResponseSocket(connection, deadline))
             try:
@@ -127,7 +162,7 @@ def _post(ip: str, port: int, identity: str, path: str, operation: str, body: by
                 if len(response_body) > MAX_RESPONSE:
                     raise ProtocolError("ONVIF javobi 256 KiB chegarasidan oshdi.")
                 challenges = [value for name, value in headers if name.lower() == "www-authenticate"]
-                return response.status, challenges, response_body
+                return response.status, challenges, response_body, handshake
             finally:
                 response.close()
 
@@ -166,7 +201,7 @@ def _digest_header(challenges: list[str], username: str, password: str, path: st
     return "Digest " + ", ".join(parts)
 
 
-def _parse_response(blob: bytes, operation: str):
+def _parse_response(blob: bytes, operation: str, namespace: str = TDS):
     text = blob.decode("utf-8-sig", errors="strict")
     upper = text.upper()
     if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
@@ -179,40 +214,16 @@ def _parse_response(blob: bytes, operation: str):
         codes = [element.text or "" for element in fault.iter() if element.tag.rsplit("}", 1)[-1] == "Value"]
         if any("NotAuthorized" in value for value in codes):
             raise PermissionError("ONVIF autentifikatsiyasi/ruxsati rad etildi; qurilma vaqtini ham tekshiring.")
+        if any("ActionNotSupported" in value for value in codes):
+            raise UnsupportedOperation("Qurilma bu ONVIF amalini qo‘llamasligini bildirdi (ActionNotSupported).")
         raise ProtocolError("ONVIF SOAP Fault qaytardi; operation qo‘llanmasligi mumkin.")
-    result = root.find(f".//{{{TDS}}}{operation}Response")
+    result = root.find(f".//{{{namespace}}}{operation}Response")
     if result is None:
         raise ProtocolError("Kutilgan ONVIF response elementi topilmadi.")
     return result
 
 
-def _text(element, name: str, default="") -> str:
-    for child in element.iter():
-        if child.tag.rsplit("}", 1)[-1] == name:
-            return clean_text(child.text or "", 2048)
-    return default
-
-
-def _children(element, name: str):
-    return [child for child in element.iter() if child.tag.rsplit("}", 1)[-1] == name]
-
-
-def _safe_url(value: str) -> str:
-    try:
-        parts = urlsplit(value)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
-            return "[XAddr saqlanmadi]"
-        host = parts.hostname
-        if ":" in host:
-            host = f"[{host}]"
-        if parts.port:
-            host += f":{parts.port}"
-        return clean_text(urlunsplit((parts.scheme, host, parts.path, "", "")))
-    except ValueError:
-        return "[XAddr saqlanmadi]"
-
-
-def _extract(operation: str, response) -> dict:
+def _extract(operation: str, response, context: dict | None = None) -> dict:
     if operation == "GetDeviceInformation":
         return {key: _text(response, key) for key in ("Manufacturer", "Model", "FirmwareVersion", "SerialNumber", "HardwareId")}
     if operation == "GetSystemDateAndTime":
@@ -225,9 +236,14 @@ def _extract(operation: str, response) -> dict:
             result["differenceFromAuditHostSeconds"] = round((datetime.now(timezone.utc) - timestamp).total_seconds())
         return result
     if operation == "GetNetworkProtocols":
-        return {"protocols": [{"name": _text(item, "Name"), "enabled": _text(item, "Enabled").lower() in {"true", "1"},
-                 "ports": [int(child.text) for child in _children(item, "Port") if child.text and child.text.isdigit()][:16]}
-                for item in _children(response, "NetworkProtocols")[:32]]}
+        rows = _children(response, "NetworkProtocols")
+        protocols = []
+        for item in rows[:32]:
+            enabled = _text(item, "Enabled").strip().lower()
+            # ``enabledReadable`` tells "the device said it is off" from "the value is missing or not a boolean".
+            protocols.append({"name": _text(item, "Name"), "enabled": enabled in {"true", "1"}, "enabledReadable": enabled in {"true", "1", "false", "0"},
+                              "ports": [int(child.text) for child in _children(item, "Port") if child.text and child.text.isdigit()][:16]})
+        return {"protocols": protocols, "protocolCount": len(rows), "truncated": len(rows) > 32}
     if operation == "GetNTP":
         hosts = []
         for kind in ("NTPFromDHCP", "NTPManual"):
@@ -239,66 +255,114 @@ def _extract(operation: str, response) -> dict:
         caps = _children(response, "Capabilities")
         return {"categories": [child.tag.rsplit("}", 1)[-1] for item in caps for child in item][:32],
                 "reportedXAddrs": [_safe_url(child.text or "") for child in _children(response, "XAddr")][:32],
-                "xAddrsFollowed": False}
+                "services": capability_endpoints(response), "xAddrsFollowed": False}
+    extended = BY_NAME.get(operation)
+    if extended is not None:
+        return extended.extract(response, context or {})
     raise ProtocolError("Operation ruxsat etilmagan.")
 
 
-def collect_onvif(ip: str, credential: dict, timeout: float = 15.0,
-                  gate: Callable[[], bool] = lambda: True) -> dict:
+class _Reader:
+    """Runs allowlisted read operations at one approved endpoint, counting every request that leaves."""
+
+    def __init__(self, ip, port, identity, context, username, password, gate, deadline):
+        self.ip, self.port, self.identity, self.context = ip, port, identity, context
+        self._username, self._password = username, password
+        self.gate, self.deadline = gate, deadline
+        self.requests = 0
+        self.handshake: dict | None = None
+
+    def run(self, operation: str, path: str, params: dict | None = None) -> tuple[dict, str]:
+        body = _envelope(operation, self._username, self._password, params)
+        namespace = _namespace(operation)
+        authentication = "WSSE PasswordDigest"
+        status, challenges, blob = self._send(operation, path, body, None)
+        if status == 401:
+            authorization = _digest_header(challenges, self._username, self._password, path)
+            if not authorization:
+                raise HttpDenied("ONVIF serveri qo‘llanadigan HTTP Digest/WSSE autentifikatsiyasini qabul qilmadi.")
+            if not self.gate() or time.monotonic() >= self.deadline:
+                raise TimeoutError
+            status, _challenges, blob = self._send(operation, path, body, authorization)
+            authentication = "HTTP Digest + WSSE PasswordDigest"
+        if status in (401, 403):
+            raise HttpDenied("ONVIF autentifikatsiyasi yoki read ruxsati rad etildi.")
+        if 300 <= status < 400:
+            raise ProtocolError("ONVIF redirect kuzatilmadi; target scope o‘zgartirilmadi.")
+        if status not in (200, 500):
+            raise ProtocolError(f"ONVIF HTTP {status}; operation bajarilmadi.")
+        response = _parse_response(blob, operation, namespace)
+        return _extract(operation, response, {"audited": {self.ip, self.identity}, **(params or {})}), authentication
+
+    def _send(self, operation, path, body, authorization):
+        if self.requests >= MAX_REQUESTS:
+            raise RequestBudget("ONVIF so‘rovlari soni chegarasiga yetildi.")
+        self.requests += 1
+        timeout = min(4.0, max(.01, self.deadline - time.monotonic()))
+        status, challenges, blob, handshake = _post(self.ip, self.port, self.identity, path, operation, body, self.context, timeout, authorization)
+        if self.handshake is None:
+            self.handshake = handshake
+        return status, challenges, blob
+
+
+def _prepare(ip, credential):
+    """Validate the target and the approved endpoint. Returns (error result, None) or (None, parameters)."""
     try:
         ip = str(ipaddress.ip_address(ip))
         port = int(credential.get("port") or 443)
         if not 1 <= port <= 65535 or isinstance(credential.get("port"), bool):
             raise ValueError
     except (ValueError, TypeError):
-        return _empty("ONVIF target IP yoki HTTPS port noto‘g‘ri.")
+        return _empty("ONVIF target IP yoki HTTPS port noto‘g‘ri."), None
     if not address_in_scope(ip, credential.get("scope") or credential.get("scopes") or []):
-        return _empty("ONVIF hisobi target scope uchun ruxsat bermaydi.", "not_applicable")
+        return _empty("ONVIF hisobi target scope uchun ruxsat bermaydi.", "not_applicable"), None
     if credential.get("domainAdmin"):
-        return _empty("Domain Admin hisobi ONVIF endpoint uchun ishlatilmaydi.", "not_applicable")
+        return _empty("Domain Admin hisobi ONVIF endpoint uchun ishlatilmaydi.", "not_applicable"), None
     if not credential.get("username") or not credential.get("password"):
-        return _empty("ONVIF username va password talab qilinadi.")
+        return _empty("ONVIF username va password talab qilinadi."), None
     if credential.get("transport", "https").lower() not in {"https", "tls"}:
-        return _empty("ONVIF hisobi faqat tekshirilgan HTTPS orqali ishlatiladi.")
+        return _empty("ONVIF hisobi faqat tekshirilgan HTTPS orqali ishlatiladi."), None
     identity = str(credential.get("expectedHostname") or ip)
     if not re.fullmatch(r"[A-Za-z0-9.:-]{1,253}", identity) or any(value in identity for value in ("..", "--")):
-        return _empty("TLS expectedHostname noto‘g‘ri.")
+        return _empty("TLS expectedHostname noto‘g‘ri."), None
     path = str(credential.get("deviceServicePath") or "/onvif/device_service")
     if not re.fullmatch(r"/[A-Za-z0-9/_\-.]{1,200}", path) or ".." in path or path.startswith("//"):
-        return _empty("ONVIF deviceServicePath lokal absolute path bo‘lishi kerak; URL/query mumkin emas.")
+        return _empty("ONVIF deviceServicePath lokal absolute path bo‘lishi kerak; URL/query mumkin emas."), None
     try:
         context = ssl.create_default_context(cafile=credential.get("caFile") or credential.get("caCertPath") or None)
     except (OSError, ssl.SSLError):
-        return _empty("ONVIF ishonchli CA fayli o‘qilmadi.", "error")
+        return _empty("ONVIF ishonchli CA fayli o‘qilmadi.", "error"), None
+    return None, (ip, port, identity, path, context)
+
+
+def _outcome(error: BaseException) -> tuple[str, str]:
+    """The outcome and a controlled reason for a failed read. Payloads, nonces and headers are never included."""
+    if isinstance(error, ssl.SSLCertVerificationError):
+        return "error", "ONVIF TLS sertifikati/nomi tasdiqlanmadi. Hisob ma’lumoti yuborilmadi; ishonchli CA va expectedHostname ni tekshiring."
+    if isinstance(error, PermissionError):
+        return "permission_denied", clean_text(error)
+    if isinstance(error, (OSError, TimeoutError)):
+        return "unreachable", "ONVIF HTTPS ulanishi yoki javob vaqti cheklangan."
+    return "error", clean_text(error) if isinstance(error, ProtocolError) else "ONVIF javobini xavfsiz tahlil qilish imkonsiz."
+
+
+def collect_onvif(ip: str, credential: dict, timeout: float = 15.0,
+                  gate: Callable[[], bool] = lambda: True, extended: bool = False) -> dict:
+    failure, prepared = _prepare(ip, credential)
+    if failure is not None:
+        return failure
+    ip, port, identity, path, context = prepared
     result = {"checks": [], "findings": [], "inventory": {"onvif": {}}, "limitations": []}
-    deadline = time.monotonic() + max(.2, min(60, float(timeout)))
+    started = time.monotonic()
+    deadline = started + max(.2, min(60, float(timeout)))
+    reader = _Reader(ip, port, identity, context, str(credential["username"]), str(credential["password"]), gate, deadline)
     blocked = None
     for operation, identifier, title in OPERATIONS:
         if blocked or not gate() or time.monotonic() >= deadline:
             result["checks"].append(check(identifier, title, "not_checked", reason=blocked or "Audit to‘xtatilgan yoki collector vaqti tugagan."))
             continue
         try:
-            body = _envelope(operation, str(credential["username"]), str(credential["password"]))
-            request_timeout = min(4.0, max(.01, deadline - time.monotonic()))
-            status, challenges, blob = _post(ip, port, identity, path, operation, body, context, request_timeout)
-            authentication = "WSSE PasswordDigest"
-            if status == 401:
-                authorization = _digest_header(challenges, str(credential["username"]), str(credential["password"]), path)
-                if not authorization:
-                    raise PermissionError("ONVIF serveri qo‘llanadigan HTTP Digest/WSSE autentifikatsiyasini qabul qilmadi.")
-                if not gate() or time.monotonic() >= deadline:
-                    raise TimeoutError
-                status, _challenges, blob = _post(ip, port, identity, path, operation, body, context,
-                    min(4.0, max(.01, deadline - time.monotonic())), authorization)
-                authentication = "HTTP Digest + WSSE PasswordDigest"
-            if status in (401, 403):
-                raise PermissionError("ONVIF autentifikatsiyasi yoki read ruxsati rad etildi.")
-            if 300 <= status < 400:
-                raise ProtocolError("ONVIF redirect kuzatilmadi; target scope o‘zgartirilmadi.")
-            if status not in (200, 500):
-                raise ProtocolError(f"ONVIF HTTP {status}; operation bajarilmadi.")
-            response = _parse_response(blob, operation)
-            data = _extract(operation, response)
+            data, authentication = reader.run(operation, path)
             proof = evidence("onvif_https_read_only", f"{ip}:{port}{path}",
                 {"operation": operation, "tlsVerified": True, "expectedIdentity": identity,
                  "authentication": authentication, "response": data, "redirectFollowed": False})
@@ -314,19 +378,21 @@ def collect_onvif(ip: str, credential: dict, timeout: float = 15.0,
             if operation == "GetSystemDateAndTime" and abs(data.get("differenceFromAuditHostSeconds", 0)) > 300:
                 result["findings"].append(finding(ip, port, "ONVIF-TIME-DIFFERENCE", "ONVIF qurilma va audit kompyuteri vaqti 5 daqiqadan ko‘p farq qiladi", "Past", proof,
                     "Qurilma va audit kompyuterining vaqt manbalarini tekshiring; qaysi manba xato ekani bu kuzatuvdan aniqlanmaydi."))
-        except ssl.SSLCertVerificationError:
-            blocked = "ONVIF TLS sertifikati/nomi tasdiqlanmadi. Hisob ma’lumoti yuborilmadi; ishonchli CA va expectedHostname ni tekshiring."
-            result["checks"].append(check(identifier, title, "error", reason=blocked))
-        except PermissionError as error:
-            blocked = clean_text(error)
-            result["checks"].append(check(identifier, title, "permission_denied", reason=blocked))
-        except (OSError, TimeoutError):
-            blocked = "ONVIF HTTPS ulanishi yoki javob vaqti cheklangan."
-            result["checks"].append(check(identifier, title, "unreachable", reason=blocked))
+        except (ssl.SSLCertVerificationError, PermissionError, OSError, TimeoutError) as error:
+            outcome, blocked = _outcome(error)
+            result["checks"].append(check(identifier, title, outcome, reason=blocked))
         except (ValueError, ET.ParseError, http.client.HTTPException) as error:
             # Only our controlled explanations are returned; XML payloads,
             # challenge nonces and WSSE headers are never persisted.
-            reason = clean_text(error) if isinstance(error, ProtocolError) else "ONVIF javobini xavfsiz tahlil qilish imkonsiz."
-            result["checks"].append(check(identifier, title, "error", reason=reason))
-    result["limitations"].append("Faqat beshta Device Management Get amali bajariladi; video/PTZ, vendor API, firmware CVE yoki qaytarilgan XAddr manzillariga ulanish bajarilmaydi.")
+            result["checks"].append(check(identifier, title, "error", reason=_outcome(error)[1]))
+    if extended:
+        from .onvif_extended import collect_extended
+        collect_extended(reader, result, ip=ip, port=port, identity=identity, path=path, gate=gate,
+                         deadline=started + max(.2, min(60, float(timeout) * 3)), blocked=blocked)
+        result["limitations"].append(
+            "Faqat o‘qish uchun Get amallari bajariladi (qurilma, vaqt, protokol, NTP, imkoniyat, xizmat, hisob ro‘yxati parolsiz, "
+            "media profil va oqim manzili, yozuv va qabul qilgich holati); video/audio oqimi ochilmaydi, PTZ, sozlamani o‘zgartirish, "
+            "qayta yuklash va vendor API bajarilmaydi, qurilma qaytargan manzillarga faqat tekshirilayotgan manzil bo‘lsa va o‘sha endpointda murojaat qilinadi.")
+    else:
+        result["limitations"].append("Faqat beshta Device Management Get amali bajariladi; video/PTZ, vendor API, firmware CVE yoki qaytarilgan XAddr manzillariga ulanish bajarilmaydi.")
     return result

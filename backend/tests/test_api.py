@@ -122,6 +122,39 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(self.client.get('/api/policy').json()['platformThresholds'], thresholds)
 
+    def test_network_policy_is_validated_normalized_and_saved(self):
+        headers = {'X-CSRF-Token': self.csrf}
+        policy = self.client.get('/api/policy').json()
+        self.assertEqual((policy['approvedInventory'], policy['serviceAllowlist']), ([], {}))
+        document = {**policy, 'approvedInventory': [{'ip': '10.1.0.5', 'mac': 'AA-BB-CC-00-11-22'}],
+                    'serviceAllowlist': {'default': [22, 443]},
+                    'segmentation': {'zones': [{'name': 'ofis', 'cidrs': ['10.1.0.0/24']}, {'name': 'server', 'cidrs': ['10.2.0.0/24']}],
+                                     'forbidden': [{'from': 'ofis', 'to': 'server', 'ports': [3389]}]}}
+        saved = self.client.put('/api/policy', json=document, headers=headers)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(saved.json()['approvedInventory'], [{'ip': '10.1.0.5', 'mac': 'aa:bb:cc:00:11:22'}])
+        for broken in ({'approvedInventory': [{'ip': 'not-an-ip'}]}, {'serviceAllowlist': {'default': [70000]}},
+                       {'segmentation': {'zones': [{'name': 'a', 'cidrs': ['10.1.0.0/24']}, {'name': 'b', 'cidrs': ['10.1.0.0/25']}]}}):
+            rejected = self.client.put('/api/policy', json={**document, **broken}, headers=headers)
+            self.assertEqual(rejected.status_code, 400, broken)
+        self.assertEqual(self.client.get('/api/policy').json()['serviceAllowlist'], {'default': [22, 443]})
+
+    def test_approved_inventory_accepts_several_address_only_and_mac_only_entries(self):
+        headers = {'X-CSRF-Token': self.csrf}
+        policy = self.client.get('/api/policy').json()
+        entries = [{'ip': '10.1.0.5'}, {'ip': '10.1.0.6'}, {'mac': 'AA-BB-CC-00-11-22'}, {'mac': 'aa:bb:cc:00:11:23'},
+                   {'ip': '10.1.0.7', 'mac': 'aa:bb:cc:00:11:24', 'name': 'Switch'}]
+        saved = self.client.put('/api/policy', json={**policy, 'approvedInventory': entries}, headers=headers)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(len(saved.json()['approvedInventory']), 5)
+        self.assertEqual(len(self.client.get('/api/policy').json()['approvedInventory']), 5)
+        duplicate = self.client.put('/api/policy', json={**policy, 'approvedInventory': entries + [{'ip': '10.1.0.6'}]}, headers=headers)
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertIn('takrorlangan', duplicate.text)
+        duplicate = self.client.put('/api/policy', json={**policy, 'approvedInventory': entries + [{'mac': 'aa:bb:cc:00:11:22'}]}, headers=headers)
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(len(self.client.get('/api/policy').json()['approvedInventory']), 5)
+
     def test_policy_versions_advance_across_both_settings_routes(self):
         headers = {'X-CSRF-Token': self.csrf}
         dedicated = self.client.put('/api/policy', headers=headers, json={'platformThresholds': {'adPasswordLengthMin': 12}})

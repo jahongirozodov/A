@@ -13,7 +13,7 @@ Audit kompyuterida faqat tekshiruvchi ochiq kalit bo‘ladi. Paket/litsenziya im
 Emitent yozuvlarni qo‘lda tayyorlashi yoki rasmiy manbalardan `collect-cve` orqali yig‘ishi mumkin. `build-update` mahalliy JSON faylini oflayn imzolaydi.
 
 - `1.0` standart tanlov. Mavjud `id`, `product` va aniq `versions` ro‘yxati ishlaydi.
-- `1.1` yozuvida `CVE-` bilan boshlangan identifikator, `product` va `evidenceKind` talab etiladi. CVE identifikatorida to‘rt xonali yildan keyin 4–19 ta ASCII raqam keladi. Dalil turi `linux-package` yoki `operating-system` bo‘ladi. Kamida bitta aniq `versions` qiymati yoki bitta `affectedRanges` oralig‘i beriladi. Bir mahsulot va dalil turi uchun CVE yozuvi bitta bo‘ladi.
+- `1.1` yozuvida `CVE-` bilan boshlangan identifikator, `product` va `evidenceKind` talab etiladi. CVE identifikatorida to‘rt xonali yildan keyin 4–19 ta ASCII raqam keladi. Dalil turi `linux-package`, `operating-system`, `web-banner`, `camera-firmware`, `printer-firmware` yoki `iot-firmware` bo‘ladi. `web-banner` veb-server javob sarlavhasida e’lon qilgan mahsulot va nuqta bilan ajratilgan raqamli versiyadir; u soxtalashtirilgan yoki yashirilgan bo‘lishi mumkin, shuning uchun moslik doim nomzod bo‘lib qoladi (WEB-08). `camera-firmware` kamera yoki NVR ONVIF `GetDeviceInformation` orqali o‘zi e’lon qilgan ishlab chiqaruvchi, model va firmware matnidir; `product` shu ishlab chiqaruvchi va model matnlari orasida bitta bo‘shliq bilan yoziladi (masalan `Fixture Maker CAM-1`), versiya esa uch qismli raqamli (`2.4.1`). Qurilma o‘z firmware ini noto‘g‘ri yoki yashirin e’lon qilishi mumkin, shuning uchun bu moslik ham doim nomzod bo‘lib qoladi va qo‘lda tasdiqlashni talab qiladi (CAM-05). `printer-firmware` va `iot-firmware` printer yoki UPS SNMPv3 standart MIB (ENTITY-MIB, UPS-MIB) orqali o‘zi e’lon qilgan ishlab chiqaruvchi, model va firmware/dastur versiyasi matnidir (PRN-04, IOT-03); UPS-MIB dastur versiyasi bo‘lmasa ENTITY-MIB qiymati ishlatiladi, tarmoq kartasi (agent) versiyasi hech qachon firmware sifatida olinmaydi. Bu moslik ham faqat nomzod. Kamida bitta aniq `versions` qiymati yoki bitta `affectedRanges` oralig‘i beriladi. Bir mahsulot va dalil turi uchun CVE yozuvi bitta bo‘ladi.
 - `1.2` sxemasi 1.1 yozuvlari bilan birga `nvd`, `msrc`, `debian` manba yozuvlarini va `binding` inventar bog‘lanishlarini qabul qiladi.
 - `1.3` sxemasi 1.2 yozuvlariga qo‘shimcha `ubuntu` va `rpm` tuzatish yozuvlarini qabul qiladi. 1.2 paketidagi bunday yozuv rad etiladi.
 - Oraliqdagi `minInclusive` qiymati kiradi, `maxExclusive` qiymati kirmaydi. Ikkala chegara ham `x.y.z` shaklida bo‘ladi. Har bo‘lak 1–6 ta ASCII raqamdan iborat. `0` qabul qilinadi, `01` kabi boshidagi nollar qabul qilinmaydi. Quyi chegara yuqori chegaradan kichik bo‘lishi kerak.
@@ -114,6 +114,30 @@ python tools/offline_admin.py build-update --data-schema-version 1.3 --advisorie
 - Chegaraga yetgan paket qurilma oynasidagi «Tuzatish chegarasiga yetgan paket va buildlar» jadvalida ko‘rsatiladi. Chegaradan past paket nomzod bo‘ladi. Bir xil CVE uchun NVD nomzodi saqlanadi va unga `fixThreshold` dalili biriktiriladi.
 
 Ubuntu CVE Tracker va Red Hat Security Data ma’lumotlarini avtomatik yig‘ish hali qo‘shilmagan. Emitent yozuvlarni rasmiy manbadan tekshirib tayyorlaydi.
+
+### Qurilma modeli hayotiy sikli (NET-02, NET-14)
+
+`build-update --data-schema-version 1.4` paketi 1.3 yozuvlariga qo‘shimcha `kind: "lifecycle"` yozuvlarini qabul qiladi. Har yozuv bitta modelni aniq `sysObjectId` bilan belgilaydi (prefiks yoki wildcard qabul qilinmaydi). Quyidagi nomlar faqat format namunasi.
+
+```json
+{"kind": "lifecycle", "sysObjectId": "1.3.6.1.4.1.99999.1.7", "vendor": "Fixture Net", "model": "FX-24",
+ "firmwareMarker": "Firmware ", "minimumFirmware": "2.4.1", "endOfSupport": "2027-06-30", "source": "Fixture bulletin FN-2026-01"}
+```
+
+- `minimumFirmware` va `endOfSupport` dan kamida bittasi kerak; `minimumFirmware` bilan `firmwareMarker` birga beriladi. `source` ishlab chiqaruvchi xabarnomasiga havola, sana emitent tomonidan kiritiladi: ARKON hech qachon sana yoki versiyani o‘zi hisoblamaydi.
+- Audit modelni faqat SNMPv3 `sysObjectID` qiymatidan, firmware ni esa shu qurilmaning `sysDescr` matnida `firmwareMarker` dan keyin kelgan yagona oddiy nuqtali raqamdan (`2.3.9`) o‘qiydi. Bo‘shliq, vergul, nuqtali vergul yoki matn oxiridan boshqa belgi bilan tugagan (`15.2(4)E`, `2.3.9a`), ikki xil versiya aytgan yoki yo‘q matn firmware ni noma’lum qoldiradi.
+- Yozuv topilmasa, 1.4 paket o‘rnatilmagan bo‘lsa yoki SNMP o‘qilmasa NET-02 va NET-14 `not_checked` bo‘ladi, hech qachon `pass` emas. `pass` faqat «imzolangan bazadagi minimal versiyadan past emas» va «baza sanasiga ko‘ra muddat tugamagan» degani; zaiflik yo‘qligini bildirmaydi.
+
+Kamera va NVR/DVR modeli uchun yozuv `sysObjectId` o‘rniga qurilma ONVIF `GetDeviceInformation` da e’lon qilgan matnni ishlatadi (CAM-04, CAM-21). Nomlar faqat format namunasi.
+
+```json
+{"kind": "lifecycle", "onvifManufacturer": "Fixture Maker", "onvifModel": "CAM-1", "vendor": "Fixture Maker", "model": "CAM-1",
+ "minimumFirmware": "2.5.0", "endOfSupport": "2027-06-30", "source": "Fixture bulletin FM-2026-02"}
+```
+
+- `onvifManufacturer` va `onvifModel` birga beriladi, `sysObjectId` va `firmwareMarker` bo‘lmaydi. Model kaliti — bo‘shliqlari bir xillashtirilgan va katta-kichik harf farqi hisobga olinmaydigan aniq matn; prefiks yoki wildcard qabul qilinmaydi. Bir ONVIF modeli uchun bitta yozuv bo‘ladi.
+- Firmware qurilmaning `FirmwareVersion` maydonidan o‘qiladi va faqat matnda bitta oddiy nuqtali raqam (`2.4.1`) bo‘lsa solishtiriladi. Ikki xil raqam aytgan, juda uzun yoki nuqtali raqamsiz matn firmware ni noma’lum qoldiradi (`observed`, hech qachon `pass` emas).
+- `pass` «imzolangan bazadagi minimal versiyadan past emas» va «baza sanasiga ko‘ra muddat tugamagan» degani; qurilma e’lon qilgan firmware ga tayanadi va zaiflik yo‘qligini bildirmaydi. Yozuv yoki paket bo‘lmasa CAM-04 va CAM-21 `not_checked`.
 
 ## Litsenziya
 

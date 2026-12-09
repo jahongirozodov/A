@@ -29,6 +29,7 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 | `/api/setup`, `/api/login` | Birinchi admin / kirish | Anonymous + CSRF |
 | `/api/logout`, `/api/password`, `/api/activity` | Chiqish, parol, haqiqiy faollik | Auth + CSRF |
 | `/api/audits` GET | Tarix | Barcha hisoblar |
+| `/api/network/local` GET | Shu kompyuterning o‘z IPv4 interfeyslari asosida doira taklifi (quyiga qarang) | Admin, auditor |
 | `/api/audits` POST, `/{id}/control` | Yangi audit / boshqarish | Admin, auditor |
 | `/api/inventory`, `/api/findings` | Dalillar | Barcha hisoblar |
 | `/api/audits/{id}/findings/{findingId}` PATCH | Workflow | Admin, auditor; risk acceptance faqat admin |
@@ -46,6 +47,19 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 | `/api/catalog` | TZ implementatsiya holati | Auth |
 
 Oddiy importlar32 MiB, restore128 MiB. `filename` faqat basename, `contentBase64` valid base64. XML entity/DTD, archive traversal va unsupported formats rad etiladi.
+
+### Mahalliy tarmoqni taklif sifatida aniqlash
+
+`GET /api/network/local` faqat shu kompyuterning OS bergan interfeys jadvalini o‘qiydi (`psutil`, administrator huquqisiz; Windows va Linux). Hech qanday paket yuborilmaydi, tashqi xizmatga murojaat qilinmaydi, audit boshlanmaydi va natija saqlanmaydi. Ko‘ruvchi roli 403, sessiyasiz 401 oladi.
+
+Javob: `{items, maxHosts, available, message}`. Har bir element: `interface`, `address`, `cidr`, `prefix`, `hostCount`, `tooLarge`, `scope`, `scopeHostCount`, `virtual`, `preferred`.
+
+- Loopback, link-local 169.254/16, ochiq (private bo‘lmagan), multicast, o‘chiq interfeys va yagona manzil (/32) chiqarib tashlanadi.
+- Tarmoq maskasi nuqtali va uzluksiz bo‘lishi kerak; boshqa yozuvlar o‘tkazib yuboriladi. Bir tarmoqdagi bir nechta interfeysdan virtual bo‘lmagani ko‘rsatiladi.
+- Virtual, VPN va konteyner adapterlari oxirida keladi va hech qachon `preferred` bo‘lmaydi. `preferred` faqat bitta aniq, chegaraga sig‘adigan tarmoq bo‘lganda qo‘yiladi.
+- Tarmoq `maxHosts` sozlamasidan katta bo‘lsa `tooLarge: true`; `scope` esa kompyuter atrofidagi toraytirilgan blok (/24 yoki kichikroq), sig‘ishi mumkin bo‘lmasa `null`.
+- Interfeys jadvalini har qanday sababdan o‘qib bo‘lmasa `available: false` va qisqa uzbekcha izoh bilan bo‘sh ro‘yxat qaytadi; audit dialogi avvalgidek qo‘lda ishlaydi.
+- Taklif dalil emas. Doirani foydalanuvchi tasdiqlaydi va audit tasdiqlash katagi hamda mavjud scope/istisno tekshiruvlaridan o‘tadi.
 
 ### Windows qo‘shnilar keshidan inventar
 
@@ -83,8 +97,59 @@ Administrator **Sozlamalar → Siyosat va mezonlar → Audit siyosati** oynasida
 | `adPasswordLengthMin` | Asosiy domen siyosatidagi eng kichik parol uzunligi | 1–65535 belgi |
 | `adPasswordHistoryMin` | Asosiy domen siyosatida saqlanadigan oldingi parollarning eng kichik soni | 0–65535 ta |
 | `adLockoutThresholdMax` | Asosiy domen siyosatida hisob bloklanishidan oldingi eng katta urinish soni | 1–65535 ta |
+| `webCertificateExpiryMinDays` | Veb-xizmat sertifikati tugashiga qolishi kerak bo‘lgan eng kam muddat | 1–3650 kun |
+| `webHstsMaxAgeMinDays` | `Strict-Transport-Security` `max-age` qiymatining eng kam muddati | 1–3650 kun |
+| `cameraRetentionMinDays` | Kamera/NVR yozuvlarining ONVIF orqali o‘qilgan eng eski va eng yangi qaydi oralig‘i uchun eng kam muddat (CAM-20) | 1–3650 kun |
+| `cameraAdminAccountsMax` | Kamera/NVR dagi Administrator darajali hisoblarning eng ko‘p soni (CAM-22) | 1–1000 ta |
 
 Mezon kiritilmagan nazorat yaroqli sonni `observed` sifatida ko‘rsatadi. SSH autentifikatsiya muddati yoki AD bloklash chegarasidagi nol cheklov o‘chirilganini bildiradi. Musbat yuqori chegara belgilansa, shunday dalil topilma bo‘ladi. Audit boshlanishda amaldagi mezonlarni oladi. `policyCriterion` tekshiruvda va topilmada mezon qiymati, birligi, solishtirish turi va siyosat versiyasini saqlaydi.
+
+Kamera mezonlari ONVIF dalili o‘qilgan qurilma uchun baholanadi. `cameraRetentionMinDays` kunlarda beriladi, `CAM-20` o‘lchovi esa soniyada saqlanadi. `CAM-20` o‘lchovi faqat ONVIF yozuvlar xulosasida yozuvlar soni 1 va undan ko‘p bo‘lib, eng eski va eng yangi qayd yaroqli va ishonchli bo‘lganda mavjud (yuqoridagi jadvalga qarang); `CAM-22` o‘lchovi faqat barcha hisoblar to‘liq o‘qilganda mavjud. Sig‘imga bog‘liq saqlash rejimi uchun muddat kutilmaydi. Mezon kiritilmasa `CAM-20` va `CAM-22` faqat o‘lchovni `observed` sifatida ko‘rsatadi.
+
+Veb mezonlari har bir veb-port uchun alohida baholanadi. `webHstsMaxAgeMinDays` kunlarda beriladi, `WEB-HSTS-MAX-AGE` o‘lchovi esa soniyada saqlanadi.
+
+## Veb-xizmat nazoratlari
+
+Audit TZ 12.2-bo‘limdagi nazoratlarni (WEB-01…12) faqat audit doirasidagi hostlarning veb-portlarida, o‘qish rejimida bajaradi. Har bir veb-portga bitta `HEAD /` so‘rovi yuboriladi. HTTPS portda so‘rov faqat sertifikat audit kompyuterida tekshiruvdan o‘tganda yuboriladi. Ishonchsiz sertifikatli xizmatda faqat sertifikat o‘qiladi va sarlavha, cookie, banner nazoratlari `not_checked` bo‘lib, sababi ichki CA ni audit kompyuteriga o‘rnatish zarurligini ko‘rsatadi. Yo‘naltirish manzili faqat dalil sifatida saqlanadi va unga ergashilmaydi. Cookie qiymati hamda autentifikatsiya nonce‘lari saqlanmaydi.
+
+| Nazorat | Mazmun | Dalil usuli |
+|---|---|---|
+| `WEB-01` | Veb-xizmatlarni aniqlash va tekshirilgan portlar to‘liqligi | `web_service_discovery` |
+| `WEB-02` | Server turi va versiyasi (`Server` va shunga o‘xshash sarlavhalar) | `web_response_analysis` |
+| `WEB-03` | TLS sertifikati: ishonch, nom, muddat, kalit va imzo algoritmi, `WEB-CERT-EXPIRY` muddat o‘lchovi | `tls_handshake` |
+| `WEB-04` | SSLv2, SSLv3, TLS 1.0 va 1.1 qabul qilinishi (TLS 1.2 va 1.3 nazorat sifatida) | `tls_version_matrix` |
+| `WEB-05` | HTTP xavfsizlik sarlavhalari, `WEB-HSTS-MAX-AGE` o‘lchovi | `web_response_analysis` (`https_head`, `http_head` dan) |
+| `WEB-06` | Himoyalanmagan HTTP va shifrlanmagan kanaldagi Basic autentifikatsiya | `web_response_analysis` (`http_head` dan) |
+| `WEB-07` | Boshqaruv interfeysi belgilari (faqat `observed`, ochiqlik baholanmaydi) | `web_response_analysis` |
+| `WEB-08` | Veb-server CVE nomzodlari (imzolangan bilim paketi bo‘lsa) | `offline_knowledge_lookup` |
+| `WEB-09` | Veb-xizmat konfiguratsiyasi: ortiqcha ma’lumot va xavfli sozlama belgilari | `web_response_analysis` |
+| `WEB-10` | Tashkilot siyosatidagi ruxsat etilgan veb-portlar va HTTP qoidasi | `web_policy_facts` |
+| `WEB-11` | Taqiqlangan veb-dasturlar | `web_policy_facts` |
+| `WEB-12` | Cookie xavfsizlik atributlari (`Secure`, `HttpOnly`, `SameSite`) | `web_response_analysis` |
+
+Topilma kodlari: `WEB-HEADERS`, `WEB-COOKIE`, `WEB-DISCLOSURE`, `WEB-HTTP-BASIC-AUTH`, `WEB-TLS-LEGACY`, `WEB-CERT-WEAK-KEY`, `WEB-CERT-WEAK-SIGNATURE`, `WEB-POLICY-PORT`, `WEB-POLICY-HTTP`, `WEB-POLICY-SOFTWARE`. Sinab bo‘lmagan, noaniq, kesilgan yoki yaroqsiz dalil hech qachon `pass` bo‘lmaydi. Tekshirilmagan holat sababi bilan `not_checked` bo‘ladi.
+
+Dalil to‘liq o‘qilgan bo‘lsagina baholanadi:
+
+- Sarlavha qiymati saqlanadigan uzunlikdan (CSP uchun 8192, `Permissions-Policy` uchun 1024, boshqalar uchun 512 belgi) uzun bo‘lsa, u `truncatedHeaders` ro‘yxatiga yoziladi va shu sarlavhaga tegishli qoida (HSTS, `X-Content-Type-Options`, clickjacking, CSP) `not_checked` bo‘ladi. Kesilgan `Server` sarlavhasidan versiya olinmaydi.
+- Bir necha marta berilgan sarlavha noaniq hisoblanadi. `Content-Type` takrorlansa, javob HTML ekani noma’lum bo‘ladi va clickjacking hamda CSP qoidalari `not_checked` bo‘ladi. Takrorlangan `X-Powered-By`, `X-AspNet-Version` va `X-AspNetMvc-Version` dan mahsulot yoki versiya olinmaydi. Oraliq `1xx` javoblar (masalan, `103 Early Hints`) o‘qib o‘tiladi va sarlavhalar yakuniy javobdan olinadi; yakuniy javob kelmasa yoki `101` bo‘lsa, sarlavha va cookie nazoratlari `not_checked` bo‘ladi.
+- `WEB-06` da yo‘naltirish faqat bitta, to‘liq `Location` bo‘lib, u `https://` bilan boshlanib host nomini ko‘rsatgandagina `pass` bo‘ladi. `Location` takrorlangan, kesilgan, hostsiz (`https://`, `https:///x`) yoki yaroqsiz bo‘lsa, manzil noaniq: `WEB-06` `not_checked` bo‘ladi, `NET-HTTP-CLEARTEXT` topilmasi qoladi va `WEB-10` dagi `redirect_only` qoidasi shu port uchun baholanmaydi. Yo‘naltirishga hech qachon ergashilmaydi.
+- Sertifikat kaliti yoki imzo algoritmi o‘qilmasa (`signatureReadable: false`, kalit o‘lchami yo‘q), `WEB-03` `pass` bo‘lmaydi, `not_checked` qoladi. `signatureHash` bo‘sh bo‘lishi faqat Ed25519 va Ed448 kabi alohida xesh ishlatmaydigan imzo uchun, o‘qish aniq muvaffaqiyatli bo‘lganda qabul qilinadi.
+- `WEB-04` da eski versiyaga ogohlantirishsiz yopilgan ulanish rad etish deb hisoblanadi, lekin dalilda `silent` deb belgilanadi va sababda aytiladi: xavfsizlik devori ham shunday yopishi mumkin. Javobsiz qolgan, vaqti tugagan yoki OpenSSL sinay olmagan versiya rad etilgan hisoblanmaydi.
+- `WEB-10` da HTTPS ro‘yxatidagi port sertifikat bilan (`tlsConfirmed`) yoki HTTP javobi bilan tasdiqlanmasa, `forbid` va `redirect_only` qoidalari u uchun baholanmaydi: port shifrlanmagan HTTP berayotgan bo‘lishi mumkin. Ishonchsiz sertifikatli port TLS bilan javob bergani uchun tasdiqlangan hisoblanadi.
+- Anti-forgery cookie (`XSRF-TOKEN`, `csrftoken` va shunga o‘xshash nomlar) sahifa skripti o‘qishi uchun mo‘ljallangani sababli `HttpOnly` talab qilinmaydi; `Secure` va `SameSite` baribir tekshiriladi.
+
+`PUT /api/policy` quyidagi maydonlar orqali veb-qoidalarni qabul qiladi.
+
+| Maydon | Qiymat | Ma’nosi |
+|---|---|---|
+| `webAccess.allowedPorts` | 1–200 ta noyob port (1–65535) | Shundan tashqari veb-portlar `WEB-POLICY-PORT` topilmasini beradi |
+| `webAccess.httpPolicy` | `allow`, `redirect_only` yoki `forbid` | Shifrlanmagan HTTP uchun qoida. `redirect_only` HTTPS ga yo‘naltirmaydigan HTTP xizmatni, `forbid` har qanday HTTP xizmatni topilma qiladi |
+| `forbiddenSoftware` | `mahsulot` yoki `mahsulot/versiya-prefiksi` | Bannerda e’lon qilingan mahsulot mos kelsa, `WEB-POLICY-SOFTWARE` topilmasi `suspected` ishonchlilik bilan chiqadi. Versiya prefiksi nuqta chegarasida solishtiriladi |
+
+`webAccess` bo‘sh bo‘lsa, WEB-10 baholanmaydi. Taqiqlangan dasturga mos kelmaslik, bannerlar o‘qilgan bo‘lsa ham, dastur yo‘qligini isbotlamaydi va `observed` bo‘lib qoladi. Bannerlar umuman o‘qilmasa, WEB-11 `not_checked` bo‘ladi. Siyosat audit boshlanishida olinadi va audit nuqtalarida hamda import paytida dalilga qo‘llanadi; saqlangan natija keyinroq qayta baholanmaydi, jonli audit dalili o‘zgarmaydi.
+
+`WEB-08` faqat imzolangan bilim paketida `web-banner` dalil turidagi yozuvlar bo‘lsa nomzod beradi. Moslik doim `candidate` bo‘lib, qo‘lda tasdiqlashni talab qiladi, chunki versiya veb-serverning o‘zi e’lon qilgan sarlavhadan olinadi va soxtalashtirilgan yoki yashirilgan bo‘lishi mumkin.
 
 ### Platforma konfiguratsiyasi dalilini import qilish
 
@@ -112,6 +177,136 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-platform-eviden
 
 Faqat ruxsat etilgan, yaroqli qiymatlar saqlanadi. Yetishmagan nazorat `not_checked` bo‘ladi. Qurilma yozuvi takrorlansa, uning konfiguratsiyasi baholanmaydi. `assessment` fayldagi dalilga chiqarilgan bahoni, `evidence.provenance` esa fayl nomi, qator raqami va SHA-256 qiymatini bildiradi. Natijalar **Auditlar → Qurilma tafsilotlari** va texnik hisobotda ko‘rinadi. Ushbu format inventarning jonli kuzatuvlariga va muvofiqlik foiziga qo‘shilmaydi. AD bo‘yicha baho siyosat ta’riflariga tegishli. Hisobga amalda tatbiq etilgan siyosat uchun alohida dalil kerak.
 
+## Kamera va NVR nazoratlari
+
+TZ 11-bo‘limdagi nazoratlar (CAM-01…23) audit hisobi `onvif` protokoli bo‘lgan host uchun bajariladi. Faqat o‘qish rejimidagi ONVIF operatsiyalari ruxsat etilgan ro‘yxatdan yuboriladi: `GetServices`, `GetUsers`, `GetDynamicDNS`, `GetVideoSources`, `GetProfiles`, `GetStreamUri`, `GetRecordingSummary`, `GetRecordings`, `GetRecordingJobs`, `GetRecordingJobState`, `GetReceivers`, `GetReceiverState` va avvalgi qurilma, vaqt, protokol, NTP va imkoniyat o‘qishlari. Sozlashni o‘zgartiradigan, qayta yuklaydigan, tizim jurnali yoki zaxira nusxasini oladigan va video yoki audio oqimini oladigan operatsiyalar mavjud emas. `GetStreamUri` faqat manzil matnini qaytaradi, oqimga ulanilmaydi.
+
+Barcha so‘rovlar audit hostining tekshirilgan HTTPS ulanishida ketma-ket, 256 KiB javob va 80 so‘rov chegarasi bilan yuboriladi; qo‘shimcha bosqich uchun alohida muddat (`min(60, timeout × 3)` soniya) bor. Ketma-ket ikki transport xatosi, HTTP darajasidagi rad etish (401/403; bitta amal haqidagi SOAP `NotAuthorized` xatosi emas), sertifikat tekshiruvining muvaffaqiyatsizligi yoki so‘rov byudjetining tugashi bosqichni to‘xtatadi, qolgan o‘qishlar `not_checked` bo‘ladi. Qurilma e’lon qilgan xizmat manzili faqat `/onvif/…` yo‘li sifatida va faqat uning hosti audit qilinayotgan IP yoki kutilgan host nomiga teng bo‘lganda, allaqachon ruxsat etilgan endpointda ishlatiladi. Boshqa host, so‘rov qatori, userinfo yoki yaroqsiz yo‘l ko‘rsatilsa manzil kuzatilmaydi va `ONVIF-ENDPOINTS` da `other_host` / `invalid_path` deb yoziladi. Yo‘naltirish (redirect) hech qachon kuzatilmaydi.
+
+Qurilma turi (kamera yoki NVR/DVR) faqat qurilmaning o‘zi e’lon qilgan xizmatlar, video manbalar soni, qabul qilgichlar (receiver) yoki o‘z model nomi bo‘yicha aniqlanadi; port yoki banner bo‘yicha taxmin qilinmaydi. Noaniq qurilma `unclassified` bo‘lib qoladi va tur belgilanmaydi.
+
+Har bir `CAM-*` tekshiruvi `camera_control_analysis` usuli bilan yoziladi va manba ONVIF tekshiruvlarini identifikator hamda SHA-256 orqali ko‘rsatadi. Manba faqat bitta bo‘lsa, `observed` bo‘lsa, usuli `onvif_https_read_only` bo‘lsa va TLS tekshirilgan bo‘lsa ishlatiladi. Takroriy, soxta yoki muvaffaqiyatsiz manba `not_checked` yoki manbaning o‘z natijasini (`permission_denied`, `unreachable`, `error`, `not_applicable`) beradi, hech qachon `pass` emas.
+
+| Kod | Dalil | Baholash |
+|---|---|---|
+| CAM-01, CAM-02, CAM-03 | `GetDeviceInformation`, `GetServices`, `GetCapabilities`, `GetVideoSources`, `GetReceivers` | Kamera yoki NVR/DVR faqat qurilma o‘zi e’lon qilgan belgilar bo‘yicha `observed`; faqat model nomiga tayansa `tentative`; noaniq — `not_checked`. Ishlab chiqaruvchi va model «qurilmaning o‘z ma’lumoti» deb yoziladi |
+| CAM-04, CAM-21 | ONVIF firmware va imzolangan 1.4 paketdagi `onvifManufacturer` + `onvifModel` yozuvi ([OFFLINE_TRUST.md](OFFLINE_TRUST.md#qurilma-modeli-hayotiy-sikli-net-02-net-14)) | Firmware `observed`; minimal versiyadan past — `finding`, past emas — `pass`; muddat tugagan — `finding`. Yozuv, paket yoki o‘qilgan firmware yo‘q bo‘lsa `not_checked`; ma’lumotnoma xatosi `error` |
+| CAM-05 | Qurilma e’lon qilgan ishlab chiqaruvchi, model va firmware matni; `camera-firmware` turidagi imzolangan advisory | Faqat `candidate` (`tentative`, qo‘lda tasdiqlash kerak). Hech qachon `pass` yoki tasdiqlangan topilma emas |
+| CAM-06 | `GetNetworkProtocols`, TCP ochiq/rad etilgan portlar (21, 23), `WEB-04` | ONVIF HTTP yoqilgan, 21/23 ochiq yoki veb-portda eskirgan TLS (`WEB-04` `finding`) — `finding`. `pass` faqat ro‘yxatda bitta HTTP qatori bo‘lib uning `Enabled` qiymati aniq `false`/`0` o‘qilganda, 21 va 23 rad etilganda va har bir `WEB-04` natijasi `pass` yoki `not_applicable` bo‘lganda. Bo‘sh yoki kesilgan ro‘yxat, HTTP qatori yo‘qligi yoki takrorlanishi, o‘qilmagan `Enabled`, baholanmagan `WEB-04` (`not_checked`, `error`, `unreachable`) va bir portga takroriy `WEB-04` — `not_checked`. Veb TLS bo‘yicha da’vo faqat baholangan veb-port bo‘lsa yoziladi |
+| CAM-07 | `GetStreamUri`, `GetProfiles` | `rtsp://` yoki `http://` — shifrlanmagan (Past); manzilda foydalanuvchi ma’lumoti bo‘lsa — Yuqori (manzildagi foydalanuvchi nomi va parol hech qayerda saqlanmaydi); multicast avtomatik boshlanishi — `finding`. `pass` faqat barcha profillar uchun manzil va multicast holati to‘liq va xavfsiz o‘qilganda (profillar ro‘yxati o‘z sanog‘iga mos bo‘lishi shart). `pass` matni bu faqat qurilma taklif qilgan manzil ekanini, oddiy RTSP ham qabul qilinishi mumkinligini va oqim ochilmaganini yozadi |
+| CAM-08, CAM-10 | `GetReceivers`, `GetReceiverState` va shu auditdagi boshqa qurilmalar | NVR manbalaridan faqat shu auditdagi qurilma manzillari bog‘lanadi; audit tashqarisidagi manzilga ulanilmaydi. Qabul qilgich `NotConnected` va kamera javobsiz — `finding` (O‘rta); `NotConnected`, kamera javob beradi — `finding` (Past, `tentative`); ulangan va javob beradi — `pass`; qolgan zid yoki noaniq holat `observed` / `not_checked` |
+| CAM-09 | `GetReceivers`, `GetReceiverState` | Ulanishi kerak bo‘lgan barcha qabul qilgichlar `Connected` va ro‘yxat to‘liq — `pass`; `NotConnected` — `finding`. Rejimi `NeverConnect` bo‘lgan qabul qilgichning `NotConnected` holati kutilgan holat: topilma emas, `pass` hisobida ham yo‘q deb alohida yoziladi. Takrorlangan qabul qilgich belgisi, ro‘yxatda yo‘q belgi uchun holat qatori, kesilgan yoki o‘qilmagan holat — `observed`, hech qachon `pass`. Kamera uchun `not_applicable` |
+| CAM-11 | `WEB-05`, `WEB-06`, `WEB-09`, `WEB-12` | Bitta CAM-11 topilmasi (biror port uchun `finding` bo‘lsa). `pass` faqat har bir kuzatilgan veb-port to‘liq baholanganda: `WEB-05`, `WEB-09`, `WEB-12` har biri bir martadan va `pass`/`not_applicable`; HTTP port uchun qo‘shimcha `WEB-06` `pass` (HTTPS portda `WEB-06` yo‘q va bo‘lmasligi kerak); port sxemasi dalilda yozilgan bo‘lishi shart. Bitta tekshiruv, yetishmaydigan, takrorlangan, noma’lum yoki o‘qilmagan natija — `observed`. `pass` matni faqat haqiqatda baholangan tekshiruvlarni sanaydi va baholanmaganini («Baholanmagan: WEB-06 …» — faqat HTTPS port bo‘lsa) alohida yozadi; faqat ildiz sahifaning HEAD javobi tahlil qilingani aytiladi |
+| CAM-12 | `NET-09` | Kamera/NVR uchun `NET-09` natijasining aksi; yangi topilma yaratmaydi |
+| CAM-13 | `GetUsers` | Zavod hisobini eslatuvchi nom — `tentative`, aks holda `observed`; ro‘yxat kesilgan va zavod nomi ko‘rinmagan bo‘lsa `not_checked` (faqat o‘qilgan nomlar sanaladi). Parol hech qachon sinalmaydi, `pass` yo‘q |
+| CAM-14 | `ONVIF-TLS` va `WEB-03` | WEB-03 bilan bir xil sertifikat mezonlari (muddat, kalit, imzo, ishonch) |
+| CAM-15 | `GetSystemDateAndTime`, `GetNTP` | 300 soniyadan ortiq farq yoki qo‘lda vaqt va NTP yo‘q — `finding`; NTP, server va farq ma’lum bo‘lsa `pass` (server bilan aloqa tekshirilmaydi); server DHCP orqali olinadigan bo‘lsa va nom ko‘rsatilmasa, matn buni «DHCP orqali» deb yozadi |
+| CAM-16, CAM-18, CAM-23 | Standart ONVIF o‘qishida yo‘q (jurnal, disk, zaxira) | Jonli holatda `not_checked`; `GetSystemLog` va `GetSystemBackup` hech qachon chaqirilmaydi. Quyidagi `recorder` / `camera` oflayn dalili ishlatiladi |
+| CAM-17 | `GetDynamicDNS` | `ClientUpdates` yoki `ServerUpdates` yoqilgan — `finding`, aks holda `observed` |
+| CAM-19 | `GetRecordingJobs`, `GetRecordingJobState`, `GetRecordingSummary` | Xato holati yoki `Idle` (topshiriq rejimi yoki o‘z holati) — `finding`; faol topshiriq bilan 900 soniyadan eski ma’lumot — `finding` (`suspected`, harakat bo‘yicha yozuvda bu me’yor bo‘lishi mumkin). `pass` faqat har bir topshiriqning rejimi ham, o‘z holati ham `Active` deb aniq o‘qilganda (bo‘sh, yo‘q, noma’lum yoki boshqa holat tasdiqlanmagan hisoblanadi), topshiriq belgilari takrorlanmaganda, ro‘yxat to‘liq va oxirgi yozuv yangi bo‘lganda. Aks holda `observed` |
+| CAM-20 | `GetRecordingSummary`, `GetRecordings` | Eng eski va eng yangi qayd oralig‘i `measurement` (soniya); `cameraRetentionMinDays` bo‘lsa shu bo‘yicha baholanadi. O‘lchov faqat yozuvlar soni 1 va undan ko‘p butun son bo‘lsa, ikkala vaqt yaroqli bo‘lsa, eng eskisi 2000-yil 1-yanvardan keyin, eng yangisi qurilma vaqtidan (o‘qilmasa audit kompyuteri vaqtidan) 300 soniyadan ortiq keyin bo‘lmasa va oraliq 3650 kundan oshmasa beriladi. Yozuvlar soni 0 — `observed` (o‘lchovsiz); soni o‘qilmagan yoki vaqtlar ishonchsiz — `not_checked`. Bunday holatda tashkilot mezoni hech qachon `pass`/`finding` bermaydi |
+| CAM-22 | `GetUsers` | Administrator darajali hisoblar soni `measurement` (ta hisob); `cameraAdminAccountsMax` bo‘lsa shu bo‘yicha. O‘lchov faqat ro‘yxat bo‘sh emas, kesilmagan, har bir hisobning nomi bor va darajasi ONVIF darajalaridan biri (`Administrator`, `Operator`, `User`, `Anonymous`, `Extended`; harf kattaligi hisobga olinmaydi) bo‘lsa va nomlar takrorlanmasa beriladi. `Anonymous` darajasi — `finding`; ro‘yxat kesilgan, bo‘sh, o‘qilmagan/noma’lum daraja yoki takroriy nom bo‘lsa `not_checked` (o‘lchovsiz, mezon qo‘llanmaydi) |
+
+Natijalar qurilma tafsilotida, muvofiqlik sahifasida (`checkIds` ga `CAM-07` kabi kod yoziladi) va hisobotlarda boshqa tekshiruvlar bilan bir xil yo‘l orqali ko‘rinadi. Saqlangan audit natijasi o‘zgarmaydi: tashkilot mezonlari va qurilmalararo bog‘lanishlar (CAM-08, CAM-10, CAM-12) natija o‘qilganda nusxaga qo‘llanadi.
+
+### Kamera va NVR sozlamalari dalili
+
+Quyidagi bo‘limlar `arkon-device-evidence-v1` import faylida (yuqoridagi «Qurilma konfiguratsiyasi dalilini import qilish» bo‘limiga qarang) qurilmaning o‘z sozlamalaridan olingan ma’lumotni beradi. Ro‘yxatda yo‘q maydon hech qachon nusxalanmaydi; mantiqiy qiymat o‘rniga matn yoki son, oraliqdan tashqari son, takroriy disk yoki o‘zaro zid qiymat `not_checked` beradi va tafsilotsiz qoladi. Natija operator taqdim etgan ma’lumotga tayanadi, audit uni jonli kuzatmagan.
+
+| Bo‘lim | Maydonlar | Nazorat |
+|---|---|---|
+| `recorder` | `channelCount` (butun, 1–4096), `channelsConnected` va `channelsRecording` (butun, 0 dan `channelCount` gacha) | `NVR-CHANNELS` (CAM-09), `NVR-RECORDING` (CAM-19) |
+| | `disks`: `[{"slot": "1", "state": "healthy"}]` (1–64 ta; `slot` takrorlanmaydi; `state`: `healthy`, `degraded`, `failed`, `missing`) | `NVR-DISKS` (CAM-18) |
+| | `effectiveRetentionDays` (butun, 0–36500), ixtiyoriy `requiredRetentionDays` (1–3650) | `NVR-EFFECTIVE-RETENTION` (CAM-20) |
+| | `adminAccountCount` (butun, 0–1000), ixtiyoriy `maxAdminAccounts` (1–1000) | `NVR-ADMIN-ACCOUNTS` (CAM-22) |
+| | `securityLogEnabled`, `logForwardingConfigured` | `NVR-SECURITY-LOG` (CAM-16) |
+| | `configurationBackupConfigured`, `lastBackupDate` | `NVR-CONFIG-BACKUP` (CAM-23) |
+| | `ntpEnabled` | `NVR-NTP` (CAM-15) |
+| `camera` | `telnetEnabled`, `ftpEnabled`, `httpEnabled` | `CAMERA-LEGACY-PROTOCOLS` (CAM-06) |
+| | `streamEncryptionEnabled`, `multicastEnabled` | `CAMERA-STREAM-PROTECTION` (CAM-07) |
+| | `managementHttpsOnly` | `CAMERA-MANAGEMENT-CHANNEL` (CAM-11) |
+| | `factoryDefaultCredentialsInUse` | `CAMERA-DEFAULT-ACCOUNT` (CAM-13) |
+| | `cloudServiceEnabled`, `p2pEnabled` | `CAMERA-CLOUD-P2P` (CAM-17) |
+| | `adminAccountCount`, `securityLogEnabled`, `logForwardingConfigured`, `configurationBackupConfigured`, `ntpEnabled` | `CAMERA-ADMIN-ACCOUNTS`, `CAMERA-SECURITY-LOG`, `CAMERA-CONFIG-BACKUP`, `CAMERA-NTP` (CAM-22, 16, 23, 15) |
+
+Mavjud `nvr` bo‘limi (`NVR-RETENTION-CONFIG`) o‘zgarmagan. Import natijasi doim `observed` yoki `not_checked`; fayldagi baho `assessment` maydonida saqlanadi.
+
+## Printer va IT IoT nazoratlari
+
+TZ 12.1-bo‘limdagi nazoratlar (PRN-01…13, IOT-01…10) faqat qurilmaning o‘zi printer yoki IT IoT deb e’lon qilgan holatda chiqariladi. Nazorat modullari hech qachon ulanish ochmaydi: ular auditda saqlangan TCP, HTTP, TLS va SNMP tekshiruvlarini o‘qiydi. Chop etish ishlari, hujjatlar, foydalanuvchi nomlari va displey matni o‘qilmaydi; IPP, LPD va JetDirect ma’lumoti yuborilmaydi, sinov varag‘i chop etilmaydi, hech narsa yozilmaydi (SET yo‘q).
+
+### SNMP qurilma profili
+
+**Sozlamalar → Hisoblar ombori → Hisob qo‘shish** oynasida SNMPv3 hisobi uchun «Printer va IT IoT qurilma ma’lumotini ham o‘qish · ixtiyoriy» belgisi (sukut bo‘yicha o‘chiq) qo‘yilsa, `POST /api/vault` so‘rovi `deviceProfile: "printer-iot"` maydonini yuboradi. Belgilanmagan hisob eski xulqda qoladi va qurilma MIBlarini o‘qimaydi. Profil faqat `authPriv` SNMPv3 hisobi va scope ichidagi manzil uchun ishlaydi. Faqat standart jadvallar `GET`/`GETNEXT` bilan o‘qiladi (jadval boshiga 16 qator, jami 3 × 17 + 3 so‘rovdan ko‘p emas): `HOST-RESOURCES-MIB` (qurilmalar, printer, saqlash), `Printer-MIB` (umumiy ma’lumot, sarf materiallari, ogohlantirishlar, kanallar), `ENTITY-MIB`, `UPS-MIB` (faqat identifikatsiya guruhi), `IF-MIB`/`IP-MIB` (MAC). Ishlab chiqaruvchi MIBlari, SNMPv1/v2c va community qiymatlari ishlatilmaydi. Natija `SNMP-HR-DEVICES`, `SNMP-HR-PRINTER`, `SNMP-PRT-GENERAL`, `SNMP-PRT-SUPPLIES`, `SNMP-PRT-ALERTS`, `SNMP-PRT-CHANNELS`, `SNMP-HR-STORAGE`, `SNMP-ENTITY`, `SNMP-UPS-IDENT`, `SNMP-IP-MAC` tekshiruvlari sifatida saqlanadi; zaxiradagi qurilma inventarida `category: "printer"`, `deviceType` (`Printer` yoki `IT IoT`) va `iotClass` (`ups`) yoziladi.
+
+Rol faqat qurilmaning o‘z e’lonidan aniqlanadi: HOST-RESOURCES printer turi yoki Printer-MIB qatorlari — printer; UPS-MIB identifikatsiyasi — IT IoT (UPS). Ikkalasi bir vaqtda e’lon qilinsa yoki hech biri bo‘lmasa rol belgilanmaydi va nazoratlar chiqarilmaydi. Port, banner yoki sahifa sarlavhasi rolni belgilamaydi. UPS-dan boshqa IT IoT sinflari (sensor, shlyuz, kirish nazorati) uchun standart MIB yo‘q, ular faqat quyidagi oflayn dalil bilan baholanadi.
+
+Rolning chegarasi: profil yoqilgan bo‘lsa, HOST-RESOURCES jadvalida printer qatori e’lon qilgan har qanday qurilma (masalan, mahalliy chop etish navbati bor fayl server) printer deb belgilanadi va SNMP inventaridan `category: "printer"` oladi; boshqa hisob bilan olingan server toifasini almashtirishi mumkin. Shu sababli profilni faqat printer yoki UPS bo‘lishi kutilgan qurilmalar doirasidagi hisobga yoqing. Profil yoqilmagan SNMP hisobi bilan o‘qilgan printer uchun PRN-09 va PRN-10 chiqmaydi: ular faqat rol e’lon qilingan qurilmaga qo‘llanadi.
+
+Qiymatlar qat’iy turda qabul qilinadi (butun son, UTF-8 matn): boshqa turdagi qiymat (masalan, Latin-1 matn yoki Gauge32) jadvalni to‘liqsiz qiladi va PRN-13 uchun `pass` bermaydi. `hrPrinterDetectedErrorState` ning bo‘sh (nol uzunlikdagi) qiymati RFC 2790 bo‘yicha «xato belgisi yo‘q» deb o‘qiladi; `pass` uchun baribir `hrDeviceStatus` ishlayotgan va `hrPrinterStatus` aniq bo‘lishi shart. Profil bosqichi kutilmagan xato bilan to‘xtasa, avval o‘qilgan `SNMP-SYSTEM` va interfeys natijalari saqlanadi va `SNMP-DEVICE-PROFILE` tekshiruvi `not_checked` bo‘ladi.
+
+Har bir `PRN-*` va `IOT-*` tekshiruvi `device_control_analysis` usuli bilan yoziladi va manba tekshiruvlarini identifikator hamda SHA-256 orqali ko‘rsatadi. Manba faqat bitta bo‘lsa va kutilgan usul bilan `observed` bo‘lsa ishlatiladi. Yo‘q, takroriy, yaroqsiz yoki muvaffaqiyatsiz manba `not_checked` yoki manbaning o‘z natijasini (`permission_denied`, `unreachable`, `error`) beradi, hech qachon `pass` bermaydi. Qurilmaning o‘zi e’lon qilgan qiymat (ishlab chiqaruvchi, model, firmware, holat) «qurilmaning o‘z ma’lumoti» deb yoziladi.
+
+| Kod | Dalil | Baholash |
+|---|---|---|
+| PRN-01, IOT-01 | `SNMP-ENTITY`, `SNMP-HR-PRINTER`, `SNMP-PRT-GENERAL`; IT IoT uchun `SNMP-UPS-IDENT` | Ishlab chiqaruvchi va model qurilmaning o‘z e’loni bo‘yicha `observed`; biri e’lon qilinmasa `not_checked`. UPS uchun to‘liq UPS-MIB uchligi afzal, ENTITY-MIB bilan aralashtirilmaydi |
+| PRN-02 | `SNMP-IP-MAC`, audit kompyuterining qo‘shnilar jadvali | Qurilma e’lon qilgan MAC va qo‘shnilar jadvali bir xil — `observed`; bir-biriga zid — `tentative`; nol yoki guruh MAC e’lon qilingan bo‘lsa rad etiladi. Hech qachon `pass` emas |
+| PRN-03, IOT-02 | `SNMP-ENTITY` (firmware, dastur), IT IoT uchun `SNMP-UPS-IDENT` | Qurilmaning o‘z versiyasi `observed`. Tarmoq kartasi (agent) versiyasi qurilma firmware i sifatida ishlatilmaydi. Versiya e’lon qilinmasa `not_checked`; yangilanish o‘rnatilgani aniqlanmaydi |
+| PRN-04, IOT-03 | Qurilma e’lon qilgan ishlab chiqaruvchi, model, firmware va imzolangan `printer-firmware` / `iot-firmware` advisory | Faqat `candidate` (`tentative`, qo‘lda tasdiqlash kerak). Hech qachon `pass` yoki tasdiqlangan topilma emas. Imzolangan NVD paketi yoki mos advisory bo‘lmasa nomzod yo‘q ([OFFLINE_TRUST.md](OFFLINE_TRUST.md)) |
+| PRN-05, IOT-06 | `TCP-23`, `TCP-21`, printer uchun `TCP-515`, `TCP-9100`; `SNMP-PRT-CHANNELS`; veb-portlarda `WEB-04` | Port ochiq yoki Printer-MIB kanali ma’lumot qabul qilayotgan eski kanal (LPD, RAW, FTP, TFTP) — `finding` (Telnet — Yuqori, FTP — O‘rta, LPD/RAW — Past). `pass` faqat barcha portlar rad etilganda va printerning o‘zi e’lon qilgan kanallar jadvali (`SNMP-PRT-CHANNELS`) to‘liq o‘qilganda; javobsiz yoki tekshirilmagan port, shuningdek yo‘q, rad etilgan, kesilgan yoki takrorlangan kanallar jadvali — `not_checked` (nostandart portdagi eski kanal istisno qilinmaydi). Ochiq port esa jadval o‘qilmasa ham `finding`. UDP xizmatlari, SNMPv1/v2c va SMBv1 jonli tekshirilmaydi (matnda yoziladi). 515 va 9100 portlari tekshirilishi uchun operator audit portlariga 21, 23, 515 va 9100 ni kiritishi kerak |
+| PRN-06 | `WEB-01`, `WEB-07`, `WEB-06` | Boshqaruv sahifasi shifrlanmagan HTTP orqali ochiq — `finding` (O‘rta); HTTP/HTTPS orqali ochiq, lekin shifrlanmagan emas — `observed` (boshqa tarmoqlardan ochiqligi baholanmaydi, muvofiqlik xulosasi yo‘q); HTTP javobi o‘qilmasa `not_checked` |
+| IOT-05 | `WEB-05`, `WEB-06`, `WEB-09`, `WEB-12` | Veb-interfeys sarlavhalari, shifrlanmagan kanal, konfiguratsiya va cookie nazoratlaridan biri `finding` bo‘lsa — `finding`; `pass` faqat har bir kuzatilgan veb-port to‘liq baholanganda ([CAM-11](#kamera-va-nvr-nazoratlari) bilan bir xil mezon) |
+| PRN-07 | `SNMP-SYSTEM` | SNMPv3 `authPriv` so‘roviga javob berdi va faqat o‘qish ruxsati berildi — `observed` (SHA-1 bo‘lsa eslatma bilan). SNMPv1/v2c va standart community tekshirilmaydi, yozish ruxsati sinalmaydi, shu sababli jonli `pass` yo‘q; `printer` oflayn dalili bu holatni baholaydi |
+| PRN-08, IOT-07 | `WEB-01`, `WEB-06` | Shifrlanmagan HTTP portida Basic autentifikatsiya so‘ralsa — `finding` (Yuqori); aks holda faqat `observed` (ildiz sahifa HEAD javobi), hech qachon `pass` emas. Parol sinalmaydi, kirilmaydi va zavod hisobi tekshirilmaydi; zavod hisobi va boshqaruv autentifikatsiyasi `printer`/`iot` oflayn dalili bilan baholanadi |
+| PRN-09, IOT-08 | `NET-09` | Tashkilot segmentatsiya siyosati natijasining aksi (`device_policy_link`); yangi topilma yaratmaydi |
+| PRN-10 | `NET-07` | Tashkilot ruxsat etilgan xizmatlar ro‘yxati natijasining aksi; yangi topilma yaratmaydi |
+| IOT-09 | `NET-01` | Qurilma tasdiqlangan inventarda bormi — `NET-01` natijasining aksi; yangi topilma yaratmaydi |
+| PRN-11 | `WEB-03` | `WEB-03` bilan bir xil sertifikat mezonlari (muddat, kalit, imzo, ishonch). IPPS (631) va boshqa portlarda TLS tekshirilmaydi |
+| PRN-12 | `SNMP-HR-STORAGE`, `printer` oflayn dalili | Qattiq disk e’lon qilingan — `observed` (ishlar diskda qolishi mumkin); disk ko‘rinmasa ham `observed`, ammo ishlar xotirada qolishi istisno qilinmaydi; jadval to‘liq o‘qilmasa `not_checked`. Shifrlash va saqlash muddati faqat oflayn dalilda |
+| PRN-13 | `SNMP-HR-DEVICES`, `SNMP-HR-PRINTER`, `SNMP-PRT-GENERAL`, `SNMP-PRT-SUPPLIES`, `SNMP-PRT-ALERTS` | Qurilmaning o‘zi e’lon qilgan xato yoki ishlamaslik holati — `finding` (Past). `pass` faqat holatlar, ogohlantirishlar, qurilmalar, printerlar va sarf materiallari to‘liq o‘qilib barchasi sog‘lom bo‘lganda; o‘qilmagan daraja, noma’lum yoki nolga teng sig‘im (`prtMarkerSuppliesMaxCapacity` −1, −2, −3, 0) yoki kesilgan jadval — `observed`. Daraja noldan katta bo‘lsa-yu sig‘im noma’lum bo‘lsa, «kam» yoki «to‘lgan» baholanmaydi. Printer-MIB (RFC 3805) bo‘yicha sarf materialida daraja — qolgan miqdor, chiqindi idishida (receptacle) esa qolgan bo‘sh joy: idish 0 da to‘lgan, kam bo‘sh joy qolsa «to‘lishga yaqin» deb yoziladi |
+| IOT-04 | `NET-REACHABILITY` (TCP port sinovi) | Ochiq TCP portlar ro‘yxati `observed`; port nomi faqat taxmin. Javobsiz port yopiq deb hisoblanmaydi |
+| IOT-10 | — | Jonli holatda doim `not_checked` (bulut, DDNS, P2P va masofaviy qo‘llab-quvvatlash standart MIBda yo‘q); `iot` oflayn dalili ishlatiladi |
+
+Qurilma qo‘shimcha tekshiruvlarga javob bermasa (hisob huquqi yo‘q, ulanib bo‘lmadi) tegishli nazorat `permission_denied` yoki `unreachable` bo‘ladi. PRN-09, PRN-10, IOT-08 va IOT-09 natijalari saqlanmaydi: siyosat natija o‘qilganda nusxaga qo‘llanadi, shu sababli tashkilot siyosatini o‘zgartirish eski auditni qayta yozmaydi.
+
+Natijalar qurilma tafsilotida, muvofiqlik sahifasida (`checkIds` ga `PRN-05` kabi kod yoziladi) va hisobotlarda boshqa tekshiruvlar bilan bir xil yo‘l orqali ko‘rinadi. Nazoratlar jonli qurilma, ishlab chiqaruvchi API yoki real CVE ma’lumotlari bilan hali qabul qilinmagan: katalogda ular `partial` holatida.
+
+### Printer va IT IoT sozlamalari dalili
+
+Quyidagi maydonlar `arkon-device-evidence-v1` import faylining `printer` va `iot` bo‘limlarida qabul qilinadi (yuqoridagi «Qurilma konfiguratsiyasi dalilini import qilish» bo‘limiga qarang). Ro‘yxatda yo‘q maydon hech qachon nusxalanmaydi; mantiqiy qiymat o‘rniga matn yoki son, oraliqdan tashqari son yoki o‘zaro zid qiymat `not_checked` beradi va tafsilotsiz qoladi. Nazorat faqat uning maydonlaridan kamida biri faylda bo‘lsa chiqariladi (`PRN-COMPLETED-JOBS` va `IOT-CLOUD-SERVICE` har doim).
+
+| Bo‘lim | Maydonlar | Nazorat |
+|---|---|---|
+| `printer` | `retainCompletedJobs` | `PRN-COMPLETED-JOBS` |
+| | `telnetEnabled`, `ftpEnabled`, `lpdEnabled`, `rawPrintEnabled` | `PRN-LEGACY-PROTOCOLS` (PRN-05) |
+| | `managementHttpsOnly` | `PRN-MANAGEMENT-CHANNEL` (PRN-06) |
+| | `snmpV1V2cEnabled`, `snmpDefaultCommunityInUse` | `PRN-SNMP-CONFIG` (PRN-07) |
+| | `factoryDefaultCredentialsInUse`, `managementAuthenticationRequired` | `PRN-AUTHENTICATION-CONFIG` (PRN-08) |
+| | `documentStorageEncrypted`, `completedJobRetentionHours`, `maxCompletedJobRetentionHours` (butun, 0–8760) | `PRN-DOCUMENT-STORAGE` (PRN-12) |
+| `iot` | `cloudServiceEnabled` | `IOT-CLOUD-SERVICE` |
+| | `p2pEnabled`, `remoteSupportEnabled`, `ddnsEnabled` | `IOT-EXTERNAL-SERVICES` (IOT-10) |
+| | `telnetEnabled`, `ftpEnabled`, `httpEnabled` | `IOT-LEGACY-PROTOCOLS` (IOT-06) |
+| | `managementHttpsOnly` | `IOT-MANAGEMENT-CHANNEL` (IOT-05) |
+| | `factoryDefaultCredentialsInUse`, `managementAuthenticationRequired` | `IOT-AUTHENTICATION-CONFIG` (IOT-07) |
+
+Yoqilgan xizmat — `finding`; barcha maydon aniq o‘chiq (yoki xavfsiz) qiymatda — fayldagi baho `pass`; biror qiymat yetishmasa — `not_checked`. Hujjat saqlash uchun shifrlanmagan xotira yoki saqlash muddati chegaradan uzun bo‘lsa `finding`, qiymatlar qisman bo‘lsa `observed`. Import natijasi doim `observed` yoki `not_checked`; fayldagi baho `assessment` maydonida saqlanadi. Zavod hisobi haqidagi maydon faqat operator bayoni: parol sinalmaydi.
+
+## Tarmoq siyosati: tasdiqlangan inventar, xizmatlar va segmentatsiya
+
+`GET/PUT /api/policy` (yoki Sozlamalar → Siyosat va mezonlar → «Tarmoq siyosati») uchta ixtiyoriy maydonni saqlaydi. Audit faqat faktlarni yozadi (manzil, qo‘shnilar jadvalidagi MAC, ochiq TCP portlar, port tekshiruvi to‘liqligi); siyosat audit boshlanishida olinadi, audit nuqtalarida hamda import paytida nusxaga tatbiq etiladi va saqlangan natijaga siyosat versiyasi yoziladi (saqlangan natija keyin qayta baholanmaydi). Siyosat bo‘sh bo‘lsa NET-01, NET-07 va NET-09 `not_checked` bo‘lib qoladi.
+
+| Maydon | Shakl | Natija |
+| --- | --- | --- |
+| `approvedInventory` (NET-01) | `[{"ip": "10.1.0.5", "mac": "aa:bb:cc:00:11:22", "name": "…", "owner": "…"}]`, 5000 tagacha; `ip` yoki `mac` kerak | Ro‘yxatda bor — `pass`; yo‘q — `finding` («noma’lum», zararli emas); MAC kuzatilmasa yoki boshqa bo‘lsa mos ravishda `not_checked` / `finding` |
+| `serviceAllowlist` (NET-07) | `{"default": [22, 443], "byCategory": {"printer": [631, 9100]}}` | Ruxsat etilmagan ochiq TCP port — har bir port uchun `finding`; har bir so‘ralgan port javob bergan (ochiq yoki rad etilgan) va ortiqcha port yo‘q — `pass` (faqat javob bergan portlar uchun); tur ro‘yxati yo‘q, tekshiruv to‘liq emas yoki biror port javob bermagan (timeout) / xato bergan — `not_checked` |
+| `segmentation` (NET-09) | `{"zones": [{"name": "ofis", "cidrs": ["10.1.0.0/24"]}], "forbidden": [{"from": "ofis", "to": "server", "ports": [3389]}]}` | Audit kompyuteri turgan zonadan taqiqlangan port ochiq kuzatildi — `finding`; kuzatilmadi — `observed` (hech qachon `pass` emas); zona noaniq, taqiqlangan port so‘rovda yo‘q yoki u javob bermagan (timeout) / xato bergan — `not_checked` (javobsiz port yopiq deb hisoblanmaydi) |
+
+MAC audit kompyuterining mahalliy qo‘shnilar jadvalidan (Linux `/proc/net/arp`, Windows IP Helper) olinadi va faqat shu segmentdagi manzillar uchun mavjud; jadvalda yo‘q manzil MACsiz qoladi. Jadval har bir javob bergan qurilma tekshirilgandan **keyin** o‘qiladi (tekshiruvning o‘zi OS ga manzilni aniqlatadi), shuning uchun MAC kesh holatiga bog‘liq emas. Linux `/proc/net/arp` eskirgan yozuvni yangisidan ajratmaydi, shu sabab holat yozilmaydi. Bu so‘rov tarmoqqa paket yubormaydi. Eslatma: avval faqat IP bo‘yicha (`ip_only`) saqlangan qurilma MAC bog‘lana boshlagach, inventarda bir martalik `ip_mac` identifikatoriga o‘tadi; eski yozuv eskirgan yozuv bo‘lib qoladi.
+
+## Audit tayyorgarligi
+
+Audit boshida natijaga `preflight` yoziladi: faol IPv4 adapterlar, standart marshrut (Linux; boshqa tizimda `unknown`), scope manzillarining mahalliy segmentga tegishli/yo‘nalishli/o‘z manzili bo‘yicha sonlari, scope ichidagi hostnamelar, istisnolar va vakolat muddati. Ogohlantirishlar hodisa jurnaliga yoziladi va auditni to‘xtatmaydi; scope va vakolat qoidalari o‘zgarmaydi.
+
 ## Qurilma konfiguratsiyasi dalilini import qilish
 
 Administrator yoki auditor **Auditlar → Import** orqali `arkon-device-evidence-v1` formatidagi UTF-8 JSON faylini yuklaydi. Faylda 500 tagacha qurilma bo‘lishi mumkin. Har qatorga raqamli `ip`, ixtiyoriy `mac` va kamida bitta quyidagi bo‘lim beriladi.
@@ -131,9 +326,23 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-device-evidence
 | Bo‘lim | Qabul qilinadigan qiymat | Dalilning doirasi |
 | --- | --- | --- |
 | `network` | `managementVlanId` butun son, 1–4094. `managementAclBound` mantiqiy qiymat | Boshqaruv VLAN identifikatori va boshqaruv interfeysiga ACL biriktirilishi |
-| `printer` | `retainCompletedJobs` mantiqiy qiymat | Yakunlangan chop etish ishlarini qurilmada saqlash sozlamasi |
-| `iot` | `cloudServiceEnabled` mantiqiy qiymat | Bulut xizmati sozlamasi |
+| `printer` | `retainCompletedJobs` mantiqiy qiymat; eskirgan protokollar, boshqaruv kanali, SNMP, autentifikatsiya va hujjat saqlash maydonlari [Printer va IT IoT sozlamalari dalili](#printer-va-it-iot-sozlamalari-dalili) jadvalida | Yakunlangan chop etish ishlarini saqlash va PRN-05, 06, 07, 08, 12 uchun qurilmaning o‘z sozlamalari |
+| `iot` | `cloudServiceEnabled` mantiqiy qiymat; tashqi xizmatlar, eskirgan protokollar, boshqaruv kanali va autentifikatsiya maydonlari xuddi shu jadvalda | Bulut xizmati va IOT-05, 06, 07, 10 uchun qurilmaning o‘z sozlamalari |
 | `nvr` | `fixed_days` rejimida `configuredRetentionDays` 1–2 147 483 647 oralig‘idagi butun son. `capacity_based` rejimida kun qiymati berilmaydi. `unknown` noma’lum holatni bildiradi | Yozuvni saqlash rejimi va sozlangan muddat |
+| `recorder` | NVR/DVR kanallari, yozuv, disklar, amaldagi saqlash muddati, administrator hisoblari, jurnal, zaxira va NTP. Maydonlar [Kamera va NVR sozlamalari dalili](#kamera-va-nvr-sozlamalari-dalili) jadvalida | CAM-09, 15, 16, 18, 19, 20, 22, 23 uchun qurilmaning o‘z sozlamalari |
+| `camera` | Eskirgan protokollar, oqim himoyasi, boshqaruv kanali, zavod hisobi, bulut/P2P, administrator hisoblari, jurnal, zaxira va NTP. Maydonlar xuddi shu jadvalda | CAM-06, 07, 11, 13, 15, 16, 17, 22, 23 uchun qurilmaning o‘z sozlamalari |
+
+`network` bo‘limi quyidagi qo‘shimcha maydonlarni ham qabul qiladi. Nazorat faqat uning maydonlaridan kamida biri faylda bo‘lsa chiqariladi; mantiqiy qiymat o‘rniga matn, son yoki noaniq ro‘yxat `not_checked` beradi. Dalil faqat sonlarni saqlaydi (server nomlari va sirlar saqlanmaydi).
+
+| Nazorat | Maydonlar | Baholash |
+| --- | --- | --- |
+| NET-10 vaqt | `ntpServers` (0–16 ta matn), `ntpSynchronized` | Serversiz — `finding`; server bor va sinxron — `pass`; sinxron emas — `finding`; sinxronlik ko‘rsatilmagan — `observed` |
+| NET-11 jurnal | `loggingEnabled`, `syslogServers` | O‘chirilgan — `finding`; yoqilgan va masofaviy server bor — `pass`; faqat mahalliy — `observed` |
+| NET-12 zaxira | `configBackupEnabled`, `lastConfigBackupAt` (sana, kelajakda bo‘lmasin) | O‘chirilgan — `finding`; yoqilgan — `observed` (hech qachon `pass` emas: nusxa yangiligi va tiklanishi tekshirilmaydi) |
+| NET-13 boshqaruv tarmog‘i | `managementVlanId`, `userVlanIds` (1–4094), `managementAclBound` | Boshqaruv VLAN foydalanuvchi VLANlarida bor — `finding`; alohida va ACL biriktirilgan — `pass`; aks holda `observed` |
+| NET-15 kirish va vakolat | `centralAuthentication`, `roleBasedAccess` | Biri `false` — `finding`; ikkalasi `true` — `pass`; bittasi noma’lum — `observed` |
+
+Fayldagi baho `assessment` maydonida; import natijasining o‘zi har doim `observed` yoki `not_checked` bo‘ladi, jonli `pass` bo‘lmaydi.
 
 Natijalar audit tarixida, qurilma tafsilotlarida va texnik hisobotda **Qurilma konfiguratsiyasi · Import** manbasi bilan ko‘rinadi. Taqdim etilgan sozlama `observed`, yetishmagan, zid yoki takrorlangan dalil `not_checked` bo‘ladi. Dalil bilan fayl nomi, qator raqami va SHA-256 xeshi saqlanadi. Jonli inventar, muvofiqlik hisobi va tekshirilgan qurilmalar soni uchun alohida kuzatuv talab qilinadi.
 

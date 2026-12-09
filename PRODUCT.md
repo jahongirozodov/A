@@ -4,7 +4,7 @@ Foydalanuvchi tasdiqlangan desktop dizaynini saqlab, GitHub bo‘lmasdan shu ish
 
 ## Tasdiqlangan kompozitsiya
 
-Interfeys `DESIGN.md` v3 dizayn tizimiga asoslanadi: grafit (to‘q) va yorug‘ mavzular, mahalliy Inter va JetBrains Mono, guruhlangan yig‘iladigan navigatsiya, KPI tasmasi, xavf diagrammasi, qurilma turlari, saralanadigan zich jadvallar, tabli qurilma paneli va pan/zoom topologiya xaritasi. Xaritada faqat kuzatuv va mantiqiy guruhlar ko‘rsatiladi; fizik ulanish chizilmaydi. Shell CSS grid bilan oyna o‘lchamiga moslashadi; `design/approved-reference.png` (v1.3, 1672 × 941) tarixiy namuna sifatida saqlanadi. Animatsiyalar qisqa, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
+Interfeys `DESIGN.md` v3 dizayn tizimiga asoslanadi: to‘q “Radar” va yorug‘ mavzular, mahalliy Inter, Rajdhani va JetBrains Mono, guruhlangan yig‘iladigan navigatsiya, bosh sahifadagi “Kuzatuv markazi” (guruhlar bo‘yicha qurilmalar radari, qurilmalar to‘ri, jarayon va qolgan ishlar), saralanadigan zich jadvallar, tabli qurilma paneli va pan/zoom topologiya xaritasi. Xaritada faqat kuzatuv va mantiqiy guruhlar ko‘rsatiladi; fizik ulanish chizilmaydi. Shell CSS grid bilan oyna o‘lchamiga moslashadi; `design/approved-reference.png` (v1.3, 1672 × 941) tarixiy namuna sifatida saqlanadi. Animatsiyalar qisqa, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
 
 ## Haqiqiy audit
 
@@ -14,7 +14,7 @@ Domain Admin ixtiyoriy, faqat AD uchun. Windows hisoblari WinRM HTTPS orqali, Li
 
 ## Desktop va lokal xizmat
 
-NiceGUI/pywebview native qobig‘i va ayni HTML interfeys bor. Standalone lokal brauzer rejimi ham mavjud. API faqat 127.0.0.1; server Host/Origin, sessiya, CSRF va RBACni tekshiradi. Tashqi domen, hosting, internet yoki AD a’zoligi asosiy auditga shart emas.
+NiceGUI/pywebview native qobig‘i va ayni HTML interfeys bor. Standalone lokal brauzer rejimi ham mavjud. Yangi audit oynasi va Sozlamalar → Umumiy shu kompyuterning o‘z tarmog‘ini (interfeys jadvalidan, paketsiz) faqat taklif sifatida ko‘rsatadi. Yangi audit oynasida doira maydoni bo‘sh bo‘lsa va bitta aniq tarmoq topilsa, u maydonga oldindan yoziladi; Sozlamalarda hech narsa oldindan yozilmaydi, taklif faqat bosilganda qo‘llanadi. Audit hech qachon o‘zi boshlanmaydi va taklif dalil emas. API faqat 127.0.0.1; server Host/Origin, sessiya, CSRF va RBACni tekshiradi. Tashqi domen, hosting, internet yoki AD a’zoligi asosiy auditga shart emas.
 
 Birinchi mahalliy admin yaratiladi; tayyor parol yo‘q. Admin/auditor/viewer ilova rollari OS/Domain Admin huquqidan mustaqil. Parollar Argon2id, recordlar AES-GCM, Windows kaliti user-scoped DPAPI. Linuxdagi 0600 kalit faqat ishlab chiqish/laboratoriya variantining himoya modeli. SQLite indeks metama’lumoti shifrlanmagan; butun disk darajasida shifrlash deb da’vo qilinmaydi.
 

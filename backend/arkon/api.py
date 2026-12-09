@@ -23,7 +23,9 @@ from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare
 from .configuration_evidence import configuration_snapshot_format
 from .engine import AuditEngine
 from .imports import parse_import
+from .neighbor_correlation import read_neighbor_rows
 from .knowledge import KnowledgeStore, verify_license
+from .local_networks import local_network_suggestions
 from .neighbor_inventory import capture_neighbors
 from .reports import render_report
 from .security import COOKIE, LocalBoundary, Sessions, attach_cookie
@@ -104,7 +106,8 @@ class Application:
         update_key = trust / "knowledge-public.pem"
         self.license_key = (trust / "license-public.pem").read_bytes() if (trust / "license-public.pem").exists() else None
         self.knowledge = KnowledgeStore(self.data_dir / "knowledge", public_key=update_key.read_bytes() if update_key.exists() else None)
-        self.engine = AuditEngine(on_snapshot=self.checkpoint, credential_lookup=self.store.vault_get)
+        self.engine = AuditEngine(on_snapshot=self.checkpoint, credential_lookup=self.store.vault_get,
+                                  neighbor_reader=read_neighbor_rows)
         # Restart restores evidence, never re-launches a scan.
         for record in self.store.list_runs(10000):
             if record.get("resultStatus") in {"running", "paused"}:
@@ -362,7 +365,9 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                 context.next_context = {"settings": settings, "operator": session.user["username"],
                     "authorization": payload.get("authorization", {}), "knowledge": knowledge_status}
                 try:
-                    snapshot = context.engine.start(payload, knowledge_matcher=catalogue.match_inventory if catalogue else None)
+                    snapshot = context.engine.start(payload, knowledge_matcher=catalogue.match_inventory if catalogue else None,
+                                                lifecycle_lookup=catalogue.lifecycle_for if catalogue else None,
+                                                camera_lifecycle_lookup=catalogue.onvif_lifecycle_for if catalogue else None)
                     context.run_context[snapshot["auditId"]] = context.next_context
                     if context.store.get_run(snapshot["auditId"]) is None:
                         context.checkpoint(snapshot)
@@ -415,6 +420,12 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             return {"auditId": audit_id, "saved": saved, **summary}
 
         return await run_in_threadpool(collect)
+
+    @app.get("/api/network/local")
+    def local_networks(request: Request):
+        # Suggestion only: reads this computer's own interface table, sends nothing, starts nothing.
+        session_for(request, roles={"admin", "auditor"})
+        return local_network_suggestions(context.store.get_settings().get("maxHosts"))
 
     @app.get("/api/findings")
     def findings(request: Request):

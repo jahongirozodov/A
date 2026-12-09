@@ -17,10 +17,20 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Callable
 
+from .camera_controls import camera_checks, read as read_onvif_check
+from .camera_lifecycle import camera_lifecycle_checks
 from .collectors import capabilities, collect_for_host
+from .device_lifecycle import lifecycle_checks
+from .device_snmp import device_role, firmware_observation
 from .distribution_fixes import parse_source_rpm
+from .iot_controls import iot_checks
 from .knowledge_catalog import InventoryMatches, InventoryVersion
+from .neighbor_correlation import SOURCE as NEIGHBOR_SOURCE, neighbor_macs
 from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, stable_id, utc_now
+from .network_policy import add_policy_facts
+from .local_networks import read_local_interfaces
+from .preflight import build_preflight, read_default_route
+from .printer_controls import printer_checks
 from .scope import ScopePlan, address_in_scope, parse_scope
 
 
@@ -80,6 +90,14 @@ def _local_inventory() -> dict:
     except (ImportError, OSError):
         inventory["interfaceLimitation"] = "Lokal interfeys inventari olinmadi."
     return inventory
+
+
+def _read_preflight_sources():
+    try:
+        interfaces = read_local_interfaces()
+    except Exception:
+        interfaces = []
+    return interfaces, read_default_route()
 
 
 def _inventory_proof(checks, check_id, method):
@@ -209,6 +227,54 @@ def _knowledge_observations(checks):
     return list(products.values())
 
 
+def _web_banner_observations(checks):
+    """Product and version a web server announced in a response header (WEB-02), numeric versions only.
+
+    A header read as ambiguous (duplicate Server header) is not ``observed`` and is skipped, as is any
+    banner whose version is not a plain dotted number: such a value would be guessed, not compared.
+    """
+    products = {}
+    for item in checks:
+        proof = item.get("evidence") if item.get("id") == "WEB-02" and item.get("outcome") == "observed" else None
+        details = proof.get("details") if isinstance(proof, dict) else None
+        if (not isinstance(details, dict) or proof.get("method") != "web_response_analysis"
+                or proof.get("source") != "network" or details.get("basis") != "response_header"
+                or not isinstance(details.get("products"), list)):
+            continue
+        for banner in details["products"]:
+            if (not isinstance(banner, dict) or banner.get("numeric") is not True
+                    or not isinstance(banner.get("product"), str) or not isinstance(banner.get("version"), str)
+                    or not banner["product"].strip() or not banner["version"].strip()
+                    or not banner["product"].strip().isprintable() or "\ufffd" in banner["product"]):
+                continue
+            product, version = banner["product"].strip(), banner["version"].strip()
+            products.setdefault((product.casefold(), version),
+                                InventoryVersion(product, version, "web-banner", "WEB-02", proof.get("sha256")))
+    return list(products.values())
+
+
+def _camera_firmware_observations(checks):
+    """Manufacturer, model and firmware a camera or recorder reported through ONVIF (CAM-05), when all three are plain text."""
+    info = read_onvif_check(checks, "ONVIF-DEVICE")
+    if info is None:
+        return []
+    response, source = info
+    vendor, model, version = (" ".join(str(response.get(key) or "").split()) for key in ("Manufacturer", "Model", "FirmwareVersion"))
+    if (not vendor or not model or not version or len(version) > 128
+            or not all(value.isprintable() and "\ufffd" not in value for value in (vendor, model, version))):
+        return []
+    return [InventoryVersion(f"{vendor} {model}", version, "camera-firmware", "ONVIF-DEVICE", source["evidence"].get("sha256"))]
+
+
+def _device_firmware_observations(checks):
+    """Manufacturer, model and firmware a printer or an IT IoT device reported about itself through standard SNMP MIBs, when all three are plain text."""
+    found = firmware_observation(checks, device_role(checks))
+    if found is None:
+        return []
+    product, version, kind, source = found
+    return [InventoryVersion(product, version, kind, source["id"], (source.get("evidence") or {}).get("sha256"))]
+
+
 class _Run:
     def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
@@ -222,6 +288,13 @@ class _Run:
         self.paused_at: float | None = None
         self.paused_total = 0.0
         self.credentials: list[dict] = []
+        # LAN-03: last neighbour-table read; hosts finished after it started trigger a new read (see _neighbor_mac).
+        self.neighbor_lock = threading.Lock()
+        self.neighbors: dict[str, str] = {}
+        self.neighbor_read_at: float | None = None
+        self.neighbor_wanted = frozenset(plan.addresses)
+        self.lifecycle_lookup: Callable[[str], dict | None] | None = None
+        self.camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None
         self.completed = 0
         self.snapshot = {
             "schemaVersion": "2.0", "auditId": "AUD-" + uuid.uuid4().hex[:16].upper(),
@@ -261,8 +334,12 @@ class _Run:
 
 class AuditEngine:
     def __init__(self, on_snapshot: Callable[[dict], None] | None = None,
-                 credential_lookup: Callable[[str], dict] | None = None):
+                 credential_lookup: Callable[[str], dict] | None = None,
+                 neighbor_reader: Callable[[], list] | None = None,
+                 preflight_reader: Callable[[], tuple[list, str]] | None = None):
         self._on_snapshot = on_snapshot
+        self._preflight_reader = preflight_reader or _read_preflight_sources
+        self._neighbor_reader = neighbor_reader
         self._credential_lookup = credential_lookup
         self._lock = threading.RLock()
         self._publish_lock = threading.Lock()
@@ -270,7 +347,9 @@ class AuditEngine:
         self._latest: str | None = None
         self._closed = False
 
-    def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None) -> dict:
+    def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None,
+              lifecycle_lookup: Callable[[str], dict | None] | None = None,
+              camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None) -> dict:
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
@@ -306,6 +385,8 @@ class AuditEngine:
                           "maxHosts": maximum, "timeoutMs": timeout, "concurrency": concurrency,
                           "collectorTimeoutMs": collector_timeout, "credentialIds": list(dict.fromkeys(credential_ids))}
             run = _Run(plan, normalized, expiry, knowledge_matcher)
+            run.lifecycle_lookup = lifecycle_lookup
+            run.camera_lifecycle_lookup = camera_lifecycle_lookup
             audit_id = run.snapshot["auditId"]
             self._runs[audit_id] = run
             self._latest = audit_id
@@ -481,6 +562,10 @@ class AuditEngine:
             if inventory.get("category") in {"server", "workstation", "network", "camera", "printer", "other"}:
                 device["category"] = inventory["category"]
                 device["type"] = {"server": "Server", "workstation": "Ishchi stansiya", "network": "Tarmoq qurilmasi", "camera": "Kamera", "printer": "Printer", "other": "Noma’lum"}[inventory["category"]]
+                if inventory["category"] == "camera" and inventory.get("deviceType") in {"Kamera", "NVR / DVR"}:
+                    device["type"] = inventory["deviceType"]
+                if inventory["category"] == "printer" and inventory.get("deviceType") in {"Printer", "IT IoT"}:
+                    device["type"] = inventory["deviceType"]
             observed_auth = any(item["outcome"] in {"observed", "pass", "finding"} for item in auth["checks"])
             if observed_auth:
                 device["responsive"] = True
@@ -497,12 +582,135 @@ class AuditEngine:
                 device["coverageReason"] = "Tarmoq kuzatuvlari bajarildi; mos scope ichidagi hisob tanlanmagani sababli ichki konfiguratsiya tekshirilmadi."
         for item in device["findings"]:
             item["deviceId"], item["device"], item["ip"] = device["id"], device["name"], device["ip"]
+        self._correlate_neighbor(run, device)
         self._match_knowledge(run, device)
+        lifecycle, lifecycle_findings = lifecycle_checks(ip, device["checks"], run.lifecycle_lookup)
+        device["checks"].extend(lifecycle)
+        for item in lifecycle_findings:
+            item["device"] = device["name"]
+        device["findings"].extend(lifecycle_findings)
+        self._camera_controls(run, device)
+        self._device_controls(run, device)
+        add_policy_facts(device)
         return device
+
+    def _camera_controls(self, run: _Run, device: dict):
+        """CAM-* controls of a device read through ONVIF; derived only from the checks already stored for it."""
+        inventory = device.get("inventory") if isinstance(device.get("inventory"), dict) else {}
+        checks, findings = camera_checks(device["ip"], device["checks"], inventory, device.get("category"))
+        if not checks:
+            return
+        port = inventory.get("onvifEndpoint", {}).get("port", 0)
+        lifecycle, lifecycle_findings = camera_lifecycle_checks(device["ip"], port, device["checks"], run.camera_lifecycle_lookup)
+        device["checks"].extend(checks + lifecycle)
+        for item in findings + lifecycle_findings:
+            item["device"] = device["name"]
+        device["findings"].extend(findings + lifecycle_findings)
+
+    def _device_controls(self, run: _Run, device: dict):
+        """PRN-* or IOT-* controls of a device that declared itself a printer or an IT IoT device through standard SNMP MIBs; derived only from stored checks."""
+        role = device_role(device["checks"])
+        if role not in {"printer", "iot"}:
+            return
+        inventory = device.get("inventory") if isinstance(device.get("inventory"), dict) else {}
+        checks, findings = (printer_checks if role == "printer" else iot_checks)(device["ip"], device["checks"], inventory, device.get("category"))
+        device["checks"].extend(checks)
+        for item in findings:
+            item["device"] = device["name"]
+        device["findings"].extend(findings)
+
+    def _correlate_neighbor(self, run: _Run, device: dict):
+        """LAN-03: the MAC of an audited address, taken from this computer's neighbour table (no packet is sent).
+
+        The table is read only after this host was probed: the probe's own connection is what makes the operating
+        system resolve an on-link address, so reading earlier would give a MAC only when the cache happened to be
+        warm and the device would change identity between audits."""
+        if self._neighbor_reader is None or not device.get("responsive") or not self._gate(run):
+            return
+        try:
+            mac = self._neighbor_mac(run, device["ip"])
+        except Exception:
+            return  # An unreadable table leaves the MAC unknown; it never stops the host's audit.
+        if mac is None:
+            return
+        device["mac"], device["macSource"] = mac, NEIGHBOR_SOURCE
+        proof = evidence("os_neighbor_table", device["ip"], {"mac": mac, "table": "local-os-neighbor-cache", "networkRequests": False},
+                         source="local_os")
+        device["checks"].append(check("LAN-MAC", "MAC manzili (mahalliy qo‘shnilar jadvali)", "observed", proof,
+                                      "MAC audit kompyuterining qo‘shnilar jadvalidan, shu qurilma tekshirilgandan keyin olindi; faqat shu tarmoq segmentidagi "
+                                      "qurilmalar uchun mavjud. Jadval eskirgan yozuvni yangisidan ajratmaydi."))
+
+    def _neighbor_mac(self, run: _Run, ip: str) -> str | None:
+        needed_after = time.monotonic()  # every connection to this host has ended
+        with run.neighbor_lock:
+            # One read serves every host that finished before it started; later finishers cause a new read.
+            if run.neighbor_read_at is None or run.neighbor_read_at < needed_after:
+                started = time.monotonic()
+                run.neighbors = neighbor_macs(run.neighbor_wanted, self._neighbor_reader)
+                run.neighbor_read_at = started
+            return run.neighbors.get(ip)
 
     def _match_knowledge(self, run: _Run, device: dict):
         """Compare observed versions against the catalogue pinned for this audit."""
         device["advisories"] = []
+        self._match_inventory(run, device)
+        self._match_web_banners(run, device)
+        self._match_camera_firmware(run, device)
+        self._match_device_firmware(run, device)
+
+    def _add_candidates(self, run: _Run, device: dict, products, matched, candidate_ids) -> bool:
+        """Turn catalogue matches into reviewable candidates. False when the audit was stopped meanwhile."""
+        for index, advisories in matched.candidates.items():
+            if not self._gate(run):
+                return False
+            observed = products[index]
+            product, version, kind = observed.product, observed.version, observed.kind
+            for advisory in advisories:
+                if len(device["advisories"]) >= 500:
+                    break
+                advisory_id = advisory.get("id")
+                candidate_id = stable_id(device["id"], kind, product.casefold(), version, advisory_id)
+                if candidate_id in candidate_ids:
+                    continue
+                candidate_ids.add(candidate_id)
+                details = {"product": product, "version": version, "inventoryCheckId": observed.check_id,
+                           "evidenceKind": kind, "advisoryId": advisory_id, "matchBasis": advisory.get("matchBasis"),
+                           "knowledgeSequence": advisory.get("knowledgeSequence"), "knowledgeSha256": advisory.get("knowledgeSha256"),
+                           "dataSchemaVersion": advisory.get("dataSchemaVersion"), "patchOrBackportValidated": False}
+                if observed.sha256:
+                    details["inventoryEvidenceSha256"] = observed.sha256
+                if observed.package_manager:
+                    details["packageManager"] = observed.package_manager
+                for field in ("matchedRange", "providers", "cpe", "documentId", "providerProductId", "fixedBuild",
+                              "fixedVersion", "sourcePackage", "installedSourceVersion", "distributionRelease",
+                              "contextEvidenceSha256", "installedBuild", "fixThreshold"):
+                    if field in advisory and advisory[field] is not None:
+                        details[field] = copy.deepcopy(advisory[field])
+                proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
+                limitation = ("Versiya veb-serverning o‘zi e’lon qilgan sarlavhasidan olingan: u soxtalashtirilgan yoki yashirilgan bo‘lishi mumkin, "
+                              "patch/backport va aniq build holatini isbotlamaydi."
+                              if kind == "web-banner" else
+                              "Ishlab chiqaruvchi, model va firmware qurilmaning o‘zi ONVIF orqali e’lon qilgan matnidan olingan: u noto‘g‘ri yoki yashirilgan bo‘lishi mumkin, "
+                              "vendor tuzatmasi (patch) va aniq build holatini isbotlamaydi."
+                              if kind == "camera-firmware" else
+                              "Ishlab chiqaruvchi, model va firmware qurilmaning o‘zi standart SNMP MIB orqali e’lon qilgan matnidan olingan: u noto‘g‘ri yoki yashirilgan bo‘lishi mumkin, "
+                              "vendor tuzatmasi (patch) va aniq build holatini isbotlamaydi."
+                              if kind in {"printer-firmware", "iot-firmware"} else
+                              "Versiya mosligi patch/backport, aniq build yoki real ekspluatatsiya holatini isbotlamaydi.")
+                candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
+                    "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
+                    "observedVersion": version, "evidenceKind": kind, "matchStatus": "candidate",
+                    "confidence": "tentative", "manualValidationRequired": True, "evidence": proof,
+                    "source": "offline_knowledge", "demo": False, "limitation": limitation}
+                device["advisories"].append(candidate)
+            if len(device["advisories"]) >= 500:
+                notice = "Advisory nomzodlari 500 yozuv chegarasiga yetdi; qolgan mosliklar ko‘rsatilmagan."
+                if notice not in device["limitations"]:
+                    device["limitations"].append(notice)
+                break
+        return True
+
+    def _match_inventory(self, run: _Run, device: dict):
         products = _knowledge_observations(device["checks"])
         if not products:
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "not_checked",
@@ -518,43 +726,8 @@ class AuditEngine:
         candidate_ids = set()
         try:
             matched = matcher(products)
-            for index, advisories in matched.candidates.items():
-                if not self._gate(run):
-                    return
-                observed = products[index]
-                product, version, kind = observed.product, observed.version, observed.kind
-                for advisory in advisories:
-                    advisory_id = advisory.get("id")
-                    candidate_id = stable_id(device["id"], kind, product.casefold(), version, advisory_id)
-                    if candidate_id in candidate_ids:
-                        continue
-                    candidate_ids.add(candidate_id)
-                    details = {"product": product, "version": version, "inventoryCheckId": observed.check_id,
-                               "evidenceKind": kind, "advisoryId": advisory_id, "matchBasis": advisory.get("matchBasis"),
-                               "knowledgeSequence": advisory.get("knowledgeSequence"), "knowledgeSha256": advisory.get("knowledgeSha256"),
-                               "dataSchemaVersion": advisory.get("dataSchemaVersion"), "patchOrBackportValidated": False}
-                    if observed.sha256:
-                        details["inventoryEvidenceSha256"] = observed.sha256
-                    if observed.package_manager:
-                        details["packageManager"] = observed.package_manager
-                    for field in ("matchedRange", "providers", "cpe", "documentId", "providerProductId", "fixedBuild",
-                                  "fixedVersion", "sourcePackage", "installedSourceVersion", "distributionRelease",
-                                  "contextEvidenceSha256", "installedBuild", "fixThreshold"):
-                        if field in advisory and advisory[field] is not None:
-                            details[field] = copy.deepcopy(advisory[field])
-                    proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
-                    candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
-                        "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
-                        "observedVersion": version, "evidenceKind": kind, "matchStatus": "candidate",
-                        "confidence": "tentative", "manualValidationRequired": True, "evidence": proof,
-                        "source": "offline_knowledge", "demo": False,
-                        "limitation": "Versiya mosligi patch/backport, aniq build yoki real ekspluatatsiya holatini isbotlamaydi."}
-                    device["advisories"].append(candidate)
-                    if len(device["advisories"]) >= 500:
-                        device["limitations"].append("Advisory nomzodlari 500 yozuv chegarasiga yetdi; qolgan mosliklar ko‘rsatilmagan.")
-                        break
-                if len(device["advisories"]) >= 500:
-                    break
+            if not self._add_candidates(run, device, products, matched, candidate_ids):
+                return
             if not self._gate(run):
                 return
             if not matched.checked:
@@ -572,6 +745,146 @@ class AuditEngine:
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "error",
                 reason="Bilim bazasini tekshirishda xato; CVE holati tasdiqlanmadi."))
 
+    def _match_web_banners(self, run: _Run, device: dict):
+        """WEB-08: CVE candidates for the versions web servers announced about themselves.
+
+        The result is never a pass and never a confirmed vulnerability: a banner can be forged or hidden and
+        says nothing about backported fixes, so every match stays a candidate that needs manual validation.
+        """
+        if not any(item.get("id") == "WEB-02" for item in device["checks"]):
+            return
+        title = "Veb-server CVE tahlili"
+        products = _web_banner_observations(device["checks"])
+        if not products:
+            device["checks"].append(check("WEB-08", title, "not_checked",
+                reason="Veb-server versiyasi aniq va yagona raqamli qiymat sifatida o‘qilmadi (javob olinmagan, sarlavha noaniq yoki versiya e’lon qilinmagan); CVE bilan solishtirib bo‘lmadi."))
+            return
+        matcher = run.knowledge_matcher
+        if matcher is None:
+            device["checks"].append(check("WEB-08", title, "not_checked",
+                reason="Faol imzolangan oflayn bilim bazasi mavjud emas; veb-server versiyasi CVE bilan solishtirilmadi."))
+            return
+        if not self._gate(run):
+            return
+        before = len(device["advisories"])
+        try:
+            matched = matcher(products)
+            if not self._add_candidates(run, device, products, matched, {item["id"] for item in device["advisories"]}):
+                return
+            if not self._gate(run):
+                return
+            candidates = len(device["advisories"]) - before
+            if not matched.checked:
+                device["checks"].append(check("WEB-08", title, "not_checked",
+                    reason="Imzolangan bazada e’lon qilingan veb-dastur uchun qoida yo‘q; zaiflik yo‘qligi tasdiqlanmadi."))
+                return
+            proof = evidence("offline_knowledge_lookup", device["ip"],
+                {"evidenceKind": "web-banner", "queriedProductVersions": len(products), "coveredByKnowledge": len(matched.checked),
+                 "products": [{"product": item.product, "version": item.version} for item in products[:20]],
+                 "candidateCount": candidates, "confirmedVulnerabilities": 0}, source="offline_knowledge")
+            reason = (f"{candidates} ta CVE nomzodi topildi: bu versiya moslik, zaiflik tasdig‘i emas. Banner soxta bo‘lishi, tuzatish esa "
+                      "versiyani o‘zgartirmasdan kiritilgan bo‘lishi mumkin; qo‘lda tekshiring."
+                      if candidates else "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            if len(matched.checked) < len(products):
+                reason += " Ba’zi veb-dasturlar uchun bazada qoida yo‘q."
+            device["checks"].append(check("WEB-08", title, "observed", proof, reason))
+        except Exception:
+            device["checks"].append(check("WEB-08", title, "error",
+                reason="Bilim bazasini tekshirishda xato; veb-server CVE holati tasdiqlanmadi."))
+
+    def _match_camera_firmware(self, run: _Run, device: dict):
+        """CAM-05: CVE candidates for the firmware a camera or recorder reported about itself through ONVIF.
+
+        Never a pass and never a confirmed vulnerability: the device states its own manufacturer, model and
+        firmware text, and a vendor fix may not change that text, so every match stays a candidate that needs
+        manual validation.
+        """
+        if not any(str(item.get("id", "")).startswith("ONVIF-") for item in device["checks"]):
+            return
+        title = "Kamera/NVR firmware CVE tahlili"
+        products = _camera_firmware_observations(device["checks"])
+        if not products:
+            device["checks"].append(check("CAM-05", title, "not_checked",
+                reason="Qurilma ishlab chiqaruvchi, model va firmware matnini to‘liq e’lon qilmadi yoki ONVIF qurilma ma’lumoti o‘qilmadi; CVE bilan solishtirib bo‘lmadi."))
+            return
+        matcher = run.knowledge_matcher
+        if matcher is None:
+            device["checks"].append(check("CAM-05", title, "not_checked",
+                reason="Faol imzolangan oflayn bilim bazasi mavjud emas; firmware CVE bilan solishtirilmadi."))
+            return
+        if not self._gate(run):
+            return
+        before = len(device["advisories"])
+        try:
+            matched = matcher(products)
+            if not self._add_candidates(run, device, products, matched, {item["id"] for item in device["advisories"]}):
+                return
+            if not self._gate(run):
+                return
+            candidates = len(device["advisories"]) - before
+            if not matched.checked:
+                device["checks"].append(check("CAM-05", title, "not_checked",
+                    reason="Imzolangan bazada bu ishlab chiqaruvchi va model uchun firmware qoidasi yo‘q; zaiflik yo‘qligi tasdiqlanmadi."))
+                return
+            proof = evidence("offline_knowledge_lookup", device["ip"],
+                {"evidenceKind": "camera-firmware", "queriedProductVersions": len(products), "coveredByKnowledge": len(matched.checked),
+                 "products": [{"product": item.product, "version": item.version} for item in products],
+                 "candidateCount": candidates, "confirmedVulnerabilities": 0, "deviceReported": True}, source="offline_knowledge")
+            reason = (f"{candidates} ta CVE nomzodi topildi: bu firmware matni mosligi, zaiflik tasdig‘i emas. Matn qurilmaning o‘z ma’lumoti, "
+                      "tuzatma esa versiyani o‘zgartirmasdan kiritilgan bo‘lishi mumkin; ishlab chiqaruvchi bilan tekshiring."
+                      if candidates else "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            device["checks"].append(check("CAM-05", title, "observed", proof, reason))
+        except Exception:
+            device["checks"].append(check("CAM-05", title, "error",
+                reason="Bilim bazasini tekshirishda xato; firmware CVE holati tasdiqlanmadi."))
+
+    def _match_device_firmware(self, run: _Run, device: dict):
+        """PRN-04 / IOT-03: CVE candidates for the firmware a printer or an IT IoT device reported about itself through standard SNMP MIBs.
+
+        Never a pass and never a confirmed vulnerability: the device states its own manufacturer, model and firmware
+        text, and a vendor fix may not change that text, so every match stays a candidate that needs manual validation.
+        """
+        role = device_role(device["checks"])
+        if role not in {"printer", "iot"}:
+            return
+        identifier, title, kind = (("PRN-04", "Printer firmware CVE tahlili", "printer-firmware") if role == "printer"
+                                   else ("IOT-03", "IT IoT firmware CVE tahlili", "iot-firmware"))
+        products = _device_firmware_observations(device["checks"])
+        if not products:
+            device["checks"].append(check(identifier, title, "not_checked",
+                reason="Qurilma ishlab chiqaruvchi, model va firmware matnini to‘liq e’lon qilmadi yoki ENTITY-MIB/UPS-MIB o‘qilmadi; CVE bilan solishtirib bo‘lmadi."))
+            return
+        matcher = run.knowledge_matcher
+        if matcher is None:
+            device["checks"].append(check(identifier, title, "not_checked",
+                reason="Faol imzolangan oflayn bilim bazasi mavjud emas; firmware CVE bilan solishtirilmadi."))
+            return
+        if not self._gate(run):
+            return
+        before = len(device["advisories"])
+        try:
+            matched = matcher(products)
+            if not self._add_candidates(run, device, products, matched, {item["id"] for item in device["advisories"]}):
+                return
+            if not self._gate(run):
+                return
+            candidates = len(device["advisories"]) - before
+            if not matched.checked:
+                device["checks"].append(check(identifier, title, "not_checked",
+                    reason="Imzolangan bazada bu ishlab chiqaruvchi va model uchun firmware qoidasi yo‘q; zaiflik yo‘qligi tasdiqlanmadi."))
+                return
+            proof = evidence("offline_knowledge_lookup", device["ip"],
+                {"evidenceKind": kind, "queriedProductVersions": len(products), "coveredByKnowledge": len(matched.checked),
+                 "products": [{"product": item.product, "version": item.version} for item in products],
+                 "candidateCount": candidates, "confirmedVulnerabilities": 0, "deviceReported": True}, source="offline_knowledge")
+            reason = (f"{candidates} ta CVE nomzodi topildi: bu firmware matni mosligi, zaiflik tasdig‘i emas. Matn qurilmaning o‘z ma’lumoti, "
+                      "tuzatma esa versiyani o‘zgartirmasdan kiritilgan bo‘lishi mumkin; ishlab chiqaruvchi bilan tekshiring."
+                      if candidates else "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            device["checks"].append(check(identifier, title, "observed", proof, reason))
+        except Exception:
+            device["checks"].append(check(identifier, title, "error",
+                reason="Bilim bazasini tekshirishda xato; firmware CVE holati tasdiqlanmadi."))
+
     def _worker(self, run: _Run):
         try:
             self._load_credentials(run)
@@ -581,6 +894,13 @@ class AuditEngine:
                 if not allowed:
                     return
                 run.snapshot["localHost"] = _local_inventory()
+                try:
+                    interfaces, route = self._preflight_reader()
+                    run.snapshot["preflight"] = build_preflight(run.plan, run.request, run.expiry, interfaces, route)
+                except Exception:
+                    run.snapshot["preflight"] = {"status": "unknown", "warnings": ["Tayyorgarlik ma’lumotlari o‘qilmadi."], "networkRequests": False}
+                for warning in run.snapshot["preflight"]["warnings"]:
+                    self._event(run, "warning", "Tayyorgarlik: " + warning)
                 run.snapshot["phase"] = copy.deepcopy(PHASES[1])
                 run.snapshot["modules"][0]["status"] = "complete"
                 run.snapshot["modules"][1]["status"] = "running"
@@ -678,3 +998,5 @@ class AuditEngine:
             # Drop this run's references to decrypted vault values.
             run.credentials.clear()
             run.knowledge_matcher = None
+            run.lifecycle_lookup = None
+            run.camera_lifecycle_lookup = None

@@ -8,34 +8,41 @@ const data=(p,mime)=>`data:${mime};base64,${fs.readFileSync(path.join(root,p)).t
 const iconSource=read('src/icons.js');
 const icons=Object.fromEntries([...iconSource.matchAll(/^([a-z]+):'([^']*)'[,\n]/gm)].map(m=>[m[1],m[2]]));
 const icon=(name,cls='')=>`<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${icons[name]||icons.devices}</svg>`;
-const groups=[
-  {category:'server',label:'Serverlar',count:18,icon:'server',className:'server'},
-  {category:'network',label:'Tarmoq<br>qurilmalari',count:27,icon:'router',className:'network'},
-  {category:'workstation',label:'Ishchi<br>stansiyalar',count:147,icon:'devices',className:'workstation'},
-  {category:'camera',label:'Kamera / NVR',count:14,icon:'camera',className:'camera',restricted:true},
-  {category:'printer',label:'Printer / IoT',count:48,icon:'printer',className:'printer'}
-];
-// Device types: a ranked bar list. It shows counts per observed type, never connections.
-const typeMax=Math.max(...groups.map(g=>g.count));
-let network='<div class="type-list" aria-label="Qurilma turlari">';
-for(const n of groups)network+=`<button class="type-row" data-category="${n.category}" onclick="showDeviceGroup('${n.category}')" aria-label="${n.label.replace('<br>',' ')}: ${n.count}">${icon(n.icon)}<span>${n.label.replace('<br>',' ')}</span><span class="type-track" aria-hidden="true"><i style="width:${(n.count/typeMax*100).toFixed(1)}%"></i></span><strong>${n.count}</strong></button>`;
-network+='</div>';
-const levels=[['Kritik',12,'critical'],['Yuqori',36,'high'],['O‘rta',57,'medium'],['Past',62,'low']];
-const levelTotal=levels.reduce((sum,[,n])=>sum+n,0);
-const riskBars=levels.map(([name,n,cls])=>`<div class="risk-row" data-risk-key="${cls}"><span>${name}</span><span class="risk-track" role="img" aria-label="${name}: ${n} ta"><span class="risk-fill ${cls}" style="width:${(n/levelTotal*100).toFixed(1)}%"></span></span><strong>${n}</strong></div>`).join('');
-// Circumference of r=62 is 389.56; segments keep a 2px gap so adjacent levels stay distinct.
-const circumference=2*Math.PI*62;
-let offset=0;
-let donutSegments='';
-for(const [name,n,cls] of levels){const length=n/levelTotal*circumference;donutSegments+=`<circle class="donut-segment ${cls}" data-risk-key="${cls}" cx="74" cy="74" r="62" style="stroke-dasharray:${Math.max(0,length-2).toFixed(2)} ${circumference.toFixed(2)};stroke-dashoffset:${(-offset).toFixed(2)}"><title>${name}: ${n}</title></circle>`;offset+=length;}
-const riskDonut=`<div class="risk-donut" id="riskDonut"><svg viewBox="0 0 148 148" aria-hidden="true"><circle class="donut-track" cx="74" cy="74" r="62"/><g id="riskDonutSegments">${donutSegments}</g></svg><div class="donut-center" aria-hidden="true"><strong id="riskDonutValue">${levelTotal}</strong><span id="riskDonutLabel">jami topilma</span></div></div>`;
-const findings=[['Kritik','critical','Ortiqcha administrator huquqi','DC-01','server','Ochiq'],['Yuqori','high','Antivirus faol emas','WS-118','devices','Ochiq'],['O‘rta','medium','Xavfsizlik yangilanishlari eskirgan','FILE-SRV','server','Jarayonda']];
-const findingRows=findings.map(([level,cls,title,host,symbol,status],i)=>`<button class="finding-row${i===0?' selected':''}" role="row" onclick="openFinding(${i})" aria-label="${level}: ${title}. ${host}. Tafsilotlarni ochish"><span role="cell"><span class="severity ${cls}">${level}</span></span><span role="cell">${title}</span><span role="cell" class="device-cell">${icon(symbol)}${host}</span><span role="cell" class="finding-state${i===2?' in-progress':''}"><i></i>${status}</span>${icon('arrow')}</button>`).join('');
+// Demo home model: sample data only, clearly labelled in the footer. Rendered by the same
+// Atlas module the runtime uses, so demo and real mode share one layout.
+new Function(read('src/atlas.js'))();
+const call=(fn,arg)=>` onclick="${fn}('${arg}')"`;
+const demoGroups=[
+  ['server','Serverlar',18,[3,5,4,2]],['workstation','Ishchi stansiyalar',147,[2,9,21,30]],
+  ['network','Tarmoq qurilmalari',27,[1,3,5,6]],['camera','Kamera / NVR',14,[0,2,3,2]],['printer','Printer / IoT',48,[0,1,6,9]]
+].map(([key,label,count,sev])=>({key,label,count,sev:[...sev,count-sev.reduce((a,b)=>a+b,0)],attrs:call('showDeviceGroup',key)}));
+const prefixes={server:'SRV',workstation:'WS',network:'NET',camera:'CAM',printer:'PRN'};
+const demoDevices=[];
+for(const g of demoGroups){let i=0;g.devices=[];g.sev.forEach((n,worst)=>{for(let k=0;k<n;k++){i++;const d={name:`${prefixes[g.key]}-${String(i).padStart(3,'0')}`,ip:'',worst,attrs:call('showDeviceGroup',g.key)};demoDevices.push(d);g.devices.push(d);}});}
+demoDevices.sort((a,b)=>a.worst-b.worst);
+const demoTotal=demoGroups.reduce((n,g)=>n+g.count,0);
+for(const g of demoGroups)g.summary=`${g.count} ta qurilma · ${g.count-g.sev[4]} tasida topilma bor`;
+const atlas=globalThis.ARKONAtlas.render({
+  eyebrow:'Namunaviy tashkilot · 192.168.0.0/24',source:{label:'Tekshiruv',count:demoTotal},groups:demoGroups,
+  chips:[`${demoTotal} ta qurilma`,'5 xil tur','1 ta quyi tarmoq'],coverage:{percent:93,note:'254 ta manzildan 236 tasi tekshirildi'},
+  kpi:{active:167,note:'12 tasi kritik',sev:[12,36,57,62],attrs:call('navigate','risk'),stats:[
+    {value:demoTotal,label:'Qurilmalar',attrs:call('showDeviceGroup','')},{value:236,label:'Tekshirilgan',attrs:call('navigate','history')},
+    {value:'93%',label:'Qamrov',attrs:call('navigate','history')},{value:'82%',label:'Talablarga moslik',attrs:call('navigate','compliance')}]},
+  queue:[['Ortiqcha administrator huquqi','DC-01',0],['Antivirus faol emas','WS-118',1],['Xavfsizlik yangilanishlari eskirgan','FILE-SRV',2]].map(([title,meta,sev],i)=>({title,meta,sev,attrs:` onclick="openFinding(${i})"`})),
+  heat:{devices:demoDevices},
+  steps:[{label:'Qurilmalar ro‘yxati',note:`${demoTotal} ta qurilma`,state:'done'},{label:'Tarmoqni tekshirish',note:'93% qamrov bilan yakunlangan',state:'done'},
+    {label:'Topilmalarni ko‘rib chiqish',note:'167 tasi hali ko‘rilmagan',state:'current',attrs:call('navigate','findings')},{label:'Hisobot tayyorlash',note:'Topilmalar ko‘rib chiqilgach',state:'todo',attrs:call('navigate','reports')}],
+  todo:[{title:'12 ta kritik topilma',text:'Eng avval shularni hal qiling',attrs:call('navigate','risk')},{title:'18 ta qurilma to‘liq tekshirilmadi',text:'Sababini tekshiruv tafsilotida ko‘ring',attrs:call('navigate','history')},{title:'Hisobot tayyorlash',text:'Texnik yoki rahbariyat uchun',attrs:call('navigate','reports')}],
+  types:demoGroups.map(g=>({label:g.label,count:g.count,sev:g.sev,summary:`${g.count-g.sev[4]} tasida topilma bor`,attrs:g.attrs})),
+  risky:[['DC-01','Server · 4 ta topilma',[2,1,1,0],4,0],['FILE-SRV','Server · 3 ta topilma',[1,1,1,0],3,0],['WS-118','Ishchi stansiya · 3 ta topilma',[0,2,1,0],3,1],['CORE-SW1','Tarmoq qurilmasi · 2 ta topilma',[1,0,1,0],2,0],['NVR-01','Kamera / NVR · 2 ta topilma',[0,1,1,0],2,1]].map(([name,meta,sev,count,worst])=>({name,meta,sev,count,worst,attrs:call('navigate','devices')}))
+});
+const atlasTokens=Object.fromEntries(Object.entries(atlas).map(([key,value])=>[key.replace(/^atlas/,'ATLAS_').toUpperCase(),value]));
 let css=read('src/styles.css')+'\n'+read('src/audit-workspace.css')+'\n'+read('src/desktop-runtime.css');
 for(const w of [400,500,600,700])css=css.replaceAll(`{{FONT_INTER_${w}}}`,data(`assets/fonts/Inter-${w}.woff2`,'font/woff2'));
+for(const w of [600,700])css=css.replaceAll(`{{FONT_DISPLAY_${w}}}`,data(`assets/fonts/Rajdhani-${w}.woff2`,'font/woff2'));
 for(const w of [400,500])css=css.replaceAll(`{{FONT_MONO_${w}}}`,data(`assets/fonts/JetBrainsMono-${w}.woff2`,'font/woff2'));
 let html=read('src/index.template.html');
-for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),NETWORK:network,RISK_BARS:riskBars,RISK_DONUT:riskDonut,FINDINGS_ROWS:findingRows,FONT_LICENSE:read('assets/fonts/Inter-LICENSE.txt')+'\n'+read('assets/fonts/JetBrainsMono-LICENSE.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
+for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),ATLAS:read('src/atlas.js'),...atlasTokens,FONT_LICENSE:read('assets/fonts/Inter-LICENSE.txt')+'\n'+read('assets/fonts/JetBrainsMono-LICENSE.txt')+'\n'+read('assets/fonts/Rajdhani-LICENSE.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
 html=html.replace(/\{\{icon:([a-z]+)\}\}/g,(_,name)=>icon(name));
 html=html.replace('</body>','<script>'+read('src/backend-client.js')+'</script>\n<script>'+read('src/desktop-runtime.js')+'</script>\n</body>');
 if(/\{\{[A-Za-z_:]+\}\}/.test(html))throw new Error('Unresolved build token');

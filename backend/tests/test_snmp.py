@@ -28,7 +28,8 @@ def credential(port=161, **updates):
 
 
 @contextmanager
-def snmp_agent(interface_count=2, *, equipment=False, vlan_count=2, malformed_vlan_index=False, model_as_text=False):
+def snmp_agent(interface_count=2, *, equipment=False, vlan_count=2, malformed_vlan_index=False, model_as_text=False,
+               extra_records=None, remove=()):
     from pysnmp.carrier.asyncio.dgram import udp
     from pysnmp.entity import config, engine
     from pysnmp.entity.rfc3413 import cmdrsp, context
@@ -61,6 +62,10 @@ def snmp_agent(interface_count=2, *, equipment=False, vlan_count=2, malformed_vl
             records[LLDP_PORT + remote] = rfc1902.OctetString(f"fixture-port-{local_index}")
             records[CDP_NAME + (local_index, 1)] = rfc1902.OctetString(remote_label)
             records[CDP_PORT + (local_index, 1)] = rfc1902.OctetString(f"fixture-port-{local_index}")
+    # ``extra_records`` adds (or replaces) standard-MIB cells for the printer and IoT profile tests; ``remove`` drops cells.
+    records.update(extra_records or {})
+    for oid in remove:
+        records.pop(oid, None)
     ordered = sorted(records)
 
     class Instrumentation(instrum.AbstractMibInstrumController):
@@ -91,7 +96,7 @@ def snmp_agent(interface_count=2, *, equipment=False, vlan_count=2, malformed_vl
             state["port"] = transport.transport.get_extra_info("sockname")[1]
             config.add_v3_user(snmp_engine, "arkon-test", config.USM_AUTH_HMAC192_SHA256, "local-test-auth-key",
                                config.USM_PRIV_CFB128_AES, "local-test-priv-key")
-            view = (1,) if equipment else (1, 3, 6, 1, 2, 1)
+            view = (1,) if equipment or extra_records else (1, 3, 6, 1, 2, 1)
             config.add_vacm_user(snmp_engine, 3, "arkon-test", "authPriv", view)
             snmp_context = context.SnmpContext(snmp_engine)
             snmp_context.unregister_context_name(b"")

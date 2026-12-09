@@ -182,14 +182,17 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(service["name"], "HTTPS")
         self.assertTrue(service["tls"]["verified"])
         self.assertEqual(len(received), 1)
-        self.assertFalse(device["findings"])
+        # No transport finding (certificate, cleartext). The fixture's own response sends no
+        # security headers, discloses its version and sets a bare session cookie.
+        self.assertEqual({item["checkId"] for item in device["findings"]}, {"WEB-HEADERS", "WEB-COOKIE", "WEB-DISCLOSURE"})
 
     def test_http_redirect_to_https_is_observation_not_vulnerability(self):
         with http_server(redirect=True, redirect_to="https://example.invalid/") as (port, received, _entered, _release):
             with patch.object(network, "HTTP_PORTS", {port}):
                 device = network.inspect_host("127.0.0.1", [port], timeout=.5)
         self.assertEqual(len(received), 1)
-        self.assertFalse(device["findings"])
+        # The redirect to HTTPS is not a cleartext finding; only the fixture's own cookie and banner are reported.
+        self.assertEqual({item["checkId"] for item in device["findings"]}, {"WEB-COOKIE", "WEB-DISCLOSURE"})
         self.assertTrue(device["services"][0]["protocolConfirmed"])
 
     def test_untrusted_tls_extracts_certificate_without_http(self):

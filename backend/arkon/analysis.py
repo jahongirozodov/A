@@ -4,7 +4,11 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime, timezone
 
+from .camera_links import apply_camera_links
+from .device_policy_links import apply_device_links
+from .network_policy import apply_network_policy, validate_network_policy
 from .platform_policy import apply_platform_thresholds, validate_platform_thresholds
+from .web_policy import apply_web_policy, validate_web_access
 
 RISK_VERSION = "arkon-matrix-1.0"
 LEVELS = ["Past", "O‘rta", "Yuqori", "Kritik"]
@@ -19,6 +23,7 @@ DEFAULT_POLICY = {
     "riskVersion": RISK_VERSION,
     "remediationDays": {"Kritik": 3, "Yuqori": 7, "O‘rta": 30, "Past": 90},
     "assetCriticality": {}, "allowedServices": [], "forbiddenSoftware": [], "platformThresholds": {},
+    "webAccess": {}, "approvedInventory": [], "serviceAllowlist": {}, "segmentation": {},
     "exclusions": [], "notes": "Chegaralar tashkilot siyosati asosida tasdiqlanadi.",
 }
 DEFAULT_COMPLIANCE = {"version": 1, "documents": [], "requirements": []}
@@ -119,6 +124,10 @@ def enrich(snapshot, settings):
     result = deepcopy(snapshot)
     policy = settings.get("policy", DEFAULT_POLICY)
     apply_platform_thresholds(result, policy)
+    apply_web_policy(result, policy)
+    apply_network_policy(result, policy)
+    apply_camera_links(result)
+    apply_device_links(result)
     devices = {d.get("id"): d for d in result.get("devices", [])}
     for f in result.get("findings", []):
         f["contextRisk"] = risk_for(f, devices.get(f.get("deviceId")), policy)
@@ -184,6 +193,8 @@ def validate_policy(policy):
         if type(days) is not int or not 1 <= days <= 3650:
             raise ValueError("Tuzatish muddatlari 1–3650 kun oralig‘ida bo‘lsin.")
     validate_platform_thresholds(result["platformThresholds"])
+    validate_web_access(result["webAccess"])
+    validate_network_policy(result)
     return result
 
 
