@@ -131,8 +131,10 @@ function Collect-Software($key) {
 try {
     $secure = ConvertTo-SecureString -String ([string]$payload.password) -AsPlainText -Force
     $credential = [System.Management.Automation.PSCredential]::new([string]$payload.username, $secure)
+    $authentication = [string]$payload.authentication
+    if (@('Kerberos','Negotiate','NtlmDomain') -notcontains $authentication) {throw 'Authentication method is not allowed.'}
     $option = New-CimSessionOption -Protocol Wsman -UseSsl
-    $session = New-CimSession -ComputerName ([string]$payload.ip) -Port ([int]$payload.port) -Credential $credential -SessionOption $option -OperationTimeoutSec 5
+    $session = New-CimSession -ComputerName ([string]$payload.ip) -Port ([int]$payload.port) -Credential $credential -Authentication $authentication -SessionOption $option -OperationTimeoutSec 5
     Collect-Rdp 'rdp'
     Collect-LocalAdmins 'localAdmins'
     Collect-ShareAcl 'shareAcl'
@@ -141,7 +143,9 @@ try {
     Collect-Software 'software'
     @{connected=$true;records=$records} | ConvertTo-Json -Depth 8 -Compress
 } catch {
-    @{connected=$false;errorType=$_.Exception.GetType().Name;records=$records} | ConvertTo-Json -Depth 8 -Compress
+    $message = [string]$_.Exception.Message
+    if ($message.Length -gt 600) {$message = $message.Substring(0,600)}
+    @{connected=$false;errorType=$_.Exception.GetType().Name;errorHResult=[int]$_.Exception.HResult;errorText=$message;records=$records} | ConvertTo-Json -Depth 8 -Compress
 } finally {
     if ($session) {Remove-CimSession -CimSession $session -ErrorAction SilentlyContinue}
     $payload = $null; $credential = $null; $secure = $null

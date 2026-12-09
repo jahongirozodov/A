@@ -28,6 +28,7 @@ from cryptography.exceptions import InvalidTag, InvalidKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
+from .connection_methods import normalize_settings as normalize_connection_settings
 from .inventory_identity import inventory_id, normalize_mac
 from .network_profiles import (DEVICE_PROFILES, SNMP_EQUIPMENT_PROFILES, certificate_name, expected_model, local_ca_path, model_oid,
                                single_target_ip)
@@ -42,7 +43,9 @@ FINDING_STATES = {"discovered", "reviewed", "remediation", "retest", "resolved",
                   "false_positive", "risk_accepted", "reappeared", "insufficient_evidence"}
 SECRET_FIELDS = {"password", "privateKey", "privateKeyPassword", "privateKeyPassphrase", "authKey", "privKey",
                  "authPassword", "privPassword", "community", "token", "clientKey", "clientKeyPassword"}
-COLLECTIONS = {"settings", "runs", "vault", "users", "workflow"}
+# riskasset / mitigation / reassessment (RISK-03/05/06/16) are workflow-layer records: they sit next to the finding workflow and are never part of an audit snapshot.
+COLLECTIONS = {"settings", "runs", "vault", "users", "workflow", "riskasset", "mitigation", "reassessment"}
+COMPOSITE_COLLECTIONS = {"workflow", "riskasset", "mitigation", "reassessment"}
 # A Domain Admin password that is not saved to the vault (the default) is kept in memory only, for at most this long.
 SESSION_SECRET_SECONDS = 3600
 DEFAULT_SETTINGS = {
@@ -575,6 +578,7 @@ class Store:
                             raise ValueError("RESTCONF uchun sertifikat nomi yoki mahalliy CA fayl yo‘li yaroqsiz.")
                         value[key] = normalized
             value.pop("scopes", None)
+            normalize_connection_settings(value["kind"], record, value)
             if "domainAdmin" in value and type(value["domainAdmin"]) is not bool:
                 raise ValueError("domainAdmin true/false bo‘lishi kerak.")
             if "advanced" in value and type(value["advanced"]) is not bool:
@@ -864,6 +868,83 @@ class Store:
             self._append(actor, "finding.retested", key, {"outcome": entry["outcome"], "status": status, "retest": entry["id"]})
             return value
 
+    # ---- RISK-03 / RISK-05 / RISK-06 / RISK-16: the operator's records of the risk formula (workflow layer; an audit snapshot never holds them)
+
+    def get_risk_asset(self, kind, key):
+        from .risk_inputs import validate_asset_key
+        key = validate_asset_key(kind, key)
+        with self._lock:
+            return self._get("riskasset", f"{kind}:{key}")
+
+    def list_risk_assets(self):
+        with self._lock:
+            return sorted(self._all("riskasset"), key=lambda item: (str(item.get("kind")), str(item.get("key"))))
+
+    def set_risk_asset(self, kind, key, patch, actor="system"):
+        """Set or clear the criticality (device or group) and the internet-facing flag (device) of one asset. Records the author, date and reason."""
+        from .risk_inputs import apply_asset_patch, validate_asset_key
+        key = validate_asset_key(kind, key)
+        with self._lock, self._db:
+            value = apply_asset_patch(self._get("riskasset", f"{kind}:{key}"), kind, key, patch, str(actor)[:128], utcnow())
+            self._put("riskasset", f"{kind}:{key}", value)
+            self._append(actor, "risk.asset.updated", f"{kind}:{key}", {"fields": sorted(patch), "criticality": (value["criticality"] or {}).get("level"),
+                                                                       "internetFacing": (value["internetFacing"] or {}).get("value")})
+            return value
+
+    def list_mitigations(self):
+        with self._lock:
+            return sorted(self._all("mitigation"), key=lambda item: (str(item.get("createdAt")), str(item.get("id"))), reverse=True)
+
+    def add_mitigation(self, payload, known_record, actor="system"):
+        """RISK-06: a confirmed mitigation of one vulnerability record. ``known_record`` is the record (from a stored snapshot) the id points at."""
+        from .risk_inputs import validate_mitigation
+        with self._lock, self._db:
+            value = validate_mitigation(payload, known_record=known_record, actor=str(actor)[:128], now=utcnow())
+            if len(self._all("mitigation")) >= 5000:
+                raise ValueError("Himoya choralari soni operatsion chegaradan oshdi; muddati o‘tgan yozuvlar saqlangan holda yangilari qo‘shilmaydi.")
+            value["id"] = "mit-" + uuid4().hex[:20]
+            self._put("mitigation", value["id"], value)
+            self._append(actor, "risk.mitigation.added", value["id"], {"recordId": value["recordId"], "expiresAt": value["expiresAt"]})
+            return value
+
+    def revoke_mitigation(self, ident, reason, actor="system"):
+        from .risk_inputs import revoke_mitigation
+        ident = _identifier(ident, "Himoya chorasi ID")
+        with self._lock, self._db:
+            old = self._get("mitigation", ident)
+            if old is None:
+                raise KeyError("Himoya chorasi topilmadi.")
+            value = revoke_mitigation(old, reason, str(actor)[:128], utcnow())
+            self._put("mitigation", ident, value)
+            self._append(actor, "risk.mitigation.revoked", ident, {"recordId": value["recordId"]})
+            return value
+
+    def risk_inputs(self):
+        """The operator's inputs as they stand now (no clock: the caller adds ``at``)."""
+        from .risk_inputs import build_inputs
+        with self._lock:
+            return build_inputs(self._all("riskasset"), self._all("mitigation"))
+
+    def list_reassessments(self, audit_id):
+        audit_id = _identifier(audit_id, "Audit ID")
+        with self._lock:
+            return sorted((item for item in self._all("reassessment") if item.get("auditId") == audit_id), key=lambda item: item.get("version", 0))
+
+    def add_reassessment(self, audit_id, build, actor="system"):
+        """RISK-16: store a new version next to the original snapshot. ``build(run, versions)`` returns the record (without number and author) or raises."""
+        audit_id = _identifier(audit_id, "Audit ID")
+        with self._lock, self._db:
+            run = self._get("runs", audit_id)
+            if run is None:
+                raise KeyError("Audit topilmadi.")
+            versions = sorted((item for item in self._all("reassessment") if item.get("auditId") == audit_id), key=lambda item: item.get("version", 0))
+            number = (versions[-1]["version"] if versions else 0) + 1
+            value = build(run, versions)
+            value = {**value, "auditId": audit_id, "version": number, "by": str(actor)[:128], "at": utcnow()}
+            self._put("reassessment", f"{audit_id}:{number}", value)
+            self._append(actor, "risk.reassessed", f"{audit_id}:{number}", {"version": number, "reason": str(value.get("reason", ""))[:200]})
+            return value
+
     def get_inventory(self):
         from .configuration_evidence import is_configuration_snapshot
         from .scope import address_in_scope
@@ -974,6 +1055,9 @@ class Store:
                     if workflow.get("auditId") in removed:
                         key = f"{workflow['auditId']}:{workflow['findingId']}"
                         self._db.execute("DELETE FROM records WHERE collection='workflow' AND id=?", (key,))
+                for version in self._all("reassessment"):
+                    if version.get("auditId") in removed:
+                        self._db.execute("DELETE FROM records WHERE collection='reassessment' AND id=?", (f"{version['auditId']}:{version['version']}",))
             result = {"deletedCount": len(deleted), "deletedIds": deleted, "retainedRunning": retained_running,
                       "cutoff": cutoff.isoformat().replace("+00:00", "Z"), "retentionDays": days}
             self._append(actor, "retention.pruned", details={key: value for key, value in result.items() if key != "deletedIds"})
@@ -1029,7 +1113,7 @@ class Store:
             if not isinstance(record, dict) or record.get("collection") not in COLLECTIONS or not isinstance(record.get("value"), dict):
                 raise ValueError("Zaxira yozuvi noto‘g‘ri.")
             ident = str(record.get("id") or "")
-            if record["collection"] == "workflow":
+            if record["collection"] in COMPOSITE_COLLECTIONS:
                 if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,361}", ident):
                     raise ValueError("Zaxira workflow ID noto‘g‘ri.")
             else:

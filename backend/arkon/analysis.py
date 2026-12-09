@@ -5,7 +5,8 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 from .camera_links import apply_camera_links
-from .candidate_risk import candidate_risk, summarize as summarize_candidates
+from .risk_assess import assess_snapshot
+from .risk_model import ALGORITHM, DEFAULT_REMEDIATION_DAYS, LEVELS, MATRIX, assess as risk_for, fingerprint as risk_model_fingerprint
 from .device_policy_links import apply_device_links
 from .knowledge_age import base_state, compact as compact_base, stale_days
 from .network_policy import apply_network_policy, validate_network_policy
@@ -14,64 +15,19 @@ from .web_policy import apply_web_policy, validate_web_access
 from .linux_policy import apply_linux_policy, validate_linux_policy
 from .windows_policy import apply_windows_policy, validate_windows_policy
 from .ad_org_policy import apply_ad_policy, validate_ad_policy
-from .vuln_records import build_records, summarize as summarize_records
+from .vuln_records import summarize as summarize_records
 from .vuln_web import web_services
 
-RISK_VERSION = "arkon-matrix-1.0"
-LEVELS = ["Past", "O‘rta", "Yuqori", "Kritik"]
-MATRIX = [
-    ["Past", "Past", "O‘rta", "Yuqori"],
-    ["Past", "O‘rta", "Yuqori", "Yuqori"],
-    ["O‘rta", "Yuqori", "Yuqori", "Kritik"],
-    ["O‘rta", "Yuqori", "Kritik", "Kritik"],
-]
+RISK_VERSION = ALGORITHM  # the algorithm id stored with every assessment (RISK-18); the formula itself lives in risk_model
 DEFAULT_POLICY = {
     "version": 1, "name": "ARKON asosiy siyosati",
     "riskVersion": RISK_VERSION,
-    "remediationDays": {"Kritik": 3, "Yuqori": 7, "O‘rta": 30, "Past": 90},
+    "remediationDays": dict(DEFAULT_REMEDIATION_DAYS),
     "assetCriticality": {}, "allowedServices": [], "forbiddenSoftware": [], "platformThresholds": {},
     "webAccess": {}, "approvedInventory": [], "serviceAllowlist": {}, "segmentation": {}, "windowsPolicy": {}, "linuxPolicy": {}, "adPolicy": {},
     "exclusions": [], "notes": "Chegaralar tashkilot siyosati asosida tasdiqlanadi.",
 }
 DEFAULT_COMPLIANCE = {"version": 1, "documents": [], "requirements": []}
-
-
-def risk_for(finding, device=None, policy=None):
-    """Keep CVSS intact and expose every contextual assumption.
-
-    With no business criticality evidence the result is provisional; it never
-    manufactures an official CVSS, exploitability proof, KEV or EPSS value.
-    """
-    policy = policy or DEFAULT_POLICY
-    device = device or {}
-    reasons = []
-    severity = finding.get("severity", "O‘rta")
-    severity = {"critical": "Kritik", "high": "Yuqori", "medium": "O‘rta", "low": "Past"}.get(str(severity).lower(), severity)
-    technical = LEVELS.index(severity) if severity in LEVELS else 1
-    criticality = policy.get("assetCriticality", {}).get(device.get("id"))
-    provisional = criticality is None
-    impact = max(technical, int(criticality) - 1) if isinstance(criticality, int) and 1 <= criticality <= 4 else technical
-    impact = max(0, min(3, impact))
-    reasons.append("Ta’sir texnik jiddiylikdan olindi." if provisional else "Aktivning tasdiqlangan biznes muhimligi hisobga olindi.")
-    # A service being reachable is exposure evidence, not exploitation proof.
-    likelihood = 1
-    kev = finding.get("kev") is True
-    epss = finding.get("epss")
-    if kev:
-        likelihood = 3
-        reasons.append("Ishonchli bazada KEV belgisi mavjud.")
-    elif isinstance(epss, (int, float)) and not isinstance(epss, bool) and 0 <= epss <= 1:
-        likelihood = 3 if epss >= .5 else 2 if epss >= .1 else 1 if epss >= .01 else 0
-        reasons.append("Bazadagi EPSS ehtimoli: " + str(epss))
-    else:
-        provisional = True
-        reasons.append("KEV/EPSS dalili yo‘q; ehtimol o‘rta deb dastlabki baholandi.")
-    level = MATRIX[likelihood][impact]
-    return {"version": RISK_VERSION, "level": level, "impact": impact + 1,
-            "likelihood": likelihood + 1, "provisional": provisional,
-            "reasons": reasons, "cvss": finding.get("cvss"),
-            "priority": "P" + str(3 - LEVELS.index(level)),
-            "recommendedDays": policy.get("remediationDays", {}).get(level, DEFAULT_POLICY["remediationDays"][level])}
 
 
 def check_metrics(snapshot):
@@ -127,22 +83,28 @@ def compliance_for(snapshot, specification):
             "note": "Faqat kiritilgan va dalil bilan tekshirilgan bandlar. Sertifikatlash xulosasi emas."}
 
 
-def _rate_candidates(result, devices, policy):
-    """Attach the explained review priority to every CVE candidate; the findings and their counts are not touched."""
-    rated = []
-    for device in result.get("devices", []):
-        for item in device.get("advisories") or []:
-            if isinstance(item, dict) and item.get("matchStatus") == "candidate":
-                item["candidateRisk"] = candidate_risk(item, device, policy, risk_for)
-                rated.append(item)
-    top_level = [item for item in result.get("advisories") or [] if isinstance(item, dict) and item.get("matchStatus") == "candidate"]
-    for item in top_level:
-        if "candidateRisk" not in item:
-            item["candidateRisk"] = candidate_risk(item, devices.get(item.get("deviceId")), policy, risk_for)
-    return rated or top_level  # the device lists are the source of truth; the flat list is only counted when they carry none
+def _inputs_summary(inputs):
+    """What operator records the assessment used, without their free text: counts and a hash, so a later reader can tell whether they changed."""
+    if not isinstance(inputs, dict):
+        return {"applied": False}
+    from .risk_inputs import inputs_digest
+    criticality = inputs.get("criticality") if isinstance(inputs.get("criticality"), dict) else {}
+    exposure = inputs.get("exposure") if isinstance(inputs.get("exposure"), dict) else {}
+    return {"applied": True, "at": inputs.get("at"), "sha256": inputs_digest(inputs),
+            "criticalityDevices": len(criticality.get("devices") or {}), "criticalityGroups": len(criticality.get("groups") or {}),
+            "internetFacing": sum(1 for entry in exposure.values() if isinstance(entry, dict) and entry.get("internetFacing") is True),
+            "mitigations": len(inputs.get("mitigations") or [])}
 
 
-def enrich(snapshot, settings):
+def _basis(inputs, policy, knowledge, at):
+    """What this assessment stood on, so a later re-assessment can tell whether anything it depends on changed (RISK-16)."""
+    from .risk_inputs import basis
+    empty = {"criticality": {"devices": {}, "groups": {}}, "exposure": {}, "mitigations": [], "at": at}
+    sequence = knowledge.get("sequence") if isinstance(knowledge, dict) else None
+    return basis(inputs if isinstance(inputs, dict) else empty, policy_version=policy.get("version", 1), knowledge_sequence=sequence, policy=policy)
+
+
+def enrich(snapshot, settings, risk_inputs=None):
     result = deepcopy(snapshot)
     policy = settings.get("policy", DEFAULT_POLICY)
     apply_platform_thresholds(result, policy)
@@ -153,27 +115,35 @@ def enrich(snapshot, settings):
     apply_network_policy(result, policy)
     apply_camera_links(result)
     apply_device_links(result)
-    devices = {d.get("id"): d for d in result.get("devices", [])}
-    for f in result.get("findings", []):
-        f["contextRisk"] = risk_for(f, devices.get(f.get("deviceId")), policy)
-    candidates = _rate_candidates(result, devices, policy)
+    at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    inputs = {**risk_inputs, "at": at} if isinstance(risk_inputs, dict) else None
+    # RISK-01/04/06: one assessment pass. KEV and EPSS reach a finding through its vulnerability record; operator records (criticality, exposure,
+    # mitigation) are applied only when the caller gives them, and the result says which it used.
+    assessed = assess_snapshot(result, policy, inputs)
+    for finding, risk in assessed["findingItems"]:
+        finding["contextRisk"] = risk
+    for item, risk in assessed["candidateItems"] + assessed["flatCandidateItems"]:
+        item["candidateRisk"] = risk
     findings = result.get("findings", [])
-    levels = [f["contextRisk"]["level"] for f in findings]
+    summary = assessed["summary"]
     result["risk"] = {"version": RISK_VERSION, "policyVersion": policy.get("version", 1),
-                      "highest": max(levels, key=LEVELS.index) if levels else None,
-                      "counts": {level: levels.count(level) for level in LEVELS},
-                      "provisional": any(f["contextRisk"]["provisional"] for f in findings),
-                      "candidates": summarize_candidates(candidates),
+                      "highest": summary["highest"], "counts": summary["counts"], "provisional": summary["provisional"],
+                      "mitigated": summary["mitigated"], "candidates": summary["candidates"],
+                      "algorithm": {"id": RISK_VERSION, "fingerprint": risk_model_fingerprint()}, "inputs": _inputs_summary(inputs),
+                      "basis": _basis(inputs, policy, result.get("knowledgeVersion"), at),
                       "note": "Topilma yo‘qligi barcha tekshiruvlar bajarilganini anglatmaydi."}
     result["checkMetrics"] = check_metrics(result)
     # VUL-13/19/20: one merged record per device and issue, the age of the CVE base, and the internal web services view.
-    records = build_records(result)
+    records = assessed["records"]
     by_finding = {ident: record for record in records for ident in record["findingIds"]}
     for finding in findings:
         record = by_finding.get(finding.get("id"))
         if record is not None:
             finding["vulnerabilityId"] = record["id"]
             finding["confidenceLevel"] = record["confidence"]["level"]
+    for record in records:
+        if record["id"] in assessed["recordRisks"]:
+            record["risk"] = assessed["recordRisks"][record["id"]]
     result["vulnerabilities"] = records
     result["risk"]["vulnerabilities"] = summarize_records(records)
     base = base_state(result.get("knowledgeVersion"), threshold_days=stale_days(settings), at=result.get("startedAt"))

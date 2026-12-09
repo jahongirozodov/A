@@ -32,7 +32,7 @@ class PlatformControlFlowTests(unittest.TestCase):
             known_hosts.touch()
             with (patch.object(paramiko, "SSHClient", return_value=client),
                   patch.object(collectors, "_ssh_read", side_effect=readings)):
-                return collectors.collect_ssh(HOST, {"username": "test", "knownHostsPath": str(known_hosts)})
+                return collectors.collect_ssh(HOST, {"username": "test", "password": "fixture-only-value", "knownHostsPath": str(known_hosts)})
 
     def test_linux_findings_and_compliance_use_the_same_control_evidence(self):
         result = self.collect_ssh_evidence({"LIN-OS": "ID=test\nPRETTY_NAME=Test Linux",

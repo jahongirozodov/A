@@ -21,56 +21,56 @@
       "title": "Domenli va domensiz muhitlarni qo‘llab-quvvatlash.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "PRODUCT.md: lokal xizmat domen a’zoligisiz ishlaydi. collectors.py: LDAPS orqali AD dalili olinadi. Domenli va domensiz Windows muhitlari qabul sinovidan o‘tmagan."
+      "acceptanceNote": "connection_methods.py va collectors.py: domenli va domensiz hisob turi saqlanadi, usul tanlashda hisobga olinadi. Testlar faqat nazoratli localhost va soxta javoblar bilan; real domenli va domensiz Windows muhiti sinalmagan. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-03",
       "title": "WinRM orqali ruxsatli masofaviy Windows auditi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "collectors.py: oldindan sozlangan WinRM HTTPS orqali tanlangan Windows ma’lumotlari o‘qiladi. VALIDATION.md: real WinRM hosti bilan moslik ochiq."
+      "acceptanceNote": "connection_methods.py va collectors.py: WinRM faqat HTTPS orqali, Kerberos/Negotiate/NTLM; Basic yoki HTTP rad etiladi. Windows yo‘li faqat soxta PowerShell javoblari bilan sinalgan, real WinRM hosti yo‘q. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-04",
       "title": "WMI/CIM orqali ruxsatli tizim ma’lumotlarini olish.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "collectors.py: CimSession orqali OS, yangilanishlar va tanlangan konfiguratsiya o‘qiladi. VALIDATION.md: CIM natijalari test javoblari bilan tekshirilgan."
+      "acceptanceNote": "collectors.py: CimSession orqali o‘qish tanlangan WinRM usuli bilan birga qayd etiladi. CIM natijalari test javoblari bilan tekshirilgan, real Windows hosti yo‘q. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-05",
       "title": "SSH orqali Linux auditi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "ARCHITECTURE.md: tasdiqlangan known_hosts orqali cheklangan read-only dalillar olinadi. VALIDATION.md: real SSH hostida qabul sinovi ochiq."
+      "acceptanceNote": "connection_methods.py va collectors.py: SSH kalit yoki parol bilan, faqat tasdiqlangan known_hosts (host kalitini mahkamlash); none, keyboard-interactive va agent rad etiladi. Testlar: test_connection_methods.py, test_connection_flow.py, test_connection_errors.py (127.0.0.1). Real SSH hostida qabul sinovi ochiq; validated false."
     },
     {
       "id": "CON-06",
       "title": "Domen va lokal hisoblarni qo‘llab-quvvatlash.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "storage.py va collectors.py: kerakli ulanish turi va qamrovi bilan hisob tanlanadi. Lokal va domen hisoblari real muhitlar kesimida sinalmagan."
+      "acceptanceNote": "connection_methods.py va storage.py: domen va lokal hisob turi alohida saqlanadi va tanlangan usulda qayd etiladi. Real domen va lokal hisoblar kesimida sinalmagan, Windows yo‘li soxta javoblar bilan. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-07",
       "title": "Hisobning haqiqiy vakolatlarini baholash.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "collectors.py: ayrim o‘qish amallari uchun ruxsat yetishmasligi qayd etiladi. Haqiqiy vakolatlarni to‘liq baholash mavjud emas."
+      "acceptanceNote": "account_privilege.py: daraja «to‘liq / cheklangan / noma’lum» faqat audit allaqachon bajargan o‘qishlar natijasidan xulosa qilinadi (rad etilgan o‘qish «cheklangan», javobsiz o‘qish «noma’lum»), vakolat oshirilmaydi. Hisobning haqiqiy huquqlari (guruh a’zoligi, token imtiyozlari, UAC, sudo) o‘qilmaydi, shuning uchun bu to‘liq baholash emas. Qolgan: faqat o‘qish dalili bilan haqiqiy vakolatni olish (Windowsda guruh va token, SSHda id va sudo -n -l) hamda localhost fixture testlari. Testlar: test_account_privilege.py, test_connection_flow.py. Real hisoblar bilan qabul sinovi ochiq."
     },
     {
       "id": "CON-08",
       "title": "Ruxsatli mavjud ulanish usulini tanlash; himoyani chetlab o‘tmaslik.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "collectors.py: ulanish usuli tanlangan hisob turiga va qamrovga bog‘liq. ARCHITECTURE.md: himoya sozlamalari o‘zgartirilmaydi. Avtomatik protokol tanlovi cheklangan."
+      "acceptanceNote": "connection_methods.py (select): faqat operator ruxsat bergan usul, pasaytirish va zaxira usulga o‘tish yo‘q, tanlangan usul dalilda (connection_method) qayd etiladi. Testlar: test_connection_methods.py, test_connection_flow.py. Real muhit bilan qabul sinovi ochiq."
     },
     {
       "id": "CON-09",
       "title": "Ulanishdagi xatolik sabablarini ko‘rsatish.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "collectors.py: vaqt chegarasi va ayrim ulanish xatolari ko‘rsatiladi. WinRM TLS, tarmoq yoki hisob xatolarini ayrim holatlarda bitta sabablar guruhi sifatida qaytaradi."
+      "acceptanceNote": "connection_errors.py: ulanish xatosining sababi va tavsiyasi o‘zbek tilida (tarmoq, TLS, hisob, host kaliti va boshqalar); xom xato matni saqlanmaydi, aniqlanmasa «noma’lum». Testlar: test_connection_errors.py, test_connection_flow.py (127.0.0.1 nazoratli serverlar). Real WinRM/AD/SSH xatolari bilan qabul sinovi ochiq."
     },
     {
       "id": "CON-10",
@@ -91,7 +91,7 @@
       "title": "Ixtiyoriy Local Collector — keyingi versiya, mahalliy imzolangan dalil eksporti.",
       "implementation": "not_implemented",
       "validated": false,
-      "acceptanceNote": "TZ v1.2, 4.1-bo‘lim: imzolangan dalil eksporti bilan ixtiyoriy Local Collector keyingi versiyaga qoldirilgan."
+      "acceptanceNote": "TZ v1.2, 4.1-bo‘lim: imzolangan dalil eksporti bilan ixtiyoriy Local Collector keyingi versiyaga qoldirilgan. Bu paketda kollektor ham, imzolangan dalil import formati ham kiritilmadi; LOCAL_API.md bunda faqat chegarani bayon qiladi."
     },
     {
       "id": "LAN-01",
@@ -1475,9 +1475,9 @@
     {
       "id": "RISK-01",
       "title": "Deterministik xavf dvigateli.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_model.py: bitta hujjatlashtirilgan deterministik formula, algoritm identifikatori arkon-matrix-2.0 va ko‘rinadigan og‘irliklar (MODEL, fingerprint). Bir xil kirish har doim bir xil natija beradi. Testlar: test_risk_model.py. Pilot kalibrlash va TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-02",
@@ -1489,30 +1489,30 @@
     {
       "id": "RISK-03",
       "title": "Qurilma muhimligi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_inputs.py va storage.py: qurilma yoki guruh muhimligini faqat operator sabab bilan belgilaydi; saqlangan snapshotdan tashqarida (ish qatlamida) turadi; qiymat berilmasa «belgilanmagan» bo‘lib qoladi, taxmin qilinmaydi. Testlar: test_risk_inputs.py, test_risk_api.py. Pilot kalibrlash va TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-04",
       "title": "EPSS va KEV.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_model.py va risk_assess.py: KEV va EPSS ARKON bahosiga kiradi, CVSS alohida qoladi; 30 kundan eski EPSS e’tiborga olinmaydi va sababi «stale» holati bilan ko‘rsatiladi. Testlar: test_risk_model.py, test_risk_reassess.py. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-05",
       "title": "Tarmoq ochiqligi/segmentatsiya.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_inputs.py va risk_model.py: tarmoqqa ochiqlik faqat operator belgisidan olinadi, noma’lum holat xavfni pasaytirmaydi. VLAN/segment ma’lumotlari yoki dalildan avtomatik ochiqlik aniqlash yo‘q, shu sababli partial. Testlar: test_risk_model.py, test_risk_inputs.py."
     },
     {
       "id": "RISK-06",
       "title": "Tasdiqlangan himoya choralari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_inputs.py va api.py: himoya chorasi dalil havolasi, muallif, sana va muddat bilan yoziladi; xavfni faqat amal qilish muddatida pasaytiradi, bekor qilinishi sabab bilan saqlanadi. Testlar: test_risk_inputs.py, test_risk_api.py, test_risk_model.py. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-07",
@@ -1566,23 +1566,23 @@
     {
       "id": "RISK-14",
       "title": "Xavflar reyestri.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_register.py: audit bo‘yicha xavflar reyestri (API va ko‘rinish), hisobotlarga eksport qilinadi; nomzod CVE tasdiqlanmagan sifatida ko‘rsatiladi. Testlar: test_risk_register.py, tests/risk-connection-ui.test.mjs. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-15",
       "title": "Xavflar tarixi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_register.py (build_risk_history): qurilma va tashkilot bo‘yicha xavf tarixi faqat saqlangan auditlardan tuziladi; ?assetId= so‘rovi faqat qurilmalar ro‘yxatini toraytiradi, audit ro‘yxati (series) to‘liq qoladi, shuning uchun qurilma ro‘yxatga olinmagan audit chiziqda bo‘shliq bo‘ladi, taxminiy nuqta qo‘shilmaydi. Testlar: test_risk_register.py, test_risk_api.py (assetId javobi), tests/risk-connection-ui.test.mjs (qurilma panelidagi loadDeviceRisk yo‘li). TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-16",
       "title": "Qayta baholash.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_reassess.py va storage.py: qayta baholash yangi versiya sifatida saqlanadi, asosi o‘zgarmagan bo‘lsa rad etiladi, audit snapshoti o‘zgarmaydi. Testlar: test_risk_reassess.py, test_risk_api.py. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-17",

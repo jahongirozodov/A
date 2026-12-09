@@ -93,6 +93,9 @@ def _epss(scores):
     return {"id": "epss", "label": "EPSS", "state": "unknown", "text": "Paketda EPSS ma’lumoti yo‘q."}, None
 
 
+explain_kev, explain_epss = _kev, _epss  # the explained KEV and EPSS factors of a pinned score block, shared with the finding risk (risk_model)
+
+
 def technical_severity(candidate):
     """The technical severity name (Kritik..Past) of a candidate from its pinned CVSS score, or None when the base carries none (the label is never invented)."""
     scores = candidate.get("scores") if isinstance(candidate.get("scores"), dict) else None
@@ -100,8 +103,13 @@ def technical_severity(candidate):
     return _LEVEL_OF_RATING[rated] if rated else None
 
 
-def candidate_risk(candidate, device, policy, risk_for):
-    """The explained review priority of one candidate; ``risk_for`` is the matrix function findings use."""
+def candidate_risk(candidate, device, policy, risk_for, inputs=None, record_id=None):
+    """The explained review priority of one candidate; ``risk_for`` is the matrix function findings use.
+
+    ``inputs`` are the operator's records (device criticality, internet-facing flag, confirmed mitigations) and ``record_id`` the
+    vulnerability record the candidate belongs to (a mitigation is recorded against a record); without them the result is exactly
+    what the policy alone gives.
+    """
     scores = candidate.get("scores") if isinstance(candidate.get("scores"), dict) else None
     cvss_factor, rated = _cvss(scores)
     kev_factor, kev = _kev(scores)
@@ -118,15 +126,26 @@ def candidate_risk(candidate, device, policy, risk_for):
         else:
             severity = None
             cvss_factor["text"] += " Yozuvdagi jiddiylik noma’lum; texnik jiddiylik dastlab O‘rta deb olindi."
-    risk = risk_for({"severity": severity or "O‘rta", "kev": kev, "epss": epss}, device, policy)
-    criticality = (policy or {}).get("assetCriticality", {}).get((device or {}).get("id"))
-    asset = {"id": "criticality", "label": "Aktiv muhimligi",
-             "state": "used" if isinstance(criticality, int) else "unknown",
-             "text": "Aktivning tasdiqlangan biznes muhimligi hisobga olindi." if isinstance(criticality, int)
-             else "Aktivning biznes muhimligi kiritilmagan; ta’sir texnik jiddiylikdan olindi."}
-    if isinstance(criticality, int):
-        asset["value"] = criticality
+    extra = {} if inputs is None and record_id is None else {"inputs": inputs, "record_id": record_id}
+    risk = risk_for({"severity": severity or "O‘rta", "kev": kev, "epss": epss}, device, policy, **extra)
+    resolved = risk.get("criticality") if isinstance(risk.get("criticality"), dict) else {}
+    source = resolved.get("source")
+    if source in {"device", "group"}:
+        asset = next((item for item in risk["factors"] if item["id"] == "criticality"), None)
+        asset = {key: asset[key] for key in ("id", "label", "state", "value", "source", "text")}
+    else:
+        asset = {"id": "criticality", "label": "Aktiv muhimligi", "state": "used" if source == "policy" else "unknown",
+                 "text": "Aktivning tasdiqlangan biznes muhimligi hisobga olindi." if source == "policy"
+                 else "Aktiv muhimligi: belgilanmagan. Ta’sir texnik jiddiylikdan olindi; muhimlik taxmin qilinmadi."}
+        if source == "policy":
+            asset["value"] = resolved["level"]
     factors = [cvss_factor, kev_factor, epss_factor, asset]
+    # Exposure and mitigation appear only when the operator recorded something: a candidate without such a record keeps the four factors.
+    for item in risk.get("factors") or []:
+        if item["id"] == "exposure" and item["state"] in {"internet", "internal_declared"}:
+            factors.append({key: item[key] for key in ("id", "label", "state", "weight", "source", "text")})
+        elif item["id"] == "mitigation" and item["state"] != "none":
+            factors.append({key: item[key] for key in ("id", "label", "state", "weight", "text") if key in item})
     reasons = list(risk["reasons"])
     ambiguity = candidate.get("ambiguity")
     if isinstance(ambiguity, dict) and isinstance(ambiguity.get("text"), str):
@@ -136,7 +155,8 @@ def candidate_risk(candidate, device, policy, risk_for):
         reasons.append("Versiya mosligi noaniq: " + ambiguity["text"])
     return {"version": risk["version"], "kind": "candidate", "candidateOnly": True, "confirmed": False,
             "level": risk["level"], "priority": risk["priority"], "impact": risk["impact"], "likelihood": risk["likelihood"],
-            "provisional": risk["provisional"], "factors": factors,
+            "provisional": risk["provisional"], "unmitigatedLevel": risk.get("unmitigatedLevel", risk["level"]), "mitigated": bool(risk.get("mitigated")),
+            "factors": factors,
             "reasons": reasons, "note": NOTE}
 
 

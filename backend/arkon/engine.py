@@ -676,6 +676,8 @@ class AuditEngine:
             device["findings"].extend(auth["findings"])
             device["limitations"].extend(auth["limitations"])
             device["inventory"] = auth["inventory"]
+            # CON-02..09: how each stored account connected (method, account type, privilege, failure cause); a separate list, never a check with a result.
+            device["connections"] = [item for item in auth.get("connections", []) if isinstance(item, dict)]
             inventory = auth["inventory"]
             if inventory.get("osName"):
                 device["os"] = inventory["osName"]

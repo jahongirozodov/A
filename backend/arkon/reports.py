@@ -20,7 +20,7 @@ from .storage import canonical, utcnow
 REPORT_TYPES = {
     "management": "Rahbariyat uchun xulosa", "technical": "Texnik audit hisoboti",
     "inventory": "Aktivlar inventarizatsiyasi", "compliance": "Tekshiruvlar va muvofiqlik",
-    "comparison": "Auditlarni taqqoslash", "action_plan": "Bartaraf etish rejasi",
+    "comparison": "Auditlarni taqqoslash", "action_plan": "Bartaraf etish rejasi", "risk_register": "Xavf registri",
 }
 FORMATS = {"json", "html", "csv", "xlsx", "docx", "pdf", "svg", "png"}
 _font_lock = threading.Lock()
@@ -81,7 +81,7 @@ def _context(snapshot, settings):
     kind = settings.get("reportType", "technical")
     if kind not in REPORT_TYPES:
         raise ValueError("Hisobot turi qo‘llanmaydi.")
-    raw = copy.deepcopy({key: value for key, value in snapshot.items() if key not in {"findingWorkflow", "snapshotIntegrity", "persistenceWarning", "comparison"}})
+    raw = copy.deepcopy({key: value for key, value in snapshot.items() if key not in {"findingWorkflow", "snapshotIntegrity", "persistenceWarning", "comparison", "riskRegister"}})
     for finding in raw.get("findings", []):
         if isinstance(finding, dict):
             finding.pop("workflow", None)
@@ -121,6 +121,14 @@ def _context(snapshot, settings):
     if kind == "technical" and isinstance(snapshot.get("vulnerabilities"), list) and snapshot["vulnerabilities"]:
         limitations.append("Ishonchlilik darajasi (tasdiqlangan, yuqori ehtimolli, taxminiy, tekshirib bo‘lmadi, soxta topilma) har bir yozuvda qoidasi va sababi bilan ko‘rsatilgan; "
                            "faqat versiya mosligi hech qachon «taxminiy»dan yuqori bo‘lmaydi.")
+    if kind == "technical" and any(isinstance(device.get("connections"), list) and device["connections"] for device in devices):
+        limitations.append("Hisob vakolati darajasi (to‘liq, cheklangan, noma’lum) faqat bajarilgan faqat-o‘qish tekshiruvlari natijasidan olinadi; ARKON huquqni oshirishga urinmaydi va "
+                           "«to‘liq» hisobning boshqa huquqlari tasdiqlangani degani emas. Ulanish sababi aniqlanmagan bo‘lsa, «Sabab aniqlanmadi» deb ko‘rsatiladi.")
+    if kind == "risk_register":
+        register = snapshot.get("riskRegister") if isinstance(snapshot.get("riskRegister"), dict) else {}
+        limitations.append(register.get("note") or "Xavf registri hisobot so‘rovida berilmagan.")
+        limitations.append("Joriy daraja operator yozuvlari (muhimlik, ochiqlik, himoya choralari) hisobot yaratilgan paytdagi holatida qo‘llangan; audit snapshot’idagi baho o‘zgarmagan. "
+                           "Noma’lum omil xavfni pasaytirmaydi; faqat yaroqli, muddati o‘tmagan himoya chorasi pasaytiradi.")
     limitations.extend([
         "Ochiq port yoki banner o‘zi zaiflik isboti emas; topilmaning dalili va tekshirish natijasini o‘qing.",
         "Muvofiqlik faqat bajarilgan nazoratlar bo‘yicha ko‘rsatiladi; tekshirilmagan yoki huquq yetishmagan holatlar pass emas.",
@@ -175,9 +183,80 @@ def _summary(ctx):
         ("Topilmalar", len(ctx["findings"])), ("Hisobot yaratilgan", ctx["generatedAt"]),
         ("Kontekstual risk", run.get("risk", {}).get("highest") or "Baholanmagan"),
         ("Risk dastlabki bahomi", "Ha" if run.get("risk", {}).get("provisional") else "—"),
+        *_risk_rows(run),
         *_vulnerability_rows(run),
         ("Snapshot SHA-256", ctx["sha256"]), ("Hisobot ma’lumotlari SHA-256", ctx["reportDataSha256"]),
     ]
+
+
+def _risk_rows(run):
+    """RISK-01/16: the algorithm the stored assessment was made with (id and model fingerprint), so a report can be tied to one documented formula."""
+    risk = run.get("risk") if isinstance(run.get("risk"), dict) else {}
+    algorithm = risk.get("algorithm") if isinstance(risk.get("algorithm"), dict) else {}
+    ident = algorithm.get("id") or risk.get("version")
+    if not ident:
+        return []
+    text = str(ident) + (f" (model xeshi {str(algorithm['fingerprint'])[:12]})" if algorithm.get("fingerprint") else "")
+    return [("Xavf algoritmi", text)]
+
+
+def _register_tables(ctx):
+    """RISK-14: the risk register of the audit as it stood when the report was made (current assessment, workflow, mitigations)."""
+    from .risk_register import COLUMNS, MITIGATION_STATE_LABELS, ORIGIN_LABELS, STATUS_LABELS, register_rows
+    register = ctx["snapshot"].get("riskRegister") if isinstance(ctx["snapshot"].get("riskRegister"), dict) else None
+    if register is None:
+        return [("Xavf registri", ["Izoh"], [["Registr hisoblanmadi: hisobot so‘rovida registr berilmagan."]])]
+    summary = register.get("summary") or {}
+    rows = [["Jami yozuv", summary.get("total", 0)], ["Topilmalar", summary.get("findings", 0)], ["Nomzodlar (tasdiqlanmagan)", summary.get("candidates", 0)]]
+    rows += [[label, (summary.get("byStatus") or {}).get(key, 0)] for key, label in STATUS_LABELS.items()]
+    rows += [[f"Ochiq va himoyalangan (joriy daraja): {level}", count] for level, count in (summary.get("openByLevel") or {}).items()]
+    rows += [["Muddati o‘tgan", summary.get("overdue", 0)], ["Mas’ul tayinlanmagan (ochiq)", summary.get("ownerMissing", 0)], ["Dastlabki baho", summary.get("provisional", 0)]]
+    mitigations = [[item.get("device"), item.get("title"), MITIGATION_STATE_LABELS.get(row.get("state"), "Noma’lum"), row.get("description"), row.get("evidenceRef"), row.get("by"), row.get("createdAt"),
+                    row.get("expiresAt"), row.get("revokedAt") or "—"]
+                   for item in register.get("items") or [] for row in item.get("mitigations") or []]
+    audit = register.get("audit") or {}
+    return [("Registr xulosasi", ["Ko‘rsatkich", "Qiymat"], [["Audit", audit.get("auditId")], ["Manba turi", ORIGIN_LABELS.get(audit.get("origin"), audit.get("origin"))], ["Baho vaqti", register.get("asOf")],
+                                                           ["Algoritm", (register.get("algorithm") or {}).get("id")], *rows]),
+            ("Xavf registri", list(COLUMNS), register_rows(register)),
+            ("Himoya choralari", ["Qurilma", "Zaiflik", "Holat", "Tavsif", "Dalil havolasi", "Muallif", "Yaratilgan", "Amal qilish muddati", "Bekor qilingan"], mitigations)]
+
+
+_STATUS_TEXT = {"connected": "Ulandi", "failed": "Ulanmadi", "not_attempted": "Urinilmadi"}
+_ACCOUNT_SOURCE_TEXT = {"operator": "operator belgilagan", "username_form": "foydalanuvchi nomi shaklidan", "protocol": "protokol talabi", "evidence": "qurilma ma’lumotidan",
+                        "unresolved": "aniqlanmagan"}
+_OUTCOME_TEXT = {"observed": "Kuzatuv", "pass": "Talabga mos", "finding": "Talabga mos emas", "permission_denied": "Ruxsat yetarli emas", "error": "Xatolik",
+                 "not_checked": "Tekshirilmagan", "unreachable": "Javob olinmadi", "not_applicable": "Qo‘llanilmaydi"}
+
+
+def _connection_tables(ctx):
+    """CON-02…09: how each stored account connected to each device (method, account type, environment, privilege) and why a connection failed.
+
+    Only what the collectors stored is shown: no user name, password or key, and no invented method for a device that was never read this way."""
+    rows, privileges = [], []
+    for device in ctx["devices"]:
+        for item in device.get("connections") or []:
+            if not isinstance(item, dict):
+                continue
+            failure = item.get("failure") if isinstance(item.get("failure"), dict) else None
+            privilege = item.get("privilege") if isinstance(item.get("privilege"), dict) else None
+            environment = item.get("environment") if isinstance(item.get("environment"), dict) else None
+            environment_text = "—"
+            if environment:
+                environment_text = (environment.get("label") or "—") + (f" · {environment['name']}" if environment.get("name") else "")
+            reason = (f"{failure.get('label')}. {failure.get('cause')} Tavsiya: {failure.get('advice')}" if failure else (item.get("reason") or "—"))
+            evidence = item.get("evidence") if isinstance(item.get("evidence"), dict) else {}
+            rows.append([device.get("ip"), item.get("protocol"), item.get("port"), item.get("methodLabel") or "Tanlanmadi", ", ".join(item.get("allowedMethods") or []) or "—",
+                         f"{item.get('accountTypeLabel')} ({_ACCOUNT_SOURCE_TEXT.get(item.get('accountTypeSource'), 'aniqlanmagan')})", environment_text, _STATUS_TEXT.get(item.get("status"), item.get("status")),
+                         privilege.get("label") if privilege else "—", reason, evidence.get("sha256") or "—"])
+            for check in (privilege or {}).get("affected") or []:
+                privileges.append([device.get("ip"), item.get("protocol"), privilege.get("label"), check.get("id"), check.get("title"), _OUTCOME_TEXT.get(check.get("outcome"), "Noma’lum"), check.get("reason")])
+    if not rows:
+        return [("Ulanish usuli va hisob vakolati", ["Izoh"], [["Bu auditda hisob bilan ulanish bajarilmagan yoki natija saqlanmagan: usul va vakolat haqida ma’lumot yo‘q."]])]
+    tables = [("Ulanish usuli va hisob vakolati", ["IP", "Protokol", "Port", "Tanlangan usul", "Ruxsat etilgan usullar", "Hisob turi (manba)", "Muhit", "Holat", "Vakolat darajasi",
+                                                    "Sabab va tavsiya", "Dalil SHA-256"], rows)]
+    if privileges:
+        tables.append(("Vakolat sabab bo‘lgan cheklovlar (ta’sirlangan tekshiruvlar)", ["IP", "Protokol", "Daraja", "Tekshiruv ID", "Tekshiruv", "Natija", "Sabab"], privileges))
+    return tables
 
 
 def _vulnerability_rows(run):
@@ -231,6 +310,8 @@ def _vulnerability_tables(ctx):
 
 
 def _tables(ctx):
+    if ctx["kind"] == "risk_register":
+        return _register_tables(ctx)
     assets = []
     offline = is_configuration_snapshot(ctx["snapshot"])
     for item in ctx["devices"]:
@@ -298,6 +379,7 @@ def _tables(ctx):
         selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi",
                                           "Tuzatish versiyasi", "Baholar (manba, sana)", "Ko‘rib chiqish ustuvorligi", "Paket ketma-ketligi"], candidates))
     if ctx["kind"] == "technical":
+        selected.extend(_connection_tables(ctx))
         selected.extend(_vulnerability_tables(ctx))
     if ctx["kind"] == "management":
         # Executive export still retains every finding in JSON; narrative/table shows highest severity first.

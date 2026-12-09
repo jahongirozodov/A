@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
+from . import account_privilege, connection_errors, connection_methods
 from .ad_directory import collect_directory
 from .ad_policy import evaluate_domain_policy, evaluate_ldaps_verification, evaluate_root_dse
 from .linux_commands import ABSENT, DENIED, SSH_COMMANDS
@@ -52,14 +53,38 @@ def capabilities() -> list[dict]:
 
 
 def _result() -> dict:
-    return {"checks": [], "findings": [], "inventory": {}, "limitations": []}
+    return {"checks": [], "findings": [], "inventory": {}, "limitations": [], "connections": []}
 
 
-def _unavailable(identifier: str, title: str, reason: str, outcome: str = "not_checked") -> dict:
+def _unavailable(identifier: str, title: str, reason: str, outcome: str = "not_checked", connection: dict | None = None) -> dict:
     result = _result()
     result["checks"].append(check(identifier, title, outcome, reason=reason))
     result["limitations"].append(reason)
+    if connection is not None:
+        result["connections"].append(connection)
     return result
+
+
+# The outcome a failed connection gets: a refused login or right is ``permission_denied`` (the account is the problem); the rest is ``error``.
+_CONFIGURATION_ERRORS = {"key_unreadable"}
+_ACCOUNT_CAUSES = {"auth_failed", "auth_method_rejected", "access_denied", "account_locked", "account_expired", "account_disabled", "logon_restricted"}
+
+
+def _failed(identifier: str, title: str, kind: str, ip: str, credential: dict, selection: dict, failure: dict, *, port=None, account=None) -> dict:
+    """An attempt that did not connect (or could not start because of the stored configuration), with the classified cause as the check's reason."""
+    outcome = "permission_denied" if failure["code"] in _ACCOUNT_CAUSES else "error"
+    if failure.get("stage") == "configuration" and failure["code"] not in _CONFIGURATION_ERRORS:
+        outcome = "not_checked"  # nothing was sent to the device: the stored account is incomplete or unusable
+    reason = connection_errors.reason_text(failure)
+    privilege = account_privilege.evaluate(kind, [], connected=False)
+    connection = connection_methods.entry(kind, ip, credential, selection, status="failed", port=port, failure=failure, privilege=privilege, account=account)
+    return _unavailable(identifier, title, reason, outcome, connection)
+
+
+def _not_attempted(identifier: str, title: str, kind: str, ip: str, credential: dict, selection: dict, reason: str, outcome: str = "not_checked") -> dict:
+    """The collector could not or must not start (platform, dependency, scope, missing input, stop): no failure cause, only the stated reason."""
+    return _unavailable(identifier, title, reason, outcome,
+                        connection_methods.entry(kind, ip, credential, selection, status="not_attempted", reason=reason))
 
 
 def _credential_kind(credential: dict) -> str:
@@ -130,8 +155,10 @@ function Collect-WindowsBuild($key) {
 try {
     $secure = ConvertTo-SecureString -String ([string]$payload.password) -AsPlainText -Force
     $credential = [System.Management.Automation.PSCredential]::new([string]$payload.username, $secure)
+    $authentication = [string]$payload.authentication
+    if (@('Kerberos','Negotiate','NtlmDomain') -notcontains $authentication) {throw 'Authentication method is not allowed.'}
     $option = New-CimSessionOption -Protocol Wsman -UseSsl
-    $session = New-CimSession -ComputerName ([string]$payload.ip) -Port ([int]$payload.port) -Credential $credential -SessionOption $option -OperationTimeoutSec 5
+    $session = New-CimSession -ComputerName ([string]$payload.ip) -Port ([int]$payload.port) -Credential $credential -Authentication $authentication -SessionOption $option -OperationTimeoutSec 5
     Collect-ReadOnly 'os' 'root/cimv2' 'Win32_OperatingSystem' @('Caption','Version','BuildNumber','LastBootUpTime','CSName','OSArchitecture') $null
     Collect-WindowsBuild 'osBuild'
     Collect-ReadOnly 'computer' 'root/cimv2' 'Win32_ComputerSystem' @('Name','Domain','PartOfDomain','Manufacturer','Model','DomainRole','SystemType') $null
@@ -145,7 +172,9 @@ try {
     Collect-ReadOnly 'smb' 'root/Microsoft/Windows/SMB' 'MSFT_SmbServerConfiguration' @('EnableSMB1Protocol','EnableSMB2Protocol','RequireSecuritySignature','EncryptData') $null
     @{connected=$true;records=$records} | ConvertTo-Json -Depth 8 -Compress
 } catch {
-    @{connected=$false;errorType=$_.Exception.GetType().Name;records=$records} | ConvertTo-Json -Depth 8 -Compress
+    $message = [string]$_.Exception.Message
+    if ($message.Length -gt 600) {$message = $message.Substring(0,600)}
+    @{connected=$false;errorType=$_.Exception.GetType().Name;errorHResult=[int]$_.Exception.HResult;errorText=$message;records=$records} | ConvertTo-Json -Depth 8 -Compress
 } finally {
     if ($session) {Remove-CimSession -CimSession $session -ErrorAction SilentlyContinue}
     $payload = $null; $credential = $null; $secure = $null
@@ -417,6 +446,9 @@ def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
     return result
 
 
+WINDOWS_TIMEOUT_REASON = "CIM collector belgilangan vaqtda yakunlanmadi."
+
+
 def _windows_process(script: str, payload: dict, timeout: float, credential: dict) -> tuple[dict | None, str, str]:
     """Run one constant PowerShell script with the JSON payload on stdin. (parsed answer, "", "") or (None, outcome, reason)."""
     encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
@@ -433,7 +465,7 @@ def _windows_process(script: str, payload: dict, timeout: float, credential: dic
         if process:
             process.kill()
             process.communicate()
-        return None, "error", "CIM collector belgilangan vaqtda yakunlanmadi."
+        return None, "error", WINDOWS_TIMEOUT_REASON
     except (OSError, ValueError) as error:
         return None, "error", _safe_error(error, credential)
 
@@ -484,28 +516,44 @@ def _windows_dc_pass(ip: str, payload: dict, timeout: float, credential: dict, g
     return dc_pass(ip, payload, timeout, credential, gate, _windows_process, inventory)
 
 
+def _windows_failure(answer, ip: str, port: int, outcome_reason: str = "") -> dict:
+    """CON-09 for WinRM: the cause of a session that did not connect, from the answer of the script and this audit's own look at the port."""
+    if answer is None:
+        if outcome_reason == WINDOWS_TIMEOUT_REASON:
+            return connection_errors.describe("timeout", stage="winrm", port=port)
+        return connection_errors.describe("unknown", stage="winrm", port=port)
+    return connection_errors.classify_windows(answer, port=port, reachability=connection_errors.probe_tcp(ip, port))
+
+
 def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
                     gate: Callable[[], bool] = lambda: True) -> dict:
+    title = "Windows CIM"
+    selection = connection_methods.select("windows", credential)
     if sys.platform != "win32":
-        return _unavailable("WIN-CONNECT", "Windows CIM", "Windows CIM collector faqat Windows hostda ishlaydi.")
+        return _not_attempted("WIN-CONNECT", title, "windows", ip, credential, selection, "Windows CIM collector faqat Windows hostda ishlaydi.")
     if credential.get("domainAdmin"):
-        return _unavailable("WIN-CONNECT", "Windows CIM", "Domain Admin hisobi endpoint tekshiruvlarida ishlatilmaydi.", "not_applicable")
+        return _not_attempted("WIN-CONNECT", title, "windows", ip, credential, selection, "Domain Admin hisobi endpoint tekshiruvlarida ishlatilmaydi.", "not_applicable")
     if not credential.get("username") or not credential.get("password"):
-        return _unavailable("WIN-CONNECT", "Windows CIM", "Windows username va password kiritilmagan.")
+        return _failed("WIN-CONNECT", title, "windows", ip, credential, selection, connection_errors.describe("credential_incomplete", stage="configuration"))
+    if selection["chosen"] is None:
+        return _failed("WIN-CONNECT", title, "windows", ip, credential, selection, connection_errors.describe("method_unavailable", stage="configuration"))
     if not gate():
-        return _unavailable("WIN-CONNECT", "Windows CIM", "Audit to‘xtatilgan.")
+        return _not_attempted("WIN-CONNECT", title, "windows", ip, credential, selection, "Audit to‘xtatilgan.")
     payload = {"ip": str(ipaddress.ip_address(ip)), "port": _port(credential, 5986),
-               "username": str(credential["username"]), "password": str(credential["password"])}
+               "username": str(credential["username"]), "password": str(credential["password"]),
+               "authentication": selection["wire"]}
     target_port = payload["port"]
     try:
         records, outcome, reason = _windows_process(WINDOWS_CIM_SCRIPT, payload, timeout, credential)
         if records is None:
-            return _unavailable("WIN-CONNECT", "Windows CIM", reason, outcome)
+            return _failed("WIN-CONNECT", title, "windows", ip, credential, selection, _windows_failure(None, ip, target_port, reason), port=target_port)
         if not isinstance(records, dict) or records.get("connected") is not True:
-            return _unavailable("WIN-CONNECT", "Windows CIM", "WinRM HTTPS ulanishi tasdiqlanmadi: TLS, tarmoq yoki hisob ruxsatlarini tekshiring.", "error")
+            return _failed("WIN-CONNECT", title, "windows", ip, credential, selection, _windows_failure(records, ip, target_port), port=target_port)
         observations = records.get("records")
         if not isinstance(observations, list):
-            return _unavailable("WIN-CONNECT", "Windows CIM", "CIM javobida yozuvlar ro‘yxati yo‘q.", "error")
+            return _unavailable("WIN-CONNECT", title, "CIM javobida yozuvlar ro‘yxati yo‘q.", "error",
+                                connection_methods.entry("windows", ip, credential, selection, status="failed", port=target_port,
+                                                         failure=connection_errors.describe("protocol", stage="winrm", port=target_port)))
         result = _interpret_windows_records(ip, target_port, observations)
         extended = _windows_extended_pass(ip, payload, timeout, credential, gate)
         hardening = _windows_hardening_pass(ip, payload, timeout, credential, gate)
@@ -516,6 +564,12 @@ def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
         result["checks"].extend(later["checks"])
         result["inventory"].update(later["inventory"])
         result["limitations"].extend(later.get("limitations", []))
+    computer = result["inventory"].get("computer")
+    row = computer[0] if isinstance(computer, list) and len(computer) == 1 else None
+    result["connections"].append(connection_methods.entry(
+        "windows", ip, credential, selection, status="connected", port=target_port,
+        privilege=account_privilege.evaluate("windows", result["checks"], connected=True),
+        environment=connection_methods.windows_environment(row), account=connection_methods.windows_account(credential, row)))
     return result
 
 
@@ -556,25 +610,31 @@ def _ssh_read(channel, maximum: int, deadline: float) -> tuple[str, int | None, 
 
 def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
                 gate: Callable[[], bool] = lambda: True) -> dict:
+    title = "Linux SSH"
+    selection = connection_methods.select("ssh", credential)
     try:
         import paramiko
     except ImportError:
-        return _unavailable("LIN-CONNECT", "Linux SSH", "paramiko o‘rnatilmagan; SSH ichki tekshiruvlari bajarilmadi.")
+        return _not_attempted("LIN-CONNECT", title, "ssh", ip, credential, selection, "paramiko o‘rnatilmagan; SSH ichki tekshiruvlari bajarilmadi.")
     if credential.get("domainAdmin"):
-        return _unavailable("LIN-CONNECT", "Linux SSH", "Domain Admin hisobi endpoint tekshiruvlarida ishlatilmaydi.", "not_applicable")
+        return _not_attempted("LIN-CONNECT", title, "ssh", ip, credential, selection, "Domain Admin hisobi endpoint tekshiruvlarida ishlatilmaydi.", "not_applicable")
     known_hosts = credential.get("knownHostsPath")
     if not known_hosts or not Path(str(known_hosts)).is_absolute() or not Path(str(known_hosts)).is_file():
-        return _unavailable("LIN-CONNECT", "Linux SSH", "Tasdiqlangan known_hosts faylining mavjud lokal to‘liq yo‘li talab qilinadi.")
+        return _failed("LIN-CONNECT", title, "ssh", ip, credential, selection, connection_errors.describe("known_hosts_missing", stage="configuration"))
     if not credential.get("username"):
-        return _unavailable("LIN-CONNECT", "Linux SSH", "SSH username kiritilmagan.")
+        return _failed("LIN-CONNECT", title, "ssh", ip, credential, selection, connection_errors.describe("credential_incomplete", stage="configuration"))
+    if selection["chosen"] is None:
+        return _failed("LIN-CONNECT", title, "ssh", ip, credential, selection, connection_errors.describe("method_unavailable", stage="configuration"))
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(paramiko.RejectPolicy())
     result = _result()
+    connected = False
+    port_for_entry = connection_methods.safe_port(credential, "ssh")
     deadline = time.monotonic() + timeout
     try:
         client.load_host_keys(str(known_hosts))
         private_key = None
-        if credential.get("privateKey"):
+        if selection["chosen"] == "publickey":
             key_errors = []
             for key_type in (paramiko.Ed25519Key, paramiko.RSAKey, paramiko.ECDSAKey):
                 try:
@@ -584,17 +644,20 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
                 except (ValueError, paramiko.SSHException) as error:
                     key_errors.append(error)
             if private_key is None:
-                return _unavailable("LIN-CONNECT", "Linux SSH", "Private key formati yoki paroli tasdiqlanmadi.", "error")
+                return _failed("LIN-CONNECT", title, "ssh", ip, credential, selection, connection_errors.describe("key_unreadable", stage="configuration"))
         if not gate():
-            return _unavailable("LIN-CONNECT", "Linux SSH", "Audit to‘xtatilgan.")
+            return _not_attempted("LIN-CONNECT", title, "ssh", ip, credential, selection, "Audit to‘xtatilgan.")
         connect_timeout = min(5.0, timeout)
         target_port = _port(credential, 22)
+        # Exactly the chosen method is offered to the server: a key OR a password, never "the key, then the password if it is refused".
         client.connect(hostname=str(ipaddress.ip_address(ip)), port=target_port,
-                       username=str(credential["username"]), password=credential.get("password") or None,
+                       username=str(credential["username"]),
+                       password=(credential.get("password") or None) if selection["chosen"] == "password" else None,
                        pkey=private_key, allow_agent=False, look_for_keys=False,
                        timeout=connect_timeout, auth_timeout=connect_timeout, banner_timeout=connect_timeout)
+        connected = True
         result["checks"].append(check("LIN-CONNECT", "SSH autentifikatsiyasi", "observed",
-                                      evidence("ssh_verified_connection", ip, {"hostKeyVerified": True, "authenticated": True})))
+                                      evidence("ssh_verified_connection", ip, {"hostKeyVerified": True, "authenticated": True, "method": selection["chosen"]})))
         for identifier, title, command, maximum in SSH_COMMANDS:
             if not gate() or time.monotonic() >= deadline:
                 result["checks"].append(check(identifier, title, "not_checked", reason="Audit to‘xtatilgan yoki collector vaqti tugagan."))
@@ -627,14 +690,18 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
                     result["inventory"]["osVersion"] = fields.get("VERSION_ID", "").strip('"')
             except (OSError, paramiko.SSHException) as error:
                 result["checks"].append(check(identifier, title, "error", reason=_safe_error(error, credential)))
-    except paramiko.AuthenticationException:
-        return _unavailable("LIN-CONNECT", "Linux SSH", "SSH autentifikatsiyasi rad etildi.", "permission_denied")
     except (OSError, ValueError, paramiko.SSHException) as error:
-        return _unavailable("LIN-CONNECT", "Linux SSH", _safe_error(error, credential), "error")
+        failure = connection_errors.classify_ssh(error)
+        if failure["code"] == "unknown":
+            failure["errorType"] = type(error).__name__
+        return _failed("LIN-CONNECT", title, "ssh", ip, credential, selection, failure, port=port_for_entry)
     finally:
         client.close()
     result["limitations"].append("SSH collector faqat belgilangan o‘qish buyruqlarini bajaradi (sudo, yozish, paket yangilash yo‘q); root huquqini talab qiladigan "
                                  "ma’lumotlar (firewall qoidalari, foydalanuvchi cron fayllari, ba’zi sozlamalar) ruxsat berilmasa noma’lum qoladi.")
+    result["connections"].append(connection_methods.entry(
+        "ssh", ip, credential, selection, status="connected" if connected else "failed", port=target_port,
+        privilege=account_privilege.evaluate("ssh", result["checks"], connected=connected)))
     return result
 
 
@@ -771,23 +838,30 @@ def _ad_policy_observation(connection, ldap3, ip, base_dn):
 
 def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
                gate: Callable[[], bool] = lambda: True) -> dict:
+    title = "AD LDAPS"
+    selection = connection_methods.select("ad", credential)
     try:
         import ldap3
     except ImportError:
-        return _unavailable("AD-CONNECT", "AD LDAPS", "ldap3 o‘rnatilmagan; Active Directory ichki tekshiruvlari bajarilmadi.")
+        return _not_attempted("AD-CONNECT", title, "ad", ip, credential, selection, "ldap3 o‘rnatilmagan; Active Directory ichki tekshiruvlari bajarilmadi.")
     if not address_in_scope(ip, credential.get("scope") or credential.get("scopes") or []):
-        return _unavailable("AD-CONNECT", "AD LDAPS", "AD hisobi target scope uchun ruxsat bermaydi.", "not_applicable")
+        return _not_attempted("AD-CONNECT", title, "ad", ip, credential, selection, "AD hisobi target scope uchun ruxsat bermaydi.", "not_applicable")
     if not credential.get("username") or not credential.get("password"):
-        return _unavailable("AD-CONNECT", "AD LDAPS", "LDAPS username va password kiritilmagan.")
+        return _failed("AD-CONNECT", title, "ad", ip, credential, selection, connection_errors.describe("credential_incomplete", stage="configuration"))
     expected = credential.get("expectedHostname") or ip
     if not isinstance(expected, str) or any(value in expected for value in ("*", "/", "\r", "\n", "\x00")):
-        return _unavailable("AD-CONNECT", "AD LDAPS", "TLS uchun expectedHostname noto‘g‘ri.")
+        return _failed("AD-CONNECT", title, "ad", ip, credential, selection, connection_errors.describe("tls_name_invalid", stage="configuration"))
+    if selection["chosen"] is None:
+        return _failed("AD-CONNECT", title, "ad", ip, credential, selection, connection_errors.describe("method_unavailable", stage="configuration"))
     ca_file = credential.get("caFile") or credential.get("caCertPath")
     connection = None
     result = _result()
     deadline = time.monotonic() + max(1, min(60, timeout))
     if not gate():
-        return _unavailable("AD-CONNECT", "AD LDAPS", "Audit to‘xtatilgan.")
+        return _not_attempted("AD-CONNECT", title, "ad", ip, credential, selection, "Audit to‘xtatilgan.")
+    bound = False
+    failure = None
+    target_port = connection_methods.safe_port(credential, "ad")
     try:
         tls = ldap3.Tls(validate=ssl.CERT_REQUIRED, version=ssl.PROTOCOL_TLS_CLIENT,
                         ca_certs_file=ca_file, valid_names=[expected], sni=expected)
@@ -800,7 +874,8 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
             receive_timeout=max(1, min(5, int(timeout))), raise_exceptions=True)
         if not connection.bind():
             raise PermissionError("LDAPS bind rad etildi.")
-        bind_proof = evidence("ldaps_verified_bind", ip, {"tlsVerified": True, "expectedIdentity": expected, "referralsFollowed": False})
+        bound = True
+        bind_proof = evidence("ldaps_verified_bind", ip, {"tlsVerified": True, "expectedIdentity": expected, "referralsFollowed": False, "method": selection["chosen"]})
         result["checks"].append(check("AD-CONNECT", "LDAPS autentifikatsiyasi", "observed", bind_proof))
         result["checks"].append(evaluate_ldaps_verification(bind_proof))
         if not gate() or time.monotonic() >= deadline:
@@ -844,9 +919,14 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
             result["limitations"].append("Katalog faqat shu LDAPS serverdan o‘qiladi (yo‘naltirishlarga ergashilmaydi, boshqa DC yoki trust manziliga ulanilmaydi); "
                                          "hisob ruxsati bo‘lmagan, cheklovga yetgan yoki o‘qilmagan bo‘limlar ro‘yxatda alohida ko‘rsatiladi.")
     except Exception as error:
-        name = type(error).__name__
-        outcome = "permission_denied" if isinstance(error, PermissionError) or "InvalidCredentials" in name or "InsufficientAccess" in name else "error"
-        result["checks"].append(check("AD-CONNECT", "AD LDAPS", outcome, reason=f"LDAPS tekshiruvi cheklangan ({name}); TLS, hisob va ruxsatlarni tekshiring."))
+        failure = connection_errors.classify_ldap(error)
+        if failure["code"] == "unknown":
+            failure["errorType"] = type(error).__name__
+        outcome = "permission_denied" if failure["code"] in _ACCOUNT_CAUSES else "error"
+        reason = connection_errors.reason_text(failure)
+        if bound:
+            reason = "Bog‘lanishdan keyin o‘qish to‘xtadi. " + reason
+        result["checks"].append(check("AD-CONNECT", title, outcome, reason=reason))
     finally:
         if connection:
             try:
@@ -854,6 +934,10 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
             except Exception:
                 pass
     result["limitations"].append("AD collector faqat katalog ma’lumotini o‘qiydi; FGPP, GPO, AD CS, LDAP imzolash va kanal bog‘lash talabi, DNS server sozlamalari va boshqa DClardagi holat baholanmagan.")
+    result["connections"].append(connection_methods.entry(
+        "ad", ip, credential, selection, status="connected" if bound else "failed", port=target_port, failure=failure,
+        privilege=account_privilege.evaluate("ad", result["checks"], connected=bound),
+        environment={"kind": "domain", "label": "Domen (Active Directory)", "note": "LDAPS orqali domen kontrolleriga ulandi."} if bound else None))
     return result
 
 
@@ -882,7 +966,7 @@ def collect_for_host(ip: str, credentials: list[dict], timeout: float = 15.0,
                 value = handlers[kind](ip, credential, timeout, gate)
             except Exception as error:
                 value = _unavailable("AUTH-" + kind.upper(), f"{kind} collector", _safe_error(error, credential), "error")
-        for key in ("checks", "findings", "limitations"):
+        for key in ("checks", "findings", "limitations", "connections"):
             combined[key].extend(value.get(key, []))
         combined["inventory"].update(value.get("inventory", {}))
     return combined

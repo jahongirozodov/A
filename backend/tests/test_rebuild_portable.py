@@ -197,6 +197,10 @@ class RealSourcePackagingTests(unittest.TestCase):
         "nuclei_adapter", "vendor_advisories", "candidate_risk",
         "vuln_confidence", "vuln_records", "vuln_history", "vuln_web", "retest", "safe_confirmation", "knowledge_age",
     )
+    RISK_AND_CONNECTION_MODULES = (
+        "risk_model", "risk_assess", "risk_inputs", "risk_reassess", "risk_register",
+        "connection_methods", "connection_errors", "account_privilege",
+    )
 
     @classmethod
     def packaged(cls):
@@ -208,6 +212,11 @@ class RealSourcePackagingTests(unittest.TestCase):
     def test_vulnerability_base_modules_are_packaged(self):
         names = self.packaged()
         for module in self.SCORING_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+
+    def test_risk_and_connection_modules_are_packaged(self):
+        names = self.packaged()
+        for module in self.RISK_AND_CONNECTION_MODULES:
             self.assertIn(f"backend/arkon/{module}.py", names, module)
 
     def test_relative_imports_resolve_to_packaged_modules_and_no_subpackage_is_left_out(self):

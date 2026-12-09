@@ -283,7 +283,7 @@ button.row-link>span{overflow-wrap:anywhere}
 .runtime-gap-fallback button.row-link .ico{margin-right:9px}
 
 /* ---- v3: device drawer */
-.device-tabs .tabs{position:sticky;top:52px;z-index:2;margin:0 -28px 16px;padding:0 28px;background:var(--surface)}
+.device-tabs .tabs{position:sticky;top:52px;z-index:2;flex-wrap:wrap;overflow-x:visible;margin:0 -28px 16px;padding:0 28px;background:var(--surface)}
 .kv-group{margin:0 0 18px}
 .kv-group h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
 .kv{margin:0;border-top:1px solid var(--border)}
@@ -473,3 +473,23 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-inline-form{margin:12px 0 16px}
 .runtime-inline-form fieldset{margin:0;padding:0;border:0}
 .runtime-inline-form input[type=number]{max-width:160px}
+.runtime-connection{margin:14px 0;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface-2)}
+.runtime-connection>header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px}
+.runtime-connection>header strong{font-size:15px;color:var(--text)}
+.runtime-connection .runtime-banner{margin:0 0 12px}
+.runtime-connection-privilege{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.runtime-connection-privilege>span:first-child{display:inline-block;margin-right:10px;font-size:13px;font-weight:600;color:var(--text-2)}
+.runtime-connection-privilege p{margin:8px 0 0;color:var(--text-2);font-size:14px;line-height:1.55}
+.runtime-chart-figure{margin:12px 0}
+.runtime-chart-scroll{overflow-x:auto;padding:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2)}
+.runtime-chart{display:block;width:100%;min-width:640px;height:auto}
+.runtime-chart .grid{stroke:var(--border);stroke-width:1}
+.runtime-chart .axis,.runtime-chart .axis-title{fill:var(--text-2);font-size:12px;font-family:inherit}
+.runtime-chart-figure .line{fill:none;stroke-width:2.25;stroke:var(--c)}
+.runtime-chart-figure .mk{fill:var(--c);stroke:var(--c);stroke-width:2}
+.runtime-chart-figure .mk.hollow{fill:var(--surface-2)}
+.c-critical{--c:var(--critical)}.c-high{--c:var(--high)}.c-medium{--c:var(--medium)}.c-low{--c:var(--low)}.c-neutral{--c:var(--text-2)}
+.runtime-chart-legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--text-2)}
+.runtime-chart-legend li{display:flex;align-items:center;gap:8px;min-height:24px}
+.runtime-nowrap{white-space:nowrap}
+.runtime-plain-list{list-style:none;padding-left:0}

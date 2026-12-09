@@ -1232,7 +1232,7 @@ button.row-link>span{overflow-wrap:anywhere}
 .runtime-gap-fallback button.row-link .ico{margin-right:9px}
 
 /* ---- v3: device drawer */
-.device-tabs .tabs{position:sticky;top:52px;z-index:2;margin:0 -28px 16px;padding:0 28px;background:var(--surface)}
+.device-tabs .tabs{position:sticky;top:52px;z-index:2;flex-wrap:wrap;overflow-x:visible;margin:0 -28px 16px;padding:0 28px;background:var(--surface)}
 .kv-group{margin:0 0 18px}
 .kv-group h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
 .kv{margin:0;border-top:1px solid var(--border)}
@@ -1422,6 +1422,26 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-inline-form{margin:12px 0 16px}
 .runtime-inline-form fieldset{margin:0;padding:0;border:0}
 .runtime-inline-form input[type=number]{max-width:160px}
+.runtime-connection{margin:14px 0;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface-2)}
+.runtime-connection>header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px}
+.runtime-connection>header strong{font-size:15px;color:var(--text)}
+.runtime-connection .runtime-banner{margin:0 0 12px}
+.runtime-connection-privilege{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.runtime-connection-privilege>span:first-child{display:inline-block;margin-right:10px;font-size:13px;font-weight:600;color:var(--text-2)}
+.runtime-connection-privilege p{margin:8px 0 0;color:var(--text-2);font-size:14px;line-height:1.55}
+.runtime-chart-figure{margin:12px 0}
+.runtime-chart-scroll{overflow-x:auto;padding:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2)}
+.runtime-chart{display:block;width:100%;min-width:640px;height:auto}
+.runtime-chart .grid{stroke:var(--border);stroke-width:1}
+.runtime-chart .axis,.runtime-chart .axis-title{fill:var(--text-2);font-size:12px;font-family:inherit}
+.runtime-chart-figure .line{fill:none;stroke-width:2.25;stroke:var(--c)}
+.runtime-chart-figure .mk{fill:var(--c);stroke:var(--c);stroke-width:2}
+.runtime-chart-figure .mk.hollow{fill:var(--surface-2)}
+.c-critical{--c:var(--critical)}.c-high{--c:var(--high)}.c-medium{--c:var(--medium)}.c-low{--c:var(--low)}.c-neutral{--c:var(--text-2)}
+.runtime-chart-legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--text-2)}
+.runtime-chart-legend li{display:flex;align-items:center;gap:8px;min-height:24px}
+.runtime-nowrap{white-space:nowrap}
+.runtime-plain-list{list-style:none;padding-left:0}
 </style>
   <script type="text/plain" id="font-license">Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -3784,7 +3804,7 @@ function toggleFullscreen(){
   var pageTitles = {home: 'Bosh sahifa', history: 'Auditlar', audit: 'Audit', devices: 'Qurilmalar', findings: 'Topilmalar', topology: 'Topologiya', compliance: 'Muvofiqlik', reports: 'Hisobotlar', settings: 'Sozlamalar'};
   var categoryIcons = {server: 'server', network: 'router', camera: 'camera', printer: 'printer', workstation: 'devices', other: 'devices'};
   var severityList = [['Kritik', 'critical'], ['Yuqori', 'high'], ['O‘rta', 'medium'], ['Past', 'low']];
-  var reportTypes = [['management', 'Rahbariyat uchun'], ['technical', 'Texnik'], ['inventory', 'Inventar'], ['compliance', 'Muvofiqlik'], ['comparison', 'Taqqoslash'], ['action_plan', 'Chora-tadbirlar']];
+  var reportTypes = [['management', 'Rahbariyat uchun'], ['technical', 'Texnik'], ['inventory', 'Inventar'], ['compliance', 'Muvofiqlik'], ['comparison', 'Taqqoslash'], ['action_plan', 'Chora-tadbirlar'], ['risk_register', 'Xavf registri']];
   var reportFormats = [['pdf', 'PDF hujjat'], ['docx', 'Word · DOCX'], ['xlsx', 'Excel · XLSX'], ['html', 'Oflayn HTML'], ['csv', 'CSV jadval'], ['json', 'JSON ma’lumot'], ['svg', 'Topologiya · SVG'], ['png', 'Topologiya · PNG']];
   var credentialKinds = {windows: 'Windows kompyuter · WinRM HTTPS', ssh: 'Linux server · SSH', ad: 'Active Directory · LDAPS', snmp: 'Tarmoq qurilmasi · SNMPv3', onvif: 'Kamera / NVR · ONVIF HTTPS', restconf: 'Tarmoq qurilmasi · RESTCONF HTTPS (ACL)'};
   var credentialDefaults = {windows: ['5986', 'DOMAIN\\user yoki user'], ssh: ['22', 'Linux foydalanuvchi nomi'], ad: ['636', 'user@example.local'], snmp: ['161', 'SNMPv3 foydalanuvchi nomi'], onvif: ['443', 'Kamera foydalanuvchi nomi'], restconf: ['443', 'Qurilma foydalanuvchi nomi']};
@@ -4410,7 +4430,8 @@ function toggleFullscreen(){
       S.findings.length ? 'Filtrga mos topilma yo‘q.' : 'Saqlangan topilma yo‘q. Qamrovni audit tafsilotidan ko‘ring.';
     el('detail').innerHTML = pageHeader('Topilmalar', 'Dalil, mas’ul, muddat va qayta tekshiruv holati.', button(glyph('refresh') + 'Yangilash', 'refresh')) +
       (S.errors.findings ? banner(S.errors.findings, 'error') : '') + '<section class="panel table-panel"><div class="toolbar runtime-toolbar">' +
-      filters + '</div>' + table([['Daraja', 'severity'], ['Topilma / dalil', 'title'], ['Qurilma', 'device'], ['Holat', 'state'], ['Mas’ul / muddat', 'due'], ''], findingRows, emptyMessage) + '</section>' + webServicesPanel(S.snapshot);
+      filters + '</div>' + table([['Daraja', 'severity'], ['Topilma / dalil', 'title'], ['Qurilma', 'device'], ['Holat', 'state'], ['Mas’ul / muddat', 'due'], ''], findingRows, emptyMessage) + '</section>' + webServicesPanel(S.snapshot) + riskRegisterShell();
+    loadRiskRegister(false);
   }
 
   // The map draws only what the audit recorded: which addresses answered the audit point.
@@ -4583,7 +4604,7 @@ function toggleFullscreen(){
   }
   function renderReports() {
     var selected = S.selectedId || runId(S.audits[0]);
-    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><dl class="runtime-kv runtime-report-help"><div><dt>Rahbariyat uchun</dt><dd>Qisqa xulosa: eng muhim topilmalar va ko‘rilishi kerak bo‘lgan ishlar.</dd></div><div><dt>Texnik</dt><dd>Barcha topilmalar, dalillar va tekshiruvlar.</dd></div><div><dt>Inventar</dt><dd>Aniqlangan qurilmalar ro‘yxati.</dd></div><div><dt>Muvofiqlik</dt><dd>Talablar bo‘yicha holat.</dd></div><div><dt>Taqqoslash</dt><dd>Ikki audit orasidagi farq: yangi, saqlanib qolgan va bartaraf etilgan.</dd></div><div><dt>Chora-tadbirlar</dt><dd>Bartaraf etish rejasi.</dd></div></dl><p class="runtime-muted">Fayl shu kompyuterning o‘zida tayyorlanadi. PDF, Word, Excel, HTML, CSV va JSON — hisobot; SVG va PNG — auditning qurilmalar sxemasi. Hisob parollari hisobotga kiritilmaydi.</p>' + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
+    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><dl class="runtime-kv runtime-report-help"><div><dt>Rahbariyat uchun</dt><dd>Qisqa xulosa: eng muhim topilmalar va ko‘rilishi kerak bo‘lgan ishlar.</dd></div><div><dt>Texnik</dt><dd>Barcha topilmalar, dalillar va tekshiruvlar.</dd></div><div><dt>Inventar</dt><dd>Aniqlangan qurilmalar ro‘yxati.</dd></div><div><dt>Muvofiqlik</dt><dd>Talablar bo‘yicha holat.</dd></div><div><dt>Taqqoslash</dt><dd>Ikki audit orasidagi farq: yangi, saqlanib qolgan va bartaraf etilgan.</dd></div><div><dt>Chora-tadbirlar</dt><dd>Bartaraf etish rejasi.</dd></div><div><dt>Xavf registri</dt><dd>Har bir yozuv uchun joriy xavf, holat, mas’ul va himoya chorasi.</dd></div></dl><p class="runtime-muted">Fayl shu kompyuterning o‘zida tayyorlanadi. PDF, Word, Excel, HTML, CSV va JSON — hisobot; SVG va PNG — auditning qurilmalar sxemasi. Hisob parollari hisobotga kiritilmaydi.</p>' + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
   }
 
   function settingsGeneral() {
@@ -4615,7 +4636,7 @@ function toggleFullscreen(){
   }
   function settingsVault() {
     if (!canWrite()) return '<section class="panel">' + empty('Hisoblar ombori', 'Ko‘ruvchi roli hisoblar omboriga kira olmaydi. Natijalar va hisobotlar boshqa bo‘limlarda ochiq.') + '</section>';
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi; faqat Domain Admin paroli standart holda omborga yozilmaydi va xotirada turadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || credentialLabel(v)) + '</strong><small class="runtime-cell-note">' + esc(credentialLabel(v)) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>', esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([passwordStorageLabel(v), v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || credentialLabel(v)), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Uning paroli standart holda faqat dastur xotirasida saqlanadi (taxminan 1 soat, audit tugagach o‘chiriladi) va diskka, snapshotga yoki eksportga yozilmaydi; shifrlangan omborda saqlash alohida tanlanadi. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi; faqat Domain Admin paroli standart holda omborga yozilmaydi va xotirada turadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || credentialLabel(v)) + '</strong><small class="runtime-cell-note">' + esc(credentialLabel(v)) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>' + connectionNote(v), esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([passwordStorageLabel(v), v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || credentialLabel(v)), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Uning paroli standart holda faqat dastur xotirasida saqlanadi (taxminan 1 soat, audit tugagach o‘chiriladi) va diskka, snapshotga yoki eksportga yozilmaydi; shifrlangan omborda saqlash alohida tanlanadi. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
   }
   function settingsUsers() {
     if (!isAdmin()) return '<section class="panel">' + empty('Foydalanuvchilar boshqaruvi', 'Bu bo‘lim administrator uchun. Sizning rolingiz: ' + (roleNames[S.user.role] || S.user.role)) + '</section>';
@@ -5421,6 +5442,7 @@ function toggleFullscreen(){
     S.authenticated = false; S.user = null; S.audits = []; S.inventory = []; S.findings = []; S.vault = []; S.users = []; S.logs = [];
     S.snapshot = S.latest = null; S.selectedId = S.activeId = null;
     S.settings = {}; S.license = S.knowledge = S.nuclei = S.v2permissions = S.knowledgeSearch = S.policy = S.compliance = S.catalog = S.logIntegrity = null;
+    resetRiskCache(); openRisk = null;
     S.errors = {}; S.query = S.category = S.severity = S.findingStatus = ''; S.page = 'home'; S.returnFocus = null; S.lastRefresh = null; S.renderedPage = null;
     el('detail').textContent = ''; el('detail').hidden = true; el('detail').classList.remove('active');
     el('home').hidden = false; el('home').classList.add('active');
@@ -5805,6 +5827,488 @@ function toggleFullscreen(){
       adSecurityHtml(model.security, section, cut, yes) +
       section('AD nazoratlari', table(['Kod', 'Holat', 'Natija'], model.controls.map(function (row) { return ['<strong>' + esc(row.id) + '</strong><small class="runtime-cell-note">' + esc(row.title) + '</small>', status(row.outcome, checkNames), '<div class="runtime-inline-evidence">' + esc(row.reason) + '</div>']; }), 'AD nazoratlari qayd etilmagan.'));
   }
+  // ---- Risk (RISK-01…16) and connection (CON-02…09) panels.
+  // The browser only shows what the server stored or computed. It never scores, guesses a criticality or fills a gap in a chart.
+  var riskCache = {register: null, model: null};
+  var riskCharts = {};
+  var openRisk = null;
+  var riskOriginNames = {live: 'Jonli audit', import: 'Import qilingan natija', offline_config: 'Oflayn konfiguratsiya'};
+  var riskStateNames = {used: 'Hisobga olindi', unknown: 'Noma’lum', assumed: 'Taxmin (dastlabki baho)', internet: 'Internetga ochiq (operator)', reachable: 'Audit kompyuteridan ko‘rindi', internal_declared: 'Ichki deb belgilangan (operator)', none: 'Yo‘q', active: 'Amalda', invalid: 'Yaroqsiz', revoked: 'Bekor qilingan', not_started: 'Boshlanmagan', expired: 'Muddati o‘tgan', listed: 'Ro‘yxatda', stale: 'Eskirgan (hisobga olinmadi)'};
+  var mitigationStateNames = {active: 'Amalda', expired: 'Muddati o‘tgan', revoked: 'Bekor qilingan', not_started: 'Hali boshlanmagan', invalid: 'Yaroqsiz'};
+  var criticalityChoices = [['', 'Belgilanmagan'], ['Past', 'Past'], ['O‘rta', 'O‘rta'], ['Yuqori', 'Yuqori'], ['Kritik', 'Kritik']];
+  var internetChoices = [['', 'Noma’lum (belgilanmagan)'], ['true', 'Internetga ochiq'], ['false', 'Faqat ichki tarmoq']];
+  var criticalitySourceNames = {device: 'qurilma uchun belgilangan', group: 'qurilma guruhi bo‘yicha', policy: 'tashkilot siyosati bo‘yicha'};
+  var riskAxisNames = {impact: 'Ta’sir', likelihood: 'Ehtimol'};
+  var riskModeNames = {base: 'Asos', floor: 'Pastki chegara', set: 'Belgilaydi', add: 'Qo‘shiladi / ayriladi'};
+  var riskLevels = ['Past', 'O‘rta', 'Yuqori', 'Kritik'];
+  var riskLevelStyles = [['Kritik', 'c-critical', '', 'circle'], ['Yuqori', 'c-high', '9 4', 'square'], ['O‘rta', 'c-medium', '2 4', 'triangle'], ['Past', 'c-low', '10 3 2 3', 'diamond']];
+  var connectionMethodNames = {kerberos: 'Kerberos', negotiate: 'Negotiate (Kerberos yoki NTLM)', ntlm: 'NTLM', publickey: 'Ochiq kalit', password: 'Parol', ldaps_simple: 'LDAPS (tekshirilgan TLS ichida oddiy bind)'};
+  var accountTypeNames = {domain: 'Domen hisobi', local: 'Lokal hisob', unknown: 'Noma’lum'};
+  var accountSourceNames = {operator: 'operator belgilagan', username_form: 'foydalanuvchi nomi shaklidan', protocol: 'protokol talabi', evidence: 'qurilma ma’lumotidan', unresolved: 'aniqlanmagan'};
+  var connectionStatusNames = {connected: 'Ulandi', failed: 'Ulanmadi', not_attempted: 'Urinilmadi'};
+  var failureStageNames = {tcp: 'tarmoq ulanishi', tls: 'TLS / sertifikat', authentication: 'kirish (autentifikatsiya)', bind: 'katalogga kirish', host_key: 'host kaliti', winrm: 'WinRM', ssh: 'SSH', ssh_protocol: 'SSH protokoli', ldap: 'LDAP', configuration: 'saqlangan hisob sozlamasi', unknown: 'noma’lum'};
+  var failureObserverNames = {audit_tcp_probe: 'audit paytidagi TCP tekshiruvi'};
+  var privilegeNames = {full: 'To‘liq', limited: 'Cheklangan', unknown: 'Noma’lum'};
+  function resetRiskCache() { riskCache = {register: null, model: null}; riskCharts = {}; }
+  function riskModelOnce() {
+    if (riskCache.model) return Promise.resolve(riskCache.model);
+    return api.get('/api/risk/model').then(function (model) { riskCache.model = model; return model; });
+  }
+  function riskLevelCell(risk) {
+    if (!risk) return '<span class="runtime-muted">Baholanmagan</span>';
+    var notes = [];
+    if (risk.priority) notes.push('Ustuvorlik ' + risk.priority);
+    if (risk.mitigated) notes.push('himoya bilan (himoyasiz: ' + (risk.unmitigatedLevel || '—') + ')');
+    if (risk.provisional) notes.push('dastlabki baho');
+    return severity(risk.level) + (notes.length ? '<small class="runtime-cell-note">' + esc(notes.join(' · ')) + '</small>' : '');
+  }
+  function riskWeight(factor) {
+    if (factor.weight == null) return '—';
+    var number = Number(factor.weight);
+    return factor.mode === 'add' && number > 0 ? '+' + number : String(number);
+  }
+  function riskFactorTable(risk) {
+    var rows = list(risk && risk.factors);
+    if (!rows.length) return '';
+    return table(['Omil', 'Holat', 'Og‘irlik', 'Izoh'], rows.map(function (factor) {
+      return ['<strong>' + esc(factor.label || factor.id) + '</strong>', esc(riskStateNames[factor.state] || factor.state || '—'), esc(riskWeight(factor)), esc(factor.text || '')];
+    }), '');
+  }
+  function riskFactorsHtml(risk) {
+    if (!risk || !list(risk.factors).length) return '';
+    return '<details class="runtime-details"><summary>Bahoga ta’sir qilgan omillar va og‘irliklar</summary>' + riskFactorTable(risk) +
+      '<p class="runtime-muted">Formula: ' + esc(risk.version || '—') + '. CVSS texnik bahosi alohida saqlanadi va formulaga qo‘shilmaydi; noma’lum omil xavfni pasaytirmaydi.</p></details>';
+  }
+  function riskFormulaHtml(model) {
+    if (!model || !model.id) return '';
+    var matrix = table(['Ehtimol \\ Ta’sir'].concat(list(model.levels)), list(model.matrix).map(function (row, index) {
+      return ['<strong>' + esc(list(model.likelihoods)[index] || '') + '</strong>'].concat(list(row).map(function (cell) { return severity(cell); }));
+    }), '');
+    var factors = table(['Omil', 'Ta’sir / ehtimol', 'Qanday ishlaydi', 'Og‘irlik', 'Qoida'], list(model.factors).map(function (factor) {
+      var weight = factor.weights ? Object.keys(factor.weights).map(function (key) { return key + ' = ' + factor.weights[key]; }).join(', ')
+        : factor.bands ? factor.bands.map(function (band) { return 'EPSS ≥ ' + band.min + ' → ' + band.weight; }).join(', ') : riskWeight(factor);
+      return ['<strong>' + esc(factor.label) + '</strong>', esc(riskAxisNames[factor.axis] || factor.axis), esc(riskModeNames[factor.mode] || factor.mode), esc(weight), esc(factor.rule || '')];
+    }), '');
+    return '<details class="runtime-details"><summary>Formula va og‘irliklar · ' + esc(model.id) + '</summary><p>' + esc(model.summary || '') + '</p><ul class="runtime-help-list runtime-plain-list">' +
+      list(model.steps).map(function (step) { return '<li>' + esc(step) + '</li>'; }).join('') + '</ul><h4 class="runtime-subhead">Omillar</h4>' + factors + '<h4 class="runtime-subhead">Matritsa</h4>' + matrix +
+      '<p class="runtime-muted">' + esc(model.matrixNote || '') + ' Barmoq izi: <span class="mono">' + esc(String(model.fingerprint || '').slice(0, 16)) + '</span></p></details>';
+  }
+
+  // ---- Operator criticality and internet-facing flag (RISK-03, RISK-05) ----
+  function riskAssetForm(kind, key, state) {
+    return '<form data-real-form="risk-asset"' + attr('kind', kind) + attr('key', key) + attr('initial-criticality', state.level) + attr('initial-internet', state.internet) + '><fieldset' + (canWrite() ? '' : ' disabled') + '><div class="runtime-form-grid">' +
+      field('Muhimlik', 'riskCriticality', select('riskCriticality', criticalityChoices, state.level), 'Faqat mas’ul shaxs belgilaydi. «Belgilanmagan» tanlansa, muhimlik taxmin qilinmaydi va baho dastlabki bo‘ladi.') +
+      (kind === 'device' ? field('Internetga ochiqlik', 'riskInternet', select('riskInternet', internetChoices, state.internet), 'Operator dalil yoki tarmoq sxemasi asosida belgilaydi. Noma’lum qiymat xavfni pasaytirmaydi.') : '') +
+      '</div>' + field('Sabab', 'riskReason', input('riskReason', '', ' maxlength="500" autocomplete="off"'), 'Qiymat belgilanganda majburiy (5–500 belgi). Muallif va sana avtomatik yoziladi.') +
+      '<p class="form-error" role="alert" hidden></p>' + (canWrite() ? '<div class="buttons"><button type="submit" class="primary">Saqlash</button></div>' : '') + '</fieldset></form>' +
+      (canWrite() ? '' : banner('Ko‘ruvchi roli muhimlik va ochiqlikni o‘zgartirmaydi.'));
+  }
+  function riskSuggestionHtml(suggestion) {
+    if (!suggestion) return '';
+    return '<div class="runtime-banner" role="status">' + glyph('info') + '<span><strong>Taklif: ' + esc(suggestion.name) + '.</strong> ' + esc(suggestion.text) + '</span></div>' +
+      (canWrite() ? '<div class="buttons">' + button('Taklifni maydonga qo‘yish (saqlanmaydi)', 'risk-suggest', attr('level', suggestion.name), 'text-button') + '</div>' : '');
+  }
+  async function saveRiskAsset(form) {
+    var fd = new FormData(form), kind = form.dataset.kind, patch = {}, reason = String(fd.get('riskReason') || '').trim();
+    var level = String(fd.get('riskCriticality') || ''), internet = fd.has('riskInternet') ? String(fd.get('riskInternet') || '') : null;
+    if (level !== form.dataset.initialCriticality) patch.criticality = level === '' ? null : level;
+    if (internet !== null && internet !== form.dataset.initialInternet) patch.internetFacing = internet === '' ? null : internet === 'true';
+    if (!Object.keys(patch).length) throw new Error('O‘zgarish yo‘q: avval muhimlik yoki ochiqlik qiymatini o‘zgartiring.');
+    var setting = (patch.criticality != null) || (patch.internetFacing != null);
+    if (setting && (reason.length < 5 || reason.length > 500)) throw new Error('Qiymat belgilash sababini 5–500 belgi bilan yozing.');
+    if (setting) patch.reason = reason;
+    await api.put('/api/risk/assets/' + enc(kind) + '/' + enc(form.dataset.key), patch);
+    riskCache.register = null;
+    notify(kind === 'group' ? 'Guruh muhimligi saqlandi.' : 'Qurilma muhimligi va ochiqligi saqlandi.');
+    if (kind === 'group') { closeDialog(); await loadRiskRegister(true); return; }
+    var box = el('deviceRisk');
+    if (box) { delete box.dataset.loaded; await loadDeviceRisk(); }
+  }
+  function showGroupCriticality(key, name) {
+    if (!canWrite()) throw new Error('Ko‘ruvchi roli muhimlikni o‘zgartirmaydi.');
+    var assets = riskCache.register && riskCache.register.data ? list(riskCache.register.data.assets) : [];
+    var current = assets.find(function (item) { return item.kind === 'group' && item.key === key; });
+    var level = current && current.criticality ? current.criticality.name : '';
+    setDialog('Guruh muhimligi · ' + name, '<p>Belgilangan muhimlik shu turdagi, alohida muhimligi yo‘q barcha qurilmalarga qo‘llanadi. Alohida qurilmaga belgilangan qiymat guruh qiymatidan ustun turadi. ' +
+      'Natija mavjud auditlarni o‘zgartirmaydi: yangi baho «Qayta baholash» orqali alohida versiya bo‘ladi.</p>' + riskAssetForm('group', key, {level: level, internet: ''}));
+  }
+
+  // ---- The device dialog: connection (CON-02…09) ----
+  function failureBanner(failure) {
+    if (!failure) return '';
+    var facts = [];
+    if (failure.stage) facts.push('bosqich: ' + (failureStageNames[failure.stage] || 'noma’lum'));
+    if (failure.port) facts.push('port ' + failure.port);
+    if (failure.hresult) facts.push('HRESULT ' + failure.hresult);
+    if (failure.ldapSubcode) facts.push('LDAP kod ' + failure.ldapSubcode);
+    if (failure.observedBy) facts.push('manba: ' + (failureObserverNames[failure.observedBy] || 'noma’lum'));
+    return '<div class="runtime-banner error" role="status">' + glyph('warning') + '<span><strong>' + esc(failure.label || 'Ulanmadi') + '</strong><br>' + esc(failure.cause || '') +
+      (failure.advice ? '<br><em>Tavsiya:</em> ' + esc(failure.advice) : '') +
+      (failure.determinable === false ? '<br>Sabab aniq aniqlanmadi; taxmin qilinmaydi.' : '') +
+      (facts.length ? '<br><small class="mono">' + esc(facts.join(' · ')) + '</small>' : '') + '</span></div>';
+  }
+  function privilegeBadge(privilege) {
+    if (!privilege) return '<span class="status-badge stopped">Baholanmadi</span>';
+    var cls = privilege.level === 'full' ? 'complete' : privilege.level === 'limited' ? 'paused' : 'stopped';
+    return '<span class="status-badge ' + cls + '">' + esc(privilege.label || privilegeNames[privilege.level] || '—') + '</span>';
+  }
+  function connectionCard(item) {
+    var privilege = item.privilege, environment = item.environment, proof = item.evidence && item.evidence.sha256;
+    var methods = function (ids) { return list(ids).map(function (id) { return connectionMethodNames[id] || id; }).join(', '); };
+    var method = item.methodLabel || connectionMethodNames[item.method] || (item.method ? String(item.method) : 'Tanlanmadi');
+    var refusedNow = list(item.refusedMethods).map(function (row) { return (row.id || '') + ' — ' + (row.reason || ''); });
+    var pairs = [
+      ['Tanlangan usul', method + (item.status === 'connected' ? '' : ' (urinish)') + (item.allowedByDefault ? ' · standart tanlov' : '')],
+      ['Ruxsat etilgan usullar', (methods(item.allowedMethods) || '—') + (item.allowedByDefault ? ' (operator cheklamagan)' : '')],
+      ['Hech qachon ishlatilmaydi', list(item.neverUsed).join(', ') || '—', true],
+      ['Hisob turi', (accountTypeNames[item.accountType] || item.accountTypeLabel || 'Noma’lum') + ' · ' + (accountSourceNames[item.accountTypeSource] || item.accountTypeSource || '—') + (item.accountTypeNote ? '. ' + item.accountTypeNote : '')],
+      ['Muhit', environment ? (environment.label || '—') + (environment.name ? ' · ' + environment.name : '') + (environment.controller ? ' · domen kontrolleri' : '') + (environment.note ? '. ' + environment.note : '') : 'Aniqlanmadi'],
+      ['Qayta urinish', 'Yo‘q: muvaffaqiyatsiz urinishdan keyin zaifroq usulga, boshqa hisobga yoki ikkinchi parolga o‘tilmaydi.'],
+      ['Dalil (SHA-256)', proof ? shortHash(proof) : '—', true]
+    ];
+    var kv = '<dl class="runtime-kv">' + pairs.map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd' + (pair[2] ? ' class="mono"' : '') + (pair[0] === 'Dalil (SHA-256)' && proof ? ' title="' + esc(proof) + '"' : '') + '>' + esc(pair[1]) + '</dd></div>'; }).join('') + '</dl>';
+    var affected = privilege && list(privilege.affected).length ? '<h4 class="runtime-subhead">Vakolat sabab bo‘lgan cheklovlar</h4>' + table(['Tekshiruv', 'Holat', 'Sabab'], privilege.affected.map(function (check) {
+      return ['<strong>' + esc(check.title || check.id) + '</strong><small class="runtime-cell-note">' + esc(check.id) + '</small>', status(check.outcome, checkNames), '<div class="runtime-inline-evidence">' + esc(check.reason || '') + '</div>'];
+    }), '') : '';
+    var privilegeBlock = '<div class="runtime-connection-privilege"><span>Hisob vakolati</span>' + privilegeBadge(privilege) + '<p>' + esc(privilege ? privilege.text || '' : 'Ulanish bajarilmagani uchun vakolat baholanmadi.') + '</p>' +
+      '<p class="runtime-muted">' + esc(privilege && privilege.note ? privilege.note : 'ARKON huquqni oshirishga urinmaydi (sudo, runas va shunga o‘xshash usullar ishlatilmaydi): faqat berilgan huquq bilan o‘qiladi.') + '</p></div>';
+    return '<section class="runtime-connection"><header><strong>' + esc(item.protocol || item.kind || 'Ulanish') + '</strong><span class="mono">port ' + esc(item.port == null ? '—' : item.port) + '</span>' +
+      '<span class="status-badge ' + (item.status === 'connected' ? 'complete' : item.status === 'failed' ? 'stopped' : 'paused') + '">' + esc(connectionStatusNames[item.status] || item.status || '—') + '</span></header>' +
+      failureBanner(item.failure) + (item.reason ? '<p class="runtime-muted">' + esc(item.reason) + '</p>' : '') + kv +
+      (refusedNow.length ? '<p class="runtime-muted">Rad etilgan so‘rovlar: ' + esc(refusedNow.join('; ')) + '</p>' : '') + privilegeBlock + affected + '</section>';
+  }
+  function connectionPanel(d) {
+    var rows = list(d.connections);
+    var intro = banner('ARKON operator ruxsat bergan usullardan eng kuchlisini bir marta tanlaydi. Muvaffaqiyatsiz urinishdan keyin zaifroq usulga, boshqa hisobga yoki himoyasi pasaytirilgan sozlamaga o‘tilmaydi. Hisob nomi va maxfiy qiymat bu yerda ko‘rsatilmaydi.');
+    if (!rows.length) return intro + '<p class="runtime-muted">Bu qurilma uchun saqlangan hisob bilan ulanish urinishi qayd etilmagan: shu doiraga hisob biriktirilmagan, qurilma turi hisob bilan o‘qilmaydi yoki natija import qilingan. Hisobsiz kuzatuvlar «Tekshiruvlar» bo‘limida.</p>';
+    return intro + rows.map(connectionCard).join('');
+  }
+
+  // ---- The device dialog: risk (RISK-03/05/15) ----
+  function deviceRiskShell(d, auditId) {
+    var audit = auditId || d.lastAuditId || '';
+    if (!audit) return '<p class="runtime-muted">Xavf ko‘rinishi saqlangan auditga bog‘liq; bu qurilma uchun audit aniqlanmadi.</p>';
+    return '<div id="deviceRisk" class="runtime-muted" data-audit-id="' + esc(audit) + '" data-device-id="' + esc(d.lastDeviceId || d.id || '') + '" data-asset-id="' + esc(d.id || '') + '" data-ip="' + esc(d.ip || '') + '">Xavf ma’lumoti yuklanmoqda…</div>';
+  }
+  function riskDeviceRow(view, box) {
+    var rows = list(view && view.devices);
+    var row = rows.find(function (item) { return item.assetId === box.dataset.assetId || (box.dataset.deviceId && String(item.deviceId) === box.dataset.deviceId) || String(item.deviceId) === box.dataset.assetId; });
+    if (row) return row;
+    var sameAddress = rows.filter(function (item) { return box.dataset.ip && item.ip === box.dataset.ip; });
+    return sameAddress.length === 1 ? sameAddress[0] : null;
+  }
+  async function loadDeviceRisk() {
+    var box = el('deviceRisk');
+    if (!box || box.dataset.loaded) return;
+    box.dataset.loaded = '1';
+    try {
+      var view = await api.get('/api/audits/' + enc(box.dataset.auditId) + '/risk');
+      var row = riskDeviceRow(view, box);
+      if (!el('deviceRisk')) return;
+      if (!row) { box.textContent = 'Bu qurilma tanlangan auditning xavf ko‘rinishida topilmadi.'; return; }
+      var history = await api.get('/api/risk/history?assetId=' + enc(row.assetId));
+      if (!el('deviceRisk')) return;
+      var c = row.criticality || {}, flag = row.internetFacing;
+      var pairs = [
+        ['Muhimlik', (c.level ? c.name : 'Belgilanmagan') + (c.source ? ' · ' + (criticalitySourceNames[c.source] || c.source) + (c.group ? ' (' + c.group + ')' : '') : '')],
+        ['Kim belgilagan', c.by ? c.by + ' · ' + date(c.at) : ''],
+        ['Sabab', c.reason || ''],
+        ['Internetga ochiqlik', flag ? (flag.value ? 'Internetga ochiq' : 'Faqat ichki tarmoq') + ' · operator: ' + flag.by + ', ' + date(flag.at) + (flag.reason ? ' · ' + flag.reason : '') : 'Noma’lum: xavfni pasaytirmaydi']
+      ].filter(function (pair) { return pair[1]; });
+      var note = c.level == null ? banner('Muhimlik belgilanmagan: ARKON uni taxmin qilmaydi. Bu qurilmadagi topilmalarning bahosi dastlabki bo‘lib qoladi.', 'warn') : '';
+      var groupNote = c.source === 'group' ? '<p class="runtime-muted">Hozirgi muhimlik guruhdan olingan. Qurilma uchun alohida qiymat belgilansa, u guruh qiymatidan ustun turadi.</p>' : '';
+      box.className = '';
+      box.innerHTML = '<h3>Muhimlik va ochiqlik</h3>' + note + '<dl class="runtime-kv">' + pairs.map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(pair[1]) + '</dd></div>'; }).join('') + '</dl>' + groupNote +
+        riskSuggestionHtml(row.suggestion) +
+        riskAssetForm('device', row.assetId, {level: c.source === 'device' && c.level ? c.name : '', internet: flag ? String(flag.value === true) : ''}) +
+        '<h3>Xavf tarixi</h3>' + riskChartBox('deviceRiskHistory', history, row.assetId);
+      decorateForms(el('modal'));
+    } catch (error) { if (el('deviceRisk')) { box.className = 'runtime-muted'; box.textContent = 'Xavf ma’lumotini yuklab bo‘lmadi: ' + error.message; delete box.dataset.loaded; } }
+  }
+
+  // ---- The finding drawer: factors, current view, mitigation (RISK-01/04/06) ----
+  function riskCurrentShell(auditId) {
+    return auditId ? '<div id="riskCurrent" class="runtime-muted">Joriy xavf ko‘rinishi yuklanmoqda…</div>' : '';
+  }
+  function mitigationTable(rows, auditId) {
+    return table(['Himoya chorasi', 'Dalil havolasi', 'Muallif / sana', 'Amal qilish muddati', 'Holat', ''], rows.map(function (m) {
+      var live = m.state === 'active' || m.state === 'not_started';
+      return ['<div class="runtime-inline-evidence">' + esc(m.description) + '</div>', esc(m.evidenceRef), esc(m.by) + '<small class="runtime-cell-note">' + esc(date(m.createdAt)) + '</small>', esc(date(m.expiresAt)),
+        esc(mitigationStateNames[m.state] || m.state) + (m.revokedAt ? '<small class="runtime-cell-note">' + esc(m.revokedBy || '') + ' · ' + esc(m.revokeReason || '') + '</small>' : ''),
+        live && canWrite() ? button('Bekor qilish', 'risk-revoke', attr('id', m.id) + attr('audit-id', auditId), 'text-button runtime-danger-text') : ''];
+    }), 'Himoya chorasi yo‘q.');
+  }
+  function mitigationForm(auditId, recordId) {
+    var soonest = localInputDate(Date.now() + 86400000).slice(0, 10), latest = localInputDate(Date.now() + 365 * 86400000).slice(0, 10);
+    return '<form data-real-form="risk-mitigation"' + attr('audit-id', auditId) + attr('record-id', recordId) + '><div class="runtime-form-grid">' +
+      field('Himoya chorasi tavsifi', 'mitigationDescription', textarea('mitigationDescription', '', ' required rows="3" minlength="10" maxlength="1000"'), 'Nima qilingani (kamida 10 belgi). Masalan: xizmat xavfsizlik devori ortiga yopildi.') +
+      '<div>' + field('Dalil havolasi', 'mitigationEvidence', input('mitigationEvidence', '', ' required minlength="3" maxlength="500" autocomplete="off"'), 'Hujjat, bilet yoki fayl identifikatori. Dalilsiz chora xavfni pasaytirmaydi.') +
+      field('Amal qilish muddati', 'mitigationExpiry', input('mitigationExpiry', '', ' type="date" required min="' + soonest + '" max="' + latest + '"'), 'Ko‘pi bilan 366 kun. Muddat tugagach chora hisobga olinmaydi; qayta tasdiqlash kerak.') + '</div></div>' +
+      '<p class="form-error" role="alert" hidden></p><div class="buttons"><button type="submit" class="primary">Himoya chorasini qayd etish</button></div></form>';
+  }
+  async function loadRiskCurrent(finding, stored, record, auditId) {
+    var box = el('riskCurrent');
+    if (!box || !auditId) return;
+    try {
+      var view = await api.get('/api/audits/' + enc(auditId) + '/risk');
+      if (!el('riskCurrent')) return;
+      var now = (view.findings && view.findings[finding.id]) || (record && view.records && view.records[record.id]) || null;
+      var mitigations = record && view.mitigations ? list(view.mitigations[record.id]) : [];
+      var html = '<h3>Joriy xavf ko‘rinishi</h3>';
+      if (now) {
+        var differs = !stored || stored.level !== now.level || !!stored.mitigated !== !!now.mitigated;
+        html += '<div class="runtime-risk-summary">' + severity(now.level) + '<strong>Ustuvorlik ' + esc(now.priority || '—') + '</strong><span>' + (now.mitigated ? 'Himoya chorasi bilan (himoyasiz: ' + esc(now.unmitigatedLevel || '—') + ')' : now.provisional ? 'Dastlabki baho' : 'Operator yozuvlari bilan') + '</span></div>' +
+          (differs ? banner('Audit saqlangan paytdagi baho: ' + (stored ? stored.level : 'yo‘q') + '. Hozirgi operator yozuvlari bilan: ' + now.level + '. Saqlangan snapshot o‘zgarmaydi; yangi baho «Xavf registri»dagi qayta baholash bilan alohida versiya sifatida saqlanadi.', 'warn') : '<p class="runtime-muted">Hozirgi operator yozuvlari saqlangan bahoni o‘zgartirmaydi.</p>') + riskFactorsHtml(now);
+      } else html += '<p class="runtime-muted">Bu topilma uchun joriy baho ko‘rinishi yo‘q.</p>';
+      html += '<h3>Himoya choralari</h3>';
+      if (!record) html += '<p class="runtime-muted">Himoya chorasi faqat zaiflik yozuviga bog‘lanadi; bu topilma uchun zaiflik yozuvi yo‘q.</p>';
+      else {
+        html += mitigationTable(mitigations, auditId);
+        if (!view.terminal) html += '<p class="runtime-muted">Audit hali yakunlanmagan: himoya chorasi audit tugagach qayd etiladi.</p>';
+        else if (isAdmin()) html += '<h4 class="runtime-subhead">Yangi himoya chorasi</h4>' + banner('Faqat administrator qayd etadi. Chora dalil havolasi, muallif, sana va amal qilish muddati bilan xavfni 1 pog‘onaga pasaytiradi, faqat amal qilgan vaqtda. Auditdagi dalil o‘zgarmaydi.') + mitigationForm(auditId, record.id);
+        else html += '<p class="runtime-muted">Yangi himoya chorasini faqat administrator qayd etadi (u xavfni pasaytiradi).</p>';
+      }
+      box.className = ''; box.innerHTML = html;
+      decorateForms(el('modal'));
+    } catch (error) { if (el('riskCurrent')) { box.className = 'runtime-muted'; box.textContent = 'Joriy xavf ko‘rinishini yuklab bo‘lmadi: ' + error.message; } }
+  }
+  async function saveMitigation(form) {
+    var fd = new FormData(form), day = String(fd.get('mitigationExpiry') || '');
+    var expires = new Date(day + 'T12:00:00');
+    if (!day || Number.isNaN(expires.getTime()) || expires.getTime() <= Date.now()) throw new Error('Amal qilish muddati kelajakdagi sana bo‘lishi kerak.');
+    await api.post('/api/risk/mitigations', {auditId: form.dataset.auditId, recordId: form.dataset.recordId, description: String(fd.get('mitigationDescription') || '').trim(),
+      evidenceRef: String(fd.get('mitigationEvidence') || '').trim(), expiresAt: expires.toISOString()});
+    riskCache.register = null;
+    notify('Himoya chorasi qayd etildi. U faqat amal qilish muddatigacha xavfni pasaytiradi.');
+    if (el('riskCurrent') && openRisk) await loadRiskCurrent(openRisk.finding, openRisk.stored, openRisk.record, openRisk.auditId);
+  }
+  function showRevoke(id, auditId) {
+    setDialog('Himoya chorasini bekor qilish', '<p>Bekor qilingach, chora xavfni pasaytirmaydi. Yozuv saqlanadi.</p><form data-real-form="risk-revoke"' + attr('id', id) + attr('audit-id', auditId) + '>' +
+      field('Bekor qilish sababi', 'revokeReason', input('revokeReason', '', ' required minlength="5" maxlength="500" autocomplete="off" autofocus')) + '<p class="form-error" role="alert" hidden></p>' + formButtons('Bekor qilish', true, true) + '</form>');
+  }
+  async function revokeMitigation(form) {
+    await api.post('/api/risk/mitigations/' + enc(form.dataset.id) + '/revoke', {reason: String(new FormData(form).get('revokeReason') || '').trim()});
+    riskCache.register = null; closeDialog(); notify('Himoya chorasi bekor qilindi.');
+    if (el('riskRegister')) await loadRiskRegister(true);
+  }
+
+  // ---- The register, group criticality, re-assessment and history on the Findings page (RISK-14/15/16) ----
+  function riskRegisterShell() {
+    var audit = S.snapshot && S.snapshot.auditId || S.selectedId || '';
+    return '<section id="riskRegister" class="panel" data-audit-id="' + esc(audit) + '"><div class="runtime-section-head"><div><h2>Xavf registri</h2><p>Tanlangan auditdagi har bir topilma va CVE nomzodi uchun joriy xavf, holat, mas’ul va himoya chorasi. ' +
+      'CVE nomzodlari tasdiqlanmagan versiya mosligi bo‘lib, topilmalar hisobiga kirmaydi.</p></div><div class="runtime-head-actions">' + (audit ? button(glyph('refresh') + 'Yangilash', 'risk-register-refresh') : '') + '</div></div>' +
+      (audit ? '<div id="riskRegisterBody" class="runtime-muted">Xavf registri yuklanmoqda…</div>' : '<p class="runtime-muted">Registr saqlangan auditga bog‘liq. Avval auditni tanlang.</p>') + '</section>';
+  }
+  async function loadRiskRegister(force) {
+    var panel = el('riskRegister');
+    if (!panel || !panel.dataset.auditId) return;
+    var audit = panel.dataset.auditId, cached = riskCache.register;
+    if (!force && cached && cached.auditId === audit && Date.now() - cached.at < 60000) {
+      el('riskRegisterBody').className = ''; el('riskRegisterBody').innerHTML = riskRegisterHtml(cached.data, audit); return;
+    }
+    try {
+      var results = await Promise.all([api.get('/api/audits/' + enc(audit) + '/risk/register'), api.get('/api/audits/' + enc(audit) + '/risk'), riskModelOnce(), api.get('/api/risk/assets'), api.get('/api/risk/history')]);
+      var data = {register: results[0], view: results[1], model: results[2], assets: results[3], history: results[4]};
+      riskCache.register = {auditId: audit, at: Date.now(), data: data};
+      var now = el('riskRegister');
+      if (!now || now.dataset.auditId !== audit) return;
+      el('riskRegisterBody').className = ''; el('riskRegisterBody').innerHTML = riskRegisterHtml(data, audit);
+    } catch (error) {
+      if (el('riskRegisterBody')) { el('riskRegisterBody').className = 'runtime-muted'; el('riskRegisterBody').textContent = 'Xavf registrini yuklab bo‘lmadi: ' + error.message; }
+    }
+  }
+  function riskRegisterHtml(data, audit) {
+    var register = data.register || {}, view = data.view || {}, summary = register.summary || {}, open = summary.openByLevel || {};
+    var origin = register.audit && register.audit.origin;
+    var auditLine = register.audit ? '<p class="runtime-muted runtime-register-audit"><strong>Registr shu audit uchun:</strong> <span class="mono">' + esc(register.audit.auditId || audit) + '</span>' +
+      (register.audit.startedAt ? ' · boshlangan ' + esc(date(register.audit.startedAt)) : '') + (register.audit.scope ? ' · doira ' + esc(String(register.audit.scope).slice(0, 120)) : '') +
+      '. Yuqoridagi topilmalar ro‘yxati boshqa auditlardagi topilmalarni ham o‘z ichiga olishi mumkin; boshqa audit registrini ko‘rish uchun uni «Auditlar» bo‘limidan oching.</p>' : '';
+    var kv = [
+      ['Jami yozuv', summary.total], ['Topilma / CVE nomzodi', (summary.findings || 0) + ' / ' + (summary.candidates || 0)],
+      ['Ochiq va himoyalangan (joriy daraja): Kritik · Yuqori · O‘rta · Past', riskLevels.slice().reverse().map(function (level) { return open[level] || 0; }).join(' · ')],
+      ['Dastlabki baho', summary.provisional], ['Himoya chorasi amalda', summary.mitigated], ['Himoya bilan darajasi pasaygan', summary.mitigatedLowered], ['Qabul qilingan xavf', summary.accepted],
+      ['Mas’ul belgilanmagan', summary.ownerMissing], ['Muddati o‘tgan', summary.overdue], ['Baho vaqti', register.asOf ? date(register.asOf) : '']
+    ].filter(function (pair) { return pair[1] != null && pair[1] !== ''; });
+    var items = list(register.items), shown = items.slice(0, 300);
+    var rows = shown.map(function (item) {
+      var live = list(item.mitigations).filter(function (m) { return m.state === 'active'; }).length;
+      return [riskLevelCell(item.risk), '<strong>' + esc(item.title) + '</strong><small class="runtime-cell-note">' + esc(item.issueId || '') + (item.candidateOnly ? ' · CVE nomzodi (tasdiqlanmagan)' : '') + (item.riskBasis === 'stored' ? ' · audit paytidagi baho' : '') + '</small>',
+        esc(item.device || item.ip || '—') + (item.ip && item.ip !== item.device ? '<small class="runtime-cell-note mono runtime-nowrap">' + esc(item.ip) + '</small>' : ''),
+        esc(item.statusLabel || item.status) + (item.overdue ? '<small class="runtime-cell-note">Muddati o‘tgan</small>' : ''),
+        esc(item.owner || 'Biriktirilmagan') + '<small class="runtime-cell-note">' + esc(item.dueDate ? String(item.dueDate).slice(0, 10) : 'Muddat belgilanmagan') + '</small>',
+        live ? esc(live + ' ta amalda') : '—',
+        item.workflowId ? button('Ko‘rish', 'finding', attr('id', item.workflowId) + attr('audit-id', audit), 'text-button') : ''];
+    });
+    var groups = {};
+    list(data.assets).forEach(function (item) { if (item.kind === 'group') groups[item.key] = item; });
+    var model = data.model || {};
+    var groupRows = list(model.categories).map(function (category) {
+      var item = groups[category.id], c = item && item.criticality;
+      return ['<strong>' + esc(category.name) + '</strong>', esc(c ? c.name : 'Belgilanmagan'), c ? esc(c.by) + '<small class="runtime-cell-note">' + esc(date(c.at)) + ' · ' + esc(c.reason || '') + '</small>' : '—',
+        canWrite() ? button('O‘zgartirish', 'risk-group', attr('key', category.id) + attr('name', category.name), 'text-button') : ''];
+    });
+    var versions = list(view.versions);
+    var versionRows = versions.slice().reverse().map(function (v) {
+      var algorithm = v.algorithm && typeof v.algorithm === 'object' ? v.algorithm.id : v.algorithm;
+      return ['<strong>' + esc(v.version) + '</strong>', esc(date(v.at)), esc(v.by || '—'), esc(v.reason || ''), esc(algorithm || '—'), esc(v.changeCount == null ? '—' : v.changeCount) + (v.changesTruncated ? '+' : ''), v.summary && v.summary.highest ? severity(v.summary.highest) : '—'];
+    });
+    var reassess = canWrite() && view.terminal ? button('Qayta baholash', 'risk-reassess', attr('audit-id', audit), 'primary') : '';
+    return auditLine + '<dl class="runtime-kv">' + kv.map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(pair[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      '<p class="runtime-muted">Algoritm: <strong>' + esc(view.algorithm && view.algorithm.id || '—') + '</strong> · siyosat versiyasi ' + esc(view.policyVersion == null ? '—' : view.policyVersion) + ' · ' + esc(origin ? riskOriginNames[origin] || origin : '') + '. ' + esc(view.note || '') + '</p>' +
+      riskFormulaHtml(model) + (view.differsFromStored ? banner('Hozirgi operator yozuvlari bilan ' + view.differsFromStored + ' ta topilmaning bahosi audit saqlangan paytdagidan farq qiladi. Saqlangan baho o‘zgarmaydi; «Qayta baholash» yangi versiya yaratadi.', 'warn') : '') +
+      table(['Joriy daraja', 'Yozuv', 'Qurilma', 'Holat', 'Mas’ul / muddat', 'Himoya', ''], rows, 'Bu auditda xavf yozuvi yo‘q. Yozuvning yo‘qligi qurilma xavfsiz ekanini isbotlamaydi.') +
+      (items.length > shown.length ? '<p class="runtime-muted">Dastlabki ' + shown.length + ' ta yozuv ko‘rsatildi; to‘liq ro‘yxat uchun «Xavf registri» hisobotini yuklab oling.</p>' : '') +
+      (register.note ? '<p class="runtime-muted">' + esc(register.note) + '</p>' : '') +
+      '<h3>Qurilma guruhlari bo‘yicha muhimlik</h3><p class="runtime-muted">Alohida muhimligi belgilanmagan qurilmalar guruh qiymatini oladi. Belgilanmagan guruh taxmin qilinmaydi.</p>' + table(['Guruh', 'Muhimlik', 'Kim belgilagan', ''], groupRows, 'Guruhlar ro‘yxati yo‘q.') +
+      '<h3>Qayta baholash</h3><p class="runtime-muted">Audit snapshoti o‘zgarmaydi. Qayta baholash yangi versiya sifatida saqlanadi; baho asosi (algoritm, siyosat, bilim paketi, muhimlik, ochiqlik, himoya choralari) o‘zgarmagan bo‘lsa, versiya yaratilmaydi.</p>' +
+      (reassess ? '<div class="buttons">' + reassess + '</div>' : (view.terminal ? '' : '<p class="runtime-muted">Qayta baholash faqat yakunlangan audit uchun.</p>')) +
+      table(['Versiya', 'Vaqt', 'Muallif', 'Sabab', 'Algoritm', 'O‘zgarishlar', 'Eng yuqori daraja'], versionRows, 'Hali qayta baholanmagan: ko‘rsatilgan baho audit saqlangan paytdagi baho.') +
+      '<h3>Xavf tarixi</h3>' + riskChartBox('riskHistoryBox', data.history, '');
+  }
+  function showReassess(auditId) {
+    setDialog('Xavfni qayta baholash', '<p>Joriy operator yozuvlari (muhimlik, ochiqlik, himoya choralari) bilan audit yangi versiya sifatida baholanadi. Audit dalili va snapshot o‘zgarmaydi.</p><form data-real-form="risk-reassess"' + attr('audit-id', auditId) + '>' +
+      field('Sabab', 'reassessReason', textarea('reassessReason', '', ' required rows="3" minlength="10" maxlength="500" autofocus'), 'Nima o‘zgargani (10–500 belgi).') +
+      '<label class="runtime-check"><input type="checkbox" name="reassessScores"><span>KEV va EPSS ballarini o‘rnatilgan bilim paketidan yangilash<small>Faqat imzolangan paketdagi ballar ishlatiladi; tarmoqqa chiqilmaydi. Eskirgan EPSS qiymati hisobga olinmaydi va sababi yoziladi.</small></span></label>' +
+      '<p class="form-error" role="alert" hidden></p>' + formButtons('Qayta baholash') + '</form>');
+  }
+  async function submitReassess(form) {
+    var fd = new FormData(form);
+    var result = await api.post('/api/audits/' + enc(form.dataset.auditId) + '/reassessments', {reason: String(fd.get('reassessReason') || '').trim(), refreshScores: fd.has('reassessScores')});
+    riskCache.register = null; closeDialog();
+    notify('Yangi baho versiyasi ' + (result && result.version ? result.version + '-raqam bilan ' : '') + 'saqlandi.');
+    if (el('riskRegister')) await loadRiskRegister(true);
+  }
+
+  // ---- Risk history chart (RISK-15). Real stored points only: a missing audit is a gap, never an interpolated value. ----
+  function riskChartBox(id, history, assetId) {
+    riskCharts[id] = {history: history || {}, assetId: assetId || '', origin: (riskCharts[id] && riskCharts[id].origin) || ''};
+    return '<div id="' + esc(id) + '" data-risk-chart="' + esc(id) + '">' + riskChartInner(id) + '</div>';
+  }
+  function riskPoints(state) {
+    var h = state.history || {}, series = h.series || {};
+    var byTime = function (a, b) { return String(a.at).localeCompare(String(b.at)); };
+    var device = state.assetId ? list(h.devices).find(function (item) { return item.assetId === state.assetId; }) : null;
+    var origins = Object.keys(riskOriginNames).filter(function (key) {
+      return state.assetId ? !!(device && device.origins && list(device.origins[key]).length) : list(series[key]).length > 0;
+    });
+    if (origins.indexOf(state.origin) === -1) state.origin = origins[0] || '';
+    var cats = list(series[state.origin]).slice();
+    var track = device && device.origins ? list(device.origins[state.origin]) : [];
+    // The device's own stored points are always drawn, even if the audit list of the response does not carry them.
+    track.forEach(function (point) { if (!cats.some(function (cat) { return cat.auditId === point.auditId; })) cats.push({auditId: point.auditId, at: point.at}); });
+    cats.sort(byTime);
+    var valueOf = state.assetId ? function (cat) { return track.find(function (point) { return point.auditId === cat.auditId; }) || null; } : function (cat) { return cat; };
+    return {origins: origins, cats: cats, valueOf: valueOf};
+  }
+  function riskChartInner(id) {
+    var state = riskCharts[id], model = riskPoints(state);
+    if (!model.origins.length) return '<p class="runtime-muted">' + (state.assetId ? 'Bu qurilma uchun saqlangan audit tarixi yo‘q.' : 'Tarix uchun saqlangan audit yo‘q.') + ' Grafik faqat saqlangan audit natijalaridan chiziladi; hech narsa taxmin qilinmaydi.</p>';
+    var cats = model.cats, valueOf = model.valueOf;
+    var present = cats.filter(function (cat) { return !!valueOf(cat); });
+    var algorithms = {};
+    present.forEach(function (cat) { var p = valueOf(cat); algorithms[p.algorithm || 'noma’lum'] = true; });
+    var selector = model.origins.length > 1 ? field('Manba', id + 'Origin', select(id + 'Origin', model.origins.map(function (key) { return [key, riskOriginNames[key]]; }), state.origin, ' data-real-change="risk-origin" data-chart="' + esc(id) + '"'), 'Jonli audit, import va oflayn konfiguratsiya aralashtirilmaydi.') : '<p class="runtime-muted">Manba: ' + esc(riskOriginNames[state.origin]) + '</p>';
+    var legend = '<ul class="runtime-chart-legend" aria-label="Chiziqlar belgisi">' + riskLevelStyles.map(function (style) {
+      return '<li><svg width="38" height="14" viewBox="0 0 38 14" aria-hidden="true"><line class="line ' + style[1] + '" x1="1" x2="37" y1="7" y2="7"' + (style[2] ? ' stroke-dasharray="' + style[2] + '"' : '') + '/>' + riskMarker(style, 19, 7, false) + '</svg>' + esc(style[0]) + '</li>';
+    }).join('') + '<li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle class="mk c-neutral hollow" cx="7" cy="7" r="4.5"/></svg>Qisman audit</li></ul>';
+    var rows = cats.map(function (cat) {
+      var p = valueOf(cat);
+      if (!p) return [esc(date(cat.at)), '<span class="mono">' + esc(cat.auditId) + '</span>', '—', '—', '—', '—', '—', 'Bu auditda qurilma ro‘yxatga olinmagan: nuqta yo‘q'];
+      var counts = p.counts || {}, notes = [];
+      if (p.partial) notes.push('qisman audit'); if (p.provisional) notes.push('dastlabki baho'); if (p.mitigated) notes.push('himoya bilan pasaytirilgan: ' + p.mitigated);
+      if (p.note) notes.push(p.note);
+      return [esc(date(cat.at)), '<span class="mono">' + esc(cat.auditId) + '</span>', esc(counts['Kritik'] || 0), esc(counts['Yuqori'] || 0), esc(counts['O‘rta'] || 0), esc(counts['Past'] || 0), p.highest ? severity(p.highest) : '—', esc(notes.join(' · ') || '—')];
+    });
+    var chart = present.length ? '<figure class="runtime-chart-figure"><div class="runtime-chart-scroll">' + riskSvg(cats, valueOf) + '</div><figcaption>' + legend + '</figcaption></figure>' : '<p class="runtime-muted">Tanlangan manba uchun nuqta yo‘q.</p>';
+    return selector + (Object.keys(algorithms).length > 1 ? banner('Nuqtalar turli baholash algoritmlari bilan olingan (' + Object.keys(algorithms).join(', ') + '): ularni to‘liq solishtirib bo‘lmaydi.', 'warn') : '') +
+      chart + (present.length === 1 ? '<p class="runtime-muted">Faqat bitta nuqta bor: yo‘nalishni ko‘rsatish uchun kamida ikkita audit kerak.</p>' : '') +
+      '<details class="runtime-details"><summary>Jadval ko‘rinishi</summary>' + table(['Sana', 'Audit', 'Kritik', 'Yuqori', 'O‘rta', 'Past', 'Eng yuqori', 'Izoh'], rows, 'Nuqta yo‘q.') + '</details>' +
+      '<p class="runtime-muted">' + esc((state.history && state.history.note) || '') + ' Y o‘qi: ochiq topilmalar soni (daraja bo‘yicha); X o‘qi: audit tartibi, vaqt oralig‘i masshtabsiz.</p>';
+  }
+  function riskMarker(style, x, y, hollow) {
+    var cls = 'mk ' + style[1] + (hollow ? ' hollow' : ''), at = function (dx, dy) { return (x + dx).toFixed(1) + ',' + (y + dy).toFixed(1); };
+    if (style[3] === 'square') return '<rect class="' + cls + '" x="' + (x - 4).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" width="8" height="8"/>';
+    if (style[3] === 'triangle') return '<polygon class="' + cls + '" points="' + at(0, -5.5) + ' ' + at(5, 4) + ' ' + at(-5, 4) + '"/>';
+    if (style[3] === 'diamond') return '<polygon class="' + cls + '" points="' + at(0, -5.5) + ' ' + at(5.5, 0) + ' ' + at(0, 5.5) + ' ' + at(-5.5, 0) + '"/>';
+    return '<circle class="' + cls + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5"/>';
+  }
+  function riskSvg(cats, valueOf) {
+    var W = 640, H = 250, L = 46, R = 34, T = 14, B = 52, inset = 14, plotW = W - L - R - 2 * inset, plotH = H - T - B, peak = 0;
+    cats.forEach(function (cat) { var p = valueOf(cat); if (p) riskLevels.forEach(function (level) { peak = Math.max(peak, Number((p.counts || {})[level]) || 0); }); });
+    var step = peak <= 6 ? 1 : Math.ceil(peak / 6), top = Math.max(step, Math.ceil(peak / step) * step);
+    var x = function (i) { return L + inset + (cats.length === 1 ? plotW / 2 : plotW * i / (cats.length - 1)); };
+    var y = function (n) { return T + plotH * (1 - n / top); };
+    var out = '<svg class="runtime-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Xavf darajalari bo‘yicha topilmalar soni, ' + cats.length + ' ta audit"><title>Xavf darajalari bo‘yicha topilmalar soni</title>';
+    for (var tick = 0; tick <= top; tick += step) out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(tick).toFixed(1) + '" y2="' + y(tick).toFixed(1) + '"/><text class="axis" x="' + (L - 8) + '" y="' + (y(tick) + 4).toFixed(1) + '" text-anchor="end">' + tick + '</text>';
+    var every = Math.ceil(cats.length / 7), last = cats.length - 1;
+    cats.forEach(function (cat, i) {
+      if (i !== last && !(i % every === 0 && last - i >= every)) return;
+      var label = date(cat.at); label = label.slice(0, 6) + label.slice(8, 10);
+      out += '<text class="axis" x="' + x(i).toFixed(1) + '" y="' + (H - B + 20) + '" text-anchor="middle">' + esc(label) + '</text>';
+    });
+    out += '<text class="axis-title" x="' + (L + inset + plotW / 2) + '" y="' + (H - 6) + '" text-anchor="middle">Audit sanasi (kun.oy.yil)</text>';
+    riskLevelStyles.forEach(function (style, index) {
+      var offset = (index - 1.5) * 3, level = style[0], segments = [], run = [];
+      cats.forEach(function (cat, i) {
+        var p = valueOf(cat);
+        if (!p) { if (run.length) segments.push(run); run = []; return; }
+        run.push([x(i) + offset, y(Number((p.counts || {})[level]) || 0)]);
+      });
+      if (run.length) segments.push(run);
+      segments.forEach(function (segment) {
+        if (segment.length > 1) out += '<polyline class="line ' + style[1] + '"' + (style[2] ? ' stroke-dasharray="' + style[2] + '"' : '') + ' points="' + segment.map(function (pt) { return pt[0].toFixed(1) + ',' + pt[1].toFixed(1); }).join(' ') + '"/>';
+      });
+      cats.forEach(function (cat, i) {
+        var p = valueOf(cat); if (!p) return;
+        var n = Number((p.counts || {})[level]) || 0;
+        out += '<g>' + riskMarker(style, x(i) + offset, y(n), !!p.partial) + '<title>' + esc(date(cat.at) + ' · ' + level + ': ' + n + (p.partial ? ' · qisman audit' : '')) + '</title></g>';
+      });
+    });
+    return out + '</svg>';
+  }
+
+  // ---- The vault table and the credential form: allowed methods and account type (CON-03…06, CON-08) ----
+  function connectionNote(v) {
+    var parts = [];
+    if (v.kind === 'windows' || v.kind === 'ssh') {
+      var allowed = list(v.allowedMethods).map(function (id) { return connectionMethodNames[id] || id; });
+      parts.push(allowed.length ? 'Usullar: ' + allowed.join(', ') : v.kind === 'windows' ? 'Usul: Negotiate (standart)' : 'Usul: saqlangan maxfiy qiymatga mos');
+      if (v.accountType) parts.push(accountTypeNames[v.accountType] || v.accountType);
+    }
+    if (v.kind === 'windows') parts.push('faqat HTTPS');
+    if (v.kind === 'ad') parts.push('LDAPS · domen hisobi');
+    return parts.length ? '<small class="runtime-cell-note">' + esc(parts.join(' · ')) + '</small>' : '';
+  }
+  function windowsConnectionFields() {
+    return '<div data-credential-fields="windows"><h3 class="runtime-subhead">Windows (WinRM HTTPS) ulanish usuli</h3>' +
+      '<fieldset class="runtime-group"><legend>Ruxsat etilgan autentifikatsiya usullari</legend><p class="runtime-muted">ARKON belgilanganlardan eng kuchlisini bir marta tanlaydi (Kerberos, Negotiate, NTLM tartibida). Muvaffaqiyatsiz urinishdan keyin zaifroq usulga o‘tilmaydi. Basic, Digest, CredSSP va shifrlanmagan HTTP hech qachon ishlatilmaydi.</p>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialMethod" value="kerberos"><span>Kerberos<small>Domen hisobi va host nomi (SPN) kerak; IP manzil bo‘yicha ulanishda ko‘pincha ishlamaydi.</small></span></label>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialMethod" value="negotiate" checked><span>Negotiate (Kerberos yoki NTLM)<small>Windows mos protokolni o‘zi kelishadi; standart usul.</small></span></label>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialMethod" value="ntlm"><span>NTLM<small>Lokal hisoblar va domensiz muhit uchun.</small></span></label></fieldset>' +
+      field('Hisob turi · ixtiyoriy', 'credentialWinAccountType', select('credentialWinAccountType', [['', 'Avtomatik (hisob nomi shakliga ko‘ra)'], ['domain', 'Domen hisobi'], ['local', 'Lokal hisob']], ''), 'Domen hisobi DOMEN\\foydalanuvchi yoki foydalanuvchi@domen.uz shaklida, lokal hisob foydalanuvchi yoki QURILMA\\foydalanuvchi shaklida yoziladi.') + '</div>';
+  }
+  function sshConnectionFields() {
+    return '<fieldset class="runtime-group"><legend>Ruxsat etilgan SSH usullari · ixtiyoriy</legend><p class="runtime-muted">Hech narsa belgilanmasa, saqlangan maxfiy qiymatga mos usullar ruxsat etiladi (kalit bo‘lsa avval kalit). Klaviatura-interaktiv, SSH agent va autentifikatsiyasiz kirish hech qachon ishlatilmaydi.</p>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialSshMethod" value="publickey"><span>Ochiq kalit<small>Yopiq kalit shifrlangan omborda saqlanadi.</small></span></label>' +
+      '<label class="runtime-check"><input type="checkbox" name="credentialSshMethod" value="password"><span>Parol<small>Faqat saqlangan parol bilan; taxmin qilinmaydi.</small></span></label></fieldset>' +
+      field('Hisob turi · ixtiyoriy', 'credentialSshAccountType', select('credentialSshAccountType', [['', 'Avtomatik (hisob nomi shakliga ko‘ra)'], ['domain', 'Domen hisobi'], ['local', 'Lokal hisob']], ''), 'Domen hisobi foydalanuvchi@domen.uz yoki DOMEN\\foydalanuvchi shaklida yoziladi.');
+  }
+  function connectionSettings(fd, kind, payload, secrets) {
+    if (kind === 'windows') {
+      var methods = fd.getAll('credentialMethod');
+      if (!methods.length) throw new Error('Kamida bitta WinRM autentifikatsiya usulini belgilang.');
+      payload.allowedMethods = methods; payload.transport = 'https';
+      if (fd.get('credentialWinAccountType')) payload.accountType = String(fd.get('credentialWinAccountType'));
+    }
+    if (kind === 'ssh') {
+      var chosen = fd.getAll('credentialSshMethod');
+      if (chosen.indexOf('publickey') !== -1 && !secrets.privateKey) throw new Error('«Ochiq kalit» usuli uchun SSH yopiq kalitini kiriting yoki shu usulni olib tashlang.');
+      if (chosen.indexOf('password') !== -1 && !secrets.password) throw new Error('«Parol» usuli uchun parol kiriting yoki shu usulni olib tashlang.');
+      if (chosen.length) payload.allowedMethods = chosen;
+      if (fd.get('credentialSshAccountType')) payload.accountType = String(fd.get('credentialSshAccountType'));
+    }
+  }
+
   function showDevice(device, auditId, trigger) {
     if (!device) { notify('Qurilma topilmadi. Ro‘yxatni yangilang.'); return; }
     var d = device;
@@ -5844,10 +6348,12 @@ function toggleFullscreen(){
     var tabs = [['overview', 'Umumiy', null, overview]];
     if (!offlineEvidence) tabs.push(['services', 'Port va xizmatlar', services.length, servicesPanel]);
     tabs.push(['checks', offlineEvidence ? 'Konfiguratsiya nazoratlari' : 'Tekshiruvlar', checks.length, checksPanel]);
+    if (!offlineEvidence && !neighbor) tabs.push(['connection', 'Ulanish', list(d.connections).length || null, connectionPanel(d)]);
     var adModel = offlineEvidence ? null : adPanelModel(d);
     if (adModel) tabs.push(['directory', 'Active Directory', adModel.controls.length || null, adPanelHtml(adModel)]);
     if (advisories) tabs.push(['advisories', 'CVE nomzodlari', advisoryCount || null, advisories]);
     tabs.push(['findings', 'Topilmalar', findingRows.length, findingsPanel]);
+    if (!neighbor) tabs.push(['risk', 'Xavf', null, deviceRiskShell(d, auditId)]);
     if (history.length) tabs.push(['history', 'Kuzatuv tarixi', history.length, table(['Vaqt', 'Holat', 'Manba'], history.slice().sort(function (a, b) { return new Date(b.at || 0) - new Date(a.at || 0); }).map(function (h) { return [esc(date(h.at)), esc(lifecycleNames[h.state] || h.state || '—'), esc(sourceLabel({source: h.source}))]; }), 'Kuzatuv tarixi yo‘q.') + '<details class="runtime-details"><summary>Xom ma’lumot</summary>' + evidence(d.history) + '</details>']);
     var html = '<div class="runtime-device-heading">' + glyph(categoryIcons[d.category] || 'devices') + '<div>' + (d.ip && d.ip !== (d.name || d.ip) ? '<strong class="mono">' + esc(d.ip) + '</strong>' : '') + '<span>' + esc(d.type || 'Noma’lum') + (d.vendor ? ' · ' + esc(d.vendor) : '') + '</span></div>' + deviceStatus(d) + '</div><div data-tabs class="device-tabs"><div class="tabs" role="tablist" aria-label="Qurilma bo‘limlari">' + tabs.map(function (tab, index) {
       return button(esc(tab[1]) + (tab[2] == null ? '' : '<i>' + tab[2] + '</i>'), 'tab', attr('tab', tab[0]) + ' role="tab" aria-selected="' + String(index === 0) + '" tabindex="' + (index === 0 ? 0 : -1) + '"');
@@ -5906,8 +6412,8 @@ function toggleFullscreen(){
     var currentStatus = findingState(finding);
     var remediation = finding.remediation || finding.recommendation || finding.recommendations;
     var risk = finding.contextRisk;
-    var riskHtml = risk ? '<h3>Tashkilot kontekstidagi xavf bahosi</h3><div class="runtime-risk-summary">' + severity(risk.level) + '<strong>' + (risk.priority ? 'Ustuvorlik ' + esc(risk.priority) : '') + '</strong><span>' + (risk.provisional ? 'Dastlabki baho: aktiv muhimligi hali belgilanmagan' : 'Tasdiqlangan aktiv muhimligi bilan') + '</span><small>Hisoblash usuli ' + esc(risk.version || '—') + ' · tavsiya etilgan muddat: ' + esc(risk.recommendedDays || '—') + ' kun</small></div><ul class="runtime-help-list">' + list(risk.reasons).map(function (reason) { return '<li>' + esc(reason) + '</li>'; }).join('') + '</ul>' : '';
-    var body = '<div class="runtime-finding-meta">' + severity(finding.severity) + '<span>' + esc(finding.device || finding.ip || '—') + '</span>' + (finding.ip && finding.ip !== (finding.device || finding.ip) ? '<span class="mono">' + esc(finding.ip) + '</span>' : '') + '</div><h3>Qayd etilgan dalil</h3>' + evidence(finding.evidence || finding.description) + (finding.impact ? '<h3>Ta’sir</h3><p>' + esc(str(finding.impact)) + '</p>' : '') + (remediation ? '<h3>Tavsiya</h3><div class="finding-remediation">' + (Array.isArray(remediation) ? '<ol>' + remediation.map(function (r) { return '<li>' + esc(str(r)) + '</li>'; }).join('') + '</ol>' : esc(str(remediation))) + '</div>' : '') + riskHtml + (record ? vulnerabilityPanel(record, auditId) : '') + '<h3>Topilmani boshqarish</h3><form data-real-form="finding"' + attr('id', finding.id) + attr('audit-id', auditId) + '><fieldset' + (canWrite() ? '' : ' disabled') + '><div class="runtime-form-grid">' +
+    var riskHtml = risk ? '<h3>Tashkilot kontekstidagi xavf bahosi</h3><div class="runtime-risk-summary">' + severity(risk.level) + '<strong>' + (risk.priority ? 'Ustuvorlik ' + esc(risk.priority) : '') + '</strong><span>' + (risk.provisional ? 'Dastlabki baho: aktiv muhimligi hali belgilanmagan' : 'Tasdiqlangan aktiv muhimligi bilan') + '</span><small>Hisoblash usuli ' + esc(risk.version || '—') + ' · tavsiya etilgan muddat: ' + esc(risk.recommendedDays || '—') + ' kun</small></div><ul class="runtime-help-list">' + list(risk.reasons).map(function (reason) { return '<li>' + esc(reason) + '</li>'; }).join('') + '</ul>' + riskFactorsHtml(risk) : '';
+    var body = '<div class="runtime-finding-meta">' + severity(finding.severity) + '<span>' + esc(finding.device || finding.ip || '—') + '</span>' + (finding.ip && finding.ip !== (finding.device || finding.ip) ? '<span class="mono">' + esc(finding.ip) + '</span>' : '') + '</div><h3>Qayd etilgan dalil</h3>' + evidence(finding.evidence || finding.description) + (finding.impact ? '<h3>Ta’sir</h3><p>' + esc(str(finding.impact)) + '</p>' : '') + (remediation ? '<h3>Tavsiya</h3><div class="finding-remediation">' + (Array.isArray(remediation) ? '<ol>' + remediation.map(function (r) { return '<li>' + esc(str(r)) + '</li>'; }).join('') + '</ol>' : esc(str(remediation))) + '</div>' : '') + riskHtml + riskCurrentShell(auditId) + (record ? vulnerabilityPanel(record, auditId) : '') + '<h3>Topilmani boshqarish</h3><form data-real-form="finding"' + attr('id', finding.id) + attr('audit-id', auditId) + '><fieldset' + (canWrite() ? '' : ' disabled') + '><div class="runtime-form-grid">' +
       field('Holat', 'workflowStatus', select('workflowStatus', Object.entries(findingNames).filter(function (pair) { return isAdmin() || pair[0] !== 'risk_accepted' || currentStatus === 'risk_accepted'; }), currentStatus, ' data-real-change="workflow-status"'), statusHelp[findingNames[currentStatus] ? currentStatus : 'discovered']) +
       field('Mas’ul', 'workflowOwner', input('workflowOwner', wf.owner || '', ' maxlength="120" placeholder="F.I.Sh. yoki bo‘lim"')) +
  '<div>' + field('Bajarish muddati · ixtiyoriy', 'workflowDue', input('workflowDue', wf.dueDate ? String(wf.dueDate).slice(0, 10) : '', ' type="date"'), 'Tez tanlash:') + '<div class="port-chips" role="group" aria-label="Muddatni tez tanlash">' + (risk && Number(risk.recommendedDays) > 0 ? button('Tavsiya: ' + esc(risk.recommendedDays) + ' kun', 'due-preset', attr('days', risk.recommendedDays), 'pick-chip') : '') + [7, 14, 30, 90].filter(function (n) { return !(risk && Number(risk.recommendedDays) === n); }).map(function (n) { return button(n + ' kun', 'due-preset', attr('days', n), 'pick-chip'); }).join('') + '</div></div>' +
@@ -5917,6 +6423,8 @@ function toggleFullscreen(){
     setDialog(finding.title || 'Topilma', body, false, trigger); el('modal').classList.add('runtime-dialog-wide');
     syncWorkflowRequirements();
     loadVulnHistory();
+    openRisk = {finding: finding, stored: risk || null, record: record || null, auditId: auditId};
+    loadRiskCurrent(finding, risk || null, record || null, auditId);
   }
   // Same rules saveFinding enforces, shown as required markers and inline messages before saving.
   function syncWorkflowRequirements() {
@@ -5958,10 +6466,11 @@ function toggleFullscreen(){
       field('Hisob ishlatiladigan doira', 'credentialScope', textarea('credentialScope', '', ' required rows="2" maxlength="4096" aria-describedby="credentialScopeHint"'), 'Hisob boshqa manzillarga qo‘llanmaydi.')) +
       group('Kirish ma’lumotlari', '<div class="runtime-form-grid">' + field('Foydalanuvchi nomi', 'credentialUsername', input('credentialUsername', '', ' required maxlength="256" autocomplete="off"')) +
       field('Parol', 'credentialPassword', secretInput('credentialPassword', ' maxlength="2048" autocomplete="new-password"')) + '</div>') +
+      windowsConnectionFields() +
       '<div data-credential-fields="ssh" hidden><h3 class="runtime-subhead">Linux (SSH) sozlamalari</h3>' + field('SSH known_hosts fayli', 'credentialKnownHosts', input('credentialKnownHosts', '', ' maxlength="2048" placeholder="C:\\Users\\auditor\\.ssh\\known_hosts"'), 'Mahalliy kompyuterdagi mavjud faylning to‘liq yo‘li. Noma’lum host kaliti avtomatik qabul qilinmaydi.') +
       field('SSH yopiq kaliti · ixtiyoriy', 'credentialPrivateKey', textarea('credentialPrivateKey', '', ' rows="4" maxlength="32768" spellcheck="false" autocomplete="off"'), 'PEM/OpenSSH kalit matni; parol o‘rniga ishlatilishi mumkin.') +
-      field('Kalit paroli · ixtiyoriy', 'credentialKeyPassphrase', secretInput('credentialKeyPassphrase', ' maxlength="2048" autocomplete="new-password"')) + '</div>' +
-      '<div data-credential-fields="ad" hidden><h3 class="runtime-subhead">Active Directory sozlamalari</h3><div class="runtime-form-grid">' +
+      field('Kalit paroli · ixtiyoriy', 'credentialKeyPassphrase', secretInput('credentialKeyPassphrase', ' maxlength="2048" autocomplete="new-password"')) + sshConnectionFields() + '</div>' +
+      '<div data-credential-fields="ad" hidden><h3 class="runtime-subhead">Active Directory sozlamalari</h3><p class="runtime-muted">Active Directory hisobi har doim domen hisobi bo‘lib, tekshirilgan LDAPS orqali ulanadi. Shifrlanmagan LDAP, NTLM va anonim bind ishlatilmaydi; usul tanlanmaydi.</p><div class="runtime-form-grid">' +
       field('Sertifikatdagi server nomi', 'credentialHostname', input('credentialHostname', '', ' maxlength="253" placeholder="dc01.example.local"'), 'IP bo‘yicha ulanishda LDAPS sertifikati shu DNS nomiga tekshiriladi.') +
       field('AD qidiruv bazasi', 'credentialBaseDn', input('credentialBaseDn', '', ' maxlength="1024" placeholder="DC=example,DC=local"')) + '</div>' +
       field('CA sertifikat fayli · ixtiyoriy', 'credentialCaPath', input('credentialCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) +
@@ -6008,6 +6517,7 @@ function toggleFullscreen(){
       payload.caCertPath = String(fd.get('credentialRestconfCaPath') || '').trim();
     }
     if (fd.get('credentialPort')) payload.port = Number(fd.get('credentialPort'));
+    connectionSettings(fd, kind, payload, {password: password, privateKey: privateKey});
     await api.post('/api/vault', payload); form.reset(); password = privateKey = ''; closeDialog();
     await loadSettingsTab('vault');
     notify(payload.domainAdmin && !payload.savePassword ? 'Domain Admin hisobi saqlandi; parol faqat xotirada turadi va diskka yozilmaydi.' : 'Hisob omborda saqlandi. Maxfiy qiymatlar ko‘rsatilmaydi.');
@@ -6325,6 +6835,7 @@ function toggleFullscreen(){
         var group = node.closest('[data-tabs]'); if (!group) break;
         group.querySelectorAll('[data-real-action="tab"]').forEach(function (tab) { var on = tab === node; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
         group.querySelectorAll('[data-tab-panel]').forEach(function (panel) { panel.hidden = panel.dataset.tabPanel !== node.dataset.tab; });
+        if (node.dataset.tab === 'risk') loadDeviceRisk();
         break;
       }
       case 'topo-select': topo.selected = topo.selected === node.dataset.id ? '' : node.dataset.id || ''; applyTopology(false); break;
@@ -6360,6 +6871,11 @@ function toggleFullscreen(){
       case 'finding': await openFinding(node.dataset.id, node.dataset.auditId, node); break;
       case 'recheck-device': closeDialog(); await openAuditDialog(node.dataset.scope); break;
       case 'retest': await showRetest(node.dataset.auditId, node.dataset.wid, node); break;
+      case 'risk-suggest': { var levelField = node.closest('#deviceRisk') && el('riskCriticality'); if (levelField) { levelField.value = node.dataset.level; levelField.dispatchEvent(new Event('change', {bubbles: true})); levelField.focus(); } break; }
+      case 'risk-group': showGroupCriticality(node.dataset.key, node.dataset.name); break;
+      case 'risk-reassess': showReassess(node.dataset.auditId); break;
+      case 'risk-revoke': showRevoke(node.dataset.id, node.dataset.auditId); break;
+      case 'risk-register-refresh': await loadRiskRegister(true); break;
       case 'v2-revoke': await revokeV2(node.dataset.id); break;
       case 'settings-tab': S.settingsTab = node.dataset.tab; preserveRender(); await loadSettingsTab(S.settingsTab); break;
       case 'log-more': S.logLimit += 50; preserveRender(); break;
@@ -6409,6 +6925,10 @@ function toggleFullscreen(){
       case 'knowledge-rollback': await rollbackKnowledge(); break;
       case 'nuclei': await saveNuclei(form); break;
       case 'retest': await retestFinding(form); break;
+      case 'risk-asset': await saveRiskAsset(form); break;
+      case 'risk-mitigation': await saveMitigation(form); break;
+      case 'risk-revoke': await revokeMitigation(form); break;
+      case 'risk-reassess': await submitReassess(form); break;
       case 'v2-permission': await saveV2Permission(form); break;
       case 'stale-days': await saveStaleDays(form); break;
       case 'requirement': await saveRequirement(form); break;
@@ -6572,6 +7092,13 @@ function toggleFullscreen(){
         case 'credential-kind': changeCredentialKind(node.value); break;
         case 'credential-domain-admin': changeCredentialDomainAdmin(); break;
         case 'credential-profile': changeCredentialKind('snmp'); break;
+        case 'risk-origin': {
+          var chartId = node.dataset.chart, chart = riskCharts[chartId], chartBox = chart && el(chartId);
+          if (!chartBox) break;
+          chart.origin = node.value; chartBox.innerHTML = riskChartInner(chartId);
+          var again = el(chartId + 'Origin'); if (again) again.focus();
+          break;
+        }
       }
     });
     bindTopology();

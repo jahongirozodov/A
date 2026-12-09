@@ -32,7 +32,12 @@ from .knowledge import KnowledgeStore, verify_license
 from .knowledge_age import base_state, stale_days, with_threshold
 from .local_networks import local_network_suggestions
 from .neighbor_inventory import capture_neighbors
+from .connection_methods import full_catalog
 from .reports import render_report
+from .risk_model import ALGORITHM as RISK_ALGORITHM, MODEL as RISK_MODEL, fingerprint as risk_model_fingerprint
+from .risk_inputs import CATEGORIES as RISK_CATEGORIES, CATEGORY_NAMES as RISK_CATEGORY_NAMES, mitigation_state
+from .risk_reassess import build_version, current_view, is_terminal, version_summary
+from .risk_register import build_register, build_risk_history, mitigations_by_record
 from .retest import OUTCOMES as RETEST_OUTCOMES, device_of, evaluate as evaluate_retest, plan_for as retest_plan, seal as seal_retest
 from .scope import address_in_scope
 from .vuln_history import build_history
@@ -42,7 +47,7 @@ from .security import COOKIE, LocalBoundary, Sessions, attach_cookie
 from .storage import Store, utcnow
 from .windows_neighbors import NeighborTableError, read_windows_neighbors
 
-REPORT_TYPES = {"management", "technical", "inventory", "compliance", "comparison", "action_plan"}
+REPORT_TYPES = {"management", "technical", "inventory", "compliance", "comparison", "action_plan", "risk_register"}
 
 
 def default_data_dir():
@@ -141,7 +146,7 @@ class Application:
             ident = snapshot["auditId"]
             context = self.run_context.get(ident) or self.next_context or {"settings": self.store.get_settings(), "operator": "system"}
             self.run_context[ident] = context
-            value = enrich({**snapshot, "knowledgeVersion": context.get("knowledge", {})}, context["settings"])
+            value = enrich({**snapshot, "knowledgeVersion": context.get("knowledge", {})}, context["settings"], context.get("riskInputs"))
             value["operator"] = context["operator"]
             value["authorization"] = context.get("authorization", {})
             value["knowledgeVersion"] = context.get("knowledge", {})
@@ -393,8 +398,9 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                     still_valid=lambda ident: not (context.store.get_v2_permission(ident) or {}).get("revokedAt"))
                 if confirmation is not None and not nuclei.enabled:
                     raise ValueError("Xavfsiz tasdiqlash (V2) tanlandi, lekin Nuclei Sozlamalarda yoqilmagan; bajariladigan V2 qadam yo‘q.")
+                # RISK-03/05/06: the operator's records as they stand when the audit starts; every checkpoint of this audit uses the same ones.
                 context.next_context = {"settings": settings, "operator": session.user["username"],
-                    "authorization": payload.get("authorization", {}), "knowledge": knowledge_status}
+                    "authorization": payload.get("authorization", {}), "knowledge": knowledge_status, "riskInputs": context.store.risk_inputs()}
                 if nuclei.enabled:
                     context.next_context["nuclei"] = nuclei.state(probe=False)
                 try:
@@ -600,6 +606,109 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             raise ValueError("Aktiv identifikatori noto‘g‘ri.")
         return build_history(context.store.list_runs(10000), asset_id=assetId, cve=cve)
 
+    # ---- RISK-01..06, RISK-14..16: the risk model, the operator's records, the register, the history and the re-assessment versions
+
+    def risk_view_of(run, catalogue=None, status=None):
+        lookup = catalogue.scores_for if catalogue is not None else None
+        return current_view(run, context.store.get_settings(), context.store.risk_inputs(), scores_lookup=lookup, catalogue_status=status)
+
+    def register_of(run):
+        view = risk_view_of(run)
+        return build_register(run, view, context.store.list_mitigations())
+
+    @app.get("/api/risk/model")
+    def risk_model(request: Request):
+        session_for(request)
+        return {**RISK_MODEL, "fingerprint": risk_model_fingerprint(), "categories": [{"id": key, "name": RISK_CATEGORY_NAMES[key]} for key in RISK_CATEGORIES]}
+
+    @app.get("/api/risk/assets")
+    def risk_assets(request: Request):
+        session_for(request)
+        return {"items": context.store.list_risk_assets(), "groups": [{"id": key, "name": RISK_CATEGORY_NAMES[key]} for key in RISK_CATEGORIES]}
+
+    @app.put("/api/risk/assets/{kind}/{key}")
+    async def risk_asset_put(kind: str, key: str, request: Request):
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        if kind == "device" and not any(asset.get("id") == key for asset in context.store.get_inventory()):
+            raise ValueError("Qurilma inventarda topilmadi: muhimlik faqat audit ko‘rgan qurilmaga belgilanadi.")
+        return context.store.set_risk_asset(kind, key, payload, actor=session.user["username"])
+
+    @app.get("/api/risk/mitigations")
+    def risk_mitigations(request: Request):
+        session_for(request)
+        now = utcnow()
+        return {"items": [{**item, "state": mitigation_state(item, now)} for item in context.store.list_mitigations()]}
+
+    @app.post("/api/risk/mitigations")
+    async def risk_mitigation_add(request: Request):
+        # A mitigation lowers a risk level, like a risk acceptance, so only the administrator records it (revoking it only raises the risk).
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        audit_id = payload.pop("auditId", None)
+        if not isinstance(audit_id, str):
+            raise ValueError("auditId kerak: himoya chorasi shu auditdagi zaiflik yozuviga bog‘lanadi.")
+        run = context.snapshot(audit_id)
+        record = next((item for item in run.get("vulnerabilities") or [] if isinstance(item, dict) and item.get("id") == payload.get("recordId")), None)
+        return context.store.add_mitigation(payload, record, actor=session.user["username"])
+
+    @app.post("/api/risk/mitigations/{ident}/revoke")
+    async def risk_mitigation_revoke(ident: str, request: Request):
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        return context.store.revoke_mitigation(ident, payload.get("reason"), actor=session.user["username"])
+
+    @app.get("/api/risk/history")
+    def risk_history(request: Request, assetId: str | None = None):
+        session_for(request)
+        if assetId is not None and not re.fullmatch(r"[A-Za-z0-9._:-]{1,80}", assetId):
+            raise ValueError("Aktiv identifikatori noto‘g‘ri.")
+        runs = context.store.list_runs(10000)
+        return build_risk_history(runs, {run["auditId"]: context.store.list_reassessments(run["auditId"]) for run in runs}, asset_id=assetId)
+
+    @app.get("/api/audits/{ident}/risk")
+    def audit_risk(ident: str, request: Request):
+        session_for(request)
+        run = context.snapshot(ident)
+        view = risk_view_of(run)
+        return {**view, "terminal": is_terminal(run), "mitigations": mitigations_by_record(run, context.store.list_mitigations(), view["at"]),
+                "versions": [version_summary(item) for item in context.store.list_reassessments(ident)]}
+
+    @app.get("/api/audits/{ident}/risk/register")
+    def audit_risk_register(ident: str, request: Request):
+        session_for(request)
+        return register_of(context.snapshot(ident))
+
+    @app.get("/api/audits/{ident}/reassessments")
+    def reassessments(ident: str, request: Request):
+        session_for(request)
+        return {"items": [version_summary(item) for item in context.store.list_reassessments(ident)]}
+
+    @app.get("/api/audits/{ident}/reassessments/{version}")
+    def reassessment(ident: str, version: int, request: Request):
+        session_for(request)
+        item = next((item for item in context.store.list_reassessments(ident) if item.get("version") == version), None)
+        if item is None:
+            raise KeyError("Versiya topilmadi.")
+        return item
+
+    @app.post("/api/audits/{ident}/reassessments")
+    async def reassess(ident: str, request: Request):
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"reason", "refreshScores"} or payload.get("refreshScores") not in (None, True, False):
+            raise ValueError("Qayta baholash maydonlari: reason, refreshScores.")
+        catalogue = status = None
+        if payload.get("refreshScores") is True:
+            status, catalogue = context.knowledge.pin()
+            if catalogue is None or not status.get("datasets"):
+                raise ValueError("KEV/EPSS yangilash uchun ballar to‘plami bor imzolangan bilim paketi o‘rnatilgan bo‘lishi kerak.")
+
+        def make(run, versions):
+            return build_version(run, versions, context.store.get_settings(), context.store.risk_inputs(), payload.get("reason"),
+                                 scores_lookup=catalogue.scores_for if catalogue is not None else None, catalogue_status=status)
+        return await run_in_threadpool(context.store.add_reassessment, ident, make, session.user["username"])
+
     @app.get("/api/audits/{ident}/report")
     def report(ident: str, request: Request, format: str = "json", type: str = "technical", compareId: str | None = None):
         session = session_for(request)
@@ -613,6 +722,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             settings["comparison"] = context.snapshot(compareId)
         if type == "comparison" and not compareId:
             raise ValueError("Taqqoslash uchun avvalgi auditni tanlang.")
+        if type == "risk_register":
+            snapshot["riskRegister"] = register_of(snapshot)
         blob, mime, filename = render_report(snapshot, format, settings=settings)
         context.store.log_event(session.user["username"], "report.exported", ident,
                                {"format": format, "type": type, "sha256": hashlib.sha256(blob).hexdigest()})
@@ -623,6 +734,12 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         # Auditors may select existing scoped records, never reveal their secrets.
         session_for(request, roles={"admin", "auditor"})
         return {"items": context.store.vault_list()}
+
+    @app.get("/api/connection-methods")
+    def connection_methods_catalog(request: Request):
+        """CON-03/05/06/08: the methods a stored account may allow, their strength order and the ones that are refused with the reason (read-only, no secrets)."""
+        session_for(request, roles={"admin", "auditor", "viewer"})
+        return full_catalog()
 
     @app.post("/api/vault")
     async def vault_put(request: Request):
@@ -697,7 +814,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         payload = await body(request)
         name, blob = decode_file(payload)
         value = await run_in_threadpool(parse_import, name, blob, payload.get("scope"))
-        value = enrich(value, context.store.get_settings())
+        value = enrich(value, context.store.get_settings(), context.store.risk_inputs())
         value["operator"] = session.user["username"]
         value["applicationVersion"] = __version__
         context.store.save_run(value, actor=session.user["username"])
