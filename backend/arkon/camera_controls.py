@@ -186,6 +186,32 @@ def _identity(ctx: _Context):
     return role
 
 
+def legacy_tls(checks):
+    """(sources, problems, unknown, passed) of the TLS protocol matrices (WEB-04) stored for the web ports of a device.
+
+    A port that accepts SSL/TLS 1.0/1.1 is a problem, a passed matrix is counted, and a matrix that was not judged
+    (not_checked, error, unreachable, permission_denied or an unknown outcome) or that is written twice for one
+    port leaves the question unknown. Shared by the camera, printer and IT IoT legacy-protocol controls."""
+    sources, problems, unknown, passed, ports = [], [], [], 0, []
+    for item in checks:
+        if item.get("id") != "WEB-04":
+            continue
+        outcome, port = item.get("outcome"), item.get("port")
+        ports.append(port)
+        if outcome == "finding":
+            sources.append(item)
+            problems.append(f"veb-portda eskirgan TLS/SSL protokoli qabul qilinadi (WEB-04, port {port})")
+        elif outcome == "pass":
+            sources.append(item)
+            passed += 1
+        elif outcome != "not_applicable":
+            sources.append(item)
+            unknown.append(f"veb-portda (port {port}) eskirgan TLS versiyalari baholanmadi (WEB-04: {outcome})")
+    if len(ports) != len(set(ports)):
+        unknown.append("veb-port TLS tekshiruvi (WEB-04) bir portga takroran yozilgan; dalil ishonchsiz")
+    return sources, problems, unknown, passed
+
+
 def _legacy_protocols(ctx: _Context):
     problems, unknown, sources = [], [], []
     protocols = ctx.items.get("ONVIF-PROTOCOLS")
@@ -218,24 +244,10 @@ def _legacy_protocols(ctx: _Context):
             sources.append(reach)
         else:
             unknown.append(f"TCP/{port} ({label}) holati aniqlanmadi (port tekshirilmagan, javobsiz yoki xato)")
-    tls_passed, tls_ports = 0, []
-    for item in ctx.checks:
-        if item.get("id") != "WEB-04":
-            continue
-        outcome, port = item.get("outcome"), item.get("port")
-        tls_ports.append(port)
-        if outcome == "finding":
-            sources.append(item)
-            problems.append(f"veb-portda eskirgan TLS/SSL protokoli qabul qilinadi (WEB-04, port {port})")
-        elif outcome == "pass":
-            sources.append(item)
-            tls_passed += 1
-        elif outcome != "not_applicable":
-            # not_checked, error, unreachable, permission_denied or anything unknown: the TLS matrix was not judged.
-            sources.append(item)
-            unknown.append(f"veb-portda (port {port}) eskirgan TLS versiyalari baholanmadi (WEB-04: {outcome})")
-    if len(tls_ports) != len(set(tls_ports)):
-        unknown.append("veb-port TLS tekshiruvi (WEB-04) bir portga takroran yozilgan; dalil ishonchsiz")
+    tls_sources, tls_problems, tls_unknown, tls_passed = legacy_tls(ctx.checks)
+    sources += tls_sources
+    problems += tls_problems
+    unknown += tls_unknown
     details = {"problems": problems, "unknown": unknown, "webTlsPassed": tls_passed}
     if problems:
         item = ctx.derive("CAM-06", "finding", "Eskirgan yoki shifrlanmagan boshqaruv kanali kuzatildi: " + "; ".join(problems) + ".", sources, details)
@@ -356,7 +368,10 @@ def _web_scheme(item):
     return scheme if scheme in {"http", "https"} else None
 
 
-def _web_port_complete(rows):
+web_scheme = _web_scheme  # shared with the printer and IT IoT controls
+
+
+def web_port_complete(rows):
     """True when one web port was judged by every check that applies to it and all of them passed.
 
     WEB-05, WEB-09 and WEB-12 are expected for every port. WEB-06 (cleartext channel) exists only for an HTTP port,
@@ -372,11 +387,14 @@ def _web_port_complete(rows):
     return set(ids) == needed and all(verdicts[name] in allowed[name] for name in needed)
 
 
-def _web_interface(ctx: _Context):
-    relevant = [item for item in ctx.checks if item.get("id") in WEB_PURPOSE]
+def web_interface_verdict(checks):
+    """(outcome, reason, sources, details, severity) of the web management interface of a device, from its WEB-05/06/09/12 checks.
+
+    ``severity`` is set only for a ``finding``. Shared by the camera (CAM-11) and IT IoT (IOT-05) controls."""
+    relevant = [item for item in checks if item.get("id") in WEB_PURPOSE]
     if not relevant:
-        ctx.derive("CAM-11", "not_checked", "Veb boshqaruv interfeysi (HTTP/HTTPS port) bo‘yicha tekshiruv natijasi yo‘q; port ochiq kuzatilmagan yoki veb javob o‘qilmagan.")
-        return
+        return ("not_checked", "Veb boshqaruv interfeysi (HTTP/HTTPS port) bo‘yicha tekshiruv natijasi yo‘q; port ochiq kuzatilmagan yoki veb javob o‘qilmagan.",
+                [], None, None)
     states = [item.get("outcome") for item in relevant]
     bad = [item for item in relevant if item.get("outcome") == "finding"]
     details = {"checks": [{"id": item["id"], "port": item.get("port"), "outcome": item.get("outcome")} for item in relevant]}
@@ -385,10 +403,9 @@ def _web_interface(ctx: _Context):
         ports.setdefault(item.get("port"), []).append(item)
     if bad:
         names = sorted({f"{item['id']} (port {item.get('port')})" for item in bad})
-        item = ctx.derive("CAM-11", "finding", "Veb boshqaruv interfeysi xavfsizlik tekshiruvidan o‘tmadi: " + ", ".join(names) + ".", relevant, details)
-        ctx.add_finding("CAM-11", "Boshqaruv interfeysi xavfsizlik nazoratidan o‘tmadi", "O‘rta" if any(i["id"] == "WEB-06" for i in bad) else "Past", item,
-                        "Boshqaruvni faqat HTTPS orqali va ajratilgan boshqaruv tarmog‘idan oching; xavfsizlik sarlavhalari va cookie atributlarini sozlang.")
-    elif "pass" in states and all(type(port) is int for port in ports) and all(_web_port_complete(rows) for rows in ports.values()):
+        return ("finding", "Veb boshqaruv interfeysi xavfsizlik tekshiruvidan o‘tmadi: " + ", ".join(names) + ".", relevant, details,
+                "O‘rta" if any(i["id"] == "WEB-06" for i in bad) else "Past")
+    if "pass" in states and all(type(port) is int for port in ports) and all(web_port_complete(rows) for rows in ports.values()):
         # The text names only what was really judged: an HTTPS-only device has no cleartext-channel check at all.
         judged = sorted({item["id"] for item in relevant})
         missing = sorted(set(WEB_PURPOSE) - set(judged))
@@ -398,9 +415,17 @@ def _web_interface(ctx: _Context):
         if missing:
             text += " Baholanmagan: " + ", ".join(f"{name} ({WEB_PURPOSE[name]})" for name in missing) + " (bu turdagi port kuzatilmadi)."
         text += " Faqat ildiz sahifaning HEAD javobi tahlil qilindi; kirish va parol siyosati tekshirilmadi."
-        ctx.derive("CAM-11", "pass", text, relevant, {**details, "judged": judged, "notEvaluated": missing})
-    else:
-        ctx.derive("CAM-11", "observed", "Veb boshqaruv interfeysi kuzatildi, ammo ba’zi tekshiruvlar baholanmadi yoki har bir port uchun kerakli tekshiruvlar to‘liq emas; to‘liq muvofiqlik xulosasi yo‘q.", relevant, details)
+        return "pass", text, relevant, {**details, "judged": judged, "notEvaluated": missing}, None
+    return ("observed", "Veb boshqaruv interfeysi kuzatildi, ammo ba’zi tekshiruvlar baholanmadi yoki har bir port uchun kerakli tekshiruvlar to‘liq emas; to‘liq muvofiqlik xulosasi yo‘q.",
+            relevant, details, None)
+
+
+def _web_interface(ctx: _Context):
+    outcome, reason, relevant, details, severity = web_interface_verdict(ctx.checks)
+    item = ctx.derive("CAM-11", outcome, reason, relevant, details)
+    if outcome == "finding":
+        ctx.add_finding("CAM-11", "Boshqaruv interfeysi xavfsizlik nazoratidan o‘tmadi", severity, item,
+                        "Boshqaruvni faqat HTTPS orqali va ajratilgan boshqaruv tarmog‘idan oching; xavfsizlik sarlavhalari va cookie atributlarini sozlang.")
 
 
 def _default_accounts(ctx: _Context):

@@ -231,6 +231,66 @@ Quyidagi bo‘limlar `arkon-device-evidence-v1` import faylida (yuqoridagi «Qur
 
 Mavjud `nvr` bo‘limi (`NVR-RETENTION-CONFIG`) o‘zgarmagan. Import natijasi doim `observed` yoki `not_checked`; fayldagi baho `assessment` maydonida saqlanadi.
 
+## Printer va IT IoT nazoratlari
+
+TZ 12.1-bo‘limdagi nazoratlar (PRN-01…13, IOT-01…10) faqat qurilmaning o‘zi printer yoki IT IoT deb e’lon qilgan holatda chiqariladi. Nazorat modullari hech qachon ulanish ochmaydi: ular auditda saqlangan TCP, HTTP, TLS va SNMP tekshiruvlarini o‘qiydi. Chop etish ishlari, hujjatlar, foydalanuvchi nomlari va displey matni o‘qilmaydi; IPP, LPD va JetDirect ma’lumoti yuborilmaydi, sinov varag‘i chop etilmaydi, hech narsa yozilmaydi (SET yo‘q).
+
+### SNMP qurilma profili
+
+**Sozlamalar → Hisoblar ombori → Hisob qo‘shish** oynasida SNMPv3 hisobi uchun «Printer va IT IoT qurilma ma’lumotini ham o‘qish · ixtiyoriy» belgisi (sukut bo‘yicha o‘chiq) qo‘yilsa, `POST /api/vault` so‘rovi `deviceProfile: "printer-iot"` maydonini yuboradi. Belgilanmagan hisob eski xulqda qoladi va qurilma MIBlarini o‘qimaydi. Profil faqat `authPriv` SNMPv3 hisobi va scope ichidagi manzil uchun ishlaydi. Faqat standart jadvallar `GET`/`GETNEXT` bilan o‘qiladi (jadval boshiga 16 qator, jami 3 × 17 + 3 so‘rovdan ko‘p emas): `HOST-RESOURCES-MIB` (qurilmalar, printer, saqlash), `Printer-MIB` (umumiy ma’lumot, sarf materiallari, ogohlantirishlar, kanallar), `ENTITY-MIB`, `UPS-MIB` (faqat identifikatsiya guruhi), `IF-MIB`/`IP-MIB` (MAC). Ishlab chiqaruvchi MIBlari, SNMPv1/v2c va community qiymatlari ishlatilmaydi. Natija `SNMP-HR-DEVICES`, `SNMP-HR-PRINTER`, `SNMP-PRT-GENERAL`, `SNMP-PRT-SUPPLIES`, `SNMP-PRT-ALERTS`, `SNMP-PRT-CHANNELS`, `SNMP-HR-STORAGE`, `SNMP-ENTITY`, `SNMP-UPS-IDENT`, `SNMP-IP-MAC` tekshiruvlari sifatida saqlanadi; zaxiradagi qurilma inventarida `category: "printer"`, `deviceType` (`Printer` yoki `IT IoT`) va `iotClass` (`ups`) yoziladi.
+
+Rol faqat qurilmaning o‘z e’lonidan aniqlanadi: HOST-RESOURCES printer turi yoki Printer-MIB qatorlari — printer; UPS-MIB identifikatsiyasi — IT IoT (UPS). Ikkalasi bir vaqtda e’lon qilinsa yoki hech biri bo‘lmasa rol belgilanmaydi va nazoratlar chiqarilmaydi. Port, banner yoki sahifa sarlavhasi rolni belgilamaydi. UPS-dan boshqa IT IoT sinflari (sensor, shlyuz, kirish nazorati) uchun standart MIB yo‘q, ular faqat quyidagi oflayn dalil bilan baholanadi.
+
+Rolning chegarasi: profil yoqilgan bo‘lsa, HOST-RESOURCES jadvalida printer qatori e’lon qilgan har qanday qurilma (masalan, mahalliy chop etish navbati bor fayl server) printer deb belgilanadi va SNMP inventaridan `category: "printer"` oladi; boshqa hisob bilan olingan server toifasini almashtirishi mumkin. Shu sababli profilni faqat printer yoki UPS bo‘lishi kutilgan qurilmalar doirasidagi hisobga yoqing. Profil yoqilmagan SNMP hisobi bilan o‘qilgan printer uchun PRN-09 va PRN-10 chiqmaydi: ular faqat rol e’lon qilingan qurilmaga qo‘llanadi.
+
+Qiymatlar qat’iy turda qabul qilinadi (butun son, UTF-8 matn): boshqa turdagi qiymat (masalan, Latin-1 matn yoki Gauge32) jadvalni to‘liqsiz qiladi va PRN-13 uchun `pass` bermaydi. `hrPrinterDetectedErrorState` ning bo‘sh (nol uzunlikdagi) qiymati RFC 2790 bo‘yicha «xato belgisi yo‘q» deb o‘qiladi; `pass` uchun baribir `hrDeviceStatus` ishlayotgan va `hrPrinterStatus` aniq bo‘lishi shart. Profil bosqichi kutilmagan xato bilan to‘xtasa, avval o‘qilgan `SNMP-SYSTEM` va interfeys natijalari saqlanadi va `SNMP-DEVICE-PROFILE` tekshiruvi `not_checked` bo‘ladi.
+
+Har bir `PRN-*` va `IOT-*` tekshiruvi `device_control_analysis` usuli bilan yoziladi va manba tekshiruvlarini identifikator hamda SHA-256 orqali ko‘rsatadi. Manba faqat bitta bo‘lsa va kutilgan usul bilan `observed` bo‘lsa ishlatiladi. Yo‘q, takroriy, yaroqsiz yoki muvaffaqiyatsiz manba `not_checked` yoki manbaning o‘z natijasini (`permission_denied`, `unreachable`, `error`) beradi, hech qachon `pass` bermaydi. Qurilmaning o‘zi e’lon qilgan qiymat (ishlab chiqaruvchi, model, firmware, holat) «qurilmaning o‘z ma’lumoti» deb yoziladi.
+
+| Kod | Dalil | Baholash |
+|---|---|---|
+| PRN-01, IOT-01 | `SNMP-ENTITY`, `SNMP-HR-PRINTER`, `SNMP-PRT-GENERAL`; IT IoT uchun `SNMP-UPS-IDENT` | Ishlab chiqaruvchi va model qurilmaning o‘z e’loni bo‘yicha `observed`; biri e’lon qilinmasa `not_checked`. UPS uchun to‘liq UPS-MIB uchligi afzal, ENTITY-MIB bilan aralashtirilmaydi |
+| PRN-02 | `SNMP-IP-MAC`, audit kompyuterining qo‘shnilar jadvali | Qurilma e’lon qilgan MAC va qo‘shnilar jadvali bir xil — `observed`; bir-biriga zid — `tentative`; nol yoki guruh MAC e’lon qilingan bo‘lsa rad etiladi. Hech qachon `pass` emas |
+| PRN-03, IOT-02 | `SNMP-ENTITY` (firmware, dastur), IT IoT uchun `SNMP-UPS-IDENT` | Qurilmaning o‘z versiyasi `observed`. Tarmoq kartasi (agent) versiyasi qurilma firmware i sifatida ishlatilmaydi. Versiya e’lon qilinmasa `not_checked`; yangilanish o‘rnatilgani aniqlanmaydi |
+| PRN-04, IOT-03 | Qurilma e’lon qilgan ishlab chiqaruvchi, model, firmware va imzolangan `printer-firmware` / `iot-firmware` advisory | Faqat `candidate` (`tentative`, qo‘lda tasdiqlash kerak). Hech qachon `pass` yoki tasdiqlangan topilma emas. Imzolangan NVD paketi yoki mos advisory bo‘lmasa nomzod yo‘q ([OFFLINE_TRUST.md](OFFLINE_TRUST.md)) |
+| PRN-05, IOT-06 | `TCP-23`, `TCP-21`, printer uchun `TCP-515`, `TCP-9100`; `SNMP-PRT-CHANNELS`; veb-portlarda `WEB-04` | Port ochiq yoki Printer-MIB kanali ma’lumot qabul qilayotgan eski kanal (LPD, RAW, FTP, TFTP) — `finding` (Telnet — Yuqori, FTP — O‘rta, LPD/RAW — Past). `pass` faqat barcha portlar rad etilganda va printerning o‘zi e’lon qilgan kanallar jadvali (`SNMP-PRT-CHANNELS`) to‘liq o‘qilganda; javobsiz yoki tekshirilmagan port, shuningdek yo‘q, rad etilgan, kesilgan yoki takrorlangan kanallar jadvali — `not_checked` (nostandart portdagi eski kanal istisno qilinmaydi). Ochiq port esa jadval o‘qilmasa ham `finding`. UDP xizmatlari, SNMPv1/v2c va SMBv1 jonli tekshirilmaydi (matnda yoziladi). 515 va 9100 portlari tekshirilishi uchun operator audit portlariga 21, 23, 515 va 9100 ni kiritishi kerak |
+| PRN-06 | `WEB-01`, `WEB-07`, `WEB-06` | Boshqaruv sahifasi shifrlanmagan HTTP orqali ochiq — `finding` (O‘rta); HTTP/HTTPS orqali ochiq, lekin shifrlanmagan emas — `observed` (boshqa tarmoqlardan ochiqligi baholanmaydi, muvofiqlik xulosasi yo‘q); HTTP javobi o‘qilmasa `not_checked` |
+| IOT-05 | `WEB-05`, `WEB-06`, `WEB-09`, `WEB-12` | Veb-interfeys sarlavhalari, shifrlanmagan kanal, konfiguratsiya va cookie nazoratlaridan biri `finding` bo‘lsa — `finding`; `pass` faqat har bir kuzatilgan veb-port to‘liq baholanganda ([CAM-11](#kamera-va-nvr-nazoratlari) bilan bir xil mezon) |
+| PRN-07 | `SNMP-SYSTEM` | SNMPv3 `authPriv` so‘roviga javob berdi va faqat o‘qish ruxsati berildi — `observed` (SHA-1 bo‘lsa eslatma bilan). SNMPv1/v2c va standart community tekshirilmaydi, yozish ruxsati sinalmaydi, shu sababli jonli `pass` yo‘q; `printer` oflayn dalili bu holatni baholaydi |
+| PRN-08, IOT-07 | `WEB-01`, `WEB-06` | Shifrlanmagan HTTP portida Basic autentifikatsiya so‘ralsa — `finding` (Yuqori); aks holda faqat `observed` (ildiz sahifa HEAD javobi), hech qachon `pass` emas. Parol sinalmaydi, kirilmaydi va zavod hisobi tekshirilmaydi; zavod hisobi va boshqaruv autentifikatsiyasi `printer`/`iot` oflayn dalili bilan baholanadi |
+| PRN-09, IOT-08 | `NET-09` | Tashkilot segmentatsiya siyosati natijasining aksi (`device_policy_link`); yangi topilma yaratmaydi |
+| PRN-10 | `NET-07` | Tashkilot ruxsat etilgan xizmatlar ro‘yxati natijasining aksi; yangi topilma yaratmaydi |
+| IOT-09 | `NET-01` | Qurilma tasdiqlangan inventarda bormi — `NET-01` natijasining aksi; yangi topilma yaratmaydi |
+| PRN-11 | `WEB-03` | `WEB-03` bilan bir xil sertifikat mezonlari (muddat, kalit, imzo, ishonch). IPPS (631) va boshqa portlarda TLS tekshirilmaydi |
+| PRN-12 | `SNMP-HR-STORAGE`, `printer` oflayn dalili | Qattiq disk e’lon qilingan — `observed` (ishlar diskda qolishi mumkin); disk ko‘rinmasa ham `observed`, ammo ishlar xotirada qolishi istisno qilinmaydi; jadval to‘liq o‘qilmasa `not_checked`. Shifrlash va saqlash muddati faqat oflayn dalilda |
+| PRN-13 | `SNMP-HR-DEVICES`, `SNMP-HR-PRINTER`, `SNMP-PRT-GENERAL`, `SNMP-PRT-SUPPLIES`, `SNMP-PRT-ALERTS` | Qurilmaning o‘zi e’lon qilgan xato yoki ishlamaslik holati — `finding` (Past). `pass` faqat holatlar, ogohlantirishlar, qurilmalar, printerlar va sarf materiallari to‘liq o‘qilib barchasi sog‘lom bo‘lganda; o‘qilmagan daraja, noma’lum yoki nolga teng sig‘im (`prtMarkerSuppliesMaxCapacity` −1, −2, −3, 0) yoki kesilgan jadval — `observed`. Daraja noldan katta bo‘lsa-yu sig‘im noma’lum bo‘lsa, «kam» yoki «to‘lgan» baholanmaydi. Printer-MIB (RFC 3805) bo‘yicha sarf materialida daraja — qolgan miqdor, chiqindi idishida (receptacle) esa qolgan bo‘sh joy: idish 0 da to‘lgan, kam bo‘sh joy qolsa «to‘lishga yaqin» deb yoziladi |
+| IOT-04 | `NET-REACHABILITY` (TCP port sinovi) | Ochiq TCP portlar ro‘yxati `observed`; port nomi faqat taxmin. Javobsiz port yopiq deb hisoblanmaydi |
+| IOT-10 | — | Jonli holatda doim `not_checked` (bulut, DDNS, P2P va masofaviy qo‘llab-quvvatlash standart MIBda yo‘q); `iot` oflayn dalili ishlatiladi |
+
+Qurilma qo‘shimcha tekshiruvlarga javob bermasa (hisob huquqi yo‘q, ulanib bo‘lmadi) tegishli nazorat `permission_denied` yoki `unreachable` bo‘ladi. PRN-09, PRN-10, IOT-08 va IOT-09 natijalari saqlanmaydi: siyosat natija o‘qilganda nusxaga qo‘llanadi, shu sababli tashkilot siyosatini o‘zgartirish eski auditni qayta yozmaydi.
+
+Natijalar qurilma tafsilotida, muvofiqlik sahifasida (`checkIds` ga `PRN-05` kabi kod yoziladi) va hisobotlarda boshqa tekshiruvlar bilan bir xil yo‘l orqali ko‘rinadi. Nazoratlar jonli qurilma, ishlab chiqaruvchi API yoki real CVE ma’lumotlari bilan hali qabul qilinmagan: katalogda ular `partial` holatida.
+
+### Printer va IT IoT sozlamalari dalili
+
+Quyidagi maydonlar `arkon-device-evidence-v1` import faylining `printer` va `iot` bo‘limlarida qabul qilinadi (yuqoridagi «Qurilma konfiguratsiyasi dalilini import qilish» bo‘limiga qarang). Ro‘yxatda yo‘q maydon hech qachon nusxalanmaydi; mantiqiy qiymat o‘rniga matn yoki son, oraliqdan tashqari son yoki o‘zaro zid qiymat `not_checked` beradi va tafsilotsiz qoladi. Nazorat faqat uning maydonlaridan kamida biri faylda bo‘lsa chiqariladi (`PRN-COMPLETED-JOBS` va `IOT-CLOUD-SERVICE` har doim).
+
+| Bo‘lim | Maydonlar | Nazorat |
+|---|---|---|
+| `printer` | `retainCompletedJobs` | `PRN-COMPLETED-JOBS` |
+| | `telnetEnabled`, `ftpEnabled`, `lpdEnabled`, `rawPrintEnabled` | `PRN-LEGACY-PROTOCOLS` (PRN-05) |
+| | `managementHttpsOnly` | `PRN-MANAGEMENT-CHANNEL` (PRN-06) |
+| | `snmpV1V2cEnabled`, `snmpDefaultCommunityInUse` | `PRN-SNMP-CONFIG` (PRN-07) |
+| | `factoryDefaultCredentialsInUse`, `managementAuthenticationRequired` | `PRN-AUTHENTICATION-CONFIG` (PRN-08) |
+| | `documentStorageEncrypted`, `completedJobRetentionHours`, `maxCompletedJobRetentionHours` (butun, 0–8760) | `PRN-DOCUMENT-STORAGE` (PRN-12) |
+| `iot` | `cloudServiceEnabled` | `IOT-CLOUD-SERVICE` |
+| | `p2pEnabled`, `remoteSupportEnabled`, `ddnsEnabled` | `IOT-EXTERNAL-SERVICES` (IOT-10) |
+| | `telnetEnabled`, `ftpEnabled`, `httpEnabled` | `IOT-LEGACY-PROTOCOLS` (IOT-06) |
+| | `managementHttpsOnly` | `IOT-MANAGEMENT-CHANNEL` (IOT-05) |
+| | `factoryDefaultCredentialsInUse`, `managementAuthenticationRequired` | `IOT-AUTHENTICATION-CONFIG` (IOT-07) |
+
+Yoqilgan xizmat — `finding`; barcha maydon aniq o‘chiq (yoki xavfsiz) qiymatda — fayldagi baho `pass`; biror qiymat yetishmasa — `not_checked`. Hujjat saqlash uchun shifrlanmagan xotira yoki saqlash muddati chegaradan uzun bo‘lsa `finding`, qiymatlar qisman bo‘lsa `observed`. Import natijasi doim `observed` yoki `not_checked`; fayldagi baho `assessment` maydonida saqlanadi. Zavod hisobi haqidagi maydon faqat operator bayoni: parol sinalmaydi.
+
 ## Tarmoq siyosati: tasdiqlangan inventar, xizmatlar va segmentatsiya
 
 `GET/PUT /api/policy` (yoki Sozlamalar → Siyosat va mezonlar → «Tarmoq siyosati») uchta ixtiyoriy maydonni saqlaydi. Audit faqat faktlarni yozadi (manzil, qo‘shnilar jadvalidagi MAC, ochiq TCP portlar, port tekshiruvi to‘liqligi); siyosat audit boshlanishida olinadi, audit nuqtalarida hamda import paytida nusxaga tatbiq etiladi va saqlangan natijaga siyosat versiyasi yoziladi (saqlangan natija keyin qayta baholanmaydi). Siyosat bo‘sh bo‘lsa NET-01, NET-07 va NET-09 `not_checked` bo‘lib qoladi.
@@ -266,8 +326,8 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-device-evidence
 | Bo‘lim | Qabul qilinadigan qiymat | Dalilning doirasi |
 | --- | --- | --- |
 | `network` | `managementVlanId` butun son, 1–4094. `managementAclBound` mantiqiy qiymat | Boshqaruv VLAN identifikatori va boshqaruv interfeysiga ACL biriktirilishi |
-| `printer` | `retainCompletedJobs` mantiqiy qiymat | Yakunlangan chop etish ishlarini qurilmada saqlash sozlamasi |
-| `iot` | `cloudServiceEnabled` mantiqiy qiymat | Bulut xizmati sozlamasi |
+| `printer` | `retainCompletedJobs` mantiqiy qiymat; eskirgan protokollar, boshqaruv kanali, SNMP, autentifikatsiya va hujjat saqlash maydonlari [Printer va IT IoT sozlamalari dalili](#printer-va-it-iot-sozlamalari-dalili) jadvalida | Yakunlangan chop etish ishlarini saqlash va PRN-05, 06, 07, 08, 12 uchun qurilmaning o‘z sozlamalari |
+| `iot` | `cloudServiceEnabled` mantiqiy qiymat; tashqi xizmatlar, eskirgan protokollar, boshqaruv kanali va autentifikatsiya maydonlari xuddi shu jadvalda | Bulut xizmati va IOT-05, 06, 07, 10 uchun qurilmaning o‘z sozlamalari |
 | `nvr` | `fixed_days` rejimida `configuredRetentionDays` 1–2 147 483 647 oralig‘idagi butun son. `capacity_based` rejimida kun qiymati berilmaydi. `unknown` noma’lum holatni bildiradi | Yozuvni saqlash rejimi va sozlangan muddat |
 | `recorder` | NVR/DVR kanallari, yozuv, disklar, amaldagi saqlash muddati, administrator hisoblari, jurnal, zaxira va NTP. Maydonlar [Kamera va NVR sozlamalari dalili](#kamera-va-nvr-sozlamalari-dalili) jadvalida | CAM-09, 15, 16, 18, 19, 20, 22, 23 uchun qurilmaning o‘z sozlamalari |
 | `camera` | Eskirgan protokollar, oqim himoyasi, boshqaruv kanali, zavod hisobi, bulut/P2P, administrator hisoblari, jurnal, zaxira va NTP. Maydonlar xuddi shu jadvalda | CAM-06, 07, 11, 13, 15, 16, 17, 22, 23 uchun qurilmaning o‘z sozlamalari |

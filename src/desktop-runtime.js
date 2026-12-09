@@ -87,7 +87,8 @@
   function deviceStatus(device) { return isWindowsNeighbor(device) || offlineEvidenceLabel(device) ? status('not_checked', checkNames) : status(device.status, deviceNames); }
   function credentialLabel(value) {
     var protocol = credentialKinds[value.kind] || value.kind, profile = value.equipmentProfile;
-    return value.kind === 'snmp' && profile && equipmentProfiles[profile] ? protocol + ' · ' + equipmentProfiles[profile] : protocol;
+    var label = value.kind === 'snmp' && profile && equipmentProfiles[profile] ? protocol + ' · ' + equipmentProfiles[profile] : protocol;
+    return value.kind === 'snmp' && value.deviceProfile === 'printer-iot' ? label + ' · Printer / IoT' : label;
   }
   function date(value) {
     if (!value) return '—';
@@ -1530,6 +1531,7 @@
       '<label class="runtime-check"><input type="checkbox" name="credentialDomainAdmin"><span>Domain Admin hisobi · ixtiyoriy<small>Faqat shu LDAPS/AD tekshiruvlariga tegishli; haqiqiy huquq natijada tekshiriladi.</small></span></label></div>' +
       '<div data-credential-fields="snmp" hidden><h3 class="runtime-subhead">SNMPv3 sozlamalari</h3><div class="runtime-form-grid">' + field('SNMPv3 autentifikatsiya kaliti', 'credentialAuthKey', secretInput('credentialAuthKey', ' required minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 belgi (UTF-8 bayt).') + field('SNMPv3 shifrlash kaliti', 'credentialPrivKey', secretInput('credentialPrivKey', ' required minlength="8" maxlength="64" autocomplete="new-password"'), '8–64 belgi (UTF-8 bayt); AES-128.') + field('Autentifikatsiya algoritmi', 'credentialAuthProtocol', select('credentialAuthProtocol', [['SHA256', 'SHA-256'], ['SHA384', 'SHA-384'], ['SHA512', 'SHA-512'], ['SHA224', 'SHA-224'], ['SHA1', 'SHA-1']], 'SHA256')) + field('SNMP konteksti · ixtiyoriy', 'credentialContext', input('credentialContext', '', ' maxlength="128"')) + '</div>' +
       field('Qurilma profili · ixtiyoriy', 'credentialEquipmentProfile', select('credentialEquipmentProfile', Object.entries(equipmentProfiles), '', ' data-real-change="credential-profile"'), 'VLAN va qo‘shnilar dalili qurilma modeli mos kelganda o‘qiladi.') +
+      '<label class="runtime-check"><input type="checkbox" name="credentialDeviceProfile"><span>Printer va IT IoT qurilma ma’lumotini ham o‘qish · ixtiyoriy<small>Standart HOST-RESOURCES, Printer-MIB, ENTITY-MIB va UPS-MIB jadvallari faqat o‘qiladi (GET/GETNEXT). Hujjat, ish nomi, foydalanuvchi va ekran matni o‘qilmaydi. Qurilma o‘zini printer yoki UPS deb e’lon qilsa, PRN/IOT nazoratlari chiqariladi.</small></span></label>' +
       '<div id="credentialEquipmentIdentity" hidden>' + field('Kutilgan model OID (sysObjectID)', 'credentialExpectedSysObjectId', input('credentialExpectedSysObjectId', '', ' maxlength="128" spellcheck="false" disabled'), 'Qurilma modelining nuqtalar bilan ajratilgan raqamli identifikatorini kiriting.') + '</div>' +
       banner('SNMPv3 authPriv orqali autentifikatsiya va AES-128 shifrlash bilan dalil o‘qiladi.') + '</div>' +
       '<div data-credential-fields="onvif" hidden><h3 class="runtime-subhead">Kamera / NVR sozlamalari</h3>' + field('Sertifikatdagi server nomi · ixtiyoriy', 'credentialOnvifHostname', input('credentialOnvifHostname', '', ' maxlength="253" placeholder="camera01.example.local"'), 'Kamera/NVR sertifikatidagi DNS nomi.') + field('CA sertifikat fayli · ixtiyoriy', 'credentialOnvifCaPath', input('credentialOnvifCaPath', '', ' maxlength="2048" placeholder="Mahalliy to‘liq fayl yo‘li"')) + '</div>' +
@@ -1551,6 +1553,7 @@
       var authKey = String(fd.get('credentialAuthKey') || ''), privKey = String(fd.get('credentialPrivKey') || '');
       [authKey, privKey].forEach(function (key) { var bytes = new TextEncoder().encode(key).length; if (bytes < 8 || bytes > 64) throw new Error('SNMPv3 kalitlari 8–64 UTF-8 bayt bo‘lishi kerak.'); });
       delete payload.password; payload.authKey = authKey; payload.privKey = privKey; payload.authProtocol = fd.get('credentialAuthProtocol') || 'SHA256'; payload.privProtocol = 'AES128'; payload.contextName = String(fd.get('credentialContext') || '').trim();
+      if (fd.has('credentialDeviceProfile')) payload.deviceProfile = 'printer-iot';
       if (fd.get('credentialEquipmentProfile')) {
         payload.equipmentProfile = fd.get('credentialEquipmentProfile');
         payload.expectedSysObjectId = String(fd.get('credentialExpectedSysObjectId') || '').trim();

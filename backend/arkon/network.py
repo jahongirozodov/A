@@ -22,7 +22,9 @@ PORT_HINTS = {21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS/TCP",
               389: "LDAP", 443: "HTTPS", 445: "SMB", 465: "SMTPS", 636: "LDAPS",
               993: "IMAPS", 995: "POP3S", 1433: "MS SQL", 3306: "MySQL",
               3389: "RDP", 5432: "PostgreSQL", 5900: "VNC", 5985: "WinRM HTTP",
-              5986: "WinRM HTTPS", 8080: "HTTP", 8443: "HTTPS"}
+              5986: "WinRM HTTPS", 8080: "HTTP", 8443: "HTTPS",
+              # Printer service names are labels only: no print, IPP or LPD data is ever sent, the connection is opened and closed.
+              515: "LPD", 631: "IPP", 9100: "RAW/JetDirect"}
 # Only ports whose conventional service is HTTP receive an HTTP request. A raw print or
 # control port is never sent HTTP, so web identification stays limited to this fixed list.
 HTTP_PORTS = {80, 81, 8000, 8001, 8008, 8080, 8081, 8082, 8090, 8181, 8888, 5985}

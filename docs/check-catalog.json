@@ -1092,161 +1092,161 @@
       "title": "Model va ishlab chiqaruvchi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "printer_controls.py: ENTITY-MIB chassis qatoridagi ishlab chiqaruvchi va model SNMPv3 standart MIB orqali qurilmaning o‘z ma’lumoti sifatida kuzatiladi. Real printer modellari va vendor API bilan qabul ochiq."
     },
     {
       "id": "IOT-01",
       "title": "Qurilma turi/modeli.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "UPS-MIB identifikatsiyasi qurilmaning o‘z e’loni sifatida tur (UPS), ishlab chiqaruvchi va modelni kuzatadi. Boshqa IT IoT turlari uchun standart MIB yo‘q; real UPS modellarida qabul ochiq."
     },
     {
       "id": "PRN-02",
       "title": "IP va MAC.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "IF-MIB/IP-MIB orqali qurilma e’lon qilgan MAC audit kompyuterining qo‘shnilar jadvali bilan solishtiriladi; farq taxminiy (tentative). Boshqa segmentdagi qurilmada MAC faqat qurilma e’loniga tayanadi."
     },
     {
       "id": "IOT-02",
       "title": "Firmware va dastur versiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "UPS-MIB dastur versiyasi va ENTITY-MIB firmware qiymati qurilmaning o‘z matni sifatida kuzatiladi; tarmoq kartasi (agent) versiyasi alohida komponent sifatida ajratiladi."
     },
     {
       "id": "PRN-03",
       "title": "Firmware versiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "ENTITY-MIB firmware/dastur versiyasi qurilmaning o‘z matni sifatida kuzatiladi; tuzatma o‘rnatilgani aniqlanmaydi. Real printerlarda qabul ochiq."
     },
     {
       "id": "IOT-03",
       "title": "Ma’lum zaifliklar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Qurilma e’lon qilgan ishlab chiqaruvchi, model va dastur versiyasi imzolangan oflayn bilimdagi iot-firmware qoidalari bilan solishtiriladi. Moslik faqat nomzod (tentative), hech qachon pass emas."
     },
     {
       "id": "PRN-04",
       "title": "CVE.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Qurilma e’lon qilgan ishlab chiqaruvchi, model va firmware imzolangan oflayn bilimdagi printer-firmware qoidalari bilan solishtiriladi. Moslik faqat nomzod (tentative, qo‘lda tasdiqlanadi), hech qachon pass emas; haqiqiy bilim paketi va real modellar bilan qabul ochiq."
     },
     {
       "id": "IOT-04",
       "title": "Ochiq xizmatlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "So‘ralgan TCP portlardan ochiqlari ro‘yxati kuzatuv sifatida saqlanadi; port nomi taxmin. UDP va so‘rovda bo‘lmagan portlar ko‘rinmaydi."
     },
     {
       "id": "PRN-05",
       "title": "Eskirgan protokollar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Telnet, FTP, LPD va RAW/9100 TCP portlari (audit portlariga kiritilsa), Printer-MIB chop etish kanallari (jadval o‘qilmasa `pass` yo‘q) va veb TLS versiyalari baholanadi; port ochiqligi protokol ishlatilishini isbotlamaydi. UDP xizmatlar, SNMPv1/v2c va SMBv1 jonli tekshirilmaydi; oflayn dalil bo‘limi bor."
     },
     {
       "id": "IOT-05",
       "title": "Boshqaruv interfeysi xavfsizligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Veb boshqaruv interfeysi (WEB-05/06/09/12) CAM-11 bilan bir xil qoida bilan baholanadi; faqat ildiz HEAD javobi tahlil qilinadi."
     },
     {
       "id": "PRN-06",
       "title": "Ochiq boshqaruv interfeysi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Veb-interfeysning mavjudligi va shifrlanmagan HTTP orqali ochiqligi kuzatiladi. Boshqa tarmoqlardan ochiqlik baholanmaydi; segmentatsiya PRN-09 orqali alohida."
     },
     {
       "id": "IOT-06",
       "title": "Eskirgan protokollar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Telnet va FTP TCP portlari hamda veb TLS versiyalari baholanadi; UDP xizmatlar va SNMPv1/v2c jonli tekshirilmaydi. Oflayn dalil bo‘limi bor."
     },
     {
       "id": "PRN-07",
       "title": "SNMP xavfsizligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "SNMPv3 authPriv o‘qish natijasi va algoritmlari kuzatiladi. SNMPv1/v2c va community qiymatlari yuborilmaydi va taxmin qilinmaydi, yozish ruxsati sinalmaydi; oflayn dalilda SNMPv1/v2c va standart community baholanadi."
     },
     {
       "id": "IOT-07",
       "title": "Autentifikatsiya konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Veb javobi sarlavhalari bo‘yicha topilma beriladi; kirish yoki parol sinalmaydi. Oflayn dalilda zavod hisobi va autentifikatsiya talabi baholanadi."
     },
     {
       "id": "PRN-08",
       "title": "Autentifikatsiya konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Veb javobi sarlavhalari (401, shifrlanmagan HTTP orqali Basic) bo‘yicha topilma beriladi; kirish yoki parol sinalmaydi, ichki sahifalar o‘qilmaydi. Oflayn dalilda zavod hisobi va autentifikatsiya talabi baholanadi."
     },
     {
       "id": "IOT-08",
       "title": "Segmentatsiya.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Siyosatdagi segmentatsiya (NET-09) natijasi qurilma o‘zini UPS deb e’lon qilganda shu nazorat sifatida ko‘rsatiladi; siyosat yo‘q bo‘lsa tekshirilmaydi. Faqat audit kompyuteridan kuzatuv."
     },
     {
       "id": "PRN-09",
       "title": "Segmentatsiya talablariga moslik.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Siyosatdagi segmentatsiya (NET-09) natijasi qurilma o‘zini printer deb e’lon qilganda shu nazorat sifatida ko‘rsatiladi; siyosat yo‘q bo‘lsa tekshirilmaydi. Faqat audit kompyuteridan kuzatuv; ikkinchi topilma yaratilmaydi."
     },
     {
       "id": "IOT-09",
       "title": "Tasdiqlangan qurilma ekanligi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Siyosatdagi tasdiqlangan inventar (NET-01) bilan solishtirish natijasi shu nazorat sifatida ko‘rsatiladi; ro‘yxat yo‘q bo‘lsa tekshirilmaydi. Ro‘yxatda yo‘qligi qurilma zararli ekanini bildirmaydi."
     },
     {
       "id": "PRN-10",
       "title": "Ortiqcha xizmatlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Siyosatdagi ruxsat etilgan xizmatlar (NET-07, printer turi bo‘yicha ro‘yxat) natijasi ko‘rsatiladi; UDP va tekshirilmagan portlar baholanmaydi. Ikkinchi topilma yaratilmaydi."
     },
     {
       "id": "IOT-10",
       "title": "Tashqi xizmatlar konfiguratsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Bulut, P2P, masofaviy qo‘llab-quvvatlash va DDNS sozlamalari standart MIBda ko‘rinmaydi va jonli o‘qilmaydi; faqat oflayn konfiguratsiya dalili (iot bo‘limi) baholanadi."
     },
     {
       "id": "PRN-11",
       "title": "SSL/TLS sertifikati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Veb (HTTPS) portlar sertifikati WEB-03 qoidasi bilan baholanadi; IPPS (631) va boshqa TLS xizmatlar tekshirilmaydi."
     },
     {
       "id": "PRN-12",
       "title": "Hujjat saqlash xavfsizlik siyosati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Qurilma e’lon qilgan qattiq disk (HOST-RESOURCES) kuzatiladi. Hujjat saqlash muddati, shifrlash va yakunlangan ishlarni saqlash faqat oflayn dalil bo‘limida baholanadi; hujjat va ishlar hech qachon o‘qilmaydi."
     },
     {
       "id": "PRN-13",
       "title": "Qurilma holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "hrPrinterStatus, xato bitlari, ogohlantirish jadvali va sarf materiallari darajasi qurilmaning o‘z ma’lumoti sifatida baholanadi; sig‘imi noma’lum yoki darajasi noaniq sarf materiali `pass` bermaydi; ekran matni va ish nomlari o‘qilmaydi, test sahifa chop etilmaydi."
     },
     {
       "id": "WEB-01",

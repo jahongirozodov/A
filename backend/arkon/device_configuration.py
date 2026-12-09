@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .camera_configuration import EVALUATORS as CAMERA_EVALUATORS
 from .network_device_controls import evaluate_network_device_controls
+from .printer_configuration import EVALUATORS as PRINTER_EVALUATORS
 
 
 _Assessment = tuple[str, dict[str, object], str]
@@ -38,26 +39,6 @@ def _network(settings: object) -> list[_Control]:
     ]
 
 
-def _printer(settings: object) -> list[_Control]:
-    retention = _flag(
-        settings, "retainCompletedJobs",
-        "Yakunlangan chop etish ishlarini saqlash sozlamasi yoqilgan.",
-        "Yakunlangan chop etish ishlarini saqlash sozlamasi o‘chirilgan.",
-        "Yakunlangan chop etish ishlarini saqlash sozlamasi bo‘yicha aniq qiymat yetishmaydi.",
-    )
-    return [("PRN-COMPLETED-JOBS", "Yakunlangan chop etish ishlarini saqlash", *retention)]
-
-
-def _iot(settings: object) -> list[_Control]:
-    service = _flag(
-        settings, "cloudServiceEnabled",
-        "Qurilma konfiguratsiyasida bulut xizmati yoqilgan.",
-        "Qurilma konfiguratsiyasida bulut xizmati o‘chirilgan.",
-        "Qurilmaning bulut xizmati sozlamasi bo‘yicha aniq qiymat yetishmaydi.",
-    )
-    return [("IOT-CLOUD-SERVICE", "IoT bulut xizmati sozlamasi", *service)]
-
-
 def _nvr_retention(settings: object) -> _Assessment:
     fields = settings if isinstance(settings, dict) else {}
     mode = fields.get("retentionMode")
@@ -78,4 +59,4 @@ def _nvr(settings: object) -> list[_Control]:
     return [("NVR-RETENTION-CONFIG", "NVR yozuvlarini saqlash sozlamasi", *_nvr_retention(settings))]
 
 
-DEVICE_EVALUATORS = {"network": _network, "printer": _printer, "iot": _iot, "nvr": _nvr, **CAMERA_EVALUATORS}
+DEVICE_EVALUATORS = {"network": _network, "printer": PRINTER_EVALUATORS["printer"], "iot": PRINTER_EVALUATORS["iot"], "nvr": _nvr, **CAMERA_EVALUATORS}
