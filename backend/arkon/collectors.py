@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from .ad_policy import evaluate_domain_policy, evaluate_ldaps_verification, evaluate_root_dse
+from .linux_commands import ABSENT, DENIED, SSH_COMMANDS
 from .linux_controls import evaluate_linux_controls
 from .network import check, clean_text, evidence, finding
 from .scope import address_in_scope
@@ -510,21 +511,18 @@ def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
     return result
 
 
-SSH_COMMANDS = (
-    ("LIN-OS", "Linux OS", "cat /etc/os-release", 16384),
-    ("LIN-KERNEL", "Kernel versiyasi", "uname -srmo", 4096),
-    ("LIN-IDENTITY", "Hisob va guruhlar", "id", 4096),
-    ("LIN-SSH", "SSHD amaldagi konfiguratsiyasi", "arkon_sshd_config=$(/usr/sbin/sshd -T 2>/dev/null) || exit $?; printf '%s\\n' \"$arkon_sshd_config\" | awk '/^(permitrootlogin|passwordauthentication|pubkeyauthentication|kbdinteractiveauthentication|challengeresponseauthentication|permitemptypasswords|maxauthtries|logingracetime|x11forwarding|allowtcpforwarding|gatewayports|usepam|clientaliveinterval|clientalivecountmax) / {print}'", 32768),
-    ("LIN-SERVICES", "Faol systemd xizmatlari", "systemctl list-units --type=service --state=running --no-pager --no-legend", 65536),
-    ("LIN-TIME", "Vaqt sinxronizatsiyasi", "timedatectl show -p NTPSynchronized -p NTP --no-pager", 4096),
-    ("LIN-SELINUX", "SELinux holati", "getenforce", 4096),
-    ("LIN-PACKAGES", "Paketlar inventari",
-     "if command -v dpkg-query >/dev/null 2>&1; then "
-     "LC_ALL=C dpkg-query -W -f='dpkg\\t${binary:Package}\\t${db:Status-Status}\\t${Version}\\t${source:Package}\\t${source:Version}\\n'; "
-     "elif command -v rpm >/dev/null 2>&1; then "
-     "LC_ALL=C rpm -qa --queryformat 'rpm\\t%{NAME}\\t%{EPOCH}\\t%{VERSION}-%{RELEASE}\\t%{SOURCERPM}\\n'; "
-     "else exit 127; fi", 262144),
-)
+# The fixed table of read-only commands lives in linux_commands (exit 64 = absent on this host, 77 = not allowed to read).
+
+
+def _ssh_outcome(exit_code, text: str, truncated: bool) -> tuple[str, str]:
+    """Outcome and Uzbek reason of one fixed read. Only a complete, non-empty answer with exit code 0 is observed."""
+    if exit_code == DENIED:
+        return "permission_denied", "Bu hisob ushbu faylni o‘qiy olmaydi. Parol so‘ralmaydi va sudo ishlatilmaydi; o‘qish huquqi berilsa, tekshiruv to‘ldiriladi."
+    if exit_code == ABSENT:
+        return "not_applicable", "Bu xostda tegishli fayl yoki vosita yo‘q."
+    if exit_code == 0 and text.strip():
+        return "observed", ""
+    return "not_checked", "Buyruq/ruxsat/ma’lumot mavjud emas yoki vaqt chegarasiga yetdi."
 
 
 def _ssh_read(channel, maximum: int, deadline: float) -> tuple[str, int | None, bool]:
@@ -603,11 +601,10 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
                 text = "\n".join(sanitized_lines)
                 proof = evidence("ssh_read_only", ip, {"check": identifier, "command": command,
                     "output": text, "exitCode": exit_code, "truncated": truncated, "outputAltered": altered})
-                outcome = "observed" if exit_code == 0 and text.strip() else "not_checked"
-                assessed, findings = evaluate_linux_controls(ip, target_port, identifier, proof)
+                outcome, reason = _ssh_outcome(exit_code, text, truncated)
+                assessed, findings = ([], []) if exit_code in (ABSENT, DENIED) else evaluate_linux_controls(ip, target_port, identifier, proof)
                 if not any(control["id"] == identifier for control in assessed):
-                    result["checks"].append(check(identifier, title, outcome, proof,
-                        "Buyruq/ruxsat/ma’lumot mavjud emas yoki vaqt chegarasiga yetdi." if outcome == "not_checked" else ""))
+                    result["checks"].append(check(identifier, title, outcome, proof, reason))
                 result["checks"].extend(assessed)
                 result["findings"].extend(findings)
                 if truncated:
@@ -628,7 +625,8 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
         return _unavailable("LIN-CONNECT", "Linux SSH", _safe_error(error, credential), "error")
     finally:
         client.close()
-    result["limitations"].append("SSH collector faqat ko‘rsatilgan buyruqlarni tekshiradi; CVE, barcha firewall va backup holatlari tasdiqlanmagan.")
+    result["limitations"].append("SSH collector faqat belgilangan o‘qish buyruqlarini bajaradi (sudo, yozish, paket yangilash yo‘q); root huquqini talab qiladigan "
+                                 "ma’lumotlar (firewall qoidalari, foydalanuvchi cron fayllari, ba’zi sozlamalar) ruxsat berilmasa noma’lum qoladi.")
     return result
 
 

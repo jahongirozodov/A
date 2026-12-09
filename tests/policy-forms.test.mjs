@@ -24,7 +24,7 @@ const code = [
   oneLine('portList'), oneLine('togglePortList'), oneLine('checkGroup'),
   between('  var logActions =', '  var plainTerms ='),
   between('  var plainTerms =', '  var confidenceNames ='),
-  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, parseWindowsPolicy, formatWindowsList, windowsListFields, windowsNumberFields, windowsHardeningListFields, windowsHardeningNumberFields, windowsHardeningFlags, windowsUsbChoices, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
+  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, parseWindowsPolicy, formatWindowsList, parseLinuxPolicy, linuxListFields, linuxNumberFields, linuxFlags, windowsListFields, windowsNumberFields, windowsHardeningListFields, windowsHardeningNumberFields, windowsHardeningFlags, windowsUsbChoices, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
 ].join('\n');
 const context = vm.createContext({});
 vm.runInContext(code, context);
@@ -359,4 +359,59 @@ test('every check outcome the service emits has an Uzbek label', () => {
     assert.ok(!html.includes('>' + outcome + '<'), outcome + ' is not shown as a keyword: ' + html);
   }
   assert.match(labels.api.status('tentative', labels.api.checkNames), />Taxminiy</);
+});
+
+test('Linux policy form (LNX-07 ... LNX-20) builds the document the service validates', () => {
+  const rules = api.parseLinuxPolicy({
+    allowedSudoUsers: ' admin \n\ndeploy ', forbiddenServices: 'telnet\nrsh*', allowedServices: 'ssh\ncron', allowedTimeServers: 'ntp.example.local',
+    allowedPrivilegedContainers: 'node-exporter', passwordMinLength: '12', passwordMaxAgeDays: '', passwordHistoryMin: '0', lockoutThresholdMax: ' 5 ',
+    backupMaxAgeDays: '7', diskEncryptionRequired: true, auditdRequired: false, remoteLoggingRequired: true
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(rules)), {
+    allowedSudoUsers: ['admin', 'deploy'], forbiddenServices: ['telnet', 'rsh*'], allowedServices: ['ssh', 'cron'], allowedTimeServers: ['ntp.example.local'],
+    allowedPrivilegedContainers: ['node-exporter'], passwordMinLength: 12, passwordHistoryMin: 0, lockoutThresholdMax: 5, backupMaxAgeDays: 7,
+    diskEncryptionRequired: true, remoteLoggingRequired: true
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseLinuxPolicy({ passwordMinLength: '', auditdRequired: false, forbiddenServices: '' }))), {}, 'empty means not judged');
+  const doc = api.buildPolicyDocument(base(), values({ linux: { forbiddenServices: 'telnet', auditdRequired: true } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.linuxPolicy)), { forbiddenServices: ['telnet'], auditdRequired: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.futureField)), { keep: true }, 'other fields stay');
+});
+
+test('empty Linux policy removes the rules and a missing form keeps them', () => {
+  const stored = { ...base(), linuxPolicy: { forbiddenServices: ['x'], passwordMinLength: 8 } };
+  const cleared = api.buildPolicyDocument(stored, values({ linux: { forbiddenServices: '', passwordMinLength: '', auditdRequired: false } }));
+  assert.equal('linuxPolicy' in cleared, false, 'no rule means no judgement');
+  const untouched = api.buildPolicyDocument(stored, values());
+  assert.deepEqual(JSON.parse(JSON.stringify(untouched.linuxPolicy)), { forbiddenServices: ['x'], passwordMinLength: 8 });
+  assert.deepEqual(Object.keys(stored.linuxPolicy), ['forbiddenServices', 'passwordMinLength'], 'input is not mutated');
+});
+
+test('Linux policy form rejects what the service would reject, with a plain message', () => {
+  assert.throws(() => api.parseLinuxPolicy({ forbiddenServices: 'telnet\nTELNET' }), /takrorlangan/);
+  assert.throws(() => api.parseLinuxPolicy({ forbiddenServices: 'telnet.socket' }), /faqat xizmat nomini/);
+  assert.throws(() => api.parseLinuxPolicy({ allowedServices: 'ssh\nfoo.timer' }), /2-qator: faqat xizmat nomini/);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseLinuxPolicy({ forbiddenServices: 'telnet.service\nrsh*' }))), { forbiddenServices: ['telnet.service', 'rsh*'] }, 'bare and .service names are accepted');
+  assert.throws(() => api.parseLinuxPolicy({ allowedSudoUsers: 'x'.repeat(129) }), /128 belgidan/);
+  assert.throws(() => api.parseLinuxPolicy({ allowedSudoUsers: 'DOM\\admin' }), /ishlatmang/);
+  assert.throws(() => api.parseLinuxPolicy({ allowedServices: 'a|b' }), /ishlatmang/);
+  assert.throws(() => api.parseLinuxPolicy({ allowedTimeServers: Array.from({ length: 51 }, (_, i) => 'ntp' + i).join('\n') }), /ko‘pi bilan 50/);
+  assert.throws(() => api.parseLinuxPolicy({ passwordMinLength: '0' }), /1–128/);
+  assert.throws(() => api.parseLinuxPolicy({ passwordHistoryMin: '25' }), /0–24/);
+  assert.throws(() => api.parseLinuxPolicy({ backupMaxAgeDays: '366' }), /1–365/);
+  assert.throws(() => api.parseLinuxPolicy({ lockoutThresholdMax: '2.5' }), /butun son/);
+  assert.throws(() => api.parseLinuxPolicy({ passwordMaxAgeDays: '1e2' }), /butun son/);
+  assert.doesNotThrow(() => api.parseLinuxPolicy({ passwordHistoryMin: '0' }));
+});
+
+test('Linux form fields equal the fields and ranges the service enforces', () => {
+  const ranges = Object.fromEntries(api.linuxNumberFields.map(rule => [rule[0], [rule[2], rule[3]]]));
+  assert.deepEqual(ranges, { passwordMinLength: [1, 128], passwordMaxAgeDays: [1, 999], passwordHistoryMin: [0, 24], lockoutThresholdMax: [1, 999], backupMaxAgeDays: [1, 365] });
+  assert.deepEqual(Array.from(api.linuxListFields, rule => [rule[0], rule[3]]),
+    [['allowedSudoUsers', 200], ['forbiddenServices', 200], ['allowedServices', 500], ['allowedTimeServers', 50], ['allowedPrivilegedContainers', 200]]);
+  assert.deepEqual(Array.from(api.linuxFlags, rule => rule[0]), ['diskEncryptionRequired', 'auditdRequired', 'remoteLoggingRequired']);
+  for (const rule of [...api.linuxListFields, ...api.linuxNumberFields, ...api.linuxFlags]) {
+    assert.ok(rule[1].length > 0 && rule[1].length <= 80, rule[0] + ' has a label');
+    assert.ok(String(rule[rule.length === 5 ? 4 : 2]).length > 0, rule[0] + ' has a hint');
+  }
 });

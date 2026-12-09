@@ -798,140 +798,140 @@
       "title": "Linux distributivi va versiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/os-release dan distributiv nomi, versiyasi va oilasi o‘qiladi (bitta ma’noli yozuv bo‘lmasa holat noma’lum). Natija faqat kuzatuv: hech qachon «mos» emas. Qo‘llab-quvvatlash muddati tugaganini aniqlash uchun imzolangan hayotiy sikl yozuvi turi hali yo‘q. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-02",
       "title": "Kernel versiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "uname dan kernel versiyasi va arxitektura o‘qiladi; shakl kutilganidan farq qilsa holat noma’lum. Natija faqat kuzatuv: kernel qo‘llab-quvvatlash muddati va ochiq zaifliklari bu nazoratda baholanmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-03",
       "title": "Xavfsizlik yangilanishlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Paketlar ro‘yxati va imzolangan oflayn tuzatma yozuvlari (Ubuntu, Debian, RPM chegaralari, backport hisobga olinadi) solishtiriladi: tuzatmadan past versiya nomzod (tentative), teng yoki yuqori bo‘lsa faqat kuzatuv. Imzolangan to‘plam yoki mos yozuv bo‘lmasa holat noma’lum; hech qachon «mos» emas, paket menejeri bazasi yangilanmaydi. Emitent tekshirgan haqiqiy Ubuntu/Debian/RPM tuzatma ma’lumoti va real serverlarda qabul sinovi ochiq."
     },
     {
       "id": "LNX-04",
       "title": "O‘rnatilgan paketlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "dpkg yoki rpm ro‘yxati faqat o‘qish bilan olinadi (ko‘pi bilan 50 000 qator); kesilgan, yaroqsiz yoki takroriy ro‘yxat noma’lum bo‘ladi. Natija faqat kuzatuv va CVE nomzodlari uchun asos. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-05",
       "title": "Paketlardagi CVE.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Paket nomi va versiyasi imzolangan oflayn bilim bazasi bilan solishtiriladi; distributiv tuzatma versiyasi (backport) hisobga olinadi. Versiya mosligi tasdiqlanmagan nomzod bo‘lib qoladi, hech qachon tasdiqlangan zaiflik yoki «mos» emas; yozuv yo‘qligi zaiflik yo‘qligini bildirmaydi. Emitentning haqiqiy distributiv ma’lumoti va real serverlarda qabul sinovi ochiq."
     },
     {
       "id": "LNX-06",
       "title": "Foydalanuvchilar va guruhlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/passwd, /etc/group va /etc/shadow holati (parol belgisi: o‘rnatilgan, bloklangan yoki bo‘sh; xesh hech qachon chiqarilmaydi, uzatilmaydi yoki saqlanmaydi: nishondagi awk uni faqat bo‘shmi yoki bloklanganmi deb tekshiradi; passwd va group dagi parol maydoni va passwd izohi nishon xostning o‘zida olib tashlanadi) bo‘yicha qo‘shimcha UID 0, parolsiz hisob va takroriy UID yoki nom (passwd, group, shadow) topilma bo‘ladi. Shadow o‘qilmasa «mos» berilmaydi; bo‘sh yoki yaroqsiz passwd/group fayli noma’lum. Hisoblarning kerakliligi tashkilot ro‘yxati bilan solishtirilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-07",
       "title": "Root va sudo huquqlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/sudoers va sudoers.d (include bilan) o‘qiladi: hamma uchun to‘liq sudo yoki parolsiz sudo topilma. Ruxsat etilgan to‘liq sudo hisoblari tashkilot siyosatidan (`linuxPolicy.allowedSudoUsers`) olinadi; siyosat bo‘lmasa faqat kuzatuv. Fayl o‘qilmasa (root huquqi kerak) holat «ruxsat rad etildi» yoki kuzatuv, parol so‘ralmaydi. `#uid` qoidasi passwd bo‘yicha hisob nomiga aylanadi. Qator oxiridagi # izoh kesiladi (qo‘shtirnoq ichidagi matn, # dan oldin teskari chiziq qo‘yilgani va #raqam saqlanadi); teskari chiziq bilan tugagan izoh, buyruq ro‘yxatidagi #raqam yoki yopilmagan qo‘shtirnoqli qator tushunarsiz qator hisoblanadi. Mahalliy hisob yoki guruhga aylanmagan nom (domen guruhi, netgroup, passwdda yo‘q raqam, aniqlanmagan alias) yoki tushunarsiz qator ro‘yxatni to‘liq emas qiladi va siyosat bilan ham «mos» berilmaydi. Tashqi katalog (LDAP/SSSD) sudo qoidalari ko‘rilmaydi. Takroriy hisob yoki guruh nomi a’zolikni noaniq qiladi (ro‘yxat to‘liq emas). Faqat ALL buyrug‘i to‘liq huquq hisoblanadi: ALL bo‘lmagan, lekin qobiq, su, muharrir yoki shunga o‘xshash dastur ishga tushiradigan qoidalar alohida ro‘yxatga olinadi va siyosatdagi ro‘yxatda yo‘q hisob uchun «mos» bermaydi; boshqa cheklangan buyruq ro‘yxatlari baholanmaydi. Umumiy `Defaults !authenticate` topilma, ma’lum doira bilan cheklangani (`Defaults:user`, `@host`, `>runas`, `!cmd`) doirasi ko‘rsatilgan alohida topilma. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-08",
       "title": "SSH xavfsizlik konfiguratsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Umumiy root login, bo‘sh parol, ochiq kalit, X11 yo‘naltirish, urinish chegarasi va kirish muddati qayd etiladi. Sonli mezonlar tashkilot siyosatidan olinadi. SSH Match va distributivlar qabuli ochiq."
+      "acceptanceNote": "sshd_config va include fayllari hamda mumkin bo‘lsa `sshd -T` natijasi o‘qiladi. Umumiy sozlamada va Match bloklarida root login hamda bo‘sh parol qayd etiladi, qolgan kalit so‘zlar (parol, kalit, X11, urinishlar, kirish muddati) faqat ko‘rsatiladi; standart qiymat taxmin qilinmaydi. Match shartlari (foydalanuvchi, manzil) alohida baholanmaydi, o‘qib bo‘lmagan include «mos» bermaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-09",
       "title": "Firewall holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "firewalld, ufw va (root bo‘lsa) nftables/iptables holati faqat o‘qiladi: yoqilgan xizmat yoki kiruvchi trafikni taqiqlovchi yadro filtri «mos», umumiy ruxsat topilma. Faol firewallning standart siyosati (zona yoki DEFAULT_INPUT_POLICY) o‘qilmasa kuzatuv. Root huquqi bo‘lmasa yadro filtri o‘qilmaydi va holat «ruxsat rad etildi»; qo‘lda yozilgan qoidalarning yetarliligi baholanmaydi. firewall-cmd faqat systemd firewalld ni faol deb aytsa chaqiriladi (to‘xtatilgan xizmat D-Bus chaqiruvidan ishga tushib ketmasligi uchun). Root bo‘lganda iptables va nft faqat o‘qiydi, lekin eski (legacy) iptables yadro modulini avtomatik yuklashi mumkin. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-10",
       "title": "Ishlayotgan xizmatlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "`systemctl` ishlayotgan xizmatlar ro‘yxati o‘qiladi: eskirgan shifrlanmagan xizmatlar (telnet, rsh, tftp va boshqalar) topilma. Taqiqlangan va ruxsat etilgan xizmatlar tashkilot siyosatidan (`linuxPolicy.forbiddenServices`, `allowedServices`); siyosat bo‘lmasa faqat kuzatuv. Faqat .service birliklari o‘qiladi (socket orqali ishga tushadigan xizmat tekshirilmaydi); siyosatda faqat xizmat nomi yoziladi, .socket kabi birliklar rad etiladi. Xizmat to‘xtatilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-11",
       "title": "Avtomatik ishga tushuvchi xizmatlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Avtomatik yoqiladigan xizmat birliklari (unit-files) o‘qiladi: eskirgan shifrlanmagan xizmatlar topilma; taqiqlangan va ruxsat etilgan xizmatlar tashkilot siyosatidan, siyosat bo‘lmasa faqat kuzatuv. Faqat .service birliklari o‘qiladi, .socket orqali ishga tushadigan xizmat tekshirilmaydi; systemd bo‘lmagan boshlash tizimlari qamralmagan. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-12",
       "title": "Muhim tizim fayllarining ruxsatlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "passwd, group, shadow, gshadow, sshd_config, sudoers va boshqa muhim fayllarning egasi, guruhi va ruxsatlari belgilangan jadval bo‘yicha o‘qiladi (`stat`, fayl mazmuni emas). Noto‘g‘ri ruxsat topilma, majburiy fayl ro‘yxatda bo‘lmasa «mos» berilmaydi. RHEL oilasidagi shadow va gshadow (rejim 000, stat «0» chiqaradi) o‘qiladi. Jadvaldan tashqari fayllar tekshirilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-13",
       "title": "Parol siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "login.defs, pwquality, PAM va shadow muddatlari o‘qiladi; qiymat topilmasa standart taxmin qilinmaydi (noma’lum). Minimal qiymatlar tashkilot siyosatidan (`linuxPolicy.passwordMinLength`, `passwordMaxAgeDays`, `passwordHistoryMin`, `lockoutThresholdMax`); siyosat bo‘lmasa faqat kuzatuv. Parol xeshi chiqarilmaydi va saqlanmaydi; PAM da parol, kalit, token kabi nomli argumentlarning qiymati nishonda olib tashlanadi. Ijobiy kredit qoidalari (dcredit=1 va shunga o‘xshash, PAM argumenti yoki pwquality.conf) haqiqiy eng kam uzunlikni kamaytirishi mumkin: bunda uzunlik talabi uchun «mos» berilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-14",
       "title": "Xavfsizlik jurnallari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "rsyslog, journald, syslog-ng holati, doimiy jurnal va autentifikatsiya jurnali fayli faqat o‘qiladi (jurnal mazmuni o‘qilmaydi). Jurnal xizmati faol emasligi topilma. auditd talabi tashkilot siyosatidan (`linuxPolicy.auditdRequired`: topilma); auditd holati aniqlanmasa (systemctl javob bermadi) topilma qayd etilmaydi va «mos» berilmaydi: faqat aniq inactive yoki failed javobi topilma. Uzoq serverga yuborish talabi (`remoteLoggingRequired`) faqat rsyslog qoidasi bo‘yicha nomzod, boshqa vositalar tekshirilmaydi. Jurnal mazmuni va saqlash muddati tahlil qilinmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-15",
       "title": "SELinux/AppArmor holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "LIN-SELINUX tizim rejimini baholaydi. Taqdim etilgan AppArmor dalili yoqilganlikni hamda enforce va complain profil sonlarini ko‘rsatadi. Distributivlararo jonli qabul sinovi ochiq."
+      "acceptanceNote": "SELinux rejimi (Enforcing «mos», Permissive topilma) va AppArmor yoqilganligi hamda enforce va complain profil sonlari. Profil sonlari root huquqini talab qiladi: o‘qilmasa «mos» berilmaydi; oflayn AppArmor dalili ham qabul qilinadi. Hech biri faol bo‘lmasa avtomatik topilma qo‘shilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-16",
       "title": "Disk shifrlash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "lsblk dan ildiz, ulangan hajmlar va swap (ulanish nuqtasi [SWAP]) dm-crypt/LUKS ustida turishi o‘qiladi (kalit va sarlavha o‘qilmaydi; /proc/swaps o‘qilmaydi). Hamma hajm va swap shifrlangan bo‘lsa «mos», shifrlanmagan swap kuzatuv; shifrlanmaganlari tashkilot siyosatiga (`linuxPolicy.diskEncryptionRequired`) ko‘ra topilma, siyosat bo‘lmasa faqat kuzatuv. Bulut yoki saqlash tizimi darajasidagi shifrlash ko‘rinmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-17",
       "title": "Rejalashtirilgan vazifalar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/crontab, cron.d, davriy cron kataloglari (fayl nomlari), root bo‘lsa foydalanuvchi crontab lari va systemd timer lar o‘qiladi (vazifa matni emas: jadval, hisob va dastur yo‘li; muhit qiymatlari va argumentlar olinmaydi): hamma yoza oladigan joydagi dastur topilma. Vazifalarning kerakliligi tasdiqlangan ro‘yxat yo‘qligi uchun baholanmaydi, shuning uchun «mos» berilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-18",
       "title": "Zaxira nusxalash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Jonli rejimda faqat zaxira vositasi paketi (masalan, restic, borg, bacula) o‘rnatilganligi ko‘rsatiladi: zaxira bajarilganini isbotlamaydi, shuning uchun jonli natija hech qachon «mos» emas. Oxirgi zaxira yoshi faqat offlayn import (`linux.backup`) va tashkilot mezoni (`linuxPolicy.backupMaxAgeDays`) bilan baholanadi; tiklash sinovi tekshirilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-19",
       "title": "Vaqt sinxronizatsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "LIN-TIME joriy sinxronizatsiyani baholaydi, LIN-TIME-NTP esa NTP xizmati holatini qayd etadi. Vaqt manbasi va real distributivlar qabuli alohida."
+      "acceptanceNote": "timedatectl bo‘yicha joriy sinxronizatsiya (bir martalik kuzatuv) «mos» yoki topilma bo‘ladi; chrony, timesyncd, ntp sozlamalaridagi vaqt serverlari o‘qiladi va tashkilot siyosatidagi ro‘yxat (`linuxPolicy.allowedTimeServers`) bilan solishtiriladi. Soat farqi (sekund) o‘lchanmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-20",
       "title": "Docker va konteynerlar xavfsizlik konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Docker sozlamalari (daemon.json, soket huquqi, ochiq API porti, imtiyozli yoki host rejimidagi konteynerlar) faqat o‘qiladi; daemon.json nishonda bir qatorga keltirilib, URL dagi parol va token, parol, kalit kabi nomli kalitlarning qiymati (oddiy massiv ham) olib tashlanadi (filtr kalit nomi bo‘yicha: boshqa nom bilan yozilgan yoki ichma-ich massivdagi sir o‘tib ketishi mumkin), muhit o‘zgaruvchilari va konteyner ichi o‘qilmaydi, konteyner to‘xtatilmaydi. Docker buyruqlari faqat systemd docker.service ni faol deb aytsa ishlatiladi: to‘xtatilgan xizmatning soketiga ulanish xizmatni (va konteynerlarni) ishga tushirib yuborishi mumkin, shuning uchun xizmat to‘xtagan yoki holati noma’lum bo‘lsa Docker ga umuman so‘rov yuborilmaydi, konteynerlar tekshirilmaydi va natija kuzatuv bo‘ladi. «Mos» uchun daemon.json (yo‘q yoki yaroqli), 2375/2376 portlarni tinglovchilar (ss bilan), soket ruxsati va konteynerlar ro‘yxati aniq bo‘lishi kerak, aks holda kuzatuv. Shifrlanmagan ochiq API porti va hamma yoza oladigan soket topilma; imtiyozli yoki host rejimli konteyner faqat kuzatuv, tashkilot siyosati (`linuxPolicy.allowedPrivilegedContainers`) bilan topilma. Docker API ni o‘qish uchun hisobda docker guruhi huquqi kerak (u root ga teng): bo‘lmasa konteynerlar tekshirilmaydi. Podman, Kubernetes va tasvir zaifliklari qamralmagan. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "CAM-01",

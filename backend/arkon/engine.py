@@ -32,6 +32,7 @@ from .local_networks import read_local_interfaces
 from .preflight import build_preflight, read_default_route
 from .printer_controls import printer_checks
 from .scope import ScopePlan, address_in_scope, parse_scope
+from .linux_analysis import linux_checks
 from .windows_controls import CONTROL_IDS as WINDOWS_CONTROL_IDS, windows_checks, read as read_windows_check
 from .windows_hardening import HARDENING_CONTROL_IDS as WINDOWS_HARDENING_IDS, hardening_checks
 from .windows_hardening_read import OPTIONAL_RAW_IDS as WINDOWS_OPTIONAL_RAW_IDS
@@ -141,9 +142,13 @@ def _linux_os_release(output):
     return fields
 
 
+# More rows than a complete package answer can hold (the read is cut at 512 KiB), so the cap never drops a package silently.
+_MAX_PACKAGE_ROWS = 50000
+
+
 def _installed_package_versions(output):
     # Both package commands emit newline-delimited rows. A terminal fragment is not a version observation.
-    for line in output.split("\n")[:-1][:2000]:
+    for line in output.split("\n")[:-1][:_MAX_PACKAGE_ROWS]:
         fields = line.split("\t")
         if len(fields) not in (4, 5, 6):
             continue
@@ -620,6 +625,7 @@ class AuditEngine:
         self._camera_controls(run, device)
         self._device_controls(run, device)
         self._windows_controls(run, device)
+        self._linux_controls(device)
         add_policy_facts(device)
         return device
 
@@ -653,6 +659,14 @@ class AuditEngine:
         checks, findings = windows_checks(device["ip"], device["checks"], run.windows_knowledge)
         more_checks, more_findings = hardening_checks(device["ip"], device["checks"], run.windows_knowledge)
         checks, findings = checks + more_checks, findings + more_findings
+        device["checks"].extend(checks)
+        for item in findings:
+            item["device"] = device["name"]
+        device["findings"].extend(findings)
+
+    def _linux_controls(self, device: dict):
+        """LNX-* controls of a device read over SSH; derived only from the checks and CVE candidates already stored for it."""
+        checks, findings = linux_checks(device["ip"], device["checks"], device.get("advisories"))
         device["checks"].extend(checks)
         for item in findings:
             item["device"] = device["name"]

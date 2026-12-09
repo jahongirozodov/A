@@ -899,6 +899,10 @@
       var windowsRules = parseWindowsPolicy(values.windows);
       if (Object.keys(windowsRules).length) doc.windowsPolicy = windowsRules; else delete doc.windowsPolicy;
     }
+    if (values.linux) {
+      var linuxRules = parseLinuxPolicy(values.linux);
+      if (Object.keys(linuxRules).length) doc.linuxPolicy = linuxRules; else delete doc.linuxPolicy;
+    }
     doc.version = Number(values.version); doc.name = String(values.name || '').trim(); doc.remediationDays = days; doc.platformThresholds = limits;
     if (notes || Object.prototype.hasOwnProperty.call(doc, 'notes')) doc.notes = notes;
     return doc;
@@ -1023,6 +1027,53 @@
     return result;
   }
   function formatWindowsList(value) { return (Array.isArray(value) ? value : []).join('\n'); }
+  // Linux policy text forms (LNX-07, LNX-10, LNX-11, LNX-13, LNX-14, LNX-16, LNX-18, LNX-19, LNX-20). Same limits as the service;
+  // an empty field means the control is only observed, never passed for want of a rule.
+  // List rows: field, label, hint, most entries.
+  var linuxListFields = [
+    ['allowedSudoUsers', 'Linux: to‘liq sudo huquqi mumkin bo‘lgan hisoblar', 'Hisob nomi, har qatorda bitta. «root» doim ruxsat etilgan. Boshqa hisob to‘liq sudo huquqiga ega bo‘lsa, topilma chiqadi. Hech narsa o‘zgartirilmaydi.', 200],
+    ['forbiddenServices', 'Linux: taqiqlangan xizmatlar', 'Xizmat nomi, har qatorda bitta (masalan, telnet yoki rsh). Faqat systemd xizmatlari (.service) tekshiriladi; .socket kabi birliklar yozilmaydi. Oxiridagi «*» shu matn bilan boshlanadigan hammasini bildiradi. Ishlayotgan yoki yoqilgan xizmat topilsa, topilma chiqadi. Xizmat to‘xtatilmaydi.', 200],
+    ['allowedServices', 'Linux: ruxsat etilgan xizmatlar', 'Bu ro‘yxat to‘ldirilsa, unda yo‘q har bir xizmat «Past» topilma bo‘ladi. Xizmat nomi (masalan, ssh), har qatorda bitta; oxiridagi «*» prefiksni bildiradi. Faqat .service birliklari tekshiriladi.', 500],
+    ['allowedTimeServers', 'Linux: ruxsat etilgan vaqt serverlari', 'Server nomi yoki IP, har qatorda bitta. Sozlamada yozilgan boshqa vaqt manbai topilma bo‘ladi.', 50],
+    ['allowedPrivilegedContainers', 'Linux: imtiyozli ishlashi mumkin bo‘lgan konteynerlar', 'Konteyner nomi, har qatorda bitta. Boshqa imtiyozli konteyner topilma bo‘ladi. Konteyner to‘xtatilmaydi.', 200]
+  ];
+  var linuxNumberFields = [
+    ['passwordMinLength', 'Linux: parol uzunligi kamida', 1, 128, 'Parol sifati sozlamasidagi eng kam uzunlik shundan kichik bo‘lsa, topilma chiqadi.'],
+    ['passwordMaxAgeDays', 'Linux: parol amal qilish muddati ko‘pi bilan (kun)', 1, 999, 'Parol muddati sozlamasi shundan uzun yoki cheksiz bo‘lsa, topilma chiqadi.'],
+    ['passwordHistoryMin', 'Linux: parol tarixi kamida (ta parol)', 0, 24, 'Qayta ishlatib bo‘lmaydigan eski parollar soni.'],
+    ['lockoutThresholdMax', 'Linux: bloklash chegarasi ko‘pi bilan (urinish)', 1, 999, 'Shu urinishdan keyin hisob bloklanishi kerak.'],
+    ['backupMaxAgeDays', 'Linux: oxirgi zaxira ko‘pi bilan (kun)', 1, 365, 'Faqat offlayn yuklangan zaxira ma’lumotiga qo‘llanadi: oxirgi nusxa shundan eski bo‘lsa, topilma chiqadi.']
+  ];
+  var linuxFlags = [
+    ['diskEncryptionRequired', 'Disk shifrlash talab qilinadi', 'Belgi qo‘yilsa, shifrlanmagan ma’lumot disklari topilma bo‘ladi.'],
+    ['auditdRequired', 'auditd talab qilinadi', 'Belgi qo‘yilsa, auditd ishlamayotgan bo‘lsa, topilma chiqadi.'],
+    ['remoteLoggingRequired', 'Jurnalni uzoq serverga yuborish talab qilinadi', 'Belgi qo‘yilsa, rsyslog uzoq serverga yubormayotgan bo‘lsa, topilma chiqadi.']
+  ];
+  function parseLinuxPolicy(values) {
+    var result = {}, source = values || {};
+    linuxListFields.forEach(function (rule) {
+      var entries = policyLines(source[rule[0]]), seen = {};
+      if (entries.length > rule[3]) throw new Error(rule[1] + ': ko‘pi bilan ' + rule[3] + ' ta qator yozish mumkin.');
+      entries.forEach(function (entry, index) {
+        var folded = entry.toLocaleLowerCase();
+        if (entry.length > 128) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: 128 belgidan oshmasin.');
+        if (/[\\|]/.test(entry)) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: «\\» va «|» belgilarini ishlatmang.');
+        if ((rule[0] === 'forbiddenServices' || rule[0] === 'allowedServices') && /\.(socket|timer|target|path|mount|automount|slice|scope|swap|device)\*?$/i.test(entry)) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: faqat xizmat nomini yozing (masalan, telnet); .socket, .timer kabi birliklar o‘qilmaydi, shuning uchun tekshirib bo‘lmaydi.');
+        if (seen[folded]) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: bu yozuv takrorlangan.');
+        seen[folded] = 1;
+      });
+      if (entries.length) result[rule[0]] = entries;
+    });
+    linuxNumberFields.forEach(function (rule) {
+      var raw = String(source[rule[0]] == null ? '' : source[rule[0]]).trim();
+      if (raw === '') return;
+      var number = Number(raw);
+      if (!/^\d+$/.test(raw) || !Number.isInteger(number) || number < rule[2] || number > rule[3]) throw new Error(rule[1] + ': ' + rule[2] + '–' + rule[3] + ' oralig‘idagi butun son kiriting.');
+      result[rule[0]] = number;
+    });
+    linuxFlags.forEach(function (rule) { if (source[rule[0]] === true) result[rule[0]] = true; });
+    return result;
+  }
   function parseTokens(value) { return Array.from(new Set(String(value || '').split(/[\s,;]+/).filter(Boolean))); }
   function toggleToken(value, token) { var tokens = parseTokens(value), at = tokens.indexOf(token); if (at === -1) tokens.push(token); else tokens.splice(at, 1); return tokens.join(', '); }
   function upsertRequirement(doc, requirement) {
@@ -1047,7 +1098,7 @@
     var policyPanel = '<section class="panel"><div class="runtime-section-head"><div><h2>Audit siyosati</h2><p>Topilma qancha vaqtda bartaraf etilishi kerakligi va tashkilotingiz uchun qo‘shimcha chegaralar. Muddatlar topilma oynasida tavsiya sifatida ko‘rinadi; platforma mezonlari esa shu mezon bo‘yicha tekshiruv natijasini belgilaydi.</p></div></div>';
     if (policy == null) policyPanel += banner('Ushbu hujjat xizmatdan olinmadi. Xatoni tekshiring yoki yangilang.', 'error');
     else {
-      var days = policy.remediationDays || {}, limits = policy.platformThresholds || {}, windows = policy.windowsPolicy || {};
+      var days = policy.remediationDays || {}, limits = policy.platformThresholds || {}, windows = policy.windowsPolicy || {}, linux = policy.linuxPolicy || {};
       policyPanel += '<form data-real-form="policy"><fieldset' + disabled + '>' +
         group('Asosiy', field('Siyosat nomi', 'policyName', input('policyName', policy.name || '', ' required maxlength="200"'), '1–200 belgi.') + '<p class="runtime-muted">Joriy versiya: <strong>' + esc(policy.version == null ? 1 : policy.version) + '</strong>. Har saqlashda xizmat uni o‘zi 1 taga oshiradi; natijalarda qaysi versiya qo‘llangani yoziladi.</p>') +
         group('Tuzatish muddatlari', '<div class="runtime-form-grid runtime-form-grid-4">' + remediationLevels.map(function (level, index) { return field(level + ' topilma (kun)', 'policyDays' + index, input('policyDays' + index, days[level] == null ? '' : days[level], ' type="number" min="1" max="3650" step="1" required'), index === 0 ? '1–3650 kun.' : ''); }).join('') + '</div>', 'Topilma topilganidan keyin necha kun ichida bartaraf etilishi kerak. Topilma oynasida «tavsiya muddati» sifatida ko‘rinadi.') +
@@ -1069,6 +1120,11 @@
           '<div class="runtime-form-grid">' + windowsHardeningNumberFields.map(function (rule) { return field(rule[1], 'policyWin-' + rule[0], input('policyWin-' + rule[0], windows[rule[0]] == null ? '' : windows[rule[0]], ' type="number" min="' + rule[2] + '" max="' + rule[3] + '" step="1"'), rule[4] + ' ' + rule[2] + '–' + rule[3] + '.'); }).join('') + '</div>' +
           windowsHardeningFlags.map(function (rule) { return '<label class="runtime-check"><input type="checkbox" name="policyWin-' + esc(rule[0]) + '"' + (windows[rule[0]] === true ? ' checked' : '') + '><span>' + esc(rule[1]) + '<small>' + esc(rule[2]) + '</small></span></label>'; }).join(''),
           'BitLocker, Secure Boot, UAC va eskirgan protokollar kabi nazoratlar mezon talab qilmaydi. Bu yerdagi mezonlar bo‘sh bo‘lsa, tegishli nazorat «kuzatildi» bo‘lib qoladi va hech qachon «mos» deb belgilanmaydi. Mezonlar audit saqlanayotganda yoki fayl import qilinayotganda qo‘llanadi; keyin o‘zgartirsangiz, tugagan audit qayta baholanmaydi (yangi audit o‘tkazing yoki faylni qayta import qiling). Audit sozlamani o‘zgartirmaydi, xizmatni to‘xtatmaydi.') +
+        group('Linux siyosati · ixtiyoriy',
+          linuxListFields.map(function (rule) { return field(rule[1], 'policyLnx-' + rule[0], textarea('policyLnx-' + rule[0], formatWindowsList(linux[rule[0]]), ' rows="3" spellcheck="false" class="runtime-code-input" maxlength="64000"' + (rule[0] === 'forbiddenServices' ? ' placeholder="telnet\nrsh"' : rule[0] === 'allowedSudoUsers' ? ' placeholder="admin\ndeploy"' : rule[0] === 'allowedTimeServers' ? ' placeholder="ntp.example.local"' : '')), rule[2]); }).join('') +
+          '<div class="runtime-form-grid">' + linuxNumberFields.map(function (rule) { return field(rule[1], 'policyLnx-' + rule[0], input('policyLnx-' + rule[0], linux[rule[0]] == null ? '' : linux[rule[0]], ' type="number" min="' + rule[2] + '" max="' + rule[3] + '" step="1"'), rule[4] + ' ' + rule[2] + '–' + rule[3] + '.'); }).join('') + '</div>' +
+          linuxFlags.map(function (rule) { return '<label class="runtime-check"><input type="checkbox" name="policyLnx-' + esc(rule[0]) + '"' + (linux[rule[0]] === true ? ' checked' : '') + '><span>' + esc(rule[1]) + '<small>' + esc(rule[2]) + '</small></span></label>'; }).join(''),
+          'Tizim yangilanishlari, SSH sozlamalari, xavfsizlik devori, fayl huquqlari va boshqa nazoratlar mezon talab qilmaydi. Bu yerdagi mezonlar bo‘sh bo‘lsa, tegishli nazorat «kuzatildi» bo‘lib qoladi va hech qachon «mos» deb belgilanmaydi. Mezonlar audit saqlanayotganda yoki fayl import qilinayotganda qo‘llanadi; keyin o‘zgartirsangiz, tugagan audit qayta baholanmaydi. Audit Linux serverda hech narsani o‘zgartirmaydi va xizmatni to‘xtatmaydi.') +
         group('Izoh', field('Siyosat izohi · ixtiyoriy', 'policyNotes', textarea('policyNotes', policy.notes || '', ' rows="2" maxlength="2000"'), 'Masalan, kim va qachon tasdiqlagani.')) +
         '<p class="runtime-muted">Aktivlar muhimligi, veb-server dasturlarining taqiqlangan ro‘yxati, veb-kirish qoidalari (portlar va HTTP) hamda istisnolar bu shaklda o‘zgarmaydi; ularni pastdagi JSON hujjat orqali tahrirlash mumkin. JSON dagi eski «allowedServices» ro‘yxati hisobga olinmaydi: xizmatlar yuqoridagi TCP portlar ro‘yxati bo‘yicha baholanadi.</p>' + formError() + (admin ? '<div class="buttons"><button type="submit" class="primary">Siyosatni saqlash</button></div>' : '') + '</fieldset></form>' + (admin ? '' : banner('Siyosatni administrator o‘zgartiradi.')) + jsonEditor('Ilg‘or: siyosatning JSON hujjati', 'policyJson', policy, '/api/policy');
     }
@@ -1129,6 +1185,9 @@
     windowsListFields.concat(windowsNumberFields, windowsHardeningListFields, windowsHardeningNumberFields).forEach(function (rule) { values.windows[rule[0]] = fd.get('policyWin-' + rule[0]) || ''; });
     windowsHardeningFlags.forEach(function (rule) { values.windows[rule[0]] = fd.has('policyWin-' + rule[0]); });
     values.windows.usbStoragePolicy = fd.get('policyWin-usbStoragePolicy') || '';
+    values.linux = {};
+    linuxListFields.concat(linuxNumberFields).forEach(function (rule) { values.linux[rule[0]] = fd.get('policyLnx-' + rule[0]) || ''; });
+    linuxFlags.forEach(function (rule) { values.linux[rule[0]] = fd.has('policyLnx-' + rule[0]); });
     S.policy = await api.put('/api/policy', buildPolicyDocument(S.policy, values));
     preserveRender(); notify('Siyosat tekshirilib saqlandi.');
   }
