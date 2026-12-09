@@ -171,11 +171,66 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-platform-eviden
 
 | Bo‘lim | Qabul qilinadigan dalil | Natijaning doirasi |
 |---|---|---|
-| `windows` | `enableLua` uchun `true`/`false` yoki `1`/`0`, `consentPromptBehaviorAdmin` uchun 0–5, `secureBoot` uchun `enabled`, `disabled`, `unsupported` yoki `unknown` | UAC konfiguratsiyasi, administrator so‘rovi siyosati va taqdim etilgan Secure Boot holati |
+| `windows` | `enableLua` uchun `true`/`false` yoki `1`/`0`, `consentPromptBehaviorAdmin` uchun 0–5, `secureBoot` uchun `enabled`, `disabled`, `unsupported` yoki `unknown`; ixtiyoriy `passwordPolicy` obyekti ([Lokal parol siyosatini import qilish](#lokal-parol-siyosatini-import-qilish-win-13)) | UAC konfiguratsiyasi, administrator so‘rovi siyosati, taqdim etilgan Secure Boot holati va lokal parol siyosati (WIN-13) |
 | `linux` | `appArmorEnabled` mantiqiy qiymat, `appArmorEnforceProfiles` va `appArmorComplainProfiles` uchun 0–1 000 000 oralig‘idagi butun son | AppArmor yoqilganligi va profil rejimlarining umumiy soni |
 | `activeDirectory` | Ta’riflar to‘liqligi uchun `complete`, 100 tagacha anonim `policies`. Minimal uzunlik uchun 0–255, tarix uchun 0–1024, bloklash chegarasi uchun 0–65535 va ikki mantiqiy sozlama | Taqdim etilgan maxsus parol siyosati ta’riflari |
 
 Faqat ruxsat etilgan, yaroqli qiymatlar saqlanadi. Yetishmagan nazorat `not_checked` bo‘ladi. Qurilma yozuvi takrorlansa, uning konfiguratsiyasi baholanmaydi. `assessment` fayldagi dalilga chiqarilgan bahoni, `evidence.provenance` esa fayl nomi, qator raqami va SHA-256 qiymatini bildiradi. Natijalar **Auditlar → Qurilma tafsilotlari** va texnik hisobotda ko‘rinadi. Ushbu format inventarning jonli kuzatuvlariga va muvofiqlik foiziga qo‘shilmaydi. AD bo‘yicha baho siyosat ta’riflariga tegishli. Hisobga amalda tatbiq etilgan siyosat uchun alohida dalil kerak.
+
+## Windows nazoratlari (WIN-02…WIN-17)
+
+Windows qurilmasi WinRM HTTPS orqali o‘qilganda kollektor ikkita doimiy PowerShell skriptini ketma-ket bajaradi. Birinchi skript OS, build, hotfix, Defender, firewall, SMB, BitLocker, lokal hisoblar, ulashuvlar va xizmatlarni o‘qiydi. Ikkinchi skript (`windows_extended`) faqat o‘qiydi: `StdRegProv` orqali ruxsat etilgan `HKLM` kalitlari (ikkala `Uninstall` bo‘limi va Terminal Server), `Win32_Group` va `Win32_GroupUser`, ulashuvlarning xavfsizlik deskriptori, Security Center `AntiVirusProduct`, `Win32_NetworkLoginProfile`. `Win32_Product` ishlatilmaydi, hech qanday o‘zgartiruvchi cmdlet yoki metod yo‘q, qatorlar soni va muddat chegaralangan. Ikkinchi o‘tish bajarilmasa, birinchi o‘tish natijasi saqlanadi va cheklov hisobotda yoziladi. Parol xeshlari, BitLocker tiklash kalitlari va LAPS parollari o‘qilmaydi.
+
+Har bir `WIN-*` nazorat saqlangan xom dalildan hosila natija beradi (`evidence.method = windows_control_analysis`); `evidence.details.sources` manba tekshiruvlarini SHA-256 bilan ko‘rsatadi. Manba yo‘q, muvaffaqiyatsiz, takrorlangan, kesilgan yoki yaroqsiz bo‘lsa natija `not_checked`, `permission_denied` yoki `error`; hech qachon `pass` emas.
+
+| Nazorat | Manba | Natija |
+|---|---|---|
+| `WIN-02` | OS build va nomi, imzolangan `windows-lifecycle` yozuvi | Muddat tugagan bo‘lsa `finding`, tugamagan bo‘lsa `pass`; yozuv yo‘q bo‘lsa `not_checked` |
+| `WIN-03` | Hotfix ro‘yxati, registry revizyasi (UBR), imzolangan `windows-updates` katalogi | Katalogdagi yetishmayotgan yangilanish `finding`; katalog yo‘q, 45 kundan eski yoki yangilanish tasdiqlanmagan bo‘lsa `pass` berilmaydi |
+| `WIN-04` | `Uninstall` reyestri | Dasturlar soni va versiyalari `observed`; asosiy (64-bit) bo‘limdan birorta ham dastur o‘qilmagan, bo‘sh yoki kesilgan ro‘yxat `not_checked` (bo‘sh ro‘yxat bo‘sh qurilma emas); `windowsPolicy` bilan baholanadi, bo‘sh ro‘yxat hech qachon `pass` bo‘lmaydi; versiyasi reyestrda yo‘q dastur versiya talab qiladigan qoidaga (`Nom\|15`) nisbatan baholanmaydi va natijani `observed` qoldiradi |
+| `WIN-05` | `WIN-04` dasturlari va imzolangan `windows-software` bog‘lanishi | Versiya mosligi faqat nomzod (`tentative`); to‘liq bo‘lmagan ro‘yxat solishtirilmaydi |
+| `WIN-06` | Xizmatlar, Security Center, Defender yozuvi, imzolangan `security-product` ro‘yxati | Ishlayotgan antivirus `pass`, to‘xtagan `finding`, zid yoki noma’lum holat `observed` |
+| `WIN-09` | `Sense` xizmati, imzolangan EDR xizmat va Security Center nomlari | `Sense` xizmati to‘xtagan va `StartMode=Auto` bo‘lsa, yoki imzolangan EDR xizmati/Security Center holati o‘chiq bo‘lsa `finding`. `Sense` to‘xtagan va `Manual`/`Disabled` bo‘lsa EDR hisoblanmaydi (Defender for Endpoint ulanmagan bo‘lishi mumkin), `StartMode` o‘qilmasa holat noaniq: `observed`, topilma yo‘q. Topilmasa yoki xizmatlar ro‘yxati to‘liq bo‘lmasa `observed` (yo‘qligining isboti emas) |
+| `WIN-11` | Lokal Administrators guruhi a’zolari (SID bilan) | Everyone, Authenticated Users, Users, Guest, Domain Users `finding`; qolganlari `windowsPolicy` bilan; a’zosiz (bo‘sh) javob o‘qilmagan guruh sifatida `not_checked` |
+| `WIN-12` | Lokal hisoblar va oxirgi kirish vaqti | `observed`; `windowsPolicy.inactiveAccountDays` bilan baholanadi |
+| `WIN-13` | Jonli CIM orqali o‘qilmaydi | Jonli audit `not_checked`; `secedit` import dalili `windowsPolicy` bilan baholanadi |
+| `WIN-15` | Ulashuvlarning xavfsizlik deskriptori | Everyone yoki Authenticated Users uchun Change, Full Control yoki yozish ruxsati (jumladan ichki yozuvlarni o‘chirish biti) `finding`; faqat ulashuv darajasi. Oddiy «ruxsat»/«rad etish»dan boshqa turdagi yozuv, o‘qilmagan, ruxsat ro‘yxati (DACL) qaytmagan (yo‘q va bo‘sh ro‘yxat farqlanmaydi) yoki rad etuvchi yozuvli ulashuv baholanmagan hisoblanadi va `pass` bermaydi |
+| `WIN-17` | `fDenyTSConnections`, `UserAuthentication`, `SecurityLayer`, `MinEncryptionLevel` | RDP yoqilgan va NLA o‘chiq yoki qatlam/shifrlash zaif bo‘lsa `finding`. Qiymatlar o‘z oralig‘ida bo‘lishi kerak (0–1, 0–1, 0–2, 1–4); oraliqdan tashqari yoki o‘qib bo‘lmagan (reyestr xatosi, jumladan guruh siyosati) qiymat `not_checked`, `pass` bermaydi; ruxsat rad etilsa `permission_denied` |
+
+Dasturlar ro‘yxati ko‘p bo‘lgan qurilmada ikkinchi o‘tishning vaqt chegarasi (`collectorTimeoutMs`, standart 15 soniya; ruxsat etilgani 1–60 soniya) yetmasligi mumkin. Bunda ro‘yxat kesilgan hisoblanadi va WIN-04 hamda WIN-05 `not_checked` bo‘ladi: to‘liq bo‘lmagan ro‘yxat bilan hech narsa baholanmaydi. Bunday qurilmalar uchun audit so‘rovida vaqt chegarasini oshiring. Real Windowsda ro‘yxat o‘qish tezligi hali sinalmagan.
+
+Imzolangan yozuvlar OFFLINE_TRUST.md da: [Windows bilim yozuvlari](OFFLINE_TRUST.md#windows-bilim-yozuvlari-15-sxema). Audit boshlanishda pin qilingan paket dvigatelga `windows_knowledge` sifatida beriladi; paket yo‘q bo‘lsa WIN-02, 03, 05 va imzolangan ro‘yxatga bog‘liq qismlar `not_checked` bo‘ladi.
+
+### Windows tashkilot siyosati
+
+Administrator **Sozlamalar → Siyosat va mezonlar → Audit siyosati → Windows siyosati · ixtiyoriy** bo‘limida yoki `PUT /api/policy` orqali ixtiyoriy `windowsPolicy` obyektini beradi. Xizmat uni saqlashdan oldin tekshiradi (noma’lum maydon, takroriy yozuv, yaroqsiz qoida yoki oraliqdan tashqari son `400` beradi). Siyosat audit natijasi o‘qilganda nusxaga tatbiq etiladi; saqlangan dalil o‘zgarmaydi, natijada siyosat versiyasi (`policyCriterion`) yoziladi. Siyosat bo‘lmasa yoki maydon bo‘sh bo‘lsa, nazorat `observed` bo‘lib qoladi va `pass` bo‘lmaydi. Dalil xeshi mos kelmasa (saqlangandan keyin o‘zgartirilgan) siyosat qo‘llanmaydi.
+
+| Maydon | Nazorat | Qabul qilinadigan qiymat |
+|---|---|---|
+| `deniedSoftware` | WIN-04: taqiqlangan dastur topilsa `O‘rta` topilma (`WIN-POLICY-SOFTWARE-DENIED`) | 500 tagacha qoida: `Nom`, `Nom*` (shu matn bilan boshlanadi) yoki `Nom\|versiya` (versiya yoki nuqta bilan ajratilgan boshlanish) |
+| `allowedSoftware` | WIN-04: ro‘yxat berilsa, unda yo‘q dastur `Past` topilma (`WIN-POLICY-SOFTWARE-UNLISTED`) | 500 tagacha qoida, xuddi shu shaklda |
+| `specialSoftware` | WIN-04: bitta qurilma uchun istisno | 500 tagacha `Qoida@qurilma` (host nomi yoki IP) |
+| `allowedAdministrators` | WIN-11: ro‘yxatda yo‘q a’zo `O‘rta` topilma (`WIN-POLICY-ADMINISTRATORS`) | 200 tagacha hisob nomi, `DOMEN\nom` yoki SID |
+| `inactiveAccountDays` | WIN-12: shundan uzoq kirmagan faol hisob `Past` topilma (`WIN-POLICY-INACTIVE-ACCOUNTS`) | 1–3650 kun |
+| `passwordMinLength` | WIN-13: eng qisqa parol uzunligi | 1–128 belgi |
+| `passwordMaxAgeDays` | WIN-13: parolning eng ko‘p amal qilish muddati | 1–999 kun |
+| `passwordHistoryMin` | WIN-13: parol tarixi | 0–24 ta |
+| `lockoutThresholdMax` | WIN-13: bloklash chegarasi | 1–999 urinish |
+| `passwordComplexityRequired` | WIN-13: murakkablik talab qilinadi (faqat `true` qoida hisoblanadi) | `true` yoki `false` |
+
+Qoida satrlari 128 belgigacha, nomlar katta-kichik harfga e’tiborsiz solishtiriladi. Audit dasturni o‘chirmaydi, hisobni yoki guruhni o‘zgartirmaydi.
+
+### Lokal parol siyosatini import qilish (WIN-13)
+
+Lokal parol siyosati jonli CIM orqali faqat o‘qish rejimida olinmaydi. Administrator qurilmada o‘zi `secedit /export` natijasini oladi va uning `[System Access]` qiymatlarini `arkon-platform-evidence-v1` faylining `windows.passwordPolicy` bo‘limiga yozadi (import tartibi yuqoridagi «Platforma konfiguratsiyasi dalilini import qilish» bo‘limida). Quyidagi qiymatlar format namunasi.
+
+```json
+{"ip": "192.0.2.10", "windows": {"passwordPolicy": {
+  "minimumPasswordLength": 12, "maximumPasswordAge": 90, "minimumPasswordAge": 1,
+  "passwordHistorySize": 12, "lockoutBadCount": 5, "passwordComplexity": 1, "clearTextPassword": 0}}}
+```
+
+Sonlar oraliqlari: `minimumPasswordLength` 0–128, `maximumPasswordAge` −1–999 (−1 muddatsiz), `minimumPasswordAge` 0–999, `passwordHistorySize` 0–24, `lockoutBadCount` 0–999; `passwordComplexity` va `clearTextPassword` mantiqiy qiymat yoki `0`/`1`. Oraliqdan tashqari yoki turi noto‘g‘ri qiymat saqlanmaydi (u «noma’lum» bo‘ladi). Natija `WIN-13`, `observed`; `windowsPolicy` parol maydonlari berilgan bo‘lsa `assessment` baholanadi: mezonga mos kelmasa `finding`, qiymat yetishmasa `not_checked`, hammasi mos bo‘lsa `pass`. Bu operator taqdim etgan fayl dalili; u jonli audit natijasi bilan aralashmaydi va qurilmaning haqiqiy holatini isbotlamaydi.
 
 ## Kamera va NVR nazoratlari
 

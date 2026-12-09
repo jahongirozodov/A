@@ -24,7 +24,7 @@ const code = [
   oneLine('portList'), oneLine('togglePortList'), oneLine('checkGroup'),
   between('  var logActions =', '  var plainTerms ='),
   between('  var plainTerms =', '  var confidenceNames ='),
-  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
+  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, parseWindowsPolicy, formatWindowsList, windowsListFields, windowsNumberFields, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
 ].join('\n');
 const context = vm.createContext({});
 vm.runInContext(code, context);
@@ -81,6 +81,50 @@ test('form ranges equal the ranges the service enforces', () => {
     cameraRetentionMinDays: [1, 3650], cameraAdminAccountsMax: [1, 1000]
   });
   assert.deepEqual(Array.from(api.remediationLevels), ['Kritik', 'Yuqori', 'O‘rta', 'Past']);
+});
+
+test('Windows policy form builds the document the service validates', () => {
+  const rules = api.parseWindowsPolicy({
+    deniedSoftware: ' Torrent* \n\nUTorrent|3 ', allowedSoftware: 'Office\nMozilla Firefox', specialSoftware: 'Notepad++@10.1.0.5',
+    allowedAdministrators: 'Administrator\nDOM\\it-admin', inactiveAccountDays: '90', passwordMinLength: '12',
+    passwordMaxAgeDays: '', passwordHistoryMin: '0', lockoutThresholdMax: ' 5 ', passwordComplexityRequired: true
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(rules)), {
+    deniedSoftware: ['Torrent*', 'UTorrent|3'], allowedSoftware: ['Office', 'Mozilla Firefox'], specialSoftware: ['Notepad++@10.1.0.5'],
+    allowedAdministrators: ['Administrator', 'DOM\\it-admin'], inactiveAccountDays: 90, passwordMinLength: 12,
+    passwordHistoryMin: 0, lockoutThresholdMax: 5, passwordComplexityRequired: true
+  });
+  const doc = api.buildPolicyDocument(base(), values({ windows: { deniedSoftware: 'Torrent*' } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.windowsPolicy)), { deniedSoftware: ['Torrent*'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.futureField)), { keep: true }, 'other fields stay');
+});
+
+test('empty Windows policy removes the rules and a missing form keeps them', () => {
+  const stored = { ...base(), windowsPolicy: { deniedSoftware: ['x'], passwordMinLength: 8 } };
+  const cleared = api.buildPolicyDocument(stored, values({ windows: { deniedSoftware: '', passwordMinLength: '', passwordComplexityRequired: false } }));
+  assert.equal('windowsPolicy' in cleared, false, 'no rule means no judgement');
+  const untouched = api.buildPolicyDocument(stored, values());
+  assert.deepEqual(JSON.parse(JSON.stringify(untouched.windowsPolicy)), { deniedSoftware: ['x'], passwordMinLength: 8 });
+  assert.deepEqual(Object.keys(stored.windowsPolicy), ['deniedSoftware', 'passwordMinLength'], 'input is not mutated');
+  assert.equal(api.formatWindowsList(['A', 'B']), 'A\nB');
+  assert.equal(api.formatWindowsList(undefined), '');
+});
+
+test('Windows policy form rejects what the service would reject, with a plain message', () => {
+  assert.throws(() => api.parseWindowsPolicy({ deniedSoftware: 'Torrent\ntorrent' }), /takrorlangan/);
+  assert.throws(() => api.parseWindowsPolicy({ specialSoftware: 'Notepad++' }), /Dastur@qurilma/);
+  assert.throws(() => api.parseWindowsPolicy({ allowedAdministrators: 'x'.repeat(129) }), /128 belgidan/);
+  assert.throws(() => api.parseWindowsPolicy({ inactiveAccountDays: '0' }), /1–3650/);
+  assert.throws(() => api.parseWindowsPolicy({ passwordMinLength: '129' }), /1–128/);
+  assert.throws(() => api.parseWindowsPolicy({ passwordHistoryMin: '2.5' }), /butun son/);
+  assert.throws(() => api.parseWindowsPolicy({ lockoutThresholdMax: '1e2' }), /butun son/);
+  assert.doesNotThrow(() => api.parseWindowsPolicy({ passwordHistoryMin: '0' }));
+});
+
+test('Windows form ranges equal the ranges the service enforces', () => {
+  const ranges = Object.fromEntries(api.windowsNumberFields.map(rule => [rule[0], [rule[2], rule[3]]]));
+  assert.deepEqual(ranges, { inactiveAccountDays: [1, 3650], passwordMinLength: [1, 128], passwordMaxAgeDays: [1, 999], passwordHistoryMin: [0, 24], lockoutThresholdMax: [1, 999] });
+  assert.deepEqual(Array.from(api.windowsListFields, rule => rule[0]), ['deniedSoftware', 'allowedSoftware', 'specialSoftware', 'allowedAdministrators']);
 });
 
 test('requirements are added, updated in place and removed without losing the rest', () => {

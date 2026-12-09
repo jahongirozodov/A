@@ -579,9 +579,9 @@
     {
       "id": "WIN-02",
       "title": "OS qo‘llab-quvvatlash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Windows build raqami imzolangan 1.5 paketdagi hayotiy sikl yozuvi (windows-lifecycle) bilan solishtiriladi: ishlab chiqaruvchi qo‘llab-quvvatlashi tugagan bo‘lsa topilma, tugamagan bo‘lsa o‘tdi (yangilanishlar o‘rnatilgani degani emas). Paket yoki build uchun yozuv bo‘lmasa holat noma’lum, sana hech qachon uydirilmaydi. Haqiqiy imzolangan Microsoft hayotiy sikl ma’lumoti va real WinRM bilan qabul ochiq."
     },
     {
       "id": "WIN-19",
@@ -595,7 +595,7 @@
       "title": "Yetishmayotgan xavfsizlik yangilanishlari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "O‘rnatilgan QFE ro‘yxati va registry revizyasi (UBR) imzolangan yangilanishlar katalogi (windows-updates, build bo‘yicha) bilan solishtiriladi. Katalogda yozuv bo‘lmasa, ro‘yxat kesilgan yoki yaroqsiz bo‘lsa, almashtirilgan yangilanish ehtimoli bo‘lsa yoki katalog 45 kundan eski bo‘lsa o‘tdi berilmaydi. Haqiqiy katalog, yangilanishlarning almashtirilish zanjiri va real WinRM bilan qabul ochiq."
     },
     {
       "id": "WIN-20",
@@ -607,9 +607,9 @@
     {
       "id": "WIN-04",
       "title": "O‘rnatilgan dasturlar va versiyalar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Reyestrning Uninstall bo‘limidan (64 va 32 bit, StdRegProv; Win32_Product ishlatilmaydi) dastur nomi, versiyasi va ishlab chiqaruvchisi faqat o‘qiladi. Tashkilot taqiqlangan, ruxsat etilgan va qurilmaga xos istisno ro‘yxatlari (Sozlamalar › Siyosat) bilan solishtirish server tomonida tekshirilgan siyosat bilan bajariladi; siyosat bo‘lmasa faqat kuzatuv, avtomatik o‘chirish yo‘q. Reyestrga yozilmagan (portativ) dasturlar ko‘rinmaydi. Asosiy (64-bit) bo‘limdan birorta ham dastur o‘qilmagan, bo‘sh yoki kesilgan ro‘yxat bilan hech narsa baholanmaydi va ruxsat etilgan ro‘yxat bilan ham o‘tdi berilmaydi. Versiyasi reyestrda yo‘q dastur versiya talab qiladigan qoidaga nisbatan baholanmaydi: natija kuzatuv bo‘lib qoladi, o‘tdi berilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-21",
@@ -621,9 +621,9 @@
     {
       "id": "WIN-05",
       "title": "Dasturlardagi CVE.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Reyestrdagi dastur nomi va versiyasi imzolangan 1.5 paketdagi windows-software bog‘lanishi va zaiflik yozuvi bilan solishtiriladi. Versiya mosligi faqat nomzod (tentative, qo‘lda tasdiqlanadi), hech qachon tasdiqlangan zaiflik yoki o‘tdi emas; to‘liq bo‘lmagan dasturlar ro‘yxati bilan solishtirish o‘tkazilmaydi. Haqiqiy bilim paketi va real qurilmalar bilan qabul ochiq."
     },
     {
       "id": "WIN-22",
@@ -637,7 +637,7 @@
       "title": "Antivirus mavjudligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Windows xizmatlari, Security Center (AntiVirusProduct) va Defender yozuvlari birga baholanadi; imzolangan mahsulot ro‘yxati (1.5 sxema) bo‘lsa, boshqa ishlab chiqaruvchilarning antiviruslari ham xizmat va Security Center nomi bo‘yicha aniqlanadi. Manbalar bir-biriga zid yoki o‘qilmasa xulosa chiqarilmaydi. Security Center productState talqini ommaviy hujjatlarga asoslangan taxminiy kodlash; real mahsulotlar va real WinRM bilan qabul ochiq."
     },
     {
       "id": "WIN-23",
@@ -677,9 +677,9 @@
     {
       "id": "WIN-09",
       "title": "EDR mavjudligi va kuzatiladigan holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Microsoft Defender for Endpoint (Sense) xizmati hamda imzolangan ro‘yxatdagi EDR xizmat va Security Center nomlari bo‘yicha EDR mavjudligi va xizmat holati baholanadi; ishlamayotgan EDR topilma: avtomatik ishga tushadigan (Auto) to‘xtagan Sense xizmati yoki o‘chiq imzolangan EDR. Qo‘lda ishga tushadigan (Manual) yoki o‘chirilgan (Disabled) to‘xtagan Sense xizmati ulanmagan Defender for Endpoint bo‘lishi mumkin, shu sababli EDR hisoblanmaydi va topilma bermaydi; Sense holati noaniq bo‘lsa kuzatuv. Mahsulot aniqlanmasa yoki xizmatlar ro‘yxati to‘liq bo‘lmasa (kesilgan yoki yaroqsiz yozuv) natija kuzatuv bo‘lib qoladi (yo‘qligining isboti emas, o‘tdi berilmaydi). Sensor sog‘lig‘i, telemetriya va samaradorlik tekshirilmaydi. Real EDR mahsulotlari va WinRM bilan qabul ochiq."
     },
     {
       "id": "WIN-26",
@@ -705,9 +705,9 @@
     {
       "id": "WIN-11",
       "title": "Lokal administratorlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Lokal Administrators guruhi a’zolari Win32_Group va Win32_GroupUser orqali SID bilan o‘qiladi (ichma-ich guruhlar kengaytirilmaydi). Everyone, Authenticated Users, Users, Guest va Domain Users a’zoligi siyosatsiz ham topilma; qolgan a’zolar tashkilot ruxsat etgan ro‘yxati bilan solishtiriladi, ro‘yxat bo‘lmasa faqat kuzatuv. A’zosiz (bo‘sh) javob o‘qilmagan guruh hisoblanadi va o‘tdi berilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-28",
@@ -721,7 +721,7 @@
       "title": "Faol bo‘lmagan lokal hisoblar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Lokal hisoblar holati va Win32_NetworkLoginProfile oxirgi kirish vaqti o‘qiladi; yoqilgan hisob tashkilot belgilagan kundan uzoq kirmagan bo‘lsa topilma. Kirish tarixi yo‘q hisob uchun muddat noma’lum, siyosat bo‘lmasa faqat kuzatuv. Domen hisoblari va real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-29",
@@ -733,9 +733,9 @@
     {
       "id": "WIN-13",
       "title": "Lokal parol siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Lokal parol siyosati faqat o‘qish rejimidagi jonli CIM orqali olinmaydi (natija «tekshirilmadi»). Administrator secedit /export natijasini oflayn dalil faylining windows.passwordPolicy bo‘limi sifatida import qiladi; import qilingan qiymatlar tashkilot mezonlari (uzunlik, muddat, tarix, bloklash, murakkablik) bilan solishtiriladi va import dalili sifatida alohida belgilanadi. Jonli o‘qish va real qurilma bilan qabul ochiq."
     },
     {
       "id": "WIN-30",
@@ -761,9 +761,9 @@
     {
       "id": "WIN-15",
       "title": "Ortiqcha papka ruxsatlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Ulashuvlarning xavfsizlik deskriptori (Win32_LogicalShareSecuritySetting, faqat o‘qish) tekshirilib, Everyone yoki Authenticated Users uchun Change, Full Control yoki yozish ruxsati topilma bo‘ladi. Faqat ulashuv darajasi baholanadi; NTFS ruxsatlari va ichki papka ACL o‘qilmaydi. To‘liq bo‘lmagan ro‘yxat, rad etuvchi yozuv yoki oddiy ruxsat/rad etishdan boshqa turdagi yozuv bilan o‘tdi berilmaydi. Javobda ruxsat ro‘yxati (DACL) bo‘lmagan ulashuv (yo‘q DACL bilan bo‘sh DACL farqlanmaydi) baholanmagan hisoblanadi va topilma ham, o‘tdi ham bermaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-32",
@@ -789,9 +789,9 @@
     {
       "id": "WIN-17",
       "title": "RDP xavfsizlik konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "RDP reyestr qiymatlari (fDenyTSConnections, UserAuthentication, SecurityLayer, MinEncryptionLevel) StdRegProv orqali o‘qiladi, guruh siyosati qiymati mahalliy qiymatdan ustun qo‘yiladi. RDP yoqilgan bo‘lib NLA o‘chiq yoki xavfsizlik qatlami/shifrlash zaif bo‘lsa topilma; qiymat o‘qilmasa (guruh siyosati qiymati ham) yoki o‘z oralig‘idan tashqarida bo‘lsa o‘tdi berilmaydi. Foydalanuvchilar ro‘yxati va tarmoq ruxsatlari tekshirilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "LNX-01",

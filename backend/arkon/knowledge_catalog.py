@@ -7,6 +7,7 @@ from .cpe import compile_binding, compile_configurations, index_observations
 from .debian_backports import compile_backport
 from .device_lifecycle import compile_lifecycle, onvif_model_key
 from .distribution_fixes import compile_distribution_fix, rpm_release_key
+from .windows_knowledge import WindowsRecords
 
 
 _CVE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}")
@@ -80,9 +81,11 @@ def _record_threshold(result, index, row, observed):
 
 
 class PublishedCatalogue:
-    def __init__(self, distribution_fixes=False, lifecycle=False):
+    def __init__(self, distribution_fixes=False, lifecycle=False, windows=False):
         self.lifecycle = {}
         self._lifecycle = lifecycle
+        self.windows = WindowsRecords()
+        self._windows = windows
         self.bindings = {}
         self.nvd = {}
         self.msrc = {}
@@ -107,6 +110,9 @@ class PublishedCatalogue:
                    else row["sysObjectId"])
             self._unique("lifecycle", key)
             self.lifecycle[key] = row
+            return
+        if kind in ("windows-lifecycle", "windows-updates", "security-product") and self._windows:
+            self.windows.add(record)
             return
         identifier = record.get("id")
         if not isinstance(identifier, str) or not _CVE.fullmatch(identifier):

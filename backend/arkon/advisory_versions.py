@@ -9,8 +9,9 @@ import re
 # announced about itself in a response header; ``camera-firmware`` is the manufacturer, model and firmware a camera
 # or recorder reported about itself through ONVIF; ``printer-firmware`` and ``iot-firmware`` are the manufacturer, model and
 # firmware a printer or an IT IoT device reported about itself through standard SNMP MIBs (ENTITY-MIB, Host Resources,
-# Printer MIB). All of them are only ever candidates that need manual validation.
-EVIDENCE_KINDS = ("linux-package", "operating-system", "web-banner", "camera-firmware", "printer-firmware", "iot-firmware")
+# Printer MIB). ``windows-software`` is the program name and version in a Windows Uninstall registry entry (WIN-05).
+# All of them are only ever candidates that need manual validation.
+EVIDENCE_KINDS = ("linux-package", "operating-system", "web-banner", "camera-firmware", "printer-firmware", "iot-firmware", "windows-software")
 _CVE_IDENTIFIER = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}")
 _COMPONENT = r"(?:0|[1-9][0-9]{0,5})"
 _NUMERIC_VERSION = re.compile(rf"{_COMPONENT}\.{_COMPONENT}\.{_COMPONENT}")

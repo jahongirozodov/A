@@ -895,6 +895,10 @@
       doc.serviceAllowlist = parseServiceAllowlist(values.network.services);
       doc.segmentation = parseSegmentation(values.network.zones, values.network.rules);
     }
+    if (values.windows) {
+      var windowsRules = parseWindowsPolicy(values.windows);
+      if (Object.keys(windowsRules).length) doc.windowsPolicy = windowsRules; else delete doc.windowsPolicy;
+    }
     doc.version = Number(values.version); doc.name = String(values.name || '').trim(); doc.remediationDays = days; doc.platformThresholds = limits;
     if (notes || Object.prototype.hasOwnProperty.call(doc, 'notes')) doc.notes = notes;
     return doc;
@@ -952,6 +956,44 @@
   }
   function formatZones(value) { return list(value && value.zones).map(function (zone) { return zone.name + ': ' + list(zone.cidrs).join(', '); }).join('\n'); }
   function formatForbidden(value) { return list(value && value.forbidden).map(function (rule) { return rule.from + ' -> ' + rule.to + ': ' + list(rule.ports).join(', '); }).join('\n'); }
+  // Windows policy text forms (WIN-04, WIN-11, WIN-12, WIN-13). One entry per line; empty fields mean the control is not judged.
+  var windowsListFields = [
+    ['deniedSoftware', 'Windows: taqiqlangan dasturlar', 'Taqiqlangan dastur topilsa, «O‘rta» topilma chiqadi. Dastur olib tashlanmaydi.'],
+    ['allowedSoftware', 'Windows: ruxsat etilgan dasturlar', 'Bu ro‘yxat to‘ldirilsa, unda yo‘q dastur «Past» topilma bo‘ladi.'],
+    ['specialSoftware', 'Windows: alohida ruxsat berilgan dasturlar', 'Faqat bitta qurilma uchun istisno: «Dastur@qurilma nomi yoki IP».'],
+    ['allowedAdministrators', 'Lokal administratorlar guruhida ruxsat etilgan hisoblar', 'Hisob nomi, «DOMEN\\nom» yoki SID. Faqat «nom» yozilsa, har qanday domen yoki kompyuterdagi shu nomli hisob ruxsat etilgan hisoblanadi; aniq bo‘lishi uchun «DOMEN\\nom» yoki SID yozing. Ro‘yxatdan tashqari a’zo topilma bo‘ladi.']
+  ];
+  var windowsNumberFields = [
+    ['inactiveAccountDays', 'Lokal hisob faolsizligi ko‘pi bilan (kun)', 1, 3650, 'Yoqilgan lokal hisob shundan uzoq kirmagan bo‘lsa, topilma chiqadi.'],
+    ['passwordMinLength', 'Lokal parol uzunligi kamida', 1, 128, 'Offlayn yuklangan secedit ma’lumotiga qo‘llanadi.'],
+    ['passwordMaxAgeDays', 'Lokal parol amal qilish muddati ko‘pi bilan (kun)', 1, 999, 'Parolning amal qilish muddati sozlamasi shundan uzun yoki cheksiz bo‘lsa, topilma chiqadi.'],
+    ['passwordHistoryMin', 'Lokal parol tarixi kamida (ta parol)', 0, 24, 'Qayta ishlatib bo‘lmaydigan eski parollar soni.'],
+    ['lockoutThresholdMax', 'Lokal bloklash chegarasi ko‘pi bilan (urinish)', 1, 999, 'Shu urinishdan keyin hisob bloklanishi kerak.']
+  ];
+  function parseWindowsPolicy(values) {
+    var result = {}, source = values || {};
+    windowsListFields.forEach(function (rule) {
+      var entries = policyLines(source[rule[0]]), seen = {};
+      entries.forEach(function (entry, index) {
+        var folded = entry.toLocaleLowerCase();
+        if (entry.length > 128) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: 128 belgidan oshmasin.');
+        if (rule[0] === 'specialSoftware' && !/^[^@]+@[^@]+$/.test(entry)) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: «Dastur@qurilma» shaklida yozing, masalan «Notepad++@10.1.0.5».');
+        if (seen[folded]) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: bu yozuv takrorlangan.');
+        seen[folded] = 1;
+      });
+      if (entries.length) result[rule[0]] = entries;
+    });
+    windowsNumberFields.forEach(function (rule) {
+      var raw = String(source[rule[0]] == null ? '' : source[rule[0]]).trim();
+      if (raw === '') return;
+      var number = Number(raw);
+      if (!/^\d+$/.test(raw) || !Number.isInteger(number) || number < rule[2] || number > rule[3]) throw new Error(rule[1] + ': ' + rule[2] + '–' + rule[3] + ' oralig‘idagi butun son kiriting.');
+      result[rule[0]] = number;
+    });
+    if (source.passwordComplexityRequired === true) result.passwordComplexityRequired = true;
+    return result;
+  }
+  function formatWindowsList(value) { return (Array.isArray(value) ? value : []).join('\n'); }
   function parseTokens(value) { return Array.from(new Set(String(value || '').split(/[\s,;]+/).filter(Boolean))); }
   function toggleToken(value, token) { var tokens = parseTokens(value), at = tokens.indexOf(token); if (at === -1) tokens.push(token); else tokens.splice(at, 1); return tokens.join(', '); }
   function upsertRequirement(doc, requirement) {
@@ -976,7 +1018,7 @@
     var policyPanel = '<section class="panel"><div class="runtime-section-head"><div><h2>Audit siyosati</h2><p>Topilma qancha vaqtda bartaraf etilishi kerakligi va tashkilotingiz uchun qo‘shimcha chegaralar. Muddatlar topilma oynasida tavsiya sifatida ko‘rinadi; platforma mezonlari esa shu mezon bo‘yicha tekshiruv natijasini belgilaydi.</p></div></div>';
     if (policy == null) policyPanel += banner('Ushbu hujjat xizmatdan olinmadi. Xatoni tekshiring yoki yangilang.', 'error');
     else {
-      var days = policy.remediationDays || {}, limits = policy.platformThresholds || {};
+      var days = policy.remediationDays || {}, limits = policy.platformThresholds || {}, windows = policy.windowsPolicy || {};
       policyPanel += '<form data-real-form="policy"><fieldset' + disabled + '>' +
         group('Asosiy', field('Siyosat nomi', 'policyName', input('policyName', policy.name || '', ' required maxlength="200"'), '1–200 belgi.') + '<p class="runtime-muted">Joriy versiya: <strong>' + esc(policy.version == null ? 1 : policy.version) + '</strong>. Har saqlashda xizmat uni o‘zi 1 taga oshiradi; natijalarda qaysi versiya qo‘llangani yoziladi.</p>') +
         group('Tuzatish muddatlari', '<div class="runtime-form-grid runtime-form-grid-4">' + remediationLevels.map(function (level, index) { return field(level + ' topilma (kun)', 'policyDays' + index, input('policyDays' + index, days[level] == null ? '' : days[level], ' type="number" min="1" max="3650" step="1" required'), index === 0 ? '1–3650 kun.' : ''); }).join('') + '</div>', 'Topilma topilganidan keyin necha kun ichida bartaraf etilishi kerak. Topilma oynasida «tavsiya muddati» sifatida ko‘rinadi.') +
@@ -987,8 +1029,13 @@
           field('Segmentatsiya zonalari', 'policyZones', textarea('policyZones', formatZones(policy.segmentation), ' rows="3" spellcheck="false" class="runtime-code-input" placeholder="ofis: 10.1.0.0/24\nserver: 10.2.0.0/24"'), 'Har qatorda «nom: CIDR, CIDR». Zonalar bir-birini kesmasligi kerak.') +
           field('Taqiqlangan zonalararo portlar', 'policyRules', textarea('policyRules', formatForbidden(policy.segmentation), ' rows="3" spellcheck="false" class="runtime-code-input" placeholder="ofis -> server: 3389, 445"'), 'Har qatorda «zona -> zona: port». Faqat audit kompyuteri turgan zonadan kuzatilgani baholanadi; boshqa yo‘llar tekshirilmaydi.'),
           'Maydonlar bo‘sh bo‘lsa, tegishli nazorat baholanmaydi (natija «tekshirilmadi» bo‘lib qoladi).') +
+        group('Windows siyosati · ixtiyoriy',
+          windowsListFields.map(function (rule) { return field(rule[1], 'policyWin-' + rule[0], textarea('policyWin-' + rule[0], formatWindowsList(windows[rule[0]]), ' rows="3" spellcheck="false" class="runtime-code-input" maxlength="64000"' + (rule[0] === 'allowedAdministrators' ? ' placeholder="Administrator\nDOMEN\\it-admin"' : rule[0] === 'specialSoftware' ? ' placeholder="Notepad++@10.1.0.5"' : ' placeholder="Masalan: Dastur nomi\nDastur*\nDastur|15"')), rule[2]); }).join('') +
+          '<div class="runtime-form-grid">' + windowsNumberFields.map(function (rule) { return field(rule[1], 'policyWin-' + rule[0], input('policyWin-' + rule[0], windows[rule[0]] == null ? '' : windows[rule[0]], ' type="number" min="' + rule[2] + '" max="' + rule[3] + '" step="1"'), rule[4] + ' ' + rule[2] + '–' + rule[3] + '.'); }).join('') + '</div>' +
+          '<label class="runtime-check"><input type="checkbox" name="policyWin-passwordComplexityRequired"' + (windows.passwordComplexityRequired === true ? ' checked' : '') + '><span>Lokal parol murakkabligi talab qilinadi<small>Belgi qo‘yilsa, offlayn secedit ma’lumotida murakkablik o‘chiq bo‘lsa, topilma chiqadi.</small></span></label>',
+          'Dastur nomi bitta qator: «Nom» (to‘liq nom), «Nom*» (shu matn bilan boshlanadi) yoki «Nom|versiya». Bo‘sh maydon bo‘yicha baholash o‘tkazilmaydi: natija «kuzatildi» bo‘lib qoladi, hech qachon «mos» bo‘lmaydi. Audit hech narsani o‘chirmaydi va o‘zgartirmaydi.') +
         group('Izoh', field('Siyosat izohi · ixtiyoriy', 'policyNotes', textarea('policyNotes', policy.notes || '', ' rows="2" maxlength="2000"'), 'Masalan, kim va qachon tasdiqlagani.')) +
-        '<p class="runtime-muted">Aktivlar muhimligi, taqiqlangan dasturlar, veb-kirish qoidalari (portlar va HTTP) hamda istisnolar bu shaklda o‘zgarmaydi; ularni pastdagi JSON hujjat orqali tahrirlash mumkin. JSON dagi eski «allowedServices» ro‘yxati hisobga olinmaydi: xizmatlar yuqoridagi TCP portlar ro‘yxati bo‘yicha baholanadi.</p>' + formError() + (admin ? '<div class="buttons"><button type="submit" class="primary">Siyosatni saqlash</button></div>' : '') + '</fieldset></form>' + (admin ? '' : banner('Siyosatni administrator o‘zgartiradi.')) + jsonEditor('Ilg‘or: siyosatning JSON hujjati', 'policyJson', policy, '/api/policy');
+        '<p class="runtime-muted">Aktivlar muhimligi, veb-server dasturlarining taqiqlangan ro‘yxati, veb-kirish qoidalari (portlar va HTTP) hamda istisnolar bu shaklda o‘zgarmaydi; ularni pastdagi JSON hujjat orqali tahrirlash mumkin. JSON dagi eski «allowedServices» ro‘yxati hisobga olinmaydi: xizmatlar yuqoridagi TCP portlar ro‘yxati bo‘yicha baholanadi.</p>' + formError() + (admin ? '<div class="buttons"><button type="submit" class="primary">Siyosatni saqlash</button></div>' : '') + '</fieldset></form>' + (admin ? '' : banner('Siyosatni administrator o‘zgartiradi.')) + jsonEditor('Ilg‘or: siyosatning JSON hujjati', 'policyJson', policy, '/api/policy');
     }
     policyPanel += '</section>';
     var compliancePanel = '<section class="panel"><div class="runtime-section-head"><div><h2>Muvofiqlik mezonlari</h2><p>Tashkilotingiz talablari (masalan, ichki siyosat bandlari) va ularni qaysi tekshiruvlar tasdiqlashi. Natija «Muvofiqlik» sahifasida chiqadi.</p></div>' + (admin && compliance != null ? button(glyph('plus') + 'Band qo‘shish', 'requirement-new', '', 'primary') : '') + '</div>';
@@ -1043,6 +1090,8 @@
     remediationLevels.forEach(function (level, index) { values.days[level] = fd.get('policyDays' + index); });
     policyThresholds.forEach(function (rule) { values.thresholds[rule[0]] = fd.get('policyLimit-' + rule[0]) || ''; });
     values.network = {approved: fd.get('policyApproved'), services: fd.get('policyServices'), zones: fd.get('policyZones'), rules: fd.get('policyRules')};
+    values.windows = {passwordComplexityRequired: fd.has('policyWin-passwordComplexityRequired')};
+    windowsListFields.concat(windowsNumberFields).forEach(function (rule) { values.windows[rule[0]] = fd.get('policyWin-' + rule[0]) || ''; });
     S.policy = await api.put('/api/policy', buildPolicyDocument(S.policy, values));
     preserveRender(); notify('Siyosat tekshirilib saqlandi.');
   }

@@ -35,7 +35,8 @@ CVE_DATA_SCHEMA = "1.1"
 PUBLISHED_DATA_SCHEMA = "1.2"
 DISTRIBUTION_DATA_SCHEMA = "1.3"
 LIFECYCLE_DATA_SCHEMA = "1.4"  # 1.3 plus signed device lifecycle records (NET-02, NET-14)
-PUBLISHED_DATA_SCHEMAS = (PUBLISHED_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA)
+WINDOWS_DATA_SCHEMA = "1.5"  # 1.4 plus signed Windows lifecycle, update-catalogue and security-product records (WIN-02, WIN-03, WIN-09)
+PUBLISHED_DATA_SCHEMAS = (PUBLISHED_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, WINDOWS_DATA_SCHEMA)
 
 
 def decode_knowledge_json(content):
@@ -207,8 +208,9 @@ class KnowledgeStore:
         index = {}
         ranges = {}
         identities = set()
-        published = (PublishedCatalogue(distribution_fixes=data_schema in (DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA),
-                                    lifecycle=data_schema == LIFECYCLE_DATA_SCHEMA)
+        published = (PublishedCatalogue(distribution_fixes=data_schema in (DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, WINDOWS_DATA_SCHEMA),
+                                    lifecycle=data_schema in (LIFECYCLE_DATA_SCHEMA, WINDOWS_DATA_SCHEMA),
+                                    windows=data_schema == WINDOWS_DATA_SCHEMA)
                      if data_schema in PUBLISHED_DATA_SCHEMAS else None)
         binding_count = 0
         for record in advisories:
@@ -217,7 +219,7 @@ class KnowledgeStore:
                 raise ValueError("Advisory yozuvi noto‘g‘ri.")
             if "kind" in record and published is not None:
                 published.add(record)
-                binding_count += int(record["kind"] in ("binding", "lifecycle"))
+                binding_count += int(record["kind"] in ("binding", "lifecycle", "windows-lifecycle", "windows-updates", "security-product"))
                 continue
             if not all(isinstance(record.get(field), str) and 0 < len(record[field]) <= 256 for field in ("id", "product")):
                 raise ValueError("Advisory id va product talab etiladi.")
@@ -374,6 +376,24 @@ class _PinnedKnowledge:
         row = published.lifecycle.get(onvif_model_key(manufacturer, model))
         return None if row is None else {**row, "knowledgeSequence": self._provenance["knowledgeSequence"],
                                          "knowledgeSha256": self._provenance["knowledgeSha256"]}
+
+    def windows_lifecycle_for(self, build, caption):
+        """The signed Windows lifecycle row for one build line and OS caption, with the package it came from; None when absent or ambiguous."""
+        published = self._catalogue["published"]
+        row = published.windows.lifecycle_for(build, caption) if published is not None else None
+        return None if row is None else {**row, **self._provenance}
+
+    def windows_updates_for(self, build):
+        """The signed update catalogue of one Windows build line, with its package; None when the package has none for this build."""
+        published = self._catalogue["published"]
+        row = published.windows.updates_for(build) if published is not None else None
+        return None if row is None else {**row, **self._provenance}
+
+    def security_products(self):
+        """The signed security-product records of this package (a ``WindowsRecords``) and its provenance, or (None, provenance) for a package without any."""
+        published = self._catalogue["published"]
+        records = published.windows if published is not None and published.windows else None
+        return records, dict(self._provenance)
 
     def _candidate(self, record):
         return {**record, **self._provenance, "matchStatus": "candidate", "manualValidationRequired": True,

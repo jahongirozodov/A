@@ -27,7 +27,7 @@ sys.path[:0] = [str(_ROOT / "backend"), str(_ROOT)]
 from arkon import __version__
 from arkon.advisory_versions import compile_advisory
 from arkon.debian_backports import gather_debian
-from arkon.knowledge import (CVE_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LEGACY_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA, KnowledgeStore,
+from arkon.knowledge import (CVE_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LEGACY_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA, WINDOWS_DATA_SCHEMA, KnowledgeStore,
                              decode_knowledge_json, verify_license)
 from arkon.knowledge_catalog import PublishedCatalogue
 from arkon.storage import canonical, utcnow
@@ -227,9 +227,9 @@ def parser():
     update.add_argument("--password-env")
     update.add_argument("--advisories", required=True, help="Emitent tekshirgan advisory yozuvlarining JSON ro‘yxati.")
     update.add_argument("--data-schema-version", choices=(LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA,
-                                                          DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA),
+                                                          DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, WINDOWS_DATA_SCHEMA),
                         default=LEGACY_DATA_SCHEMA,
-                        help="1.2 NVD, MSRC va Debian yozuvlarini, 1.3 qo‘shimcha Ubuntu va RPM tuzatish yozuvlarini, 1.4 qo‘shimcha qurilma modelining hayotiy sikl (firmware va qo‘llab-quvvatlash) yozuvlarini qabul qiladi.")
+                        help="1.2 NVD, MSRC va Debian yozuvlarini, 1.3 qo‘shimcha Ubuntu va RPM tuzatish yozuvlarini, 1.4 qo‘shimcha qurilma modelining hayotiy sikl (firmware va qo‘llab-quvvatlash) yozuvlarini, 1.5 qo‘shimcha Windows hayotiy sikli, yangilanishlar katalogi va himoya mahsulotlari yozuvlarini qabul qiladi.")
     update.add_argument("--sequence", type=int, required=True)
     update.add_argument("--min-app-version", default=__version__)
     update.add_argument("--max-app-version", default=__version__)

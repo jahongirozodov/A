@@ -26,6 +26,7 @@ from .ad_policy import evaluate_domain_policy, evaluate_ldaps_verification, eval
 from .linux_controls import evaluate_linux_controls
 from .network import check, clean_text, evidence, finding
 from .scope import address_in_scope
+from .windows_time import TICKS_PER_SECOND as _WINDOWS_TICKS_PER_SECOND, timestamp_ticks as _windows_timestamp_ticks
 
 
 def capabilities() -> list[dict]:
@@ -279,35 +280,6 @@ def _windows_observation(ip: str, key: str, record: dict) -> tuple[str, list[dic
     return "observed", rows, proof, reason
 
 
-_WINDOWS_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-_WINDOWS_TICKS_PER_SECOND = 10_000_000
-_WINDOWS_JSON_DATE = re.compile(r"/Date\((-?[0-9]{1,15})(?:[+-](?:[01][0-9]|2[0-3])[0-5][0-9])?\)/")
-_WINDOWS_ISO_DATE = re.compile(
-    r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
-    r"(?:\.([0-9]{1,7}))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
-)
-
-
-def _windows_timestamp_ticks(value: object) -> int | None:
-    if not isinstance(value, str):
-        return None
-    json_date = _WINDOWS_JSON_DATE.fullmatch(value)
-    if json_date:
-        # The wire timestamp is UTC milliseconds. The optional offset marks a local representation.
-        return int(json_date[1]) * 10_000
-    iso_date = _WINDOWS_ISO_DATE.fullmatch(value)
-    if not iso_date or iso_date[3] == "-00:00":
-        return None
-    try:
-        instant = datetime.fromisoformat(iso_date[1] + iso_date[3])
-        delta = instant - _WINDOWS_EPOCH
-    except (ValueError, OverflowError):
-        return None
-    # Preserve all seven fractional digits used by .NET, including a single 100ns tick.
-    fractions = int((iso_date[2] or "").ljust(7, "0"))
-    return (delta.days * 86_400 + delta.seconds) * _WINDOWS_TICKS_PER_SECOND + fractions
-
-
 def _windows_signature_check(port: int, row: dict, outcome: str, proof: dict | None, reason: str) -> dict:
     identifier = "WIN-DEFENDER-SIGNATURE-AGE"
     title = "Microsoft Defender antivirus bazasining yangilanish yoshi"
@@ -443,6 +415,59 @@ def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
     return result
 
 
+def _windows_process(script: str, payload: dict, timeout: float, credential: dict) -> tuple[dict | None, str, str]:
+    """Run one constant PowerShell script with the JSON payload on stdin. (parsed answer, "", "") or (None, outcome, reason)."""
+    encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+    process = None
+    try:
+        process = subprocess.Popen(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        stdout, _stderr = process.communicate(json.dumps(payload).encode("utf-8"), timeout=timeout)
+        if len(stdout) > 4 * 1024 * 1024:
+            return None, "error", "CIM natijasi 4 MiB chegarasidan oshdi."
+        return json.loads(stdout.decode("utf-8-sig")), "", ""
+    except subprocess.TimeoutExpired:
+        if process:
+            process.kill()
+            process.communicate()
+        return None, "error", "CIM collector belgilangan vaqtda yakunlanmadi."
+    except (OSError, ValueError) as error:
+        return None, "error", _safe_error(error, credential)
+
+
+def _windows_extended_pass(ip: str, payload: dict, timeout: float, credential: dict, gate: Callable[[], bool]) -> dict:
+    """Second read-only pass (installed programs, RDP, local administrators, share permissions, security products, logons).
+
+    It runs only after the first pass connected. A failure here never changes the first pass: it is one honest check."""
+    from .windows_extended import EXTENDED_TITLES, WINDOWS_EXTENDED_SCRIPT, interpret_extended_records
+    title = "Windows kengaytirilgan o‘qish (dasturlar, RDP, lokal administratorlar, ulashuv ruxsatlari)"
+    if not gate():
+        return {"checks": [check("WIN-EXTENDED", title, "not_checked", reason="Audit to‘xtatilgan.")], "inventory": {}, "limitations": []}
+    request = {**payload, "budgetSeconds": max(3.0, timeout - 6.0)}
+    try:
+        answer, outcome, reason = _windows_process(WINDOWS_EXTENDED_SCRIPT, request, timeout, credential)
+    finally:
+        request.clear()
+    if answer is None:
+        return {"checks": [check("WIN-EXTENDED", title, outcome, reason=reason)], "inventory": {}, "limitations": [reason]}
+    records = answer.get("records") if isinstance(answer, dict) else None
+    if not isinstance(answer, dict) or answer.get("connected") is not True or not isinstance(records, list):
+        return {"checks": [check("WIN-EXTENDED", title, "error",
+                                 reason="Kengaytirilgan o‘qish uchun WinRM HTTPS ulanishi yoki CIM javobi tasdiqlanmadi.")], "inventory": {},
+                "limitations": ["Kengaytirilgan Windows o‘qishi (dasturlar, RDP, lokal administratorlar, ulashuv ruxsatlari) bajarilmadi."]}
+    try:
+        result = interpret_extended_records(ip, [record for record in records if isinstance(record, dict) and record.get("key") in EXTENDED_TITLES])
+    except Exception:
+        # A damaged answer must not take the already collected first pass with it: it becomes one honest check.
+        return {"checks": [check("WIN-EXTENDED", title, "error", reason="Kengaytirilgan o‘qish javobi yaroqsiz shaklda keldi; yozuvlar baholanmadi.")], "inventory": {},
+                "limitations": ["Kengaytirilgan Windows o‘qishi (dasturlar, RDP, lokal administratorlar, ulashuv ruxsatlari) yaroqsiz javob qaytardi."]}
+    if not result["checks"]:
+        # No class of this pass answered at all: say so in the audit limitations; each control then reports its own missing source.
+        result["limitations"] = ["Kengaytirilgan Windows o‘qishi (dasturlar, RDP, lokal administratorlar, ulashuv ruxsatlari) yozuv qaytarmadi."]
+    return result
+
+
 def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
                     gate: Callable[[], bool] = lambda: True) -> dict:
     if sys.platform != "win32":
@@ -456,31 +481,23 @@ def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
     payload = {"ip": str(ipaddress.ip_address(ip)), "port": _port(credential, 5986),
                "username": str(credential["username"]), "password": str(credential["password"])}
     target_port = payload["port"]
-    encoded = base64.b64encode(WINDOWS_CIM_SCRIPT.encode("utf-16le")).decode("ascii")
-    process = None
     try:
-        process = subprocess.Popen(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        stdout, _stderr = process.communicate(json.dumps(payload).encode("utf-8"), timeout=timeout)
-        if len(stdout) > 4 * 1024 * 1024:
-            return _unavailable("WIN-CONNECT", "Windows CIM", "CIM natijasi 4 MiB chegarasidan oshdi.", "error")
-        records = json.loads(stdout.decode("utf-8-sig"))
-    except subprocess.TimeoutExpired:
-        if process:
-            process.kill()
-            process.communicate()
-        return _unavailable("WIN-CONNECT", "Windows CIM", "CIM collector belgilangan vaqtda yakunlanmadi.", "error")
-    except (OSError, ValueError) as error:
-        return _unavailable("WIN-CONNECT", "Windows CIM", _safe_error(error, credential), "error")
+        records, outcome, reason = _windows_process(WINDOWS_CIM_SCRIPT, payload, timeout, credential)
+        if records is None:
+            return _unavailable("WIN-CONNECT", "Windows CIM", reason, outcome)
+        if not isinstance(records, dict) or records.get("connected") is not True:
+            return _unavailable("WIN-CONNECT", "Windows CIM", "WinRM HTTPS ulanishi tasdiqlanmadi: TLS, tarmoq yoki hisob ruxsatlarini tekshiring.", "error")
+        observations = records.get("records")
+        if not isinstance(observations, list):
+            return _unavailable("WIN-CONNECT", "Windows CIM", "CIM javobida yozuvlar ro‘yxati yo‘q.", "error")
+        result = _interpret_windows_records(ip, target_port, observations)
+        extended = _windows_extended_pass(ip, payload, timeout, credential, gate)
     finally:
         payload.clear()
-    if not isinstance(records, dict) or records.get("connected") is not True:
-        return _unavailable("WIN-CONNECT", "Windows CIM", "WinRM HTTPS ulanishi tasdiqlanmadi: TLS, tarmoq yoki hisob ruxsatlarini tekshiring.", "error")
-    observations = records.get("records")
-    if not isinstance(observations, list):
-        return _unavailable("WIN-CONNECT", "Windows CIM", "CIM javobida yozuvlar ro‘yxati yo‘q.", "error")
-    return _interpret_windows_records(ip, target_port, observations)
+    result["checks"].extend(extended["checks"])
+    result["inventory"].update(extended["inventory"])
+    result["limitations"].extend(extended.get("limitations", []))
+    return result
 
 
 SSH_COMMANDS = (

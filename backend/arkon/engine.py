@@ -32,6 +32,7 @@ from .local_networks import read_local_interfaces
 from .preflight import build_preflight, read_default_route
 from .printer_controls import printer_checks
 from .scope import ScopePlan, address_in_scope, parse_scope
+from .windows_controls import CONTROL_IDS as WINDOWS_CONTROL_IDS, windows_checks, read as read_windows_check
 
 
 PHASES = [
@@ -42,6 +43,8 @@ PHASES = [
     {"key": "complete", "label": "Yakunlandi", "index": 4},
 ]
 KnowledgeMatcher = Callable[[list[InventoryVersion]], InventoryMatches]
+# Windows controls judged from the stored raw checks (which already decide the module status), like the CAM-/PRN-/IOT- controls.
+WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | {"WIN-05"}
 
 
 def _integer(value, name: str, minimum: int, maximum: int) -> int:
@@ -275,6 +278,25 @@ def _device_firmware_observations(checks):
     return [InventoryVersion(product, version, kind, source["id"], (source.get("evidence") or {}).get("sha256"))]
 
 
+def _windows_software_observations(checks):
+    """Program name and version of every Uninstall registry entry (WIN-SOFTWARE) that carries a plain-text version.
+
+    Only a complete list is used (not cut, no invalid or repeated row): a partial list would let a vulnerable program go unseen
+    and the result would read as clean. A program with no version text cannot be compared and is left out."""
+    got = read_windows_check(checks, "WIN-SOFTWARE", "software")
+    if got is None or not got[1]:
+        return []
+    rows, _, source = got
+    products = {}
+    for row in rows:
+        name, version = row.get("DisplayName"), row.get("DisplayVersion")
+        if (isinstance(name, str) and isinstance(version, str) and name.strip() and version.strip() and len(version) <= 128
+                and name.isprintable() and version.isprintable() and "\ufffd" not in name + version):
+            products.setdefault((name.strip().casefold(), version.strip()),
+                                InventoryVersion(name.strip(), version.strip(), "windows-software", "WIN-SOFTWARE", (source.get("evidence") or {}).get("sha256")))
+    return list(products.values())
+
+
 class _Run:
     def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
@@ -295,6 +317,7 @@ class _Run:
         self.neighbor_wanted = frozenset(plan.addresses)
         self.lifecycle_lookup: Callable[[str], dict | None] | None = None
         self.camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None
+        self.windows_knowledge = None
         self.completed = 0
         self.snapshot = {
             "schemaVersion": "2.0", "auditId": "AUD-" + uuid.uuid4().hex[:16].upper(),
@@ -349,7 +372,8 @@ class AuditEngine:
 
     def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None,
               lifecycle_lookup: Callable[[str], dict | None] | None = None,
-              camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None) -> dict:
+              camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None,
+              windows_knowledge=None) -> dict:
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
@@ -387,6 +411,7 @@ class AuditEngine:
             run = _Run(plan, normalized, expiry, knowledge_matcher)
             run.lifecycle_lookup = lifecycle_lookup
             run.camera_lifecycle_lookup = camera_lifecycle_lookup
+            run.windows_knowledge = windows_knowledge
             audit_id = run.snapshot["auditId"]
             self._runs[audit_id] = run
             self._latest = audit_id
@@ -591,6 +616,7 @@ class AuditEngine:
         device["findings"].extend(lifecycle_findings)
         self._camera_controls(run, device)
         self._device_controls(run, device)
+        self._windows_controls(run, device)
         add_policy_facts(device)
         return device
 
@@ -614,6 +640,14 @@ class AuditEngine:
             return
         inventory = device.get("inventory") if isinstance(device.get("inventory"), dict) else {}
         checks, findings = (printer_checks if role == "printer" else iot_checks)(device["ip"], device["checks"], inventory, device.get("category"))
+        device["checks"].extend(checks)
+        for item in findings:
+            item["device"] = device["name"]
+        device["findings"].extend(findings)
+
+    def _windows_controls(self, run: _Run, device: dict):
+        """WIN-* controls of a device read through WinRM; derived only from the checks already stored for it and the pinned signed Windows records."""
+        checks, findings = windows_checks(device["ip"], device["checks"], run.windows_knowledge)
         device["checks"].extend(checks)
         for item in findings:
             item["device"] = device["name"]
@@ -657,6 +691,7 @@ class AuditEngine:
         self._match_web_banners(run, device)
         self._match_camera_firmware(run, device)
         self._match_device_firmware(run, device)
+        self._match_windows_software(run, device)
 
     def _add_candidates(self, run: _Run, device: dict, products, matched, candidate_ids) -> bool:
         """Turn catalogue matches into reviewable candidates. False when the audit was stopped meanwhile."""
@@ -696,6 +731,9 @@ class AuditEngine:
                               "Ishlab chiqaruvchi, model va firmware qurilmaning o‘zi standart SNMP MIB orqali e’lon qilgan matnidan olingan: u noto‘g‘ri yoki yashirilgan bo‘lishi mumkin, "
                               "vendor tuzatmasi (patch) va aniq build holatini isbotlamaydi."
                               if kind in {"printer-firmware", "iot-firmware"} else
+                              "Dastur nomi va versiyasi Windows reyestridagi Uninstall yozuvidan olingan (dastur o‘rnatuvchisi o‘zi yozgan matn): u noto‘g‘ri bo‘lishi mumkin, "
+                              "tuzatma (patch) o‘rnatilganligi va aniq build holatini isbotlamaydi."
+                              if kind == "windows-software" else
                               "Versiya mosligi patch/backport, aniq build yoki real ekspluatatsiya holatini isbotlamaydi.")
                 candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
                     "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
@@ -885,6 +923,53 @@ class AuditEngine:
             device["checks"].append(check(identifier, title, "error",
                 reason="Bilim bazasini tekshirishda xato; firmware CVE holati tasdiqlanmadi."))
 
+    def _match_windows_software(self, run: _Run, device: dict):
+        """WIN-05: CVE candidates for the programs listed in the Windows Uninstall registry keys.
+
+        Never a pass and never a confirmed vulnerability: a program name and version are text the installer wrote, a
+        version match says nothing about patches or the exact build, so every match stays a candidate that needs manual validation.
+        """
+        if not any(item.get("id") == "WIN-SOFTWARE" for item in device["checks"]):
+            return
+        title = "Dasturlardagi CVE tahlili"
+        products = _windows_software_observations(device["checks"])
+        if not products:
+            device["checks"].append(check("WIN-05", title, "not_checked",
+                reason="Dasturlar ro‘yxati to‘liq va yaroqli yozuvlar bilan o‘qilmadi (kesilgan, takrorlangan yoki yaroqsiz) yoki versiyali dastur yo‘q; CVE bilan solishtirib bo‘lmadi."))
+            return
+        matcher = run.knowledge_matcher
+        if matcher is None:
+            device["checks"].append(check("WIN-05", title, "not_checked",
+                reason="Faol imzolangan oflayn bilim bazasi mavjud emas; dasturlar CVE bilan solishtirilmadi."))
+            return
+        if not self._gate(run):
+            return
+        before = len(device["advisories"])
+        try:
+            matched = matcher(products)
+            if not self._add_candidates(run, device, products, matched, {item["id"] for item in device["advisories"]}):
+                return
+            if not self._gate(run):
+                return
+            candidates = len(device["advisories"]) - before
+            if not matched.checked:
+                device["checks"].append(check("WIN-05", title, "not_checked",
+                    reason="Imzolangan bazada o‘rnatilgan dasturlardan birortasi uchun qoida yo‘q; zaiflik yo‘qligi tasdiqlanmadi."))
+                return
+            proof = evidence("offline_knowledge_lookup", device["ip"],
+                {"evidenceKind": "windows-software", "queriedProductVersions": len(products), "coveredByKnowledge": len(matched.checked),
+                 "candidateCount": candidates, "confirmedVulnerabilities": 0, "installerReported": True,
+                 "inventoryEvidenceSha256": products[0].sha256}, source="offline_knowledge")
+            reason = (f"{candidates} ta CVE nomzodi topildi: bu dastur nomi va versiyasi mosligi, zaiflik tasdig‘i emas. Matn o‘rnatuvchining o‘zi yozgan, "
+                      "tuzatma esa versiyani o‘zgartirmasdan kiritilgan bo‘lishi mumkin; ishlab chiqaruvchi bilan tekshiring."
+                      if candidates else "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            if len(matched.checked) < len(products):
+                reason += f" {len(products)} ta versiyali dasturdan {len(matched.checked)} tasi uchun bazada qoida bor; qolganlari solishtirilmadi."
+            device["checks"].append(check("WIN-05", title, "observed", proof, reason))
+        except Exception:
+            device["checks"].append(check("WIN-05", title, "error",
+                reason="Bilim bazasini tekshirishda xato; dasturlar CVE holati tasdiqlanmadi."))
+
     def _worker(self, run: _Run):
         try:
             self._load_credentials(run)
@@ -971,7 +1056,7 @@ class AuditEngine:
                     return
                 run.snapshot["phase"] = copy.deepcopy(PHASES[3])
                 run.snapshot["modules"][1]["status"] = "complete"
-                auth_checks = [item for device in run.snapshot["devices"] for item in device["checks"] if item["id"].startswith(("WIN-", "LIN-", "AD-", "AUTH-", "SNMP-", "ONVIF-"))]
+                auth_checks = [item for device in run.snapshot["devices"] for item in device["checks"] if item["id"].startswith(("WIN-", "LIN-", "AD-", "AUTH-", "SNMP-", "ONVIF-")) and item["id"] not in WINDOWS_DERIVED_IDS]
                 run.snapshot["modules"][2]["status"] = "complete" if auth_checks and all(item["outcome"] in {"observed", "pass", "finding", "not_applicable"} for item in auth_checks) else "limited"
                 run.snapshot["modules"][3]["status"] = "complete"
                 run.snapshot["modules"][4]["status"] = "running"
@@ -1000,3 +1085,4 @@ class AuditEngine:
             run.knowledge_matcher = None
             run.lifecycle_lookup = None
             run.camera_lifecycle_lookup = None
+            run.windows_knowledge = None
