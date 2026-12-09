@@ -106,3 +106,79 @@ def profile(name, days):
 
 READ, CHANGE, FULL = 0x1200A9, 0x1301BF, 0x1F01FF
 EVERYONE, AUTHENTICATED, ADMINS = "S-1-1-0", "S-1-5-11", "S-1-5-32-544"
+
+
+# ---- hardening passes (WIN-18 ... WIN-33) ----------------------------------------------------------------------------
+
+from backend.arkon.windows_hardening_read import interpret_hardening_records  # noqa: E402
+from backend.arkon.windows_hardening_scripts import SETTINGS  # noqa: E402
+
+UNSET, DENIED = object(), object()
+SYSTEM_SID = "S-1-5-21-1-2-3-1001"
+
+
+def setting(identifier, value=UNSET):
+    if value is UNSET:
+        return {"Id": identifier, "Result": 2, "Value": None}
+    if value is DENIED:
+        return {"Id": identifier, "Result": 5, "Value": None}
+    return {"Id": identifier, "Result": 0, "Value": value}
+
+
+def settings(**values):
+    """The ``settings`` answer: every known registry value is not set unless given (names use ``_`` for ``.``: ``usb_start=4``)."""
+    given = {name.replace("_", ".", 1): value for name, value in values.items()}
+    unknown = set(given) - set(SETTINGS)
+    assert not unknown, unknown
+    return observed("settings", [setting(identifier, given.get(identifier, UNSET)) for identifier in SETTINGS])
+
+
+def tls(protocol, role, enabled=UNSET, default=UNSET):
+    return {f"tls.{protocol}.{role}.Enabled": enabled, f"tls.{protocol}.{role}.DisabledByDefault": default}
+
+
+def settings_with(values):
+    """Like ``settings`` but keyed by the real ids (needed for the SCHANNEL ids that contain dots and spaces)."""
+    unknown = set(values) - set(SETTINGS)
+    assert not unknown, unknown
+    return observed("settings", [setting(identifier, values.get(identifier, UNSET)) for identifier in SETTINGS])
+
+
+def user_row(area, name, value, sid=SYSTEM_SID, result=0):
+    return {"Sid": sid, "Area": area, "Name": name, "Result": result, "Value": value if result == 0 else None}
+
+
+def user_settings(*rows, users=1, truncated=False):
+    return observed("userSettings", list(rows), truncated=truncated, users=users)
+
+
+def volume(letter="C:", protection=1, conversion=1):
+    return {"DriveLetter": letter, "ProtectionStatus": protection, "ConversionStatus": conversion}
+
+
+def bitlocker_pair(letter="C:", protection=1, conversion=1, method=7, system="C:"):
+    """The first-pass BitLocker rows plus the hardening method and system-drive rows."""
+    first = observed("bitlocker", [volume(letter, protection, conversion)])
+    second = [observed("bitlockerMethod", [{"DriveLetter": letter, "Result": 0, "Method": method}]), observed("systemDrive", [{"SystemDrive": system}])]
+    return first, second
+
+
+def tpm_row(enabled=True, active=True, spec="2.0, 0, 1.38"):
+    return {"SpecVersion": spec, "IsEnabled": enabled, "IsEnabledResult": 0, "IsActivated": active, "IsActivatedResult": 0}
+
+
+def task(name, path="\\Vendor\\", user="SYSTEM", state="Ready", programs=("C:\\Program Files\\Vendor\\run.exe",), level="Highest"):
+    return {"Path": path, "Name": name, "State": state, "UserId": user, "RunLevel": level, "ActionCount": len(programs), "Executes": list(programs)}
+
+
+def autorun_key(name, command, source="run64", kind=1):
+    return {"Source": source, "Name": name, "Type": kind, "Command": command}
+
+
+def startup_command(name, command, location="HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", user="Public"):
+    return {"Name": name, "Location": location, "User": user, "Command": command}
+
+
+def hardening_checks_for(*records):
+    """Raw checks of the hardening passes built by the real interpreter."""
+    return list(interpret_hardening_records(IP, list(records))["checks"])

@@ -35,7 +35,7 @@ CVE_DATA_SCHEMA = "1.1"
 PUBLISHED_DATA_SCHEMA = "1.2"
 DISTRIBUTION_DATA_SCHEMA = "1.3"
 LIFECYCLE_DATA_SCHEMA = "1.4"  # 1.3 plus signed device lifecycle records (NET-02, NET-14)
-WINDOWS_DATA_SCHEMA = "1.5"  # 1.4 plus signed Windows lifecycle, update-catalogue and security-product records (WIN-02, WIN-03, WIN-09)
+WINDOWS_DATA_SCHEMA = "1.5"  # 1.4 plus signed Windows lifecycle, update-catalogue, security-product and risky-service records (WIN-02, WIN-03, WIN-09, WIN-23)
 PUBLISHED_DATA_SCHEMAS = (PUBLISHED_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, WINDOWS_DATA_SCHEMA)
 
 
@@ -219,7 +219,7 @@ class KnowledgeStore:
                 raise ValueError("Advisory yozuvi noto‘g‘ri.")
             if "kind" in record and published is not None:
                 published.add(record)
-                binding_count += int(record["kind"] in ("binding", "lifecycle", "windows-lifecycle", "windows-updates", "security-product"))
+                binding_count += int(record["kind"] in ("binding", "lifecycle", "windows-lifecycle", "windows-updates", "security-product", "windows-service"))
                 continue
             if not all(isinstance(record.get(field), str) and 0 < len(record[field]) <= 256 for field in ("id", "product")):
                 raise ValueError("Advisory id va product talab etiladi.")

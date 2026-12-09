@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 
 from backend.arkon import collectors
 from backend.arkon.windows_extended import EXTENDED_TITLES, ROW_LIMIT, WINDOWS_EXTENDED_SCRIPT, interpret_extended_records
+from backend.arkon.windows_hardening_scripts import WINDOWS_CLASSES_SCRIPT, WINDOWS_SETTINGS_SCRIPT
 from backend.tests import windows_fixtures as fx
 
 SCRIPT = WINDOWS_EXTENDED_SCRIPT
@@ -153,6 +154,9 @@ def second_pass(*records):
 
 class TwoPassCollectionTests(unittest.TestCase):
     def collect(self, processes, gate=lambda: True):
+        # The two hardening scripts (third and fourth pass) follow the second pass; here they answer with no records, so these tests stay about
+        # the first two passes. Unused padding is harmless when an earlier pass stops the run.
+        processes = list(processes) + [process(second_pass()), process(second_pass())]
         with patch.object(collectors, "sys", SimpleNamespace(platform="win32")), patch.object(collectors.subprocess, "Popen", side_effect=processes) as popen:
             result = collectors.collect_windows(fx.IP, dict(CREDENTIAL), 15.0, gate)
         return result, popen
@@ -161,9 +165,9 @@ class TwoPassCollectionTests(unittest.TestCase):
         extended = second_pass(fx.rdp(), fx.software(fx.software_row("Tool", "2.1")))
         first, second = process(first_pass()), process(extended)
         result, popen = self.collect([first, second])
-        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(popen.call_count, 4)
         scripts = [base64.b64decode(call.args[0][-1]).decode("utf-16le") for call in popen.call_args_list]
-        self.assertEqual(scripts, [collectors.WINDOWS_CIM_SCRIPT, WINDOWS_EXTENDED_SCRIPT])
+        self.assertEqual(scripts, [collectors.WINDOWS_CIM_SCRIPT, WINDOWS_EXTENDED_SCRIPT, WINDOWS_SETTINGS_SCRIPT, WINDOWS_CLASSES_SCRIPT])
         for call in popen.call_args_list:
             self.assertNotIn(CREDENTIAL["password"], " ".join(call.args[0]))
             self.assertNotIn(CREDENTIAL["username"], " ".join(call.args[0]))

@@ -343,6 +343,15 @@ class SecurityProductTests(unittest.TestCase):
             self.assertEqual([f for f in findings if f["checkId"] == "WIN-09"], [])
         self.assertIn("imzolangan mahsulot ro‘yxati", run(base=base, knowledge=None)[1]["WIN-09"]["reason"].lower())
 
+    def test_a_package_without_product_records_is_not_a_signed_product_list(self):
+        # A package that carries only risky-service records (or lifecycle ones) names no security product: the product list is reported as absent.
+        base = fx.base_records(services=services(("Spooler", "Running")))
+        service_only = Pinned({"kind": "windows-service", "serviceName": "RemoteRegistry", "classification": "dangerous", "severity": "O‘rta", "rationale": "Sinov.", "source": "Fixture services 1"})
+        for knowledge, expected in ((service_only, False), (Pinned(EDR), True)):
+            _c, derived, _f = run(base=base, knowledge=knowledge)
+            self.assertIs(derived["WIN-09"]["evidence"]["details"]["signedProductList"], expected)
+        self.assertIn("imzolangan mahsulot ro‘yxati", run(base=base, knowledge=service_only)[1]["WIN-09"]["reason"].lower())
+
     def test_without_any_readable_source_nothing_is_concluded(self):
         _c, derived, _ = run(base=[fx.observed("os", [fx.OS_ROW])], knowledge=Pinned(EDR))
         self.assertEqual(derived["WIN-09"]["outcome"], "not_checked")
@@ -725,6 +734,76 @@ class DamagedEvidenceTests(unittest.TestCase):
                 item["outcome"] = item["status"] = "error"
         results, _ = windows_checks(fx.IP, checks, None, TODAY)
         self.assertEqual(fx.by_id(results)["WIN-17"]["outcome"], "error")
+
+
+class SecurityProductFactTests(unittest.TestCase):
+    """Installed, active, updated and in scope are separate facts of every detected product; a fact nobody evidenced is None, never True."""
+
+    OUTDATED = 0x061110
+    EDR_BASE = fx.base_records(services=services(("FixtureEdrAgent", "Running")))
+
+    def detected(self, identifier, **options):
+        item = run(**options)[1][identifier]
+        return item, {entry["product"]: entry for entry in item["evidence"]["details"]["detected"]}
+
+    def test_a_service_only_edr_is_installed_and_active_but_not_known_to_be_updated_or_in_scope(self):
+        item, found = self.detected("WIN-09", base=self.EDR_BASE, knowledge=Pinned(EDR))
+        entry = found["Fixture EDR"]
+        self.assertEqual((entry["installed"], entry["active"], entry["updated"], entry["inScope"]), (True, True, None, None))
+        self.assertIn("null", item["evidence"]["details"]["factsNote"])
+        # The administrator reads the same separate facts in plain words, "noma’lum" where nothing was evidenced.
+        self.assertIn("Fixture EDR (faol: ha, imzolar yangi: noma’lum, real-time himoya: noma’lum)", item["reason"])
+
+    def test_the_facts_in_the_reason_follow_the_evidence_for_defender(self):
+        item, _found = self.detected("WIN-06", base=fx.base_records(defender=DEFENDER_ON, services=services(("Spooler", "Running"))))
+        self.assertIn("Microsoft Defender Antivirus (faol: ha, imzolar yangi: noma’lum, real-time himoya: ha)", item["reason"])
+        realtime_off = [{**DEFENDER_ON[0], "RealTimeProtectionEnabled": False}]
+        item, _found = self.detected("WIN-06", base=fx.base_records(defender=realtime_off, services=services(("Spooler", "Running"))))
+        self.assertIn("real-time himoya: yo‘q", item["reason"])
+        self.assertEqual(item["outcome"], "pass")
+
+    def test_a_stopped_product_is_installed_but_not_active(self):
+        _item, found = self.detected("WIN-09", base=fx.base_records(services=services(("FixtureEdrAgent", "Stopped"))), knowledge=Pinned(EDR))
+        entry = found["Fixture EDR"]
+        self.assertEqual((entry["installed"], entry["active"], entry["updated"], entry["inScope"]), (True, False, None, None))
+
+    def test_defender_adds_the_real_time_protection_as_its_own_scope_fact(self):
+        _item, found = self.detected("WIN-06", base=fx.base_records(defender=DEFENDER_ON, services=services(("Spooler", "Running"))))
+        entry = found["Microsoft Defender Antivirus"]
+        self.assertEqual((entry["installed"], entry["active"], entry["updated"], entry["inScope"]), (True, True, None, True))
+        realtime_off = [{**DEFENDER_ON[0], "RealTimeProtectionEnabled": False}]
+        item, found = self.detected("WIN-06", base=fx.base_records(defender=realtime_off, services=services(("Spooler", "Running"))))
+        entry = found["Microsoft Defender Antivirus"]
+        self.assertEqual((entry["active"], entry["inScope"], item["outcome"]), (True, False, "pass"))  # the verdict rule of WIN-06 is unchanged
+        unreadable = [{**DEFENDER_ON[0], "RealTimeProtectionEnabled": None}]
+        _item, found = self.detected("WIN-06", base=fx.base_records(defender=unreadable, services=services(("Spooler", "Running"))))
+        self.assertIsNone(found["Microsoft Defender Antivirus"]["inScope"])
+
+    def test_the_security_center_signature_claim_is_the_only_updated_evidence(self):
+        current = [fx.observed("antivirus", [center("Windows Defender", ON)])]
+        _item, found = self.detected("WIN-06", base=fx.base_records(defender=DEFENDER_ON, services=services(("Spooler", "Running"))), extended=current)
+        entry = found["Microsoft Defender Antivirus"]
+        self.assertEqual((entry["active"], entry["updated"], entry["inScope"]), (True, True, True))
+        outdated = [fx.observed("antivirus", [center("Windows Defender", self.OUTDATED)])]
+        item, found = self.detected("WIN-06", base=fx.base_records(defender=DEFENDER_ON, services=services(("Spooler", "Running"))), extended=outdated)
+        entry = found["Microsoft Defender Antivirus"]
+        self.assertEqual((entry["active"], entry["updated"]), (True, False))
+        self.assertEqual(item["outcome"], "pass")  # a stale signature is a separate fact, not a changed WIN-06 verdict
+        unreadable = [fx.observed("antivirus", [center("Windows Defender", 0x061180)])]
+        _item, found = self.detected("WIN-06", base=fx.base_records(defender=DEFENDER_ON, services=services(("Spooler", "Running"))), extended=unreadable)
+        self.assertIsNone(found["Microsoft Defender Antivirus"]["updated"])
+
+    def test_a_product_reported_by_a_single_source_with_an_unreadable_state_has_no_active_fact(self):
+        _item, found = self.detected("WIN-06", extended=[fx.observed("antivirus", [center("Fixture Shield", 0x074180)])], knowledge=Pinned(ANTIVIRUS))
+        entry = found["Fixture Shield"]
+        self.assertEqual((entry["installed"], entry["active"], entry["updated"], entry["inScope"]), (True, None, None, None))
+
+    def test_disagreeing_sources_leave_the_facts_unknown(self):
+        base = fx.base_records(defender=DEFENDER_ON, services=services(("Spooler", "Running")))
+        off = [fx.observed("antivirus", [center("Windows Defender", OFF)])]
+        item, found = self.detected("WIN-06", base=base, extended=off)
+        entry = found["Microsoft Defender Antivirus"]
+        self.assertEqual((entry["state"], entry["active"], item["outcome"]), ("conflict", None, "observed"))
 
 
 if __name__ == "__main__":

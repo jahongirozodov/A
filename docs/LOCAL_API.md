@@ -171,7 +171,7 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-platform-eviden
 
 | Bo‘lim | Qabul qilinadigan dalil | Natijaning doirasi |
 |---|---|---|
-| `windows` | `enableLua` uchun `true`/`false` yoki `1`/`0`, `consentPromptBehaviorAdmin` uchun 0–5, `secureBoot` uchun `enabled`, `disabled`, `unsupported` yoki `unknown`; ixtiyoriy `passwordPolicy` obyekti ([Lokal parol siyosatini import qilish](#lokal-parol-siyosatini-import-qilish-win-13)) | UAC konfiguratsiyasi, administrator so‘rovi siyosati, taqdim etilgan Secure Boot holati va lokal parol siyosati (WIN-13) |
+| `windows` | `enableLua` uchun `true`/`false` yoki `1`/`0`, `consentPromptBehaviorAdmin` uchun 0–5, `secureBoot` uchun `enabled`, `disabled`, `unsupported` yoki `unknown`; ixtiyoriy `passwordPolicy` obyekti ([Lokal parol siyosatini import qilish](#lokal-parol-siyosatini-import-qilish-win-13)); ixtiyoriy `gpresultXml`, `auditPolicyCsv`, `laps` va `backup` ([Windows xavfsizlik sozlamalari dalili](#windows-xavfsizlik-sozlamalari-dalilini-import-qilish-win-20-21-29-30)) | UAC konfiguratsiyasi, administrator so‘rovi siyosati, taqdim etilgan Secure Boot holati, lokal parol siyosati (WIN-13), qo‘llangan GPO (WIN-20), audit siyosati (WIN-21), LAPS atributi (WIN-29) va zaxira (WIN-30) |
 | `linux` | `appArmorEnabled` mantiqiy qiymat, `appArmorEnforceProfiles` va `appArmorComplainProfiles` uchun 0–1 000 000 oralig‘idagi butun son | AppArmor yoqilganligi va profil rejimlarining umumiy soni |
 | `activeDirectory` | Ta’riflar to‘liqligi uchun `complete`, 100 tagacha anonim `policies`. Minimal uzunlik uchun 0–255, tarix uchun 0–1024, bloklash chegarasi uchun 0–65535 va ikki mantiqiy sozlama | Taqdim etilgan maxsus parol siyosati ta’riflari |
 
@@ -179,7 +179,7 @@ Faqat ruxsat etilgan, yaroqli qiymatlar saqlanadi. Yetishmagan nazorat `not_chec
 
 ## Windows nazoratlari (WIN-02…WIN-17)
 
-Windows qurilmasi WinRM HTTPS orqali o‘qilganda kollektor ikkita doimiy PowerShell skriptini ketma-ket bajaradi. Birinchi skript OS, build, hotfix, Defender, firewall, SMB, BitLocker, lokal hisoblar, ulashuvlar va xizmatlarni o‘qiydi. Ikkinchi skript (`windows_extended`) faqat o‘qiydi: `StdRegProv` orqali ruxsat etilgan `HKLM` kalitlari (ikkala `Uninstall` bo‘limi va Terminal Server), `Win32_Group` va `Win32_GroupUser`, ulashuvlarning xavfsizlik deskriptori, Security Center `AntiVirusProduct`, `Win32_NetworkLoginProfile`. `Win32_Product` ishlatilmaydi, hech qanday o‘zgartiruvchi cmdlet yoki metod yo‘q, qatorlar soni va muddat chegaralangan. Ikkinchi o‘tish bajarilmasa, birinchi o‘tish natijasi saqlanadi va cheklov hisobotda yoziladi. Parol xeshlari, BitLocker tiklash kalitlari va LAPS parollari o‘qilmaydi.
+Windows qurilmasi WinRM HTTPS orqali o‘qilganda kollektor ikkita doimiy PowerShell skriptini ketma-ket bajaradi (undan keyin WIN-18…33 uchun yana ikkitasi: [Windows xavfsizlik sozlamalari nazoratlari](#windows-xavfsizlik-sozlamalari-nazoratlari-win-18win-33)). Birinchi skript OS, build, hotfix, Defender, firewall, SMB, BitLocker, lokal hisoblar, ulashuvlar va xizmatlarni o‘qiydi. Ikkinchi skript (`windows_extended`) faqat o‘qiydi: `StdRegProv` orqali ruxsat etilgan `HKLM` kalitlari (ikkala `Uninstall` bo‘limi va Terminal Server), `Win32_Group` va `Win32_GroupUser`, ulashuvlarning xavfsizlik deskriptori, Security Center `AntiVirusProduct`, `Win32_NetworkLoginProfile`. `Win32_Product` ishlatilmaydi, hech qanday o‘zgartiruvchi cmdlet yoki metod yo‘q, qatorlar soni va muddat chegaralangan. Ikkinchi o‘tish bajarilmasa, birinchi o‘tish natijasi saqlanadi va cheklov hisobotda yoziladi. Parol xeshlari, BitLocker tiklash kalitlari va LAPS parollari o‘qilmaydi.
 
 Har bir `WIN-*` nazorat saqlangan xom dalildan hosila natija beradi (`evidence.method = windows_control_analysis`); `evidence.details.sources` manba tekshiruvlarini SHA-256 bilan ko‘rsatadi. Manba yo‘q, muvaffaqiyatsiz, takrorlangan, kesilgan yoki yaroqsiz bo‘lsa natija `not_checked`, `permission_denied` yoki `error`; hech qachon `pass` emas.
 
@@ -231,6 +231,75 @@ Lokal parol siyosati jonli CIM orqali faqat o‘qish rejimida olinmaydi. Adminis
 ```
 
 Sonlar oraliqlari: `minimumPasswordLength` 0–128, `maximumPasswordAge` −1–999 (−1 muddatsiz), `minimumPasswordAge` 0–999, `passwordHistorySize` 0–24, `lockoutBadCount` 0–999; `passwordComplexity` va `clearTextPassword` mantiqiy qiymat yoki `0`/`1`. Oraliqdan tashqari yoki turi noto‘g‘ri qiymat saqlanmaydi (u «noma’lum» bo‘ladi). Natija `WIN-13`, `observed`; `windowsPolicy` parol maydonlari berilgan bo‘lsa `assessment` baholanadi: mezonga mos kelmasa `finding`, qiymat yetishmasa `not_checked`, hammasi mos bo‘lsa `pass`. Bu operator taqdim etgan fayl dalili; u jonli audit natijasi bilan aralashmaydi va qurilmaning haqiqiy holatini isbotlamaydi.
+
+## Windows xavfsizlik sozlamalari nazoratlari (WIN-18…WIN-33)
+
+Birinchi ikki o‘tishdan keyin kollektor ikkita doimiy, faqat o‘qiydigan PowerShell skriptini yana ketma-ket bajaradi (`windows_hardening_read`; har biri alohida jarayon va alohida xato chegarasi, birinchi ikki o‘tish natijasi har qanday xatoda saqlanadi). **Sozlamalar skripti** `StdRegProv` getterlari (`GetDWORDValue`, `GetStringValue`, `GetExpandedStringValue`, `EnumKey`, `EnumValues`) bilan qat’iy jadvaldagi `HKLM` kalitlarini (USBSTOR, RemovableStorageDevices, Policies\System, SecureBoot\State, LAPS, W32Time, LLMNR, WPAD, SMB1, LmCompatibilityLevel, SCHANNEL), to‘rt Run kalitini va yuklangan foydalanuvchi to‘plamlaridagi ekran saqlagich kalitlarini (`HKU`, faqat qurilmaning o‘zi ro‘yxatlagan lokal SID va ikki qat’iy ichki kalit), shuningdek `Win32_StartupCommand`, `Win32_NTEventlogFile` (Security jurnali hajmi va almashtirish qoidasi; hodisalar o‘qilmaydi), `Win32_NetworkAdapterConfiguration` va `Win32_ShadowCopy` (faqat mavjudligi va vaqti) ni o‘qiydi. **Sinflar skripti** `MSFT_ScheduledTask`, `Win32_EncryptableVolume`, `Win32_Tpm`, `Win32_DeviceGuard`, `RSOP_GPO`, `Win32_UTCTime` va `Win32_OperatingSystem` (tizim diski) ni o‘qiydi; faqat holatni qaytaruvchi uchta getter metodiga ruxsat bor: `GetEncryptionMethod`, `IsEnabled`, `IsActivated`. Kalit himoyachilari, tiklash paroli, TPM egalik siri, LAPS paroli, parol xeshlari, vazifa argumentlari va buyruq qatori argumentlari o‘qilmaydi yoki saqlanmaydi (faqat dastur yo‘li va argument bor-yo‘qligi). Skriptlar `WIN-HARDENING-SETTINGS` va `WIN-HARDENING-CLASSES` xato tekshiruvlarini beradi; ular bajarilmasa, tegishli nazorat shu o‘tishning o‘z natijasi (`error`, `permission_denied` yoki `not_checked`) va sababi bilan qoladi, `pass` bo‘lmaydi, avtorizatsiyalangan modul holati esa `limited` bo‘ladi.
+
+Har bir nazorat saqlangan xom dalildan hosila natija beradi (`evidence.method = windows_control_analysis`, `details.sources` SHA-256 bilan). Manba yo‘q, takrorlangan, kesilgan, yaroqsiz, o‘qilmagan yoki ruxsat rad etilgan bo‘lsa natija `pass` bo‘lmaydi; reyestrda «o‘rnatilmagan» qiymat xavfsiz ham, xavfli ham deb hisoblanmaydi (nazoratda aksi yozilmagan bo‘lsa).
+
+| Nazorat | Manba | Natija |
+|---|---|---|
+| `WIN-18` | `Win32_EncryptableVolume` (`ProtectionStatus`, `ConversionStatus`), `GetEncryptionMethod`, tizim diski | Tizim diski himoyalanmagan bo‘lsa `finding`; himoyalangan, to‘liq shifrlangan va usul kuchli o‘qilgan bo‘lsa `pass`; usul o‘qilmasa, apparat/eski usulda, oraliq holatda yoki ro‘yxat to‘liq bo‘lmasa `observed`. Ma’lumot disklari alohida ko‘rsatiladi. Kalitlar o‘qilmaydi |
+| `WIN-19` | `USBSTOR\Start`, `RemovableStorageDevices` va `StorageDevicePolicies` qiymatlari | `observed` (bloklangan, faqat o‘qish, cheklanmagan, noma’lum); `usbStoragePolicy` bilan baholanadi |
+| `WIN-20` | `RSOP_GPO` yoki oflayn `gpresult /x` | Qo‘llangan va rad etilgan GPO nomlari `observed`; `requiredGpos` bilan baholanadi |
+| `WIN-21` | `Win32_NTEventlogFile` Security (`MaxFileSize`, `OverWritePolicy`), oflayn `auditpol /backup` | `observed`; `securityLogMinMB` va `requiredAuditSettings` bilan baholanadi |
+| `WIN-22` | `EnableLUA`, `ConsentPromptBehaviorAdmin` | UAC o‘chiq yoki so‘rovsiz ko‘tarilish `finding`; yoqilgan va so‘rov bilan (1–4) `pass`; standart (5) yoki o‘qilmagan `observed`/`not_checked` |
+| `WIN-23` | `Win32_Service`, imzolangan `windows-service` yozuvi | Yoqilgan xizmat ro‘yxat darajasi bilan `finding`; hech biri yoqilmagan va ro‘yxat to‘liq bo‘lsa `pass`; bo‘sh xizmatlar ro‘yxati o‘qilmagan hisoblanadi (`not_checked`) va hech qachon `pass` bermaydi; imzolangan ro‘yxat yo‘q bo‘lsa `observed`; `forbiddenServices` va `allowedServices` bilan to‘ldiriladi |
+| `WIN-24` | Run/RunOnce kalitlari, `Win32_StartupCommand` | Kompyuter bo‘yicha Run yozuvi foydalanuvchi yoza oladigan yo‘ldan bo‘lsa `suspected` topilma; aks holda `observed`; `allowedAutoruns` bilan baholanadi (bo‘sh ro‘yxat `observed` qoladi, `pass` bermaydi) |
+| `WIN-25` | `MSFT_ScheduledTask` (faqat dastur yo‘li) | SYSTEM vazifasi foydalanuvchi yoza oladigan yo‘ldan `suspected` topilma (`Yuqori`); aks holda `observed`; `allowedScheduledTasks` bilan baholanadi (bo‘sh ro‘yxat `observed` qoladi, `pass` bermaydi) |
+| `WIN-26` | `UEFISecureBootEnabled` | 1 `pass`, 0 `finding`; yo‘q yoki o‘qilmagan `not_checked`, rad etilgan `permission_denied` |
+| `WIN-27` | `Win32_Tpm` (`IsEnabled`, `IsActivated`, `SpecVersion`) | Mavjud, lekin yoqilmagan/faol emas `finding`; yoqilgan, faol va 2.0 `pass`; TPM yo‘q `observed` (`tpmRequired` bilan baholanadi) |
+| `WIN-28` | `Win32_DeviceGuard` `SecurityServicesRunning` va `SecurityServicesConfigured` | Credential Guard ishlayotgan `pass`; sozlangan, lekin ishlamayotgan `finding`; ikkalasi yo‘q `observed` (`credentialGuardRequired` bilan baholanadi) |
+| `WIN-29` | LAPS siyosati kalitlari mavjudligi; oflayn `msLAPS-PasswordExpirationTime` atributi | Jonli reyestr hech qachon `pass` bermaydi: o‘chirilgan siyosat yoki domen kompyuterida siyosat yo‘qligi `finding`, sozlangan siyosat `observed`. Atribut importi: atribut bor va `expiresUtc` `collectedAtUtc` dan keyin bo‘lsa `pass`; atribut bor, lekin ikkala vaqtdan biri berilmagan bo‘lsa `observed`; atribut yo‘q yoki muddati o‘tgan bo‘lsa `finding`; yaroqsiz vaqt maydoni butun bo‘limni `not_checked` qiladi. Parol hech qachon o‘qilmaydi |
+| `WIN-30` | `Win32_ShadowCopy` (soni, sanasi); oflayn zaxira dalili | Soya nusxa zaxira emas, `observed`; faqat operator dalili `backupMaxAgeDays` bilan baholanadi; dalil bo‘lmasa noma’lum |
+| `WIN-31` | `W32Time` xizmati, `Type`/`NtpServer` (guruh siyosati mahalliydan ustun), bitta soat o‘lchovi | `NoSync`, o‘chirilgan yoki avtomatik bo‘lib to‘xtagan xizmat `finding`; ishlayotgan xizmat va aniq tur `pass`; qolgani `observed`. Soat farqi axborot uchun |
+| `WIN-32` | `InactivityTimeoutSecs` va yuklangan foydalanuvchi to‘plamlarida `ScreenSaveTimeOut`, `ScreenSaverIsSecure` | `observed`; `screenLockMaxSeconds` bilan baholanadi |
+| `WIN-33` | SMBv1 (server, mijoz), LLMNR, NetBIOS, WPAD, SSL 2.0/3.0, TLS 1.0/1.1, NTLMv1 | Aniq yoqilgan komponent `finding`; hammasi aniq o‘chirilgan bo‘lsa `pass`; OS standarti yoki o‘qilmagan holat `observed` |
+
+Antivirus va EDR (`WIN-06`, `WIN-09`): har bir aniqlangan mahsulot `evidence.details.detected[*]` ichida to‘rtta alohida holat bilan keladi: `installed` (mahsulot belgisi topildi), `active` (xizmat yoki Security Center holati: `true`, `false` yoki `null`), `updated` (mahsulotning o‘z imzo holati e’loni, Security Center; boshqa dalil bo‘lmasa `null`) va `inScope` (mahsulotning o‘z real-time himoyasi yoqilgani, hozir faqat Defender yozuvidan; aks holda `null`). Dalil bo‘lmagan yoki manbalar zid bo‘lgan holat `null` bo‘ladi, hech qachon `true` emas. Bu holatlar WIN-06 va WIN-09 hukmini o‘zgartirmaydi. Natija matnida ham shu holatlar oddiy so‘zlar bilan beriladi (faol, imzolar yangi, real-time himoya; dalil bo‘lmasa «noma’lum»). `inScope` bu yerda mahsulotning real-time himoyasi yoqilganini bildiradi, qurilma vakolat doirasida ekanini emas. Mahsulotlar ro‘yxati imzolangan `security-product` paketidan keladi (OFFLINE_TRUST.md).
+
+### Windows xavfsizlik sozlamalari mezonlari
+
+Mezonlar yuqoridagi `windowsPolicy` obyektiga qo‘shiladi: administrator **Sozlamalar → Siyosat va mezonlar → Audit siyosati → Windows xavfsizlik sozlamalari siyosati · ixtiyoriy** bo‘limida yoki `PUT /api/policy` orqali beradi. Xizmat saqlashdan oldin tekshiradi (noma’lum maydon, oraliqdan tashqari son, yaroqsiz qiymat yoki takroriy yozuv `400`). Mezon bo‘lmasa nazorat `observed` bo‘lib qoladi va hech qachon `pass` bo‘lmaydi; dalil to‘liq bo‘lmasa (kesilgan ro‘yxat, o‘qilmagan qiymat) mezon bo‘lsa ham hukm chiqarilmaydi. Natijada siyosat versiyasi yoziladi, saqlangan dalil o‘zgarmaydi.
+
+| Maydon | Nazorat | Qabul qilinadigan qiymat |
+|---|---|---|
+| `usbStoragePolicy` | WIN-19 | `block` (USB saqlash bloklangan bo‘lishi shart) yoki `readOnly` (bloklangan yoki faqat o‘qish yetarli) |
+| `requiredGpos` | WIN-20 | 200 tagacha GPO nomi |
+| `securityLogMinMB` | WIN-21: jurnal chegarasi shundan kichik yoki to‘lganda hodisalarni almashtirmasa `finding`, aks holda `pass` | 1–4096 MB |
+| `requiredAuditSettings` | WIN-21 (oflayn `auditpol`) | 100 tagacha `Kichik toifa=Success`, `=Failure` yoki `=Success and Failure` |
+| `forbiddenServices` | WIN-23: yoqilgan xizmat `finding` | 200 tagacha xizmat nomi |
+| `allowedServices` | WIN-23: imzolangan ro‘yxatdagi xizmatga istisno | 200 tagacha xizmat nomi |
+| `allowedAutoruns` | WIN-24: hammasi ro‘yxatda bo‘lsa `pass`, ro‘yxatdan tashqari yozuv `Past` topilma | 500 tagacha dastur yo‘li yoki nomi (oxiridagi `*` prefiks), har biri 260 belgigacha |
+| `allowedScheduledTasks` | WIN-25: hammasi ro‘yxatda bo‘lsa `pass`, ro‘yxatdan tashqari vazifa `Past` topilma (`\Microsoft\` ostidagi vazifalar solishtirilmaydi) | 500 tagacha vazifa yo‘li, har biri 260 belgigacha |
+| `tpmRequired` | WIN-27: TPM yo‘q bo‘lsa `finding` | `true` yoki `false` |
+| `credentialGuardRequired` | WIN-28: ishlamayotgan bo‘lsa `finding` | `true` yoki `false` |
+| `backupMaxAgeDays` | WIN-30 (oflayn zaxira dalili) | 1–365 kun |
+| `screenLockMaxSeconds` | WIN-32: kompyuter darajasidagi `InactivityTimeoutSecs` chegaradan oshmasa `pass`; undan uzoq yoki yuklangan foydalanuvchida bloklash yo‘q/uzoq bo‘lsa `finding`; faqat foydalanuvchi sozlamasi mos bo‘lsa `observed` (boshqa foydalanuvchilar noma’lum) | 30–86400 soniya |
+
+Policy natijalari `WIN-POLICY-USB`, `WIN-POLICY-GPO`, `WIN-POLICY-SECURITY-LOG`, `WIN-POLICY-SERVICES`, `WIN-POLICY-AUTORUNS`, `WIN-POLICY-TASKS`, `WIN-POLICY-TPM`, `WIN-POLICY-CREDENTIAL-GUARD` va `WIN-POLICY-SCREEN-LOCK` kodlari bilan topilma yaratadi. Audit sozlamani o‘zgartirmaydi, xizmatni to‘xtatmaydi, dasturni o‘chirmaydi.
+
+### Windows xavfsizlik sozlamalari dalilini import qilish (WIN-20, 21, 29, 30)
+
+Administrator mashinada Windows vositalari bilan faylni o‘zi tayyorlaydi; ARKON hech qachon vositani ishga tushirmaydi va mashinaga ulanmaydi. Bo‘limlar `arkon-platform-evidence-v1` faylining `windows` obyektiga yoziladi (import tartibi «Platforma konfiguratsiyasi dalilini import qilish» bo‘limida). Quyidagi qiymatlar format namunasi.
+
+```json
+{"ip": "192.0.2.10", "windows": {
+  "gpresultXml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Rsop>…</Rsop>",
+  "auditPolicyCsv": "Machine Name,Policy Target,Subcategory,Subcategory GUID,Inclusion Setting,Exclusion Setting,Setting Value\n…",
+  "laps": {"passwordExpirationTimePresent": true, "expiresUtc": "2026-12-20T08:00:00Z", "collectedAtUtc": "2026-12-09T08:00:00Z"},
+  "backup": {"tool": "Windows Server Backup", "lastSuccessfulBackupUtc": "2026-12-08T22:00:00Z", "collectedAtUtc": "2026-12-09T08:00:00Z"}}}
+```
+
+| Bo‘lim | Qabul qilinadigan dalil | Natija |
+|---|---|---|
+| `gpresultXml` | `gpresult /x` matni (2 000 000 belgigacha, 500 tagacha GPO). Faqat GPO nomi, identifikatori va qo‘llangan/rad etilgan belgisi saqlanadi; `DOCTYPE`, `ENTITY` va stil ko‘rsatmasi bor hujjat tahlilsiz rad etiladi | `WIN-20` `observed`, `origin: gpresult`; `requiredGpos` bilan baholanadi |
+| `auditPolicyCsv` | `auditpol /backup` CSV matni (262 144 belgigacha, 300 tagacha qator). Faqat kichik toifa nomi, GUID va qiymat (0–3) saqlanadi | `WIN-21` `observed`; `requiredAuditSettings` bilan baholanadi |
+| `laps` | `passwordExpirationTimePresent` (mantiqiy), `expiresUtc` va `collectedAtUtc` (Z yoki siljish bilan ISO 8601; `pass` uchun ikkalasi kerak). Bo‘limning yuqori darajasida nomida «password» bo‘lgan boshqa kalit bo‘lsa fayl butunlay rad etiladi va undan hech narsa saqlanmaydi (ichki obyektlardagi qiymatlar baribir saqlanmaydi) | `WIN-29`: atribut bor va muddat dalil olingan paytdan keyin tugasa `pass`; atribut bor, lekin `expiresUtc` yoki `collectedAtUtc` berilmagan bo‘lsa `observed` (muddat o‘tmaganligi tasdiqlanmadi); atribut yo‘q yoki muddati o‘tgan bo‘lsa `finding`; berilgan vaqt maydoni yaroqsiz bo‘lsa `not_checked` |
+| `backup` | `tool` (64 belgigacha), `lastSuccessfulBackupUtc`, `collectedAtUtc` (oxirgi zaxira dalil olinishidan keyin bo‘lmasligi kerak) | `WIN-30` `observed` (yosh kunlarda); `backupMaxAgeDays` bilan baholanadi; tiklash sinovi tekshirilmaydi |
+
+Yaroqsiz, kesilgan yoki takroriy bo‘lim (LAPS uchun yaroqsiz vaqt maydoni ham) `not_checked` bo‘ladi va undan hech narsa saqlanmaydi. Mezonlar bo‘yicha baho (`requiredGpos`, `requiredAuditSettings`, `backupMaxAgeDays`) import yozuvining `assessment` maydonida va siyosat versiyasi bilan saqlanadi; import yangi topilma yaratmaydi. Bu operator taqdim etgan fayl dalili: u jonli audit bilan aralashmaydi va qurilmaning haqiqiy holatini isbotlamaydi. Fayl yoshi tekshirilmaydi: eski fayl yangisi bilan bir xil baholanadi, shu sababli faylni yangi tayyorlang (`collectedAtUtc` dalil olingan vaqtni ko‘rsatadi). Mezonlar import vaqtida (jonli auditda checkpoint saqlanayotganda) qo‘llanadi va siyosat versiyasi yozuvda saqlanadi; siyosat keyin o‘zgarsa, allaqachon saqlangan yoki import qilingan audit qayta baholanmaydi: yangi audit o‘tkazing yoki faylni qayta import qiling.
 
 ## Kamera va NVR nazoratlari
 

@@ -33,6 +33,8 @@ from .preflight import build_preflight, read_default_route
 from .printer_controls import printer_checks
 from .scope import ScopePlan, address_in_scope, parse_scope
 from .windows_controls import CONTROL_IDS as WINDOWS_CONTROL_IDS, windows_checks, read as read_windows_check
+from .windows_hardening import HARDENING_CONTROL_IDS as WINDOWS_HARDENING_IDS, hardening_checks
+from .windows_hardening_read import OPTIONAL_RAW_IDS as WINDOWS_OPTIONAL_RAW_IDS
 
 
 PHASES = [
@@ -44,7 +46,8 @@ PHASES = [
 ]
 KnowledgeMatcher = Callable[[list[InventoryVersion]], InventoryMatches]
 # Windows controls judged from the stored raw checks (which already decide the module status), like the CAM-/PRN-/IOT- controls.
-WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | {"WIN-05"}
+# The raw checks of optional components (TPM, RSoP, VSS, Run keys ...) are excluded too: a machine without one must not make the module "limited".
+WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | frozenset(WINDOWS_HARDENING_IDS) | WINDOWS_OPTIONAL_RAW_IDS | {"WIN-05"}
 
 
 def _integer(value, name: str, minimum: int, maximum: int) -> int:
@@ -648,6 +651,8 @@ class AuditEngine:
     def _windows_controls(self, run: _Run, device: dict):
         """WIN-* controls of a device read through WinRM; derived only from the checks already stored for it and the pinned signed Windows records."""
         checks, findings = windows_checks(device["ip"], device["checks"], run.windows_knowledge)
+        more_checks, more_findings = hardening_checks(device["ip"], device["checks"], run.windows_knowledge)
+        checks, findings = checks + more_checks, findings + more_findings
         device["checks"].extend(checks)
         for item in findings:
             item["device"] = device["name"]

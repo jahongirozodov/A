@@ -1,4 +1,5 @@
 """Offline assessment of allowlisted Windows configuration evidence."""
+from .windows_import_evidence import evaluate_audit_policy, evaluate_backup, evaluate_gpresult, evaluate_laps
 
 
 _SECURE_BOOT_ASSESSMENTS = {
@@ -88,4 +89,8 @@ def evaluate_windows_configuration(settings: object) -> list[tuple[str, str, str
     ]
     if "passwordPolicy" in fields:
         results.append(("WIN-13", "Lokal parol siyosati", *_password_policy(fields["passwordPolicy"])))
+    # Exports of the Windows tools (WIN-20, WIN-21, WIN-29, WIN-30); each is read as text or a small object and never executed.
+    for name, evaluator in (("gpresultXml", evaluate_gpresult), ("auditPolicyCsv", evaluate_audit_policy), ("laps", evaluate_laps), ("backup", evaluate_backup)):
+        if name in fields:
+            results.append(evaluator(fields[name]))
     return results

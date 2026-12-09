@@ -4663,20 +4663,43 @@ function toggleFullscreen(){
     ['passwordHistoryMin', 'Lokal parol tarixi kamida (ta parol)', 0, 24, 'Qayta ishlatib bo‘lmaydigan eski parollar soni.'],
     ['lockoutThresholdMax', 'Lokal bloklash chegarasi ko‘pi bilan (urinish)', 1, 999, 'Shu urinishdan keyin hisob bloklanishi kerak.']
   ];
+  // Windows hardening criteria (WIN-19 ... WIN-32). Without a value the control stays "kuzatildi"; it never passes for want of a rule.
+  // List rows: field, label, hint, most entries, longest entry (the same limits the service enforces).
+  var windowsHardeningListFields = [
+    ['forbiddenServices', 'Windows: taqiqlangan xizmatlar', 'Xizmat nomi, har qatorda bitta (masalan, RemoteRegistry). Ishlayotgan yoki yoqilgan xizmat topilsa, topilma chiqadi. Xizmat to‘xtatilmaydi.', 200, 128],
+    ['allowedServices', 'Windows: ruxsat etilgan xizmatlar (istisno)', 'Imzolangan xavfli xizmatlar ro‘yxatida bo‘lsa ham, bu yerdagi xizmat topilma bermaydi.', 200, 128],
+    ['allowedAutoruns', 'Windows: ruxsat etilgan avtomatik ishga tushuvchi dasturlar', 'Dastur yo‘li yoki nomi, har qatorda bitta. Oxiridagi «*» shu matn bilan boshlanadigan hammasini bildiradi. Ro‘yxatdan tashqari dastur kuzatiladi.', 500, 260],
+    ['allowedScheduledTasks', 'Windows: ruxsat etilgan rejalashtirilgan vazifalar', 'Vazifa yo‘li, masalan «\\Vendor\\Backup». Oxiridagi «*» shu matn bilan boshlanadigan hammasini bildiradi.', 500, 260],
+    ['requiredGpos', 'Windows: qo‘llanishi shart bo‘lgan GPO', 'GPO nomi, har qatorda bitta. Offlayn gpresult XML ma’lumotida shu nomli qo‘llangan GPO bo‘lmasa, topilma chiqadi.', 200, 128],
+    ['requiredAuditSettings', 'Windows: talab qilingan audit sozlamalari', 'Har qatorda «Kichik toifa=Success», «Kichik toifa=Failure» yoki «Kichik toifa=Success and Failure». Offlayn auditpol zaxira faylidagi qiymat bilan solishtiriladi.', 100, 128]
+  ];
+  var windowsHardeningNumberFields = [
+    ['screenLockMaxSeconds', 'Ekran bloklash muddati ko‘pi bilan (soniya)', 30, 86400, 'Foydalanuvchi harakatsiz qolgach, ekran shundan oldin bloklanishi kerak.'],
+    ['securityLogMinMB', 'Security jurnali hajmi kamida (MB)', 1, 4096, 'Jurnal chegarasi shundan kichik bo‘lsa, topilma chiqadi. Jurnal mazmuni o‘qilmaydi.'],
+    ['backupMaxAgeDays', 'Oxirgi zaxira ko‘pi bilan (kun)', 1, 365, 'Offlayn zaxira ma’lumotidagi oxirgi nusxa shundan eski bo‘lsa, topilma chiqadi.']
+  ];
+  var windowsHardeningFlags = [
+    ['tpmRequired', 'TPM talab qilinadi', 'Belgi qo‘yilsa, TPM yo‘q, o‘chiq yoki faollashtirilmagan bo‘lsa, topilma chiqadi.'],
+    ['credentialGuardRequired', 'Credential Guard talab qilinadi', 'Belgi qo‘yilsa, Credential Guard ishlamayotgan bo‘lsa, topilma chiqadi.']
+  ];
+  var windowsUsbChoices = [['', 'Baholanmaydi'], ['block', 'USB saqlash qurilmalari bloklangan bo‘lishi shart'], ['readOnly', 'Bloklangan yoki faqat o‘qish rejimida bo‘lsa yetarli']];
+  var windowsAuditSetting = /^.+=\s*(success|failure|success and failure)\s*$/i;
   function parseWindowsPolicy(values) {
     var result = {}, source = values || {};
-    windowsListFields.forEach(function (rule) {
-      var entries = policyLines(source[rule[0]]), seen = {};
+    windowsListFields.concat(windowsHardeningListFields).forEach(function (rule) {
+      var entries = policyLines(source[rule[0]]), seen = {}, longest = rule[4] || 128;
+      if (rule[3] && entries.length > rule[3]) throw new Error(rule[1] + ': ko‘pi bilan ' + rule[3] + ' ta qator yozish mumkin.');
       entries.forEach(function (entry, index) {
         var folded = entry.toLocaleLowerCase();
-        if (entry.length > 128) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: 128 belgidan oshmasin.');
+        if (entry.length > longest) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: ' + longest + ' belgidan oshmasin.');
         if (rule[0] === 'specialSoftware' && !/^[^@]+@[^@]+$/.test(entry)) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: «Dastur@qurilma» shaklida yozing, masalan «Notepad++@10.1.0.5».');
+        if (rule[0] === 'requiredAuditSettings' && !windowsAuditSetting.test(entry)) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: «Kichik toifa=Success», «Kichik toifa=Failure» yoki «Kichik toifa=Success and Failure» shaklida yozing.');
         if (seen[folded]) throw new Error(rule[1] + ', ' + (index + 1) + '-qator: bu yozuv takrorlangan.');
         seen[folded] = 1;
       });
       if (entries.length) result[rule[0]] = entries;
     });
-    windowsNumberFields.forEach(function (rule) {
+    windowsNumberFields.concat(windowsHardeningNumberFields).forEach(function (rule) {
       var raw = String(source[rule[0]] == null ? '' : source[rule[0]]).trim();
       if (raw === '') return;
       var number = Number(raw);
@@ -4684,6 +4707,12 @@ function toggleFullscreen(){
       result[rule[0]] = number;
     });
     if (source.passwordComplexityRequired === true) result.passwordComplexityRequired = true;
+    windowsHardeningFlags.forEach(function (rule) { if (source[rule[0]] === true) result[rule[0]] = true; });
+    var usb = String(source.usbStoragePolicy == null ? '' : source.usbStoragePolicy).trim();
+    if (usb !== '') {
+      if (usb !== 'block' && usb !== 'readOnly') throw new Error('USB saqlash qurilmalari siyosati: ro‘yxatdagi variantlardan birini tanlang.');
+      result.usbStoragePolicy = usb;
+    }
     return result;
   }
   function formatWindowsList(value) { return (Array.isArray(value) ? value : []).join('\n'); }
@@ -4727,6 +4756,12 @@ function toggleFullscreen(){
           '<div class="runtime-form-grid">' + windowsNumberFields.map(function (rule) { return field(rule[1], 'policyWin-' + rule[0], input('policyWin-' + rule[0], windows[rule[0]] == null ? '' : windows[rule[0]], ' type="number" min="' + rule[2] + '" max="' + rule[3] + '" step="1"'), rule[4] + ' ' + rule[2] + '–' + rule[3] + '.'); }).join('') + '</div>' +
           '<label class="runtime-check"><input type="checkbox" name="policyWin-passwordComplexityRequired"' + (windows.passwordComplexityRequired === true ? ' checked' : '') + '><span>Lokal parol murakkabligi talab qilinadi<small>Belgi qo‘yilsa, offlayn secedit ma’lumotida murakkablik o‘chiq bo‘lsa, topilma chiqadi.</small></span></label>',
           'Dastur nomi bitta qator: «Nom» (to‘liq nom), «Nom*» (shu matn bilan boshlanadi) yoki «Nom|versiya». Bo‘sh maydon bo‘yicha baholash o‘tkazilmaydi: natija «kuzatildi» bo‘lib qoladi, hech qachon «mos» bo‘lmaydi. Audit hech narsani o‘chirmaydi va o‘zgartirmaydi.') +
+        group('Windows xavfsizlik sozlamalari siyosati · ixtiyoriy',
+          field('USB saqlash qurilmalari siyosati', 'policyWin-usbStoragePolicy', select('policyWin-usbStoragePolicy', windowsUsbChoices, windows.usbStoragePolicy || ''), 'USBSTOR va RemovableStorageDevices reyestr qiymatlari shu talab bilan solishtiriladi. Qurilma ulanishi o‘zgartirilmaydi.') +
+          windowsHardeningListFields.map(function (rule) { return field(rule[1], 'policyWin-' + rule[0], textarea('policyWin-' + rule[0], formatWindowsList(windows[rule[0]]), ' rows="3" spellcheck="false" class="runtime-code-input" maxlength="64000"' + (rule[0] === 'requiredAuditSettings' ? ' placeholder="Logon=Success and Failure\nProcess Creation=Success"' : rule[0] === 'forbiddenServices' ? ' placeholder="RemoteRegistry\nTlntSvr"' : '')), rule[2]); }).join('') +
+          '<div class="runtime-form-grid">' + windowsHardeningNumberFields.map(function (rule) { return field(rule[1], 'policyWin-' + rule[0], input('policyWin-' + rule[0], windows[rule[0]] == null ? '' : windows[rule[0]], ' type="number" min="' + rule[2] + '" max="' + rule[3] + '" step="1"'), rule[4] + ' ' + rule[2] + '–' + rule[3] + '.'); }).join('') + '</div>' +
+          windowsHardeningFlags.map(function (rule) { return '<label class="runtime-check"><input type="checkbox" name="policyWin-' + esc(rule[0]) + '"' + (windows[rule[0]] === true ? ' checked' : '') + '><span>' + esc(rule[1]) + '<small>' + esc(rule[2]) + '</small></span></label>'; }).join(''),
+          'BitLocker, Secure Boot, UAC va eskirgan protokollar kabi nazoratlar mezon talab qilmaydi. Bu yerdagi mezonlar bo‘sh bo‘lsa, tegishli nazorat «kuzatildi» bo‘lib qoladi va hech qachon «mos» deb belgilanmaydi. Mezonlar audit saqlanayotganda yoki fayl import qilinayotganda qo‘llanadi; keyin o‘zgartirsangiz, tugagan audit qayta baholanmaydi (yangi audit o‘tkazing yoki faylni qayta import qiling). Audit sozlamani o‘zgartirmaydi, xizmatni to‘xtatmaydi.') +
         group('Izoh', field('Siyosat izohi · ixtiyoriy', 'policyNotes', textarea('policyNotes', policy.notes || '', ' rows="2" maxlength="2000"'), 'Masalan, kim va qachon tasdiqlagani.')) +
         '<p class="runtime-muted">Aktivlar muhimligi, veb-server dasturlarining taqiqlangan ro‘yxati, veb-kirish qoidalari (portlar va HTTP) hamda istisnolar bu shaklda o‘zgarmaydi; ularni pastdagi JSON hujjat orqali tahrirlash mumkin. JSON dagi eski «allowedServices» ro‘yxati hisobga olinmaydi: xizmatlar yuqoridagi TCP portlar ro‘yxati bo‘yicha baholanadi.</p>' + formError() + (admin ? '<div class="buttons"><button type="submit" class="primary">Siyosatni saqlash</button></div>' : '') + '</fieldset></form>' + (admin ? '' : banner('Siyosatni administrator o‘zgartiradi.')) + jsonEditor('Ilg‘or: siyosatning JSON hujjati', 'policyJson', policy, '/api/policy');
     }
@@ -4784,7 +4819,9 @@ function toggleFullscreen(){
     policyThresholds.forEach(function (rule) { values.thresholds[rule[0]] = fd.get('policyLimit-' + rule[0]) || ''; });
     values.network = {approved: fd.get('policyApproved'), services: fd.get('policyServices'), zones: fd.get('policyZones'), rules: fd.get('policyRules')};
     values.windows = {passwordComplexityRequired: fd.has('policyWin-passwordComplexityRequired')};
-    windowsListFields.concat(windowsNumberFields).forEach(function (rule) { values.windows[rule[0]] = fd.get('policyWin-' + rule[0]) || ''; });
+    windowsListFields.concat(windowsNumberFields, windowsHardeningListFields, windowsHardeningNumberFields).forEach(function (rule) { values.windows[rule[0]] = fd.get('policyWin-' + rule[0]) || ''; });
+    windowsHardeningFlags.forEach(function (rule) { values.windows[rule[0]] = fd.has('policyWin-' + rule[0]); });
+    values.windows.usbStoragePolicy = fd.get('policyWin-usbStoragePolicy') || '';
     S.policy = await api.put('/api/policy', buildPolicyDocument(S.policy, values));
     preserveRender(); notify('Siyosat tekshirilib saqlandi.');
   }

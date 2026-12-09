@@ -19,6 +19,9 @@ version. With no ``windowsPolicy`` the audit only reports what it saw: it never 
 * ``inactiveAccountDays`` (WIN-12): an enabled local account whose last logon is older than this many days is a finding.
 * ``passwordMinLength``, ``passwordMaxAgeDays``, ``passwordHistoryMin``, ``lockoutThresholdMax``, ``passwordComplexityRequired`` (WIN-13):
   limits for the local password policy the operator exported with ``secedit`` and imported as offline evidence.
+* ``usbStoragePolicy``, ``requiredGpos``, ``securityLogMinMB``, ``requiredAuditSettings``, ``forbiddenServices``, ``allowedServices``,
+  ``allowedAutoruns``, ``allowedScheduledTasks``, ``tpmRequired``, ``credentialGuardRequired``, ``backupMaxAgeDays``, ``screenLockMaxSeconds``
+  (WIN-19 ... WIN-32): see ``windows_hardening_policy``.
 """
 from __future__ import annotations
 
@@ -29,15 +32,26 @@ from .configuration_evidence import PLATFORM_CONFIGURATION_FORMAT, configuration
 from .network import finding
 from .windows_controls import DERIVED_METHOD, read
 
-_LISTS = {"deniedSoftware": 500, "allowedSoftware": 500, "specialSoftware": 500, "allowedAdministrators": 200}
+_LISTS = {"deniedSoftware": 500, "allowedSoftware": 500, "specialSoftware": 500, "allowedAdministrators": 200, "forbiddenServices": 200, "allowedServices": 200,
+          "allowedAutoruns": 500, "allowedScheduledTasks": 500, "requiredGpos": 200, "requiredAuditSettings": 100}
 _NUMBERS = {"inactiveAccountDays": (1, 3650), "passwordMinLength": (1, 128), "passwordMaxAgeDays": (1, 999),
-            "passwordHistoryMin": (0, 24), "lockoutThresholdMax": (1, 999)}
-_FIELDS = set(_LISTS) | set(_NUMBERS) | {"passwordComplexityRequired"}
+            "passwordHistoryMin": (0, 24), "lockoutThresholdMax": (1, 999), "screenLockMaxSeconds": (30, 86400), "securityLogMinMB": (1, 4096),
+            "backupMaxAgeDays": (1, 365)}
+_FLAGS = ("passwordComplexityRequired", "tpmRequired", "credentialGuardRequired")
+_CHOICES = {"usbStoragePolicy": ("block", "readOnly")}
+_ENTRY_LIMIT = {"allowedAutoruns": 260, "allowedScheduledTasks": 260}
+_FIELDS = set(_LISTS) | set(_NUMBERS) | set(_FLAGS) | set(_CHOICES)
 _LABELS = {"deniedSoftware": "Windows: taqiqlangan dasturlar", "allowedSoftware": "Windows: ruxsat etilgan dasturlar",
            "specialSoftware": "Windows: alohida ruxsat berilgan dasturlar", "allowedAdministrators": "Lokal administratorlar guruhida ruxsat etilgan hisoblar",
            "inactiveAccountDays": "Lokal hisob faolsizligi ko‘pi bilan (kun)", "passwordMinLength": "Lokal parol uzunligi kamida",
            "passwordMaxAgeDays": "Lokal parol amal qilish muddati ko‘pi bilan (kun)", "passwordHistoryMin": "Lokal parol tarixi kamida (ta parol)",
-           "lockoutThresholdMax": "Lokal bloklash chegarasi ko‘pi bilan (urinish)", "passwordComplexityRequired": "Lokal parol murakkabligi talab qilinadi"}
+           "lockoutThresholdMax": "Lokal bloklash chegarasi ko‘pi bilan (urinish)", "passwordComplexityRequired": "Lokal parol murakkabligi talab qilinadi",
+           "forbiddenServices": "Windows: taqiqlangan xizmatlar", "allowedServices": "Windows: ruxsat etilgan xizmatlar (istisno)",
+           "allowedAutoruns": "Windows: ruxsat etilgan avtomatik ishga tushuvchi dasturlar", "allowedScheduledTasks": "Windows: ruxsat etilgan rejalashtirilgan vazifalar",
+           "requiredGpos": "Windows: qo‘llanishi shart bo‘lgan GPO", "requiredAuditSettings": "Windows: talab qilingan audit sozlamalari",
+           "screenLockMaxSeconds": "Ekran bloklash muddati ko‘pi bilan (soniya)", "securityLogMinMB": "Security jurnali hajmi kamida (MB)",
+           "backupMaxAgeDays": "Oxirgi zaxira ko‘pi bilan (kun)", "tpmRequired": "TPM talab qilinadi", "credentialGuardRequired": "Credential Guard talab qilinadi",
+           "usbStoragePolicy": "USB saqlash qurilmalari siyosati"}
 _MAX_ENTRY = 128
 _MAX_LISTED = 200
 
@@ -76,19 +90,30 @@ def validate_windows_policy(value):
         if not isinstance(entries, list) or len(entries) > limit:
             raise ValueError(f"«{_LABELS[name]}» ro‘yxat bo‘lishi kerak (ko‘pi bilan {limit} ta).")
         for entry in entries:
+            limit = _ENTRY_LIMIT.get(name, _MAX_ENTRY)
+            if name == "requiredAuditSettings":
+                from .windows_hardening_policy import audit_rule
+                if audit_rule(entry) is None or len(entry) > limit:
+                    raise ValueError(f"«{_LABELS[name]}» ro‘yxatidagi yozuv yaroqsiz: «Kichik toifa=Success», «Kichik toifa=Failure» yoki «Kichik toifa=Success and Failure» shaklida yozing.")
+                continue
             ok = _special(entry) is not None if name == "specialSoftware" else (
                 _rule(entry) is not None if name in {"deniedSoftware", "allowedSoftware"}
-                else isinstance(entry, str) and bool(entry.strip()) and len(entry) <= _MAX_ENTRY and entry.isprintable())
+                else isinstance(entry, str) and bool(entry.strip()) and len(entry) <= limit and entry.isprintable())
             if not ok:
-                raise ValueError(f"«{_LABELS[name]}» ro‘yxatidagi yozuv yaroqsiz: «Nom», «Nom|versiya» yoki «Qoida@qurilma» shaklida, {_MAX_ENTRY} belgigacha yozing.")
+                hint = ("«Nom», «Nom|versiya» yoki «Qoida@qurilma» shaklida" if name in {"deniedSoftware", "allowedSoftware", "specialSoftware"} else "bir qatorda oddiy matn sifatida")
+                raise ValueError(f"«{_LABELS[name]}» ro‘yxatidagi yozuv yaroqsiz: {hint}, {limit} belgigacha yozing.")
         if len({entry.strip().casefold() for entry in entries}) != len(entries):
             raise ValueError(f"«{_LABELS[name]}» ro‘yxatida takroriy yozuv bor.")
     for name, (lower, upper) in _NUMBERS.items():
         number = value.get(name)
         if number is not None and (type(number) is not int or not lower <= number <= upper):
             raise ValueError(f"«{_LABELS[name]}» {lower}–{upper} oralig‘idagi butun son bo‘lishi kerak.")
-    if value.get("passwordComplexityRequired") is not None and type(value["passwordComplexityRequired"]) is not bool:
-        raise ValueError(f"«{_LABELS['passwordComplexityRequired']}» belgi (ha yoki yo‘q) bo‘lishi kerak.")
+    for name in _FLAGS:
+        if value.get(name) is not None and type(value[name]) is not bool:
+            raise ValueError(f"«{_LABELS[name]}» belgi (ha yoki yo‘q) bo‘lishi kerak.")
+    for name, choices in _CHOICES.items():
+        if value.get(name) is not None and value[name] not in choices:
+            raise ValueError(f"«{_LABELS[name]}» qiymati quyidagilardan biri bo‘lishi kerak: {', '.join(choices)}.")
 
 
 def _usable(value):
@@ -366,6 +391,7 @@ def _password(snapshot, device, policy, rules):
 
 
 def apply_windows_policy(snapshot, policy):
+    from .windows_hardening_policy import apply_imported_hardening, apply_live_hardening
     if snapshot.get("demo"):
         return
     rules = _usable(policy.get("windowsPolicy"))
@@ -375,6 +401,8 @@ def apply_windows_policy(snapshot, policy):
         for device in snapshot.get("devices", []):
             for step in (_software, _administrators, _inactive):
                 step(snapshot, device, policy, rules)
+            apply_live_hardening(snapshot, device, policy, rules)
     elif configuration_snapshot_format(snapshot) == PLATFORM_CONFIGURATION_FORMAT:
         for device in snapshot.get("devices", []):
             _password(snapshot, device, policy, rules)
+            apply_imported_hardening(snapshot, device, policy, rules)

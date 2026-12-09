@@ -468,6 +468,14 @@ def _windows_extended_pass(ip: str, payload: dict, timeout: float, credential: d
     return result
 
 
+def _windows_hardening_pass(ip: str, payload: dict, timeout: float, credential: dict, gate: Callable[[], bool]) -> dict:
+    """Third and fourth read-only pass (hardening registry settings, start-up entries, tasks, TPM, Credential Guard, event log, RSoP, clock).
+
+    They run only after the first pass connected. A failure here never changes the earlier passes: it is one honest check per script."""
+    from .windows_hardening_read import hardening_pass
+    return hardening_pass(ip, payload, timeout, credential, gate, _windows_process)
+
+
 def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
                     gate: Callable[[], bool] = lambda: True) -> dict:
     if sys.platform != "win32":
@@ -492,11 +500,13 @@ def collect_windows(ip: str, credential: dict, timeout: float = 15.0,
             return _unavailable("WIN-CONNECT", "Windows CIM", "CIM javobida yozuvlar ro‘yxati yo‘q.", "error")
         result = _interpret_windows_records(ip, target_port, observations)
         extended = _windows_extended_pass(ip, payload, timeout, credential, gate)
+        hardening = _windows_hardening_pass(ip, payload, timeout, credential, gate)
     finally:
         payload.clear()
-    result["checks"].extend(extended["checks"])
-    result["inventory"].update(extended["inventory"])
-    result["limitations"].extend(extended.get("limitations", []))
+    for later in (extended, hardening):
+        result["checks"].extend(later["checks"])
+        result["inventory"].update(later["inventory"])
+        result["limitations"].extend(later.get("limitations", []))
     return result
 
 

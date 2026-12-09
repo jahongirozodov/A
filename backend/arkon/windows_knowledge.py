@@ -1,4 +1,4 @@
-"""Signed Windows records of knowledge data schema 1.5: operating-system lifecycle, security updates and security products.
+"""Signed Windows records of knowledge data schema 1.5: operating-system lifecycle, security updates, security products and risky services.
 
 Every record is published by the issuer in a signed package; the audit never computes a date, a revision or a product
 name itself. A device that has no matching record is *unknown*, never supported, never up to date and never protected.
@@ -11,6 +11,8 @@ name itself. A device that has no matching record is *unknown*, never supported,
                        is how a cumulative update that replaced an older one is recognised.
 ``security-product``   an antivirus or EDR product by the exact Windows service names and the exact Windows Security Center
                        names it announces.
+``windows-service``    one unnecessary or dangerous Windows service by its exact service name, with the issuer's severity and a one-sentence
+                       reason (WIN-23). A service the package does not name is never judged by the audit itself.
 """
 from __future__ import annotations
 
@@ -21,6 +23,8 @@ _BUILD = re.compile(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}")
 _KB = re.compile(r"KB[0-9]{6,8}")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _ROLES = ("antivirus", "edr")
+_CLASSES = ("dangerous", "unnecessary")
+_SEVERITIES = ("Yuqori", "O‘rta", "Past")
 MAX_UPDATES = 200
 
 
@@ -106,6 +110,17 @@ def compile_security_product(record):
             "vendor": _text(record.get("vendor"), "vendor"), "source": _text(record.get("source"), "source", 256), **names}
 
 
+def compile_windows_service(record):
+    _allowed(record, {"kind", "serviceName", "classification", "severity", "rationale", "source"})
+    if record.get("classification") not in _CLASSES:
+        raise ValueError("classification dangerous yoki unnecessary bo‘lishi kerak.")
+    if record.get("severity") not in _SEVERITIES:
+        raise ValueError("severity Yuqori, O‘rta yoki Past bo‘lishi kerak.")
+    name = " ".join(_text(record.get("serviceName"), "serviceName", 128).split()).casefold()
+    return {"serviceName": name, "classification": record["classification"], "severity": record["severity"],
+            "rationale": _text(record.get("rationale"), "rationale", 240), "source": _text(record.get("source"), "source", 256)}
+
+
 class WindowsRecords:
     """The Windows records of one verified package, with the lookups the audit uses."""
 
@@ -113,11 +128,12 @@ class WindowsRecords:
         self.lifecycle: dict[str, list[dict]] = {}
         self.updates: dict[str, dict] = {}
         self.products: list[dict] = []
+        self.service_rules: dict[str, dict] = {}
         self._services: dict[str, int] = {}
         self._center: dict[str, int] = {}
 
     def __bool__(self):
-        return bool(self.lifecycle or self.updates or self.products)
+        return bool(self.lifecycle or self.updates or self.products or self.service_rules)
 
     def add(self, record):
         kind = record.get("kind")
@@ -143,6 +159,11 @@ class WindowsRecords:
                         raise ValueError("Bitta nom ikki himoya mahsulotiga berilgan.")
                     table[name] = index
             self.products.append(row)
+        elif kind == "windows-service":
+            row = compile_windows_service(record)
+            if row["serviceName"] in self.service_rules:
+                raise ValueError("Windows xizmat yozuvi takrorlangan.")
+            self.service_rules[row["serviceName"]] = row
         else:
             raise ValueError("Windows yozuvi turi qo‘llanmaydi.")
 
@@ -170,3 +191,7 @@ class WindowsRecords:
     def product_for_center(self, name):
         index = self._center.get(" ".join(name.split()).casefold()) if isinstance(name, str) else None
         return None if index is None else self.products[index]
+
+    def service_for(self, name):
+        """The signed rule for one exact Windows service name (case and spacing ignored); None when the package does not name it."""
+        return self.service_rules.get(" ".join(name.split()).casefold()) if isinstance(name, str) else None

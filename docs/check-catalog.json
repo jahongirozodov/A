@@ -574,7 +574,7 @@
       "title": "BitLocker holati (kalitlarni yig‘masdan).",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "WIN-BITLOCKER-PROTECTION himoya faolligi va shifrlash holati mosligidan xulosa chiqaradi. Real WinRM qabuli ochiq."
+      "acceptanceNote": "Win32_EncryptableVolume ProtectionStatus/ConversionStatus va faqat GetEncryptionMethod o‘qiladi; kalit himoyachilari, tiklash kaliti va parol hech qachon o‘qilmaydi. Tizim diski himoyalanmagan bo‘lsa topilma; himoya va to‘liq shifrlash bilan birga kuchli usul o‘qilgan bo‘lsa o‘tdi. Usul o‘qilmasa, ro‘yxat kesilsa yoki shifrlash oraliq holatda bo‘lsa o‘tdi berilmaydi; ma’lumot disklari alohida ko‘rsatiladi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-02",
@@ -586,9 +586,9 @@
     {
       "id": "WIN-19",
       "title": "USB foydalanish siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "USBSTOR Start qiymati va RemovableStorageDevices siyosat kalitlari o‘qiladi (bloklangan, faqat o‘qish, cheklanmagan yoki noma’lum). Tashkilot talabi (usbStoragePolicy: block yoki readOnly) berilmaguncha natija kuzatildi bo‘lib qoladi; talab bo‘lsa mos kelmagani topilma. O‘qilmagan yoki ruxsat rad etilgan qiymat o‘tdi bermaydi. Ulangan qurilmalar ro‘yxati o‘qilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-03",
@@ -600,9 +600,9 @@
     {
       "id": "WIN-20",
       "title": "Amalda qo‘llanilgan GPO.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Amalda qo‘llangan GPO nomlari oflayn gpresult /x XML faylidan import qilinadi (windows.gpresultXml: qo‘llangan va rad etilgan GPO nomlari; DOCTYPE/ENTITY rad etiladi, hisob ma’lumoti saqlanmaydi) va jonli RSoP_GPO faqat o‘qiladi. Tashkilot ro‘yxatidagi (requiredGpos) GPO qo‘llanmagan bo‘lsa topilma; ro‘yxat to‘liq bo‘lmasa o‘tdi berilmaydi. Hozircha gpresult jonli bajarilmaydi. Real WinRM va domen laboratoriyasi qabuli ochiq."
     },
     {
       "id": "WIN-04",
@@ -614,9 +614,9 @@
     {
       "id": "WIN-21",
       "title": "Xavfsizlik hodisalari jurnali.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_NTEventlogFile orqali Security jurnalining MaxFileSize va OverWritePolicy o‘qiladi, hodisalar mazmuni o‘qilmaydi. Audit siyosati oflayn auditpol /backup CSV faylidan import qilinadi (windows.auditPolicyCsv). Tashkilot mezoni (securityLogMinMB, requiredAuditSettings) berilmaguncha kuzatildi; mezon bo‘lsa mos kelmagani topilma. auditpol jonli bajarilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-05",
@@ -630,21 +630,21 @@
       "title": "UAC sozlamalari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Taqdim etilgan EnableLUA va administrator tasdiqlash so‘rovi siyosati baholanadi. Amaldagi sessiya holati va jonli Windows qabuli ochiq."
+      "acceptanceNote": "EnableLUA va ConsentPromptBehaviorAdmin reyestrdan o‘qiladi. UAC o‘chirilgan yoki so‘rovsiz ko‘tarilish bo‘lsa topilma; yoqilgan va so‘rov bilan bo‘lsa o‘tdi. Standart (5) yoki o‘qilmagan qiymat o‘tdi bermaydi, oflayn import ham mavjud. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-06",
       "title": "Antivirus mavjudligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Windows xizmatlari, Security Center (AntiVirusProduct) va Defender yozuvlari birga baholanadi; imzolangan mahsulot ro‘yxati (1.5 sxema) bo‘lsa, boshqa ishlab chiqaruvchilarning antiviruslari ham xizmat va Security Center nomi bo‘yicha aniqlanadi. Manbalar bir-biriga zid yoki o‘qilmasa xulosa chiqarilmaydi. Security Center productState talqini ommaviy hujjatlarga asoslangan taxminiy kodlash; real mahsulotlar va real WinRM bilan qabul ochiq."
+      "acceptanceNote": "Windows xizmatlari, Security Center (AntiVirusProduct) va Defender yozuvlari birga baholanadi; imzolangan mahsulot ro‘yxati (1.5 sxema) bo‘lsa, boshqa ishlab chiqaruvchilarning antiviruslari ham xizmat va Security Center nomi bo‘yicha aniqlanadi. Manbalar bir-biriga zid yoki o‘qilmasa xulosa chiqarilmaydi. Security Center productState talqini ommaviy hujjatlarga asoslangan taxminiy kodlash; real mahsulotlar va real WinRM bilan qabul ochiq. Har bir aniqlangan mahsulot uchun o‘rnatilgan, faol, yangilangan (mahsulotning o‘z imzo holati e’loni) va qamrovdagi (o‘z real-time himoyasi yoqilgani) holatlar alohida ko‘rsatiladi; dalil bo‘lmagan holat noma’lum (null) bo‘lib qoladi."
     },
     {
       "id": "WIN-23",
       "title": "Keraksiz va xavfli xizmatlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_Service ro‘yxati imzolangan keraksiz/xavfli xizmatlar ro‘yxati (1.5 sxemadagi windows-service yozuvi) va tashkilot ro‘yxatlari (forbiddenServices, allowedServices) bilan solishtiriladi. Ro‘yxatdagi xizmat yoqilgan bo‘lsa ro‘yxat darajasidagi topilma; xizmatlar ro‘yxati to‘liq bo‘lmasa o‘tdi berilmaydi; bo‘sh ro‘yxat (xizmat qaytmadi) o‘qilmagan deb hisoblanadi (not_checked) va hech qachon o‘tdi bermaydi. Imzolangan ro‘yxat bo‘lmasa xizmatlar baholanmaydi. Haqiqiy imzolangan xizmat ro‘yxati va real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-07",
@@ -656,9 +656,9 @@
     {
       "id": "WIN-24",
       "title": "Avtomatik ishga tushuvchi dasturlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "HKLM Run/RunOnce kalitlari va Win32_StartupCommand o‘qiladi (foydalanuvchining shaxsiy Run kalitlari bevosita o‘qilmaydi, ular faqat Win32_StartupCommand orqali ko‘rinishi mumkin); faqat dastur yo‘li va argument bor-yo‘qligi saqlanadi, argument matni saqlanmaydi. Foydalanuvchi yoza oladigan yo‘ldagi dastur ehtimoliy topilma (yo‘l shakliga asoslangan taxmin); tashkilot ro‘yxati (allowedAutoruns) berilsa, ro‘yxatdagi dasturlar o‘tdi, ro‘yxatdan tashqari dastur topilma bo‘ladi; bo‘sh ro‘yxat hech qachon o‘tdi bermaydi; ro‘yxatsiz natija kuzatildi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-08",
@@ -670,23 +670,23 @@
     {
       "id": "WIN-25",
       "title": "Rejalashtirilgan vazifalar konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "MSFT_ScheduledTask ro‘yxati o‘qiladi; faqat Execute harakatlarining dastur yo‘li saqlanadi, argument matni saqlanmaydi va vazifa ichidagi skriptlar o‘qilmaydi. SYSTEM huquqli yoqilgan vazifa foydalanuvchi yoza oladigan yo‘ldagi dasturni ishga tushirsa, yo‘l aniq bo‘lgandagina ehtimoliy topilma; tashkilot ro‘yxati (allowedScheduledTasks) berilsa solishtiriladi (\\Microsoft\\ ostidagi vazifalar solishtirilmaydi), bo‘sh ro‘yxat hech qachon o‘tdi bermaydi; ro‘yxatsiz natija kuzatildi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-09",
       "title": "EDR mavjudligi va kuzatiladigan holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Microsoft Defender for Endpoint (Sense) xizmati hamda imzolangan ro‘yxatdagi EDR xizmat va Security Center nomlari bo‘yicha EDR mavjudligi va xizmat holati baholanadi; ishlamayotgan EDR topilma: avtomatik ishga tushadigan (Auto) to‘xtagan Sense xizmati yoki o‘chiq imzolangan EDR. Qo‘lda ishga tushadigan (Manual) yoki o‘chirilgan (Disabled) to‘xtagan Sense xizmati ulanmagan Defender for Endpoint bo‘lishi mumkin, shu sababli EDR hisoblanmaydi va topilma bermaydi; Sense holati noaniq bo‘lsa kuzatuv. Mahsulot aniqlanmasa yoki xizmatlar ro‘yxati to‘liq bo‘lmasa (kesilgan yoki yaroqsiz yozuv) natija kuzatuv bo‘lib qoladi (yo‘qligining isboti emas, o‘tdi berilmaydi). Sensor sog‘lig‘i, telemetriya va samaradorlik tekshirilmaydi. Real EDR mahsulotlari va WinRM bilan qabul ochiq."
+      "acceptanceNote": "Microsoft Defender for Endpoint (Sense) xizmati hamda imzolangan ro‘yxatdagi EDR xizmat va Security Center nomlari bo‘yicha EDR mavjudligi va xizmat holati baholanadi; ishlamayotgan EDR topilma: avtomatik ishga tushadigan (Auto) to‘xtagan Sense xizmati yoki o‘chiq imzolangan EDR. Qo‘lda ishga tushadigan (Manual) yoki o‘chirilgan (Disabled) to‘xtagan Sense xizmati ulanmagan Defender for Endpoint bo‘lishi mumkin, shu sababli EDR hisoblanmaydi va topilma bermaydi; Sense holati noaniq bo‘lsa kuzatuv. Mahsulot aniqlanmasa yoki xizmatlar ro‘yxati to‘liq bo‘lmasa (kesilgan yoki yaroqsiz yozuv) natija kuzatuv bo‘lib qoladi (yo‘qligining isboti emas, o‘tdi berilmaydi). Sensor sog‘lig‘i, telemetriya va samaradorlik tekshirilmaydi. Real EDR mahsulotlari va WinRM bilan qabul ochiq. Har bir aniqlangan mahsulot uchun o‘rnatilgan, faol, yangilangan (mahsulotning o‘z imzo holati e’loni) va qamrovdagi (o‘z real-time himoyasi yoqilgani) holatlar alohida ko‘rsatiladi; dalil bo‘lmagan holat noma’lum (null) bo‘lib qoladi."
     },
     {
       "id": "WIN-26",
       "title": "Secure Boot holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Taqdim etilgan dalildagi Secure Boot yoqilgan, o‘chirilgan, qo‘llanmaydigan va noma’lum holatlari ajratiladi. Jonli firmware tekshiruvi ochiq."
+      "acceptanceNote": "UEFISecureBootEnabled reyestr qiymati o‘qiladi (oxirgi yuklanishdagi holat; firmware sozlamasi jonli tekshirilmaydi). 1 bo‘lsa o‘tdi, 0 bo‘lsa topilma; qiymat yo‘q yoki o‘qilmasa tekshirilmadi, ruxsat rad etilsa shunday ko‘rsatiladi. Oflayn import ham mavjud. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-10",
@@ -698,9 +698,9 @@
     {
       "id": "WIN-27",
       "title": "TPM mavjudligi va holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_Tpm IsEnabled, IsActivated va SpecVersion o‘qiladi (faqat IsEnabled/IsActivated metodlari; egalik sirlari va kalitlar o‘qilmaydi). Mavjud TPM yoqilmagan yoki faollashtirilmagan bo‘lsa topilma; yoqilgan, faol va 2.0 bo‘lsa o‘tdi. TPM yo‘qligi tashkilot talabi (tpmRequired) berilmaguncha baholanmaydi. Real WinRM va turli apparat qabuli ochiq."
     },
     {
       "id": "WIN-11",
@@ -712,9 +712,9 @@
     {
       "id": "WIN-28",
       "title": "Credential Guard holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_DeviceGuard SecurityServicesRunning va SecurityServicesConfigured o‘qiladi. Credential Guard ishlayotgan bo‘lsa o‘tdi; sozlangan, lekin ishlamayotgan bo‘lsa topilma; ikkalasi ham yo‘q bo‘lsa tashkilot talabi (credentialGuardRequired) berilmaguncha kuzatildi. Windows nashri va apparatga bog‘liq. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-12",
@@ -726,9 +726,9 @@
     {
       "id": "WIN-29",
       "title": "Windows LAPS holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Windows LAPS siyosati reyestr kalitlari (guruh siyosati, MDM/CSP, mahalliy sozlama va eski LAPS) mavjudligi o‘qiladi; parol va msLAPS-PasswordExpirationTime atributi jonli o‘qilmaydi. Atributning bor-yo‘qligi oflayn import (windows.laps) bilan baholanadi: atribut bor va muddat dalil olingan paytdan keyin tugasa o‘tdi (muddat va dalil olingan vaqt ikkalasi ham berilishi shart; biri yo‘q bo‘lsa kuzatildi, yaroqsiz sana bo‘lsa butun bo‘lim not_checked), atribut yo‘q yoki muddati o‘tgan bo‘lsa topilma; bo‘limning yuqori darajasida parolga o‘xshash kalit bo‘lsa fayl rad etiladi. Jonli reyestr dalili hech qachon o‘tdi bermaydi (siyosat parol saqlanganini isbotlamaydi); o‘chirilgan siyosat va domen kompyuterida siyosat yo‘qligi topilma. Real WinRM va AD atributini jonli o‘qish ochiq."
     },
     {
       "id": "WIN-13",
@@ -740,9 +740,9 @@
     {
       "id": "WIN-30",
       "title": "Zaxira nusxalash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Zaxira holati faqat dalildan: jonli VSS soya nusxalari (Win32_ShadowCopy, faqat soni va sanasi) ko‘rsatiladi, lekin soya nusxa zaxira emas va o‘tdi bermaydi. Operator tayyorlagan oflayn dalil (windows.backup: vosita nomi, oxirgi muvaffaqiyatli zaxira vaqti va dalil olingan vaqt) import qilinadi; oxirgi nusxa yoshi tashkilot mezoni (backupMaxAgeDays) bilan solishtiriladi, tiklash sinovi tekshirilmaydi. Dalil bo‘lmasa noma’lum. Windows Server Backup va boshqa zaxira vositalarini jonli o‘qish hamda real qabul ochiq."
     },
     {
       "id": "WIN-14",
@@ -754,9 +754,9 @@
     {
       "id": "WIN-31",
       "title": "Vaqt sinxronizatsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "W32Time xizmati holati va Type/NtpServer reyestr qiymatlari (guruh siyosati mahalliydan ustun) o‘qiladi, bitta o‘lchovdan soat farqi axborot sifatida ko‘rsatiladi. NoSync, o‘chirilgan yoki avtomatik bo‘lib to‘xtagan xizmat topilma; ishlayotgan xizmat va aniq NT5DS/AllSync yoki NTP server bilan o‘tdi. Noaniq holat o‘tdi bermaydi. Real WinRM va domen vaqt ierarxiyasi qabuli ochiq."
     },
     {
       "id": "WIN-15",
@@ -768,9 +768,9 @@
     {
       "id": "WIN-32",
       "title": "Ekran avtomatik bloklash siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Yuklangan foydalanuvchi to‘plamlaridagi ekran saqlagich (ScreenSaveTimeOut, ScreenSaverIsSecure) va qurilma darajasidagi InactivityTimeoutSecs o‘qiladi; yuklanmagan profillar o‘qilmaydi. Tashkilot chegarasi (screenLockMaxSeconds) berilmaguncha kuzatildi. Chegara bo‘lsa kompyuter darajasidagi muddat chegaradan oshmasa o‘tdi; uzoq muddat yoki foydalanuvchida bloklash yo‘qligi topilma; faqat foydalanuvchi sozlamasi mos kelsa boshqa foydalanuvchilar noma’lum bo‘lgani uchun o‘tdi berilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-16",
@@ -782,9 +782,9 @@
     {
       "id": "WIN-33",
       "title": "Eskirgan va xavfli tarmoq protokollari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "SMBv1 (server va mijoz), LLMNR, NetBIOS over TCP/IP, WPAD, SCHANNEL orqali SSL 2.0/3.0 va TLS 1.0/1.1 va NTLMv1 (LmCompatibilityLevel) alohida ko‘rsatiladi. Aniq yoqilgan eskirgan komponent topilma; o‘tdi faqat har bir talab qilingan komponent aniq o‘chirilgan bo‘lsa beriladi, OS standart (qiymat yo‘q) holati xavfsiz deb hisoblanmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-17",

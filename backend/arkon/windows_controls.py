@@ -75,8 +75,9 @@ SENSE_NOT_ONBOARDED = ("Sense xizmati to‘xtagan va qo‘lda ishga tushadigan (
 
 
 class Context:
-    def __init__(self, ip: str, checks: list, knowledge, today: date):
+    def __init__(self, ip: str, checks: list, knowledge, today: date, titles=None):
         self.ip, self.checks, self.knowledge, self.today = ip, checks, knowledge, today
+        self.titles = titles or TITLES
         self.results: list[dict] = []
         self.findings: list[dict] = []
 
@@ -87,10 +88,10 @@ class Context:
             if ref not in refs:
                 refs.append(ref)
         if not refs:
-            item = check(identifier, TITLES[identifier], outcome, reason=reason)
+            item = check(identifier, self.titles[identifier], outcome, reason=reason)
         else:
             proof = evidence(DERIVED_METHOD, self.ip, {"control": identifier, "sources": refs, **(details or {})})
-            item = check(identifier, TITLES[identifier], outcome, proof, reason)
+            item = check(identifier, self.titles[identifier], outcome, proof, reason)
         item["port"] = 0
         self.results.append(item)
         return item
@@ -316,6 +317,10 @@ def _start_mode(row):
     return mode.strip().casefold() if isinstance(mode, str) and mode.strip() else None
 
 
+FACTS_NOTE = ("installed: mahsulot belgisi topildi; active: xizmat/Security Center holati; updated: mahsulotning o‘z imzo holati e’loni (Security Center); "
+              "inScope: mahsulotning o‘z real-time himoyasi shu qurilmada yoqilgani. O‘qilmagan yoki o‘zaro mos kelmagan holat null (noma’lum) bo‘ladi.")
+
+
 def _detections(ctx: Context, role):
     """(detections, source checks, notes). Each detection is {product, vendor, how, running} for one product of ``role``.
 
@@ -331,10 +336,12 @@ def _detections(ctx: Context, role):
         except Exception:
             notes.append("imzolangan mahsulot ro‘yxatini o‘qib bo‘lmadi")
 
-    def add(product, vendor, how, running, state):
-        entry = found.setdefault(product, {"product": product, "vendor": vendor, "how": [], "running": []})
+    def add(product, vendor, how, running, state, updated=None, scope=None):
+        entry = found.setdefault(product, _new_entry(product, vendor))
         entry["how"].append(how)
         entry["running"].append((running, state))
+        entry["updated"].append(updated)
+        entry["scope"].append(scope)
 
     services = ctx.read("WIN-SERVICES", "services")
     if services is not None:
@@ -366,17 +373,31 @@ def _detections(ctx: Context, role):
             product = records.product_for_center(name) if records else None
             switch, signatures = _center_state(row.get("productState"))
             running = None if switch is None else switch == "on"
+            # The product's own signature claim (Security Center) is the only "updated" evidence; an unreadable state stays unknown.
+            updated = None if signatures is None else signatures == "current"
             if product is not None and product["role"] == role:
-                add(product["product"], product["vendor"], "securityCenter", running, f"{switch or 'noma’lum'}/{signatures or 'noma’lum'}")
+                add(product["product"], product["vendor"], "securityCenter", running, f"{switch or 'noma’lum'}/{signatures or 'noma’lum'}", updated)
             elif role == "antivirus" and product is None and isinstance(name, str):
                 # Security Center lists the products that registered themselves as antivirus; the product's own claim is recorded as such.
-                add(name.strip(), None, "securityCenter", running, f"{switch or 'noma’lum'}/{signatures or 'noma’lum'}")
+                add(name.strip(), None, "securityCenter", running, f"{switch or 'noma’lum'}/{signatures or 'noma’lum'}", updated)
     if role == "antivirus":
         defender = ctx.read("WIN-DEFENDER", "defender")
         if defender is not None and len(defender[0]) == 1 and defender[1] and isinstance(defender[0][0].get("AntivirusEnabled"), bool):
             sources.append(defender[2])
-            add("Microsoft Defender Antivirus", "Microsoft", "defender", defender[0][0]["AntivirusEnabled"], "AntivirusEnabled")
-    return found, sources, notes, bool(records), provenance, services is not None, center is not None, services is not None and services[1]
+            realtime = defender[0][0].get("RealTimeProtectionEnabled")
+            add("Microsoft Defender Antivirus", "Microsoft", "defender", defender[0][0]["AntivirusEnabled"], "AntivirusEnabled", None, realtime if isinstance(realtime, bool) else None)
+    # The signed list counts only when the package carries product records: a package of lifecycle, update or risky-service records alone does not name any product.
+    return found, sources, notes, bool(records is not None and records.products), provenance, services is not None, center is not None, services is not None and services[1]
+
+
+def _new_entry(product, vendor):
+    return {"product": product, "vendor": vendor, "how": [], "running": [], "updated": [], "scope": []}
+
+
+def _fact(values):
+    """One separate fact of a product (``updated`` or ``inScope``): True or False only when every source that could say agrees; otherwise None (unknown)."""
+    known = {value for value in values if isinstance(value, bool)}
+    return next(iter(known)) if len(known) == 1 else None
 
 
 def _verdict(entries):
@@ -391,9 +412,19 @@ def _merge_defender(found):
     """Security Center names Defender ``Windows Defender``; it is the same product as the Microsoft Defender record."""
     for name in [name for name in found if name.casefold() == "windows defender"]:
         center = found.pop(name)
-        entry = found.setdefault("Microsoft Defender Antivirus", {"product": "Microsoft Defender Antivirus", "vendor": "Microsoft", "how": [], "running": []})
-        entry["how"].extend(center["how"])
-        entry["running"].extend(center["running"])
+        entry = found.setdefault("Microsoft Defender Antivirus", _new_entry("Microsoft Defender Antivirus", "Microsoft"))
+        for key in ("how", "running", "updated", "scope"):
+            entry[key].extend(center[key])
+
+
+def _answer(value):
+    return "ha" if value is True else "yo‘q" if value is False else "noma’lum"
+
+
+def _facts_text(detected):
+    """The separate facts of each product in plain words, so the administrator sees "unknown" where nothing was evidenced (inScope is the product's real-time protection)."""
+    shown = [f"{item['product']} (faol: {_answer(item['active'])}, imzolar yangi: {_answer(item['updated'])}, real-time himoya: {_answer(item['inScope'])})" for item in detected[:4]]
+    return " Alohida holatlar: " + "; ".join(shown) + (f" va yana {len(detected) - 4} ta" if len(detected) > 4 else "") + "."
 
 
 def _products_control(ctx: Context, identifier, role, noun, finding_title, recommendation):
@@ -403,9 +434,12 @@ def _products_control(ctx: Context, identifier, role, noun, finding_title, recom
     if not sources:
         outcome, reason = unavailable(ctx.checks, "WIN-SERVICES", "Windows xizmatlari ro‘yxati")
         return ctx.derive(identifier, outcome, reason + " Security Center va Defender yozuvlari ham o‘qilmadi.")
+    # Installed, active, updated and in scope are four separate facts: only "installed" follows from the detection itself; the others are None when not evidenced.
     detected = [{"product": entry["product"], "vendor": entry["vendor"], "sources": sorted(set(entry["how"])),
-                 "state": _verdict(entry), "reported": [state for _running, state in entry["running"]]} for entry in found.values()]
-    details = {"role": role, "detected": detected[:_MAX_LISTED], "signedProductList": signed, "servicesRead": has_services, "servicesComplete": services_complete,
+                 "state": _verdict(entry), "reported": [state for _running, state in entry["running"]],
+                 "installed": True, "active": {"on": True, "off": False}.get(_verdict(entry)), "updated": _fact(entry["updated"]), "inScope": _fact(entry["scope"])}
+                for entry in found.values()]
+    details = {"role": role, "factsNote": FACTS_NOTE, "detected": detected[:_MAX_LISTED], "signedProductList": signed, "servicesRead": has_services, "servicesComplete": services_complete,
                "securityCenterRead": has_center, "notes": notes, **{key: value for key, value in provenance.items() if signed}}
     onboarding = " " + SENSE_NOT_ONBOARDED if SENSE_NOT_ONBOARDED in notes else ""
     if not detected:
@@ -426,12 +460,12 @@ def _products_control(ctx: Context, identifier, role, noun, finding_title, recom
         return ctx.derive(identifier, "observed", f"{noun[0].upper()}{noun[1:]} ishlayotgani ko‘rindi: {names}. Lekin Windows xizmatlari ro‘yxati to‘liq emas (kesilgan yoki yaroqsiz yozuv bor), "
                           "shu sababli to‘xtagan boshqa EDR xizmati yo‘qligi tasdiqlanmadi. O‘tdi deb belgilanmadi.", sources, details)
     if on and (role == "antivirus" or (not off and not unknown)):
-        return ctx.derive(identifier, "pass", f"{noun[0].upper()}{noun[1:]} aniqlandi va ishlayapti: {names}. Bu mahsulotning o‘z/Windows e’lon qilgan holati; himoya samaradorligini isbotlamaydi.{onboarding}", sources, details)
+        return ctx.derive(identifier, "pass", f"{noun[0].upper()}{noun[1:]} aniqlandi va ishlayapti: {names}. Bu mahsulotning o‘z/Windows e’lon qilgan holati; himoya samaradorligini isbotlamaydi.{_facts_text(detected)}{onboarding}", sources, details)
     if off and (role == "edr" or not on):
-        item = ctx.derive(identifier, "finding", f"{noun[0].upper()}{noun[1:]} aniqlandi, lekin ishlamayapti: {names}.", sources, details)
+        item = ctx.derive(identifier, "finding", f"{noun[0].upper()}{noun[1:]} aniqlandi, lekin ishlamayapti: {names}.{_facts_text(detected)}", sources, details)
         ctx.add_finding(identifier, finding_title, "Yuqori" if role == "edr" else "O‘rta", item, recommendation)
         return item
-    return ctx.derive(identifier, "observed", f"{noun[0].upper()}{noun[1:]} aniqlandi, lekin manbalar holat bo‘yicha bir-biriga mos kelmadi yoki holat o‘qilmadi: {names}. Xulosa chiqarilmadi.{onboarding}", sources, details)
+    return ctx.derive(identifier, "observed", f"{noun[0].upper()}{noun[1:]} aniqlandi, lekin manbalar holat bo‘yicha bir-biriga mos kelmadi yoki holat o‘qilmadi: {names}. Xulosa chiqarilmadi.{_facts_text(detected)}{onboarding}", sources, details)
 
 
 def antivirus_presence(ctx: Context):

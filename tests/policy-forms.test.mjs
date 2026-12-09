@@ -24,7 +24,7 @@ const code = [
   oneLine('portList'), oneLine('togglePortList'), oneLine('checkGroup'),
   between('  var logActions =', '  var plainTerms ='),
   between('  var plainTerms =', '  var confidenceNames ='),
-  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, parseWindowsPolicy, formatWindowsList, windowsListFields, windowsNumberFields, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
+  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, parseWindowsPolicy, formatWindowsList, windowsListFields, windowsNumberFields, windowsHardeningListFields, windowsHardeningNumberFields, windowsHardeningFlags, windowsUsbChoices, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
 ].join('\n');
 const context = vm.createContext({});
 vm.runInContext(code, context);
@@ -125,6 +125,52 @@ test('Windows form ranges equal the ranges the service enforces', () => {
   const ranges = Object.fromEntries(api.windowsNumberFields.map(rule => [rule[0], [rule[2], rule[3]]]));
   assert.deepEqual(ranges, { inactiveAccountDays: [1, 3650], passwordMinLength: [1, 128], passwordMaxAgeDays: [1, 999], passwordHistoryMin: [0, 24], lockoutThresholdMax: [1, 999] });
   assert.deepEqual(Array.from(api.windowsListFields, rule => rule[0]), ['deniedSoftware', 'allowedSoftware', 'specialSoftware', 'allowedAdministrators']);
+});
+
+test('Windows hardening criteria (WIN-19 ... WIN-32) build the document the service validates', () => {
+  const rules = api.parseWindowsPolicy({
+    usbStoragePolicy: 'readOnly', requiredGpos: ' Default Domain Policy \n\nSecurity Baseline', requiredAuditSettings: 'Logon=Success and Failure\nProcess Creation=Success',
+    forbiddenServices: 'RemoteRegistry\nTlntSvr', allowedServices: 'Spooler', allowedAutoruns: 'C:\\Program Files\\Vendor\\*', allowedScheduledTasks: '\\Vendor\\Backup',
+    screenLockMaxSeconds: '600', securityLogMinMB: ' 128 ', backupMaxAgeDays: '7', tpmRequired: true, credentialGuardRequired: false
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(rules)), {
+    requiredGpos: ['Default Domain Policy', 'Security Baseline'], requiredAuditSettings: ['Logon=Success and Failure', 'Process Creation=Success'],
+    forbiddenServices: ['RemoteRegistry', 'TlntSvr'], allowedServices: ['Spooler'], allowedAutoruns: ['C:\\Program Files\\Vendor\\*'], allowedScheduledTasks: ['\\Vendor\\Backup'],
+    screenLockMaxSeconds: 600, securityLogMinMB: 128, backupMaxAgeDays: 7, tpmRequired: true, usbStoragePolicy: 'readOnly'
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseWindowsPolicy({ usbStoragePolicy: '', tpmRequired: false, screenLockMaxSeconds: '' }))), {}, 'empty means not judged');
+  const doc = api.buildPolicyDocument(base(), values({ windows: { tpmRequired: true, deniedSoftware: 'Torrent*' } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.windowsPolicy)), { deniedSoftware: ['Torrent*'], tpmRequired: true });
+});
+
+test('Windows hardening form rejects what the service would reject, with a plain message', () => {
+  assert.throws(() => api.parseWindowsPolicy({ usbStoragePolicy: 'allow' }), /USB saqlash/);
+  assert.throws(() => api.parseWindowsPolicy({ screenLockMaxSeconds: '10' }), /30–86400/);
+  assert.throws(() => api.parseWindowsPolicy({ screenLockMaxSeconds: '86401' }), /30–86400/);
+  assert.throws(() => api.parseWindowsPolicy({ securityLogMinMB: '0' }), /1–4096/);
+  assert.throws(() => api.parseWindowsPolicy({ backupMaxAgeDays: '366' }), /1–365/);
+  assert.throws(() => api.parseWindowsPolicy({ backupMaxAgeDays: '1.5' }), /butun son/);
+  assert.throws(() => api.parseWindowsPolicy({ requiredAuditSettings: 'Logon' }), /Success and Failure/);
+  assert.throws(() => api.parseWindowsPolicy({ requiredAuditSettings: 'Logon=Maybe' }), /Success and Failure/);
+  assert.throws(() => api.parseWindowsPolicy({ forbiddenServices: 'RemoteRegistry\nremoteregistry' }), /takrorlangan/);
+  assert.throws(() => api.parseWindowsPolicy({ forbiddenServices: 'x'.repeat(129) }), /128 belgidan/);
+  assert.throws(() => api.parseWindowsPolicy({ forbiddenServices: Array.from({ length: 201 }, (_, i) => 's' + i).join('\n') }), /ko‘pi bilan 200/);
+  assert.doesNotThrow(() => api.parseWindowsPolicy({ allowedAutoruns: 'C:\\' + 'a'.repeat(200) }));
+  assert.throws(() => api.parseWindowsPolicy({ allowedAutoruns: 'x'.repeat(261) }), /260 belgidan/);
+  assert.doesNotThrow(() => api.parseWindowsPolicy({ requiredAuditSettings: 'Logon=success' }), 'the service compares case-insensitively');
+});
+
+test('Windows hardening form fields equal the fields and ranges the service enforces', () => {
+  const ranges = Object.fromEntries(api.windowsHardeningNumberFields.map(rule => [rule[0], [rule[2], rule[3]]]));
+  assert.deepEqual(ranges, { screenLockMaxSeconds: [30, 86400], securityLogMinMB: [1, 4096], backupMaxAgeDays: [1, 365] });
+  assert.deepEqual(Array.from(api.windowsHardeningListFields, rule => [rule[0], rule[3], rule[4]]),
+    [['forbiddenServices', 200, 128], ['allowedServices', 200, 128], ['allowedAutoruns', 500, 260], ['allowedScheduledTasks', 500, 260], ['requiredGpos', 200, 128], ['requiredAuditSettings', 100, 128]]);
+  assert.deepEqual(Array.from(api.windowsHardeningFlags, rule => rule[0]), ['tpmRequired', 'credentialGuardRequired']);
+  assert.deepEqual(Array.from(api.windowsUsbChoices, rule => rule[0]), ['', 'block', 'readOnly']);
+  for (const rule of [...api.windowsHardeningListFields, ...api.windowsHardeningNumberFields, ...api.windowsHardeningFlags]) {
+    assert.ok(rule[1].length > 0 && rule[1].length <= 80, rule[0] + ' has a label');
+    assert.ok(String(rule[2]).length > 0 || rule[4], rule[0] + ' has a hint');
+  }
 });
 
 test('requirements are added, updated in place and removed without losing the rest', () => {

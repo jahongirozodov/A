@@ -20,6 +20,8 @@ from backend.arkon.windows_knowledge import WindowsRecords, compile_security_pro
 LIFECYCLE = {"kind": "windows-lifecycle", "windowsBuild": "10.0.19045", "captionContains": "Pro", "product": "Windows 10 22H2", "endOfSupport": "2025-10-14", "source": "Fixture lifecycle"}
 UPDATES = {"kind": "windows-updates", "windowsBuild": "10.0.19045", "catalogueDate": "2026-12-01", "source": "Fixture catalogue",
            "updates": [{"kb": "KB5031356", "releasedOn": "2026-10-10", "minimumRevision": 3570}, {"kb": "KB5032189", "releasedOn": "2026-11-14"}]}
+SERVICE = {"kind": "windows-service", "serviceName": "RemoteRegistry", "classification": "dangerous", "severity": "O‘rta",
+           "rationale": "Reyestrni masofadan o‘qishga imkon beradi.", "source": "Fixture services"}
 PRODUCT = {"kind": "security-product", "role": "edr", "product": "Fixture EDR", "vendor": "Fixture", "serviceNames": ["FixtureEdrAgent"],
            "securityCenterNames": ["Fixture EDR Sensor"], "source": "Fixture products"}
 BINDING = {"kind": "binding", "evidenceKind": "windows-software", "product": "Fixture Reader", "cpe": "cpe:2.3:a:fixture:reader:*:*:*:*:*:*:*:*"}
@@ -132,14 +134,24 @@ class SignedPackageTests(unittest.TestCase):
     def test_windows_records_are_refused_in_older_schemas_and_cannot_be_mixed_up(self):
         package = Package(self)
         for schema in ("1.2", "1.3", "1.4"):
-            for record in (LIFECYCLE, UPDATES, PRODUCT):
+            for record in (LIFECYCLE, UPDATES, PRODUCT, SERVICE):
                 with self.subTest(schema=schema, kind=record["kind"]), self.assertRaises(ValueError):
                     package.store.install_bundle(package.bundle([record], schema))
         self.assertIsNone(package.store.pin()[1])
 
+    def test_a_signed_service_rule_reaches_the_pinned_audit_with_its_provenance(self):
+        package = Package(self)
+        status, pinned = package.install([SERVICE, {**SERVICE, "serviceName": "Fax", "classification": "unnecessary", "severity": "Past"}, ADVISORY, BINDING])
+        records, provenance = pinned.security_products()
+        self.assertEqual((status["dataSchemaVersion"], len(records.service_rules), provenance["knowledgeSequence"]), ("1.5", 2, 1))
+        self.assertEqual(records.service_for("remoteregistry")["severity"], "O‘rta")
+        self.assertIsNone(records.service_for("Spooler"))
+        self.assertEqual(pinned.windows_lifecycle_for("10.0.19045", "Windows 10 Pro"), None)
+
     def test_a_damaged_or_duplicated_record_rejects_the_whole_package(self):
         package = Package(self)
-        for records in ([LIFECYCLE, {**LIFECYCLE, "source": "other"}], [UPDATES, deepcopy(UPDATES)], [{**LIFECYCLE, "endOfSupport": "2025-13-01"}],
+        for records in ([SERVICE, deepcopy(SERVICE)], [{**SERVICE, "severity": "Kritik"}], [{**SERVICE, "serviceName": "A B C" * 50}], [{**SERVICE, "unexpected": 1}],
+                        [LIFECYCLE, {**LIFECYCLE, "source": "other"}], [UPDATES, deepcopy(UPDATES)], [{**LIFECYCLE, "endOfSupport": "2025-13-01"}],
                         [{**PRODUCT, "role": "x"}], [PRODUCT, {**PRODUCT, "serviceNames": ["FIXTUREEDRAGENT"], "securityCenterNames": ["z"], "product": "Other"}]):
             with self.subTest(records=records), self.assertRaises(ValueError):
                 package.store.install_bundle(package.bundle(records))

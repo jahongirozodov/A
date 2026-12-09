@@ -111,7 +111,7 @@ class PublishedCatalogue:
             self._unique("lifecycle", key)
             self.lifecycle[key] = row
             return
-        if kind in ("windows-lifecycle", "windows-updates", "security-product") and self._windows:
+        if kind in ("windows-lifecycle", "windows-updates", "security-product", "windows-service") and self._windows:
             self.windows.add(record)
             return
         identifier = record.get("id")
