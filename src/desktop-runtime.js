@@ -887,10 +887,68 @@
     var doc = Object.assign({}, base || {}), days = Object.assign({}, doc.remediationDays), limits = Object.assign({}, doc.platformThresholds), notes = String(values.notes || '').trim();
     Object.keys(values.days || {}).forEach(function (level) { days[level] = Number(values.days[level]); });
     Object.keys(values.thresholds || {}).forEach(function (name) { var raw = String(values.thresholds[name] == null ? '' : values.thresholds[name]).trim(); if (raw === '') delete limits[name]; else limits[name] = Number(raw); });
+    if (values.network) {
+      doc.approvedInventory = parseApprovedInventory(values.network.approved);
+      doc.serviceAllowlist = parseServiceAllowlist(values.network.services);
+      doc.segmentation = parseSegmentation(values.network.zones, values.network.rules);
+    }
     doc.version = Number(values.version); doc.name = String(values.name || '').trim(); doc.remediationDays = days; doc.platformThresholds = limits;
     if (notes || Object.prototype.hasOwnProperty.call(doc, 'notes')) doc.notes = notes;
     return doc;
   }
+  // Network policy text forms (NET-01, NET-07, NET-09). One line per entry; the service validates the final document again.
+  var serviceCategories = [['default', 'Umumiy (boshqa turlar uchun)'], ['server', 'Server'], ['workstation', 'Ishchi stansiya'], ['network', 'Tarmoq qurilmasi'], ['camera', 'Kamera'], ['printer', 'Printer'], ['other', 'Noma’lum tur']];
+  function policyLines(text) { return String(text == null ? '' : text).split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean); }
+  function policyPorts(text, lineNo) {
+    var ports = String(text || '').split(/[\s,;]+/).filter(Boolean).map(Number);
+    if (!ports.length || ports.some(function (port) { return !Number.isInteger(port) || port < 1 || port > 65535; })) throw new Error(lineNo + '-qator: portlar 1–65535 oralig‘idagi sonlar bo‘lishi kerak (vergul bilan).');
+    return Array.from(new Set(ports));
+  }
+  function parseApprovedInventory(text) {
+    return policyLines(text).map(function (line, index) {
+      var parts = line.split(/\s*;\s*/);
+      if (parts.length > 4) throw new Error((index + 1) + '-qator: «IP; MAC; nom; mas’ul» shaklida yozing (MAC, nom va mas’ul ixtiyoriy).');
+      var entry = {};
+      if (parts[0]) entry.ip = parts[0];
+      if (parts[1]) entry.mac = parts[1];
+      if (parts[2]) entry.name = parts[2];
+      if (parts[3]) entry.owner = parts[3];
+      if (!entry.ip && !entry.mac) throw new Error((index + 1) + '-qator: IP yoki MAC manzil kerak.');
+      return entry;
+    });
+  }
+  function formatApprovedInventory(items) { return (Array.isArray(items) ? items : []).map(function (item) { return [item.ip || '', item.mac || '', item.name || '', item.owner || ''].join('; ').replace(/(;\s*)+$/, ''); }).join('\n'); }
+  function parseServiceAllowlist(text) {
+    var result = {}, known = serviceCategories.map(function (row) { return row[0]; });
+    policyLines(text).forEach(function (line, index) {
+      var at = line.indexOf(':'), key = line.slice(0, at).trim();
+      if (at < 1 || known.indexOf(key) === -1) throw new Error((index + 1) + '-qator: «tur: port, port» shaklida yozing; turlar: ' + known.join(', ') + '.');
+      var ports = policyPorts(line.slice(at + 1), index + 1);
+      if (key === 'default') result.default = ports; else { result.byCategory = result.byCategory || {}; result.byCategory[key] = ports; }
+    });
+    return result;
+  }
+  function formatServiceAllowlist(value) {
+    var rows = [], source = value && typeof value === 'object' ? value : {};
+    if (Array.isArray(source.default)) rows.push('default: ' + source.default.join(', '));
+    Object.keys(source.byCategory || {}).forEach(function (key) { rows.push(key + ': ' + source.byCategory[key].join(', ')); });
+    return rows.join('\n');
+  }
+  function parseSegmentation(zonesText, rulesText) {
+    var zones = policyLines(zonesText).map(function (line, index) {
+      var at = line.indexOf(':');
+      if (at < 1) throw new Error((index + 1) + '-qator (zonalar): «nom: 10.1.0.0/24, 10.1.1.0/24» shaklida yozing.');
+      return {name: line.slice(0, at).trim(), cidrs: line.slice(at + 1).split(/[\s,;]+/).filter(Boolean)};
+    });
+    var forbidden = policyLines(rulesText).map(function (line, index) {
+      var match = /^(.+?)\s*->\s*(.+?)\s*:\s*(.+)$/.exec(line);
+      if (!match) throw new Error((index + 1) + '-qator (taqiqlar): «zona -> zona: port, port» shaklida yozing.');
+      return {from: match[1], to: match[2], ports: policyPorts(match[3], index + 1)};
+    });
+    return zones.length || forbidden.length ? {zones: zones, forbidden: forbidden} : {};
+  }
+  function formatZones(value) { return list(value && value.zones).map(function (zone) { return zone.name + ': ' + list(zone.cidrs).join(', '); }).join('\n'); }
+  function formatForbidden(value) { return list(value && value.forbidden).map(function (rule) { return rule.from + ' -> ' + rule.to + ': ' + list(rule.ports).join(', '); }).join('\n'); }
   function parseTokens(value) { return Array.from(new Set(String(value || '').split(/[\s,;]+/).filter(Boolean))); }
   function toggleToken(value, token) { var tokens = parseTokens(value), at = tokens.indexOf(token); if (at === -1) tokens.push(token); else tokens.splice(at, 1); return tokens.join(', '); }
   function upsertRequirement(doc, requirement) {
@@ -920,8 +978,14 @@
         group('Asosiy', field('Siyosat nomi', 'policyName', input('policyName', policy.name || '', ' required maxlength="200"'), '1–200 belgi.') + '<p class="runtime-muted">Joriy versiya: <strong>' + esc(policy.version == null ? 1 : policy.version) + '</strong>. Har saqlashda xizmat uni o‘zi 1 taga oshiradi; natijalarda qaysi versiya qo‘llangani yoziladi.</p>') +
         group('Tuzatish muddatlari', '<div class="runtime-form-grid runtime-form-grid-4">' + remediationLevels.map(function (level, index) { return field(level + ' topilma (kun)', 'policyDays' + index, input('policyDays' + index, days[level] == null ? '' : days[level], ' type="number" min="1" max="3650" step="1" required'), index === 0 ? '1–3650 kun.' : ''); }).join('') + '</div>', 'Topilma topilganidan keyin necha kun ichida bartaraf etilishi kerak. Topilma oynasida «tavsiya muddati» sifatida ko‘rinadi.') +
         group('Platforma mezonlari · ixtiyoriy', '<div class="runtime-form-grid">' + policyThresholds.map(function (rule) { return field(rule[1], 'policyLimit-' + rule[0], input('policyLimit-' + rule[0], limits[rule[0]] == null ? '' : limits[rule[0]], ' type="number" min="' + rule[2] + '" max="' + rule[3] + '" step="1"'), rule[4] + ' ' + rule[2] + '–' + rule[3] + '.'); }).join('') + '</div>', 'Maydon bo‘sh bo‘lsa, shu mezon bo‘yicha baholash o‘tkazilmaydi. Mezon faqat tekshiruvda o‘lchangan qiymatga qo‘llanadi; o‘lchanmagan qiymat solishtirilmaydi.') +
+        group('Tarmoq siyosati · ixtiyoriy',
+          field('Tasdiqlangan qurilmalar', 'policyApproved', textarea('policyApproved', formatApprovedInventory(policy.approvedInventory), ' rows="4" spellcheck="false" class="runtime-code-input" placeholder="10.1.0.5; aa:bb:cc:00:11:22; Asosiy switch"'), 'Har qatorda bitta qurilma: IP; MAC; nom; mas’ul (MAC, nom va mas’ul ixtiyoriy). Ro‘yxatda yo‘q qurilma «noma’lum» deb belgilanadi, zararli deb emas.') +
+          field('Ruxsat etilgan xizmatlar (TCP portlar)', 'policyServices', textarea('policyServices', formatServiceAllowlist(policy.serviceAllowlist), ' rows="3" spellcheck="false" class="runtime-code-input" placeholder="server: 22, 443\nprinter: 631, 9100"'), 'Har qatorda «tur: port, port». Turlar: default, server, workstation, network, camera, printer, other. Ro‘yxatdan tashqari ochiq port topilma bo‘ladi.') +
+          field('Segmentatsiya zonalari', 'policyZones', textarea('policyZones', formatZones(policy.segmentation), ' rows="3" spellcheck="false" class="runtime-code-input" placeholder="ofis: 10.1.0.0/24\nserver: 10.2.0.0/24"'), 'Har qatorda «nom: CIDR, CIDR». Zonalar bir-birini kesmasligi kerak.') +
+          field('Taqiqlangan zonalararo portlar', 'policyRules', textarea('policyRules', formatForbidden(policy.segmentation), ' rows="3" spellcheck="false" class="runtime-code-input" placeholder="ofis -> server: 3389, 445"'), 'Har qatorda «zona -> zona: port». Faqat audit kompyuteri turgan zonadan kuzatilgani baholanadi; boshqa yo‘llar tekshirilmaydi.'),
+          'Maydonlar bo‘sh bo‘lsa, tegishli nazorat baholanmaydi (natija «tekshirilmadi» bo‘lib qoladi).') +
         group('Izoh', field('Siyosat izohi · ixtiyoriy', 'policyNotes', textarea('policyNotes', policy.notes || '', ' rows="2" maxlength="2000"'), 'Masalan, kim va qachon tasdiqlagani.')) +
-        '<p class="runtime-muted">Aktivlar muhimligi, ruxsat etilgan xizmatlar, taqiqlangan dasturlar, veb-kirish qoidalari (portlar va HTTP) hamda istisnolar bu shaklda o‘zgarmaydi; ularni pastdagi JSON hujjat orqali tahrirlash mumkin.</p>' + formError() + (admin ? '<div class="buttons"><button type="submit" class="primary">Siyosatni saqlash</button></div>' : '') + '</fieldset></form>' + (admin ? '' : banner('Siyosatni administrator o‘zgartiradi.')) + jsonEditor('Ilg‘or: siyosatning JSON hujjati', 'policyJson', policy, '/api/policy');
+        '<p class="runtime-muted">Aktivlar muhimligi, taqiqlangan dasturlar, veb-kirish qoidalari (portlar va HTTP) hamda istisnolar bu shaklda o‘zgarmaydi; ularni pastdagi JSON hujjat orqali tahrirlash mumkin. JSON dagi eski «allowedServices» ro‘yxati hisobga olinmaydi: xizmatlar yuqoridagi TCP portlar ro‘yxati bo‘yicha baholanadi.</p>' + formError() + (admin ? '<div class="buttons"><button type="submit" class="primary">Siyosatni saqlash</button></div>' : '') + '</fieldset></form>' + (admin ? '' : banner('Siyosatni administrator o‘zgartiradi.')) + jsonEditor('Ilg‘or: siyosatning JSON hujjati', 'policyJson', policy, '/api/policy');
     }
     policyPanel += '</section>';
     var compliancePanel = '<section class="panel"><div class="runtime-section-head"><div><h2>Muvofiqlik mezonlari</h2><p>Tashkilotingiz talablari (masalan, ichki siyosat bandlari) va ularni qaysi tekshiruvlar tasdiqlashi. Natija «Muvofiqlik» sahifasida chiqadi.</p></div>' + (admin && compliance != null ? button(glyph('plus') + 'Band qo‘shish', 'requirement-new', '', 'primary') : '') + '</div>';
@@ -975,6 +1039,7 @@
     var fd = new FormData(form), values = {version: S.policy && S.policy.version, name: fd.get('policyName'), notes: fd.get('policyNotes'), days: {}, thresholds: {}};
     remediationLevels.forEach(function (level, index) { values.days[level] = fd.get('policyDays' + index); });
     policyThresholds.forEach(function (rule) { values.thresholds[rule[0]] = fd.get('policyLimit-' + rule[0]) || ''; });
+    values.network = {approved: fd.get('policyApproved'), services: fd.get('policyServices'), zones: fd.get('policyZones'), rules: fd.get('policyRules')};
     S.policy = await api.put('/api/policy', buildPolicyDocument(S.policy, values));
     preserveRender(); notify('Siyosat tekshirilib saqlandi.');
   }

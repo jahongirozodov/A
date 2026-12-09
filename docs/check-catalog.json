@@ -98,7 +98,7 @@
       "title": "Preflight: adapter, marshrut, DNS, qamrov va ruxsatni tekshirish.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Audit boshida adapter, standart marshrut (Linux), skopdagi manzillarning mahalliy/yo‘nalishli bo‘linishi, hostname aniqlanishi va vakolat muddati o‘qiladi (tarmoqqa so‘rovsiz). Windows marshrut jadvali va DNS server tekshiruvi ochiq."
     },
     {
       "id": "LAN-02",
@@ -112,7 +112,7 @@
       "title": "Jonli discovery; IP, hostname, MAC (mavjud bo‘lsa), ishlab chiqaruvchi, holat.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Mahalliy qo‘shnilar jadvalidan MAC qurilma tekshirilgandan keyin bog‘lanadi (faqat bir xil segment; eskirgan yozuv ajratilmaydi). Ishlab chiqaruvchi nomi (OUI bazasi) va keng UDP aniqlash yo‘q."
     },
     {
       "id": "LAN-04",
@@ -152,16 +152,16 @@
     {
       "id": "NET-01",
       "title": "Ruxsatsiz yoki noma’lum qurilmalar — tasdiqlangan inventar bilan solishtirish.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Siyosatdagi tasdiqlangan inventar (IP/MAC) bilan solishtirish kodlangan va sinalgan; ro‘yxat yo‘q bo‘lsa tekshirilmadi. Faqat belgilangan TCP portlarda javob bergan qurilma topiladi; MAC faqat mahalliy segmentdan. Real laboratoriya qabuli ochiq."
     },
     {
       "id": "NET-02",
       "title": "Eskirgan firmware.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imzolangan 1.4 paketdagi model yozuvi (sysObjectID) va SNMPv3 sysDescr bo‘yicha firmware solishtiriladi; yozuv yoki aniq versiya bo‘lmasa noma’lum. Real qurilma va haqiqiy emitent ma’lumoti bilan qabul ochiq."
     },
     {
       "id": "NET-03",
@@ -194,9 +194,9 @@
     {
       "id": "NET-07",
       "title": "Ortiqcha ochiq xizmatlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Tashkilot ruxsat etilgan TCP portlari ro‘yxati (tur bo‘yicha) bilan solishtirish kodlangan va sinalgan. UDP va tekshirilmagan portlar baholanmaydi; qurilma turi faqat hisob bilan o‘qilganda ma’lum."
     },
     {
       "id": "NET-08",
@@ -208,51 +208,51 @@
     {
       "id": "NET-09",
       "title": "Segmentatsiya siyosatiga zid ulanishlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Faqat audit kompyuteri turgan zonadan kuzatilgan TCP ulanish segmentatsiya siyosati bilan solishtiriladi; toza natija «kuzatildi», muvofiq emas. Import qilingan ACL/VLAN dalili siyosat bilan bog‘lanmagan."
     },
     {
       "id": "NET-10",
       "title": "Vaqt sinxronizatsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Oflayn konfiguratsiya dalilidagi NTP serverlari va sinxronlik holati baholanadi. Jonli SNMP orqali standart MIB yo‘q; real qurilma qabuli ochiq."
     },
     {
       "id": "NET-11",
       "title": "Xavfsizlik jurnallari holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Oflayn konfiguratsiya dalilidagi jurnal yuritish va masofaviy syslog holati baholanadi. Jonli o‘qish va jurnal yetkazilishi tasdiqlanmaydi."
     },
     {
       "id": "NET-12",
       "title": "Konfiguratsiyalar zaxiralash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Oflayn konfiguratsiya dalilidagi zaxiralash holati va so‘nggi nusxa sanasi qayd etiladi; yangilik mezoni va tiklanishi tekshirilmaydi, natija pass bo‘lmaydi."
     },
     {
       "id": "NET-13",
       "title": "Boshqaruv tarmog‘i ajratilganligi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Oflayn dalilda boshqaruv VLAN, foydalanuvchi VLANlari va ACL biriktirilishi solishtiriladi. Jonli ajratilish va firewall qoidalari tekshirilmaydi."
     },
     {
       "id": "NET-14",
       "title": "Qo‘llab-quvvatlash muddati tugagan qurilmalar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imzolangan 1.4 paketdagi model yozuvidagi qo‘llab-quvvatlash tugash sanasi bilan solishtiriladi; sana hech qachon taxmin qilinmaydi, yozuv bo‘lmasa noma’lum. Real qurilma va haqiqiy emitent ma’lumoti bilan qabul ochiq."
     },
     {
       "id": "NET-15",
       "title": "Qurilmaga kirish va vakolat siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Oflayn dalilda markaziy autentifikatsiya va rollar bo‘yicha ruxsat baholanadi. Jonli hisoblar, vakolat darajalari va parol siyosati tekshirilmaydi."
     },
     {
       "id": "AD-001",

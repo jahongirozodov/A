@@ -33,7 +33,8 @@ LEGACY_DATA_SCHEMA = "1.0"
 CVE_DATA_SCHEMA = "1.1"
 PUBLISHED_DATA_SCHEMA = "1.2"
 DISTRIBUTION_DATA_SCHEMA = "1.3"
-PUBLISHED_DATA_SCHEMAS = (PUBLISHED_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA)
+LIFECYCLE_DATA_SCHEMA = "1.4"  # 1.3 plus signed device lifecycle records (NET-02, NET-14)
+PUBLISHED_DATA_SCHEMAS = (PUBLISHED_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA)
 
 
 def decode_knowledge_json(content):
@@ -205,7 +206,8 @@ class KnowledgeStore:
         index = {}
         ranges = {}
         identities = set()
-        published = (PublishedCatalogue(distribution_fixes=data_schema == DISTRIBUTION_DATA_SCHEMA)
+        published = (PublishedCatalogue(distribution_fixes=data_schema in (DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA),
+                                    lifecycle=data_schema == LIFECYCLE_DATA_SCHEMA)
                      if data_schema in PUBLISHED_DATA_SCHEMAS else None)
         binding_count = 0
         for record in advisories:
@@ -214,7 +216,7 @@ class KnowledgeStore:
                 raise ValueError("Advisory yozuvi noto‘g‘ri.")
             if "kind" in record and published is not None:
                 published.add(record)
-                binding_count += int(record["kind"] == "binding")
+                binding_count += int(record["kind"] in ("binding", "lifecycle"))
                 continue
             if not all(isinstance(record.get(field), str) and 0 < len(record[field]) <= 256 for field in ("id", "product")):
                 raise ValueError("Advisory id va product talab etiladi.")
@@ -355,6 +357,13 @@ class _PinnedKnowledge:
                 matches.append((record, basis, bounds))
         return [self._candidate({**deepcopy(record), "matchBasis": basis, "matchedRange": bounds})
                 for record, basis, bounds in matches]
+
+    def lifecycle_for(self, sys_object_id):
+        """The signed lifecycle row for one exact model OID, with the package it came from; None when absent."""
+        published = self._catalogue["published"]
+        row = published.lifecycle.get(sys_object_id) if published is not None and isinstance(sys_object_id, str) else None
+        return None if row is None else {**row, "knowledgeSequence": self._provenance["knowledgeSequence"],
+                                         "knowledgeSha256": self._provenance["knowledgeSha256"]}
 
     def _candidate(self, record):
         return {**record, **self._provenance, "matchStatus": "candidate", "manualValidationRequired": True,

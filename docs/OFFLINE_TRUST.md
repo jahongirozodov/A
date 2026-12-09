@@ -115,6 +115,19 @@ python tools/offline_admin.py build-update --data-schema-version 1.3 --advisorie
 
 Ubuntu CVE Tracker va Red Hat Security Data ma’lumotlarini avtomatik yig‘ish hali qo‘shilmagan. Emitent yozuvlarni rasmiy manbadan tekshirib tayyorlaydi.
 
+### Qurilma modeli hayotiy sikli (NET-02, NET-14)
+
+`build-update --data-schema-version 1.4` paketi 1.3 yozuvlariga qo‘shimcha `kind: "lifecycle"` yozuvlarini qabul qiladi. Har yozuv bitta modelni aniq `sysObjectId` bilan belgilaydi (prefiks yoki wildcard qabul qilinmaydi). Quyidagi nomlar faqat format namunasi.
+
+```json
+{"kind": "lifecycle", "sysObjectId": "1.3.6.1.4.1.99999.1.7", "vendor": "Fixture Net", "model": "FX-24",
+ "firmwareMarker": "Firmware ", "minimumFirmware": "2.4.1", "endOfSupport": "2027-06-30", "source": "Fixture bulletin FN-2026-01"}
+```
+
+- `minimumFirmware` va `endOfSupport` dan kamida bittasi kerak; `minimumFirmware` bilan `firmwareMarker` birga beriladi. `source` ishlab chiqaruvchi xabarnomasiga havola, sana emitent tomonidan kiritiladi: ARKON hech qachon sana yoki versiyani o‘zi hisoblamaydi.
+- Audit modelni faqat SNMPv3 `sysObjectID` qiymatidan, firmware ni esa shu qurilmaning `sysDescr` matnida `firmwareMarker` dan keyin kelgan yagona oddiy nuqtali raqamdan (`2.3.9`) o‘qiydi. Bo‘shliq, vergul, nuqtali vergul yoki matn oxiridan boshqa belgi bilan tugagan (`15.2(4)E`, `2.3.9a`), ikki xil versiya aytgan yoki yo‘q matn firmware ni noma’lum qoldiradi.
+- Yozuv topilmasa, 1.4 paket o‘rnatilmagan bo‘lsa yoki SNMP o‘qilmasa NET-02 va NET-14 `not_checked` bo‘ladi, hech qachon `pass` emas. `pass` faqat «imzolangan bazadagi minimal versiyadan past emas» va «baza sanasiga ko‘ra muddat tugamagan» degani; zaiflik yo‘qligini bildirmaydi.
+
 ## Litsenziya
 
 `trust/license-public.pem` ishonch kaliti. UI `.arkreq` activation request beradi: tashkilot, app version, hashed machine ID va vaqt; audit/credential ma’lumoti yo‘q. Issuer `issue-license` orqali shu organization/device IDga expiry bilan `.arklic` yaratadi. Litsenziya importi signature, tashkilot, device binding va muddatni tekshiradi.

@@ -24,7 +24,7 @@ const code = [
   oneLine('portList'), oneLine('togglePortList'), oneLine('checkGroup'),
   between('  var logActions =', '  var plainTerms ='),
   between('  var plainTerms =', '  var confidenceNames ='),
-  'this.api = {list, buildPolicyDocument, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
+  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
 ].join('\n');
 const context = vm.createContext({});
 vm.runInContext(code, context);
@@ -215,4 +215,44 @@ test('inline validation ignores controls outside forms and a disabled runtime', 
   h.flush();
   assert.deepEqual(h.focused, []);
   assert.deepEqual(h.shown, []);
+});
+
+const plain = value => JSON.parse(JSON.stringify(value));
+
+test('approved inventory lines become entries and back without losing the owner', () => {
+  const entries = api.parseApprovedInventory('10.1.0.5; aa:bb:cc:00:11:22; Asosiy switch; IT bo‘limi\n\n10.1.0.6\n; 00:11:22:33:44:55');
+  assert.deepEqual(plain(entries), [{ ip: '10.1.0.5', mac: 'aa:bb:cc:00:11:22', name: 'Asosiy switch', owner: 'IT bo‘limi' }, { ip: '10.1.0.6' }, { mac: '00:11:22:33:44:55' }]);
+  assert.deepEqual(plain(api.parseApprovedInventory(api.formatApprovedInventory(entries))), plain(entries));
+  assert.deepEqual(plain(api.parseApprovedInventory('')), []);
+  assert.throws(() => api.parseApprovedInventory('a; b; c; d; e'), /1-qator/);
+  assert.throws(() => api.parseApprovedInventory(';;Nom'), /IP yoki MAC/);
+});
+
+test('service allowlist lines map to default and per-type port lists', () => {
+  const parsed = api.parseServiceAllowlist('default: 22, 443\nprinter: 631 9100');
+  assert.deepEqual(plain(parsed), { default: [22, 443], byCategory: { printer: [631, 9100] } });
+  assert.equal(api.formatServiceAllowlist(parsed), 'default: 22, 443\nprinter: 631, 9100');
+  assert.deepEqual(plain(api.parseServiceAllowlist('')), {});
+  for (const bad of ['toaster: 80', 'server 80', 'server: ', 'server: 0', 'server: 70000', 'server: abc']) assert.throws(() => api.parseServiceAllowlist(bad), /qator/, bad);
+});
+
+test('segmentation zones and forbidden ports are parsed and formatted symmetrically', () => {
+  const parsed = api.parseSegmentation('ofis: 10.1.0.0/24, 10.1.1.0/24\nserver: 10.2.0.0/24', 'ofis -> server: 3389, 445');
+  assert.deepEqual(plain(parsed), { zones: [{ name: 'ofis', cidrs: ['10.1.0.0/24', '10.1.1.0/24'] }, { name: 'server', cidrs: ['10.2.0.0/24'] }], forbidden: [{ from: 'ofis', to: 'server', ports: [3389, 445] }] });
+  assert.equal(api.formatZones(parsed), 'ofis: 10.1.0.0/24, 10.1.1.0/24\nserver: 10.2.0.0/24');
+  assert.equal(api.formatForbidden(parsed), 'ofis -> server: 3389, 445');
+  assert.deepEqual(plain(api.parseSegmentation('', '')), {});
+  assert.throws(() => api.parseSegmentation('zona 10.0.0.0/8', ''), /zonalar/);
+  assert.throws(() => api.parseSegmentation('a: 10.0.0.0/8', 'a b: 22'), /taqiqlar/);
+});
+
+test('policy form writes the network policy only when the form supplied it', () => {
+  const untouched = api.buildPolicyDocument(Object.assign(base(), { approvedInventory: [{ ip: '10.0.0.1' }] }), values());
+  assert.deepEqual(plain(untouched.approvedInventory), [{ ip: '10.0.0.1' }]);
+  const written = api.buildPolicyDocument(base(), values({ network: { approved: '10.0.0.9', services: 'default: 22', zones: '', rules: '' } }));
+  assert.deepEqual(plain(written.approvedInventory), [{ ip: '10.0.0.9' }]);
+  assert.deepEqual(plain(written.serviceAllowlist), { default: [22] });
+  assert.deepEqual(plain(written.segmentation), {});
+  const cleared = api.buildPolicyDocument(Object.assign(base(), { approvedInventory: [{ ip: '10.0.0.1' }] }), values({ network: { approved: '', services: '', zones: '', rules: '' } }));
+  assert.deepEqual(plain(cleared.approvedInventory), []);
 });

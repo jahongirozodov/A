@@ -143,7 +143,7 @@ Dalil to‘liq o‘qilgan bo‘lsagina baholanadi:
 | `webAccess.httpPolicy` | `allow`, `redirect_only` yoki `forbid` | Shifrlanmagan HTTP uchun qoida. `redirect_only` HTTPS ga yo‘naltirmaydigan HTTP xizmatni, `forbid` har qanday HTTP xizmatni topilma qiladi |
 | `forbiddenSoftware` | `mahsulot` yoki `mahsulot/versiya-prefiksi` | Bannerda e’lon qilingan mahsulot mos kelsa, `WEB-POLICY-SOFTWARE` topilmasi `suspected` ishonchlilik bilan chiqadi. Versiya prefiksi nuqta chegarasida solishtiriladi |
 
-`webAccess` bo‘sh bo‘lsa, WEB-10 baholanmaydi. Taqiqlangan dasturga mos kelmaslik, bannerlar o‘qilgan bo‘lsa ham, dastur yo‘qligini isbotlamaydi va `observed` bo‘lib qoladi. Bannerlar umuman o‘qilmasa, WEB-11 `not_checked` bo‘ladi. Siyosat audit boshlanishida olinadi va natija o‘qilganda eski dalil yangi siyosat bilan qayta baholanadi, jonli audit dalili o‘zgarmaydi.
+`webAccess` bo‘sh bo‘lsa, WEB-10 baholanmaydi. Taqiqlangan dasturga mos kelmaslik, bannerlar o‘qilgan bo‘lsa ham, dastur yo‘qligini isbotlamaydi va `observed` bo‘lib qoladi. Bannerlar umuman o‘qilmasa, WEB-11 `not_checked` bo‘ladi. Siyosat audit boshlanishida olinadi va audit nuqtalarida hamda import paytida dalilga qo‘llanadi; saqlangan natija keyinroq qayta baholanmaydi, jonli audit dalili o‘zgarmaydi.
 
 `WEB-08` faqat imzolangan bilim paketida `web-banner` dalil turidagi yozuvlar bo‘lsa nomzod beradi. Moslik doim `candidate` bo‘lib, qo‘lda tasdiqlashni talab qiladi, chunki versiya veb-serverning o‘zi e’lon qilgan sarlavhadan olinadi va soxtalashtirilgan yoki yashirilgan bo‘lishi mumkin.
 
@@ -173,6 +173,22 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-platform-eviden
 
 Faqat ruxsat etilgan, yaroqli qiymatlar saqlanadi. Yetishmagan nazorat `not_checked` bo‘ladi. Qurilma yozuvi takrorlansa, uning konfiguratsiyasi baholanmaydi. `assessment` fayldagi dalilga chiqarilgan bahoni, `evidence.provenance` esa fayl nomi, qator raqami va SHA-256 qiymatini bildiradi. Natijalar **Auditlar → Qurilma tafsilotlari** va texnik hisobotda ko‘rinadi. Ushbu format inventarning jonli kuzatuvlariga va muvofiqlik foiziga qo‘shilmaydi. AD bo‘yicha baho siyosat ta’riflariga tegishli. Hisobga amalda tatbiq etilgan siyosat uchun alohida dalil kerak.
 
+## Tarmoq siyosati: tasdiqlangan inventar, xizmatlar va segmentatsiya
+
+`GET/PUT /api/policy` (yoki Sozlamalar → Siyosat va mezonlar → «Tarmoq siyosati») uchta ixtiyoriy maydonni saqlaydi. Audit faqat faktlarni yozadi (manzil, qo‘shnilar jadvalidagi MAC, ochiq TCP portlar, port tekshiruvi to‘liqligi); siyosat audit boshlanishida olinadi, audit nuqtalarida hamda import paytida nusxaga tatbiq etiladi va saqlangan natijaga siyosat versiyasi yoziladi (saqlangan natija keyin qayta baholanmaydi). Siyosat bo‘sh bo‘lsa NET-01, NET-07 va NET-09 `not_checked` bo‘lib qoladi.
+
+| Maydon | Shakl | Natija |
+| --- | --- | --- |
+| `approvedInventory` (NET-01) | `[{"ip": "10.1.0.5", "mac": "aa:bb:cc:00:11:22", "name": "…", "owner": "…"}]`, 5000 tagacha; `ip` yoki `mac` kerak | Ro‘yxatda bor — `pass`; yo‘q — `finding` («noma’lum», zararli emas); MAC kuzatilmasa yoki boshqa bo‘lsa mos ravishda `not_checked` / `finding` |
+| `serviceAllowlist` (NET-07) | `{"default": [22, 443], "byCategory": {"printer": [631, 9100]}}` | Ruxsat etilmagan ochiq TCP port — har bir port uchun `finding`; har bir so‘ralgan port javob bergan (ochiq yoki rad etilgan) va ortiqcha port yo‘q — `pass` (faqat javob bergan portlar uchun); tur ro‘yxati yo‘q, tekshiruv to‘liq emas yoki biror port javob bermagan (timeout) / xato bergan — `not_checked` |
+| `segmentation` (NET-09) | `{"zones": [{"name": "ofis", "cidrs": ["10.1.0.0/24"]}], "forbidden": [{"from": "ofis", "to": "server", "ports": [3389]}]}` | Audit kompyuteri turgan zonadan taqiqlangan port ochiq kuzatildi — `finding`; kuzatilmadi — `observed` (hech qachon `pass` emas); zona noaniq, taqiqlangan port so‘rovda yo‘q yoki u javob bermagan (timeout) / xato bergan — `not_checked` (javobsiz port yopiq deb hisoblanmaydi) |
+
+MAC audit kompyuterining mahalliy qo‘shnilar jadvalidan (Linux `/proc/net/arp`, Windows IP Helper) olinadi va faqat shu segmentdagi manzillar uchun mavjud; jadvalda yo‘q manzil MACsiz qoladi. Jadval har bir javob bergan qurilma tekshirilgandan **keyin** o‘qiladi (tekshiruvning o‘zi OS ga manzilni aniqlatadi), shuning uchun MAC kesh holatiga bog‘liq emas. Linux `/proc/net/arp` eskirgan yozuvni yangisidan ajratmaydi, shu sabab holat yozilmaydi. Bu so‘rov tarmoqqa paket yubormaydi. Eslatma: avval faqat IP bo‘yicha (`ip_only`) saqlangan qurilma MAC bog‘lana boshlagach, inventarda bir martalik `ip_mac` identifikatoriga o‘tadi; eski yozuv eskirgan yozuv bo‘lib qoladi.
+
+## Audit tayyorgarligi
+
+Audit boshida natijaga `preflight` yoziladi: faol IPv4 adapterlar, standart marshrut (Linux; boshqa tizimda `unknown`), scope manzillarining mahalliy segmentga tegishli/yo‘nalishli/o‘z manzili bo‘yicha sonlari, scope ichidagi hostnamelar, istisnolar va vakolat muddati. Ogohlantirishlar hodisa jurnaliga yoziladi va auditni to‘xtatmaydi; scope va vakolat qoidalari o‘zgarmaydi.
+
 ## Qurilma konfiguratsiyasi dalilini import qilish
 
 Administrator yoki auditor **Auditlar → Import** orqali `arkon-device-evidence-v1` formatidagi UTF-8 JSON faylini yuklaydi. Faylda 500 tagacha qurilma bo‘lishi mumkin. Har qatorga raqamli `ip`, ixtiyoriy `mac` va kamida bitta quyidagi bo‘lim beriladi.
@@ -195,6 +211,18 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-device-evidence
 | `printer` | `retainCompletedJobs` mantiqiy qiymat | Yakunlangan chop etish ishlarini qurilmada saqlash sozlamasi |
 | `iot` | `cloudServiceEnabled` mantiqiy qiymat | Bulut xizmati sozlamasi |
 | `nvr` | `fixed_days` rejimida `configuredRetentionDays` 1–2 147 483 647 oralig‘idagi butun son. `capacity_based` rejimida kun qiymati berilmaydi. `unknown` noma’lum holatni bildiradi | Yozuvni saqlash rejimi va sozlangan muddat |
+
+`network` bo‘limi quyidagi qo‘shimcha maydonlarni ham qabul qiladi. Nazorat faqat uning maydonlaridan kamida biri faylda bo‘lsa chiqariladi; mantiqiy qiymat o‘rniga matn, son yoki noaniq ro‘yxat `not_checked` beradi. Dalil faqat sonlarni saqlaydi (server nomlari va sirlar saqlanmaydi).
+
+| Nazorat | Maydonlar | Baholash |
+| --- | --- | --- |
+| NET-10 vaqt | `ntpServers` (0–16 ta matn), `ntpSynchronized` | Serversiz — `finding`; server bor va sinxron — `pass`; sinxron emas — `finding`; sinxronlik ko‘rsatilmagan — `observed` |
+| NET-11 jurnal | `loggingEnabled`, `syslogServers` | O‘chirilgan — `finding`; yoqilgan va masofaviy server bor — `pass`; faqat mahalliy — `observed` |
+| NET-12 zaxira | `configBackupEnabled`, `lastConfigBackupAt` (sana, kelajakda bo‘lmasin) | O‘chirilgan — `finding`; yoqilgan — `observed` (hech qachon `pass` emas: nusxa yangiligi va tiklanishi tekshirilmaydi) |
+| NET-13 boshqaruv tarmog‘i | `managementVlanId`, `userVlanIds` (1–4094), `managementAclBound` | Boshqaruv VLAN foydalanuvchi VLANlarida bor — `finding`; alohida va ACL biriktirilgan — `pass`; aks holda `observed` |
+| NET-15 kirish va vakolat | `centralAuthentication`, `roleBasedAccess` | Biri `false` — `finding`; ikkalasi `true` — `pass`; bittasi noma’lum — `observed` |
+
+Fayldagi baho `assessment` maydonida; import natijasining o‘zi har doim `observed` yoki `not_checked` bo‘ladi, jonli `pass` bo‘lmaydi.
 
 Natijalar audit tarixida, qurilma tafsilotlarida va texnik hisobotda **Qurilma konfiguratsiyasi · Import** manbasi bilan ko‘rinadi. Taqdim etilgan sozlama `observed`, yetishmagan, zid yoki takrorlangan dalil `not_checked` bo‘ladi. Dalil bilan fayl nomi, qator raqami va SHA-256 xeshi saqlanadi. Jonli inventar, muvofiqlik hisobi va tekshirilgan qurilmalar soni uchun alohida kuzatuv talab qilinadi.
 

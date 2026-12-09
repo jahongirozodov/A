@@ -18,6 +18,8 @@ Native oynani yopish audit dvigatelini xavfsiz to‘xtatish va checkpointni saql
 | Collector | `network.py`, `collectors.py`, `snmp.py`, `onvif.py` | Read-only, belgilangan IP, ishonchli TLS/SSH, bounded response |
 | Platforma nazoratlari | `collectors.py`dagi Windows qoidalari, `linux_controls.py`, `ad_policy.py` | Mavjud CIM, SSH va LDAPS dalillaridan natija chiqarish |
 | Veb nazoratlari | `web_http.py`, `tls_versions.py`, `web_controls.py`, `web_policy.py` | `network.inspect_host` o‘qigan HEAD javobi, TLS qo‘l siqishi va protokol matritsasidan WEB-01…12 natijasi; modul o‘zi ulanish ochmaydi, siyosat `analysis.enrich` ichida nusxaga tatbiq etiladi |
+| Tarmoq siyosati | `network_policy.py`, `neighbor_correlation.py`, `preflight.py` | Audit faqat faktlarni (manzil, qo‘shnilar jadvalidan MAC, ochiq portlar) yozadi; NET-01, NET-07, NET-09 siyosati `analysis.enrich` ichida nusxaga tatbiq etiladi. Tayyorgarlik faqat mahalliy jadvallarni o‘qiydi |
+| Qurilma nazoratlari | `network_device_controls.py`, `device_lifecycle.py` | NET-10…13 va 15 oflayn konfiguratsiya dalilidan; NET-02 va NET-14 imzolangan 1.4 paketdagi model yozuvidan (`knowledge_catalog.py`) va SNMPv3 `sysDescr` dan |
 | Tahlil | `analysis.py` | CVSSdan alohida deterministik risk, qamrov, compliance, konservativ taqqoslash |
 | Saqlash | `storage.py` | AES-GCM recordlar, DPAPI, immutable evidence, workflow, audit chain |
 | Hisobot/import | `reports.py`, `imports.py` | Haqiqiy formatlar, provenance, xavfsiz parser/escaping |

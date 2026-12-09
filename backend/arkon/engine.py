@@ -18,9 +18,14 @@ from datetime import datetime, timezone
 from typing import Callable
 
 from .collectors import capabilities, collect_for_host
+from .device_lifecycle import lifecycle_checks
 from .distribution_fixes import parse_source_rpm
 from .knowledge_catalog import InventoryMatches, InventoryVersion
+from .neighbor_correlation import SOURCE as NEIGHBOR_SOURCE, neighbor_macs
 from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, stable_id, utc_now
+from .network_policy import add_policy_facts
+from .local_networks import read_local_interfaces
+from .preflight import build_preflight, read_default_route
 from .scope import ScopePlan, address_in_scope, parse_scope
 
 
@@ -80,6 +85,14 @@ def _local_inventory() -> dict:
     except (ImportError, OSError):
         inventory["interfaceLimitation"] = "Lokal interfeys inventari olinmadi."
     return inventory
+
+
+def _read_preflight_sources():
+    try:
+        interfaces = read_local_interfaces()
+    except Exception:
+        interfaces = []
+    return interfaces, read_default_route()
 
 
 def _inventory_proof(checks, check_id, method):
@@ -248,6 +261,12 @@ class _Run:
         self.paused_at: float | None = None
         self.paused_total = 0.0
         self.credentials: list[dict] = []
+        # LAN-03: last neighbour-table read; hosts finished after it started trigger a new read (see _neighbor_mac).
+        self.neighbor_lock = threading.Lock()
+        self.neighbors: dict[str, str] = {}
+        self.neighbor_read_at: float | None = None
+        self.neighbor_wanted = frozenset(plan.addresses)
+        self.lifecycle_lookup: Callable[[str], dict | None] | None = None
         self.completed = 0
         self.snapshot = {
             "schemaVersion": "2.0", "auditId": "AUD-" + uuid.uuid4().hex[:16].upper(),
@@ -287,8 +306,12 @@ class _Run:
 
 class AuditEngine:
     def __init__(self, on_snapshot: Callable[[dict], None] | None = None,
-                 credential_lookup: Callable[[str], dict] | None = None):
+                 credential_lookup: Callable[[str], dict] | None = None,
+                 neighbor_reader: Callable[[], list] | None = None,
+                 preflight_reader: Callable[[], tuple[list, str]] | None = None):
         self._on_snapshot = on_snapshot
+        self._preflight_reader = preflight_reader or _read_preflight_sources
+        self._neighbor_reader = neighbor_reader
         self._credential_lookup = credential_lookup
         self._lock = threading.RLock()
         self._publish_lock = threading.Lock()
@@ -296,7 +319,8 @@ class AuditEngine:
         self._latest: str | None = None
         self._closed = False
 
-    def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None) -> dict:
+    def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None,
+              lifecycle_lookup: Callable[[str], dict | None] | None = None) -> dict:
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
@@ -332,6 +356,7 @@ class AuditEngine:
                           "maxHosts": maximum, "timeoutMs": timeout, "concurrency": concurrency,
                           "collectorTimeoutMs": collector_timeout, "credentialIds": list(dict.fromkeys(credential_ids))}
             run = _Run(plan, normalized, expiry, knowledge_matcher)
+            run.lifecycle_lookup = lifecycle_lookup
             audit_id = run.snapshot["auditId"]
             self._runs[audit_id] = run
             self._latest = audit_id
@@ -523,8 +548,46 @@ class AuditEngine:
                 device["coverageReason"] = "Tarmoq kuzatuvlari bajarildi; mos scope ichidagi hisob tanlanmagani sababli ichki konfiguratsiya tekshirilmadi."
         for item in device["findings"]:
             item["deviceId"], item["device"], item["ip"] = device["id"], device["name"], device["ip"]
+        self._correlate_neighbor(run, device)
         self._match_knowledge(run, device)
+        lifecycle, lifecycle_findings = lifecycle_checks(ip, device["checks"], run.lifecycle_lookup)
+        device["checks"].extend(lifecycle)
+        for item in lifecycle_findings:
+            item["device"] = device["name"]
+        device["findings"].extend(lifecycle_findings)
+        add_policy_facts(device)
         return device
+
+    def _correlate_neighbor(self, run: _Run, device: dict):
+        """LAN-03: the MAC of an audited address, taken from this computer's neighbour table (no packet is sent).
+
+        The table is read only after this host was probed: the probe's own connection is what makes the operating
+        system resolve an on-link address, so reading earlier would give a MAC only when the cache happened to be
+        warm and the device would change identity between audits."""
+        if self._neighbor_reader is None or not device.get("responsive") or not self._gate(run):
+            return
+        try:
+            mac = self._neighbor_mac(run, device["ip"])
+        except Exception:
+            return  # An unreadable table leaves the MAC unknown; it never stops the host's audit.
+        if mac is None:
+            return
+        device["mac"], device["macSource"] = mac, NEIGHBOR_SOURCE
+        proof = evidence("os_neighbor_table", device["ip"], {"mac": mac, "table": "local-os-neighbor-cache", "networkRequests": False},
+                         source="local_os")
+        device["checks"].append(check("LAN-MAC", "MAC manzili (mahalliy qo‘shnilar jadvali)", "observed", proof,
+                                      "MAC audit kompyuterining qo‘shnilar jadvalidan, shu qurilma tekshirilgandan keyin olindi; faqat shu tarmoq segmentidagi "
+                                      "qurilmalar uchun mavjud. Jadval eskirgan yozuvni yangisidan ajratmaydi."))
+
+    def _neighbor_mac(self, run: _Run, ip: str) -> str | None:
+        needed_after = time.monotonic()  # every connection to this host has ended
+        with run.neighbor_lock:
+            # One read serves every host that finished before it started; later finishers cause a new read.
+            if run.neighbor_read_at is None or run.neighbor_read_at < needed_after:
+                started = time.monotonic()
+                run.neighbors = neighbor_macs(run.neighbor_wanted, self._neighbor_reader)
+                run.neighbor_read_at = started
+            return run.neighbors.get(ip)
 
     def _match_knowledge(self, run: _Run, device: dict):
         """Compare observed versions against the catalogue pinned for this audit."""
@@ -669,6 +732,13 @@ class AuditEngine:
                 if not allowed:
                     return
                 run.snapshot["localHost"] = _local_inventory()
+                try:
+                    interfaces, route = self._preflight_reader()
+                    run.snapshot["preflight"] = build_preflight(run.plan, run.request, run.expiry, interfaces, route)
+                except Exception:
+                    run.snapshot["preflight"] = {"status": "unknown", "warnings": ["Tayyorgarlik ma’lumotlari o‘qilmadi."], "networkRequests": False}
+                for warning in run.snapshot["preflight"]["warnings"]:
+                    self._event(run, "warning", "Tayyorgarlik: " + warning)
                 run.snapshot["phase"] = copy.deepcopy(PHASES[1])
                 run.snapshot["modules"][0]["status"] = "complete"
                 run.snapshot["modules"][1]["status"] = "running"
@@ -766,3 +836,4 @@ class AuditEngine:
             # Drop this run's references to decrypted vault values.
             run.credentials.clear()
             run.knowledge_matcher = None
+            run.lifecycle_lookup = None

@@ -1,6 +1,8 @@
 """Record allowlisted settings from operator-supplied equipment evidence."""
 from __future__ import annotations
 
+from .network_device_controls import evaluate_network_device_controls
+
 
 _Assessment = tuple[str, dict[str, object], str]
 _Control = tuple[str, str, str, dict[str, object], str]
@@ -31,6 +33,7 @@ def _network(settings: object) -> list[_Control]:
     return [
         ("NET-MGMT-VLAN", "Boshqaruv VLAN identifikatori", *_management_vlan(settings)),
         ("NET-MGMT-ACL", "Boshqaruv interfeysiga ACL biriktirilishi", *acl),
+        *evaluate_network_device_controls(settings),
     ]
 
 

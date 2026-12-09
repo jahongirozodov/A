@@ -5,6 +5,7 @@ import re
 from .advisory_versions import EVIDENCE_KINDS
 from .cpe import compile_binding, compile_configurations, index_observations
 from .debian_backports import compile_backport
+from .device_lifecycle import compile_lifecycle
 from .distribution_fixes import compile_distribution_fix, rpm_release_key
 
 
@@ -79,7 +80,9 @@ def _record_threshold(result, index, row, observed):
 
 
 class PublishedCatalogue:
-    def __init__(self, distribution_fixes=False):
+    def __init__(self, distribution_fixes=False, lifecycle=False):
+        self.lifecycle = {}
+        self._lifecycle = lifecycle
         self.bindings = {}
         self.nvd = {}
         self.msrc = {}
@@ -97,6 +100,11 @@ class PublishedCatalogue:
         kind = record.get("kind")
         if kind == "binding":
             self._add_binding(record)
+            return
+        if kind == "lifecycle" and self._lifecycle:
+            row = compile_lifecycle(record)
+            self._unique("lifecycle", row["sysObjectId"])
+            self.lifecycle[row["sysObjectId"]] = row
             return
         identifier = record.get("id")
         if not isinstance(identifier, str) or not _CVE.fullmatch(identifier):
