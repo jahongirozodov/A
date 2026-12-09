@@ -1,6 +1,7 @@
 """Signed source records and applicability to one device's observed inventory."""
 from dataclasses import dataclass, field
 import re
+import unicodedata
 
 from .advisory_versions import EVIDENCE_KINDS
 from .cpe import compile_binding, compile_configurations, index_observations
@@ -35,11 +36,37 @@ class InventoryVersion:
     build_evidence_sha256: str | None = None
 
 
+# Reasons a CPE range could not be ordered against an observed version, in plain Uzbek for the candidate that carries them.
+AMBIGUITY_TEXT = {
+    "range_bound_not_numeric": "Zaiflik oralig‘ining chegarasi raqamli emas (masalan, harf bilan tugaydi); o‘rnatilgan versiya shu oraliqda ekani aniq solishtirilmadi.",
+    "range_bounds_differ_in_length": "Zaiflik oralig‘ining ikki chegarasi turli uzunlikda; versiyani oraliq bilan aniq solishtirib bo‘lmadi.",
+    "version_not_numeric": "O‘rnatilgan versiya sof raqamli emas (qo‘shimcha belgilar bor); zaiflik oralig‘i bilan aniq solishtirilmadi.",
+    "component_count_differs": "O‘rnatilgan versiya va zaiflik oralig‘ining chegaralari turli sondagi raqamlardan iborat; aniq solishtirilmadi.",
+}
+MAX_AMBIGUOUS_PER_OBSERVATION = 25
+
+
+def normalise_product(name: str) -> str:
+    """The comparison key of an inventory product name: Unicode NFKC, case-folded, runs of white space collapsed.
+
+    Nothing fuzzier happens (no stripping of vendor words, versions or architectures): two names are the same
+    product only when the signed binding table says so for exactly this key.
+    """
+    return " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+
+
 @dataclass(slots=True)
 class InventoryMatches:
     candidates: dict[int, list[dict]] = field(default_factory=dict)
     backports: list[dict] = field(default_factory=list)
     checked: set[int] = field(default_factory=set)
+    # Installed versions a signed fix rule exists for but could not be ordered against (RPM module streams, another
+    # release's marker, a malformed version): unknown, never fixed and never vulnerable.
+    unsupported: list[dict] = field(default_factory=list)
+    # Matches that could not be settled and are therefore not claimed: an inventory name with more than one possible
+    # CPE product ("ambiguous_binding") and candidates whose version range could not be ordered, counted when more
+    # than the per-observation limit of them exist ("undecided_omitted").
+    ambiguous: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,8 +108,9 @@ def _record_threshold(result, index, row, observed):
 
 
 class PublishedCatalogue:
-    def __init__(self, distribution_fixes=False, lifecycle=False, windows=False):
+    def __init__(self, distribution_fixes=False, lifecycle=False, windows=False, advisory_ids=False):
         self.lifecycle = {}
+        self._advisory_ids = advisory_ids
         self._lifecycle = lifecycle
         self.windows = WindowsRecords()
         self._windows = windows
@@ -125,18 +153,18 @@ class PublishedCatalogue:
         elif kind == "msrc":
             self._add_msrc(record, identifier)
         elif kind == "debian":
-            rule = compile_backport(record)
+            rule = compile_backport(record, self._advisory_ids)
             self._unique(kind, identifier, rule.release, rule.package)
             self.debian.setdefault((rule.release, rule.package), []).append(rule)
         elif kind in ("ubuntu", "rpm") and self._distribution_fixes:
-            rule = compile_distribution_fix(record)
+            rule = compile_distribution_fix(record, self._advisory_ids)
             self._unique(kind, identifier, rule.release, rule.package)
             self.distribution.setdefault((kind, rule.release, rule.package), []).append(rule)
         else:
             raise ValueError("Bilim bazasi manba turi qo‘llanmaydi.")
 
     def _add_binding(self, record):
-        product = _text(record.get("product"), "product").casefold()
+        product = normalise_product(_text(record.get("product"), "product"))
         kind = record.get("evidenceKind")
         if kind not in EVIDENCE_KINDS:
             raise ValueError("Inventar bog‘lanishida evidenceKind yaroqsiz.")
@@ -195,7 +223,7 @@ class PublishedCatalogue:
         context_hashes = set()
         msrc_names = {}
         for index, observed in enumerate(observations):
-            bindings = [binding for binding in self.bindings.get((observed.kind, observed.product.casefold()), ())
+            bindings = [binding for binding in self.bindings.get((observed.kind, normalise_product(observed.product)), ())
                         if binding.applies(observed)]
             build_known = bool(observed.full_build and observed.build_evidence_sha256
                                and observed.full_build.startswith(observed.version + "."))
@@ -208,6 +236,10 @@ class PublishedCatalogue:
                     cpes[binding.cpe.with_version(cpe_version)] = binding.cpe.product_key
                 except ValueError:
                     continue
+            if len(cpes) > 1 and observed.sha256:
+                result.ambiguous.append({"reason": "ambiguous_binding", "observedProduct": observed.product, "observedVersion": observed.version,
+                                         "evidenceKind": observed.kind, "alternatives": sorted(cpes)[:16],
+                                         "inventoryEvidenceSha256": observed.sha256})
             if len(cpes) == 1 and observed.sha256:
                 form, key = next(iter(cpes.items()))
                 observed_cpes[index] = form
@@ -224,10 +256,28 @@ class PublishedCatalogue:
 
         indexed = index_observations(list(observed_cpes.items()))
         hashes = sorted(context_hashes)
-        for identifier, config in configurations.items():
-            for index in sorted(config.match_index(indexed)):
+        undecided = {}
+        for identifier, config in sorted(configurations.items(), key=lambda item: item[0]):
+            matched, unclear = config.match_detail(indexed)
+            for index in sorted(matched):
                 result.candidates.setdefault(index, []).append({"id": identifier, "provider": "NVD",
                     "matchBasis": "cpe_configuration", "cpe": observed_cpes[index], "contextEvidenceSha256": hashes})
+            for index, reason in unclear.items():
+                undecided.setdefault(index, []).append((identifier, reason))
+        # A candidate with the reason it is uncertain: the product matched but the version bound could not be ordered.
+        # Never a pass, never confirmed; capped per observation so one odd version cannot flood the list.
+        for index in sorted(undecided):
+            taken = {row["id"] for row in result.candidates.get(index, ())}
+            rows = [(identifier, reason) for identifier, reason in undecided[index] if identifier not in taken]
+            for identifier, reason in rows[:MAX_AMBIGUOUS_PER_OBSERVATION]:
+                result.candidates.setdefault(index, []).append({"id": identifier, "provider": "NVD",
+                    "matchBasis": "cpe_range_undecided", "cpe": observed_cpes[index], "contextEvidenceSha256": hashes,
+                    "ambiguity": {"reason": reason, "text": AMBIGUITY_TEXT.get(reason, "Versiya mosligi aniq hal qilinmadi.")}})
+            if len(rows) > MAX_AMBIGUOUS_PER_OBSERVATION:
+                observed = observations[index]
+                result.ambiguous.append({"reason": "undecided_omitted", "observedProduct": observed.product, "observedVersion": observed.version,
+                                         "evidenceKind": observed.kind, "omitted": len(rows) - MAX_AMBIGUOUS_PER_OBSERVATION,
+                                         "inventoryEvidenceSha256": observed.sha256})
 
         for index, name in msrc_names.items():
             self._apply_msrc(index, observations[index], name, result)
@@ -272,12 +322,19 @@ class PublishedCatalogue:
         for rule in rules:
             order = rule.compare_installed(observed.source_version)
             if order is None:
+                reason = rule.unsupported_reason(observed.source_version)
+                if reason is not None:
+                    result.unsupported.append({"id": rule.id, "sourcePackage": rule.package, "distributionRelease": rule.release,
+                                               "installedSourceVersion": observed.source_version, "reason": reason,
+                                               "inventoryEvidenceSha256": observed.sha256})
                 continue
             result.checked.add(index)
             provider = "Debian" if kind == "debian" else rule.provider
             row = {"id": rule.id, "provider": provider, "fixedVersion": rule.fixed_version,
                    "sourcePackage": rule.package, "installedSourceVersion": observed.source_version,
                    "distributionRelease": rule.release, "contextEvidenceSha256": [observed.distro_evidence_sha256]}
+            if rule.advisory:
+                row["vendorAdvisory"] = rule.advisory
             if order >= 0:
                 _record_threshold(result, index, {**row, "matchBasis": f"{kind}_fixed_threshold"}, observed)
             else:

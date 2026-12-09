@@ -42,6 +42,9 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 | `/api/import` | JSON/CSV/XLSX/XML/TXT | Admin, auditor |
 | `/api/backup`, `/api/restore`, `/api/retention/prune` | Saqlash boshqaruvi | Admin |
 | `/api/knowledge`, `/api/license` | Holat / signed import | GET auth; POST admin |
+| `/api/knowledge/search` | Imzolangan paketdan CVE, mahsulot yoki CPE bo‘yicha qidirish (`q`, `limit`) | Auth |
+| `/api/knowledge/rollback` | Oldingi bilim paketiga qaytarish | Admin |
+| `/api/nuclei` | Nuclei holati (o‘rnatilgan/versiya/shablonlar); skaner ishga tushirmaydi | Auth |
 | `/api/license/request` | `.arkreq` | Admin |
 | `/api/logs` | Audit chain | Admin; auditor o‘z cheklangan amallari |
 | `/api/catalog` | TZ implementatsiya holati | Auth |
@@ -578,6 +581,42 @@ Quyidagi maydonlar `arkon-device-evidence-v1` import faylining `printer` va `iot
 | | `factoryDefaultCredentialsInUse`, `managementAuthenticationRequired` | `IOT-AUTHENTICATION-CONFIG` (IOT-07) |
 
 Yoqilgan xizmat — `finding`; barcha maydon aniq o‘chiq (yoki xavfsiz) qiymatda — fayldagi baho `pass`; biror qiymat yetishmasa — `not_checked`. Hujjat saqlash uchun shifrlanmagan xotira yoki saqlash muddati chegaradan uzun bo‘lsa `finding`, qiymatlar qisman bo‘lsa `observed`. Import natijasi doim `observed` yoki `not_checked`; fayldagi baho `assessment` maydonida saqlanadi. Zavod hisobi haqidagi maydon faqat operator bayoni: parol sinalmaydi.
+
+## Zaifliklar bazasi, baholar va Nuclei (VUL-01…10)
+
+Imzolangan paket formati, manbalar va tarqatish shartlari [OFFLINE_TRUST.md](OFFLINE_TRUST.md#baholar-vendor-xabarnomalari-va-nuclei-katalogi-16-sxema-vul-03-08) da.
+
+**`GET /api/knowledge`.** Holat: `installed`, `sequence`, `createdAt`, `ageDays`, `stale` (30 kundan eski), `dataSchemaVersion`, `advisoryCount`, `sha256` (arxiv baytlari), `contentSha256` (mazmun xeshi: delta bazasi shu bilan nomlanadi), `hasPrevious` va 1.6 paketda `updateType`, `baseSequence`, `sources` (har biri `license` va `redistribution` bilan), `nucleiTemplates` hamda `datasets`. `datasets.cvss`, `datasets.kev`, `datasets.epss` har biri `records` (soni), `source`, `url`, `date`, `ageDays` va `stale` ni beradi (KEV uchun `catalogVersion`, EPSS uchun `modelVersion` ham); paketda bo‘lmagan to‘plam `null` (noma’lum, «yo‘q» emas). Paket yo‘q bo‘lsa `installed: false` va Uzbekcha izoh qaytadi, boshqa tekshiruvlar ishlayveradi.
+
+**`GET /api/knowledge/search?q=…&limit=…`.** `q` 2–128 belgi: `CVE-` raqami, mahsulot nomining qismi yoki `cpe:2.3:` nomi. `limit` standart 50, eng ko‘pi 200. Javob: `query`, `kind` (`cve`, `product`, `cpe`), `total`, `returned`, `truncated`, `matches[]` (`id`, `products`, `sources`, `fixes[]` — `provider`, `release`, `package`, `fixedVersion`, `vendorAdvisory`, `scores`), `bindings[]` (inventar nomi → CPE yoki MSRC mahsuloti), `base` (ketma-ketlik, sana, `stale`) va `note`. Paket yo‘q bo‘lsa `base.installed: false`. Qidiruv faqat o‘rnatilgan paketdan o‘qiydi, tarmoqqa chiqmaydi va hech narsa yozmaydi. Yozuv topilmasa bu zaiflik yo‘qligini bildirmaydi. `q` bo‘sh, 2 belgidan qisqa, 128 dan uzun yoki yaroqsiz CPE bo‘lsa `400`.
+
+**`POST /api/knowledge/rollback`.** Faqat administrator. Oldingi paket zaxirasi bo‘lmasa yoki tekshiruvdan o‘tmasa `400`; audit faol bo‘lsa `409`. Muvaffaqiyatda yangi holat qaytadi va `knowledge.rolled_back` jurnal yozuvi qo‘shiladi.
+
+**`GET /api/nuclei`.** `state` (`disabled`, `not_installed`, `no_catalogue`, `ready`), `message` (o‘rnatilmagan bo‘lsa «Nuclei o‘rnatilmagan…»), `installed`, `version`, `templates` va `settings`. Faqat `PATH` dagi bajariluvchi fayl versiyasini so‘raydi; skaner ishga tushmaydi, hech narsa yuklab olinmaydi.
+
+**`settings.nuclei`.** `PUT /api/settings` (admin) quyidagi maydonlarni qabul qiladi, boshqa maydon rad etiladi.
+
+| Maydon | Qiymat | Standart |
+|---|---|---|
+| `enabled` | `true`/`false` | `false` |
+| `rateLimit` | soniyasiga so‘rov, 1–50 | 5 |
+| `concurrency` | bir vaqtdagi shablonlar, 1–10 | 2 |
+| `timeoutSeconds` | umumiy vaqt chegarasi, 10–900 | 120 |
+| `requestTimeoutSeconds` | bitta so‘rov vaqti, 3–60 | 10 |
+
+**Nomzod yozuvlari.** Qurilmaning `advisories[]` ro‘yxatidagi `matchStatus: candidate` yozuvlari (`source`: `offline_knowledge` yoki `nuclei`) quyidagi qo‘shimcha maydonlarni olishi mumkin.
+
+| Maydon | Ma’nosi |
+|---|---|
+| `matchBasis` | `exact_version`, `numeric_version_range`, `cpe_configuration`, `cpe_range_undecided` (versiya tartibi aniq emas), `debian_package_version`, `ubuntu_package_version`, `rpm_package_version`, `nuclei_template` va boshqalar |
+| `ambiguity` | `{reason, text}`: moslik nega noaniq (masalan, vendorning maxsus versiya tartibi); bo‘lsa nomzod hech qachon tasdiqlangan hisoblanmaydi |
+| `vendorAdvisory` | Tuzatish chegarasi bilan kelgan vendor xabarnomasi raqami (`DSA-…`, `USN-…`, `RHSA-…`) |
+| `scores` | Audit boshida pin qilingan paketdan: `cvss` (`v31`, `v40` alohida: vektor, `baseScore`, `severity`, `scoreMatchesVector`), `kev` (`listed`/`not_listed`/`unknown`, `dateAdded`, `dueDate`, `knownRansomwareCampaignUse`), `epss` (`score`, `percentile`, `modelVersion`, `modelDate`, `stale`); har biri `source` va sana bilan. Paketda bo‘lmagan to‘plam `unknown` |
+| `candidateRisk` | O‘qish vaqtida hisoblanadi: `priority` (`P0`…`P3`), `level`, `factors[]` (`cvss`, `kev`, `epss`, `criticality`, noaniq bo‘lsa `match`; har biri `state`, `text`, manba va sana bilan), `candidateOnly: true`, `confirmed: false` |
+
+`risk.candidates` (`GET /api/audits/{id}`) nomzodlar ustuvorligini topilmalardan **alohida** sanaydi: `total`, `byPriority`, `kevListed`, `epssUsed`, `epssStale`, `withoutScoreData`, `versionUndecided` va doim `confirmed: 0`. KEV va EPSS faqat `candidateRisk` ustuvorligini o‘zgartiradi; ular nomzodni `finding` ga aylantirmaydi, `risk.findings`, qamrov va muvofiqlik hisobiga kirmaydi. EPSS 30 kundan eski bo‘lsa ko‘rsatiladi, lekin ustuvorlikka qo‘shilmaydi. CVSS 3.1 vektoridan qayta hisoblangan ball paketdagi ballga zid bo‘lsa, ball almashtirilmaydi, `scoreMatchesVector: false` deb belgilanadi.
+
+**`NUCLEI-SCAN`.** Nuclei yoqilgan auditda veb-xizmatli qurilmalarda qo‘shimcha tekshiruv: o‘rnatilmagan, katalog yo‘q yoki foydalanib bo‘lmaydigan bo‘lsa `not_checked` (sabab Uzbekcha), to‘liq va toza tugasa `observed`, chala, rad etilgan satrli yoki bekor qilingan bo‘lsa `not_checked`, xato bilan tugasa `error`; hech qachon `pass` emas. Moslik `source: nuclei` nomzodi bo‘ladi, `matchBasis: nuclei_template`, dalil `nuclei_template_match` (shablon id, shablon xeshi, ko‘rib chiquvchi, sana, `exploited: false`).
 
 ## Tarmoq siyosati: tasdiqlangan inventar, xizmatlar va segmentatsiya
 

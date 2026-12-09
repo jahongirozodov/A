@@ -8,7 +8,7 @@
     version: '', user: null, capabilities: {}, page: 'home', settingsTab: 'general',
     settings: {}, audits: [], activeId: null, selectedId: null, snapshot: null, latest: null,
     inventory: [], inventoryVersion: 0, findings: [], vault: [], users: [], logs: [], logIntegrity: null,
-    license: null, knowledge: null, policy: null, compliance: null, catalog: null,
+    license: null, knowledge: null, nuclei: null, knowledgeSearch: null, policy: null, compliance: null, catalog: null,
     query: '', logLimit: 50, checkFilter: '', catalogQuery: '', catalogStatus: '', category: '', severity: '', findingStatus: '', errors: {},
     reportType: 'technical', pollTimer: null, pollBusy: false, loadToken: 0,
     returnFocus: null, sort: {}, authBusy: false, bootBusy: false, bootError: '', lastRefresh: null, lastActivitySent: 0
@@ -38,7 +38,7 @@
   var credentialKinds = {windows: 'Windows kompyuter · WinRM HTTPS', ssh: 'Linux server · SSH', ad: 'Active Directory · LDAPS', snmp: 'Tarmoq qurilmasi · SNMPv3', onvif: 'Kamera / NVR · ONVIF HTTPS', restconf: 'Tarmoq qurilmasi · RESTCONF HTTPS (ACL)'};
   var credentialDefaults = {windows: ['5986', 'DOMAIN\\user yoki user'], ssh: ['22', 'Linux foydalanuvchi nomi'], ad: ['636', 'user@example.local'], snmp: ['161', 'SNMPv3 foydalanuvchi nomi'], onvif: ['443', 'Kamera foydalanuvchi nomi'], restconf: ['443', 'Qurilma foydalanuvchi nomi']};
   var equipmentProfiles = {'': 'Tizim va interfeyslar', 'bridge-lldp': 'VLAN va LLDP', 'bridge-lldp-cdp': 'VLAN, LLDP va CDP'};
-  var logActions = {'auth.succeeded': 'Tizimga kirildi', 'auth.failed': 'Kirish muvaffaqiyatsiz', 'auth.logout': 'Sessiya qulflandi', 'audit.started': 'Audit boshlandi', 'audit.pause': 'Audit pauzaga olindi', 'audit.resume': 'Audit davom ettirildi', 'audit.stop': 'Audit to‘xtatildi', 'audit.finalized': 'Audit yakunlandi', 'audit.imported': 'Natija import qilindi', 'report.exported': 'Hisobot yuklab olindi', 'backup.exported': 'Zaxira yaratildi', 'backup.created': 'Zaxira yaratildi', 'backup.restored': 'Zaxiradan tiklandi', 'knowledge.installed': 'Bilim paketi o‘rnatildi', 'license.installed': 'Litsenziya o‘rnatildi', 'license.requested': 'Litsenziya so‘rovi yaratildi', 'finding.updated': 'Topilma holati o‘zgardi', 'retention.pruned': 'Eski tarix tozalandi', 'settings.updated': 'Sozlamalar o‘zgartirildi', 'user.created': 'Foydalanuvchi yaratildi', 'user.updated': 'Foydalanuvchi o‘zgartirildi', 'user.password_changed': 'Parol o‘zgartirildi'};
+  var logActions = {'auth.succeeded': 'Tizimga kirildi', 'auth.failed': 'Kirish muvaffaqiyatsiz', 'auth.logout': 'Sessiya qulflandi', 'audit.started': 'Audit boshlandi', 'audit.pause': 'Audit pauzaga olindi', 'audit.resume': 'Audit davom ettirildi', 'audit.stop': 'Audit to‘xtatildi', 'audit.finalized': 'Audit yakunlandi', 'audit.imported': 'Natija import qilindi', 'report.exported': 'Hisobot yuklab olindi', 'backup.exported': 'Zaxira yaratildi', 'backup.created': 'Zaxira yaratildi', 'backup.restored': 'Zaxiradan tiklandi', 'knowledge.installed': 'Bilim paketi o‘rnatildi', 'knowledge.rolled_back': 'Bilim bazasi oldingi versiyaga qaytarildi', 'license.installed': 'Litsenziya o‘rnatildi', 'license.requested': 'Litsenziya so‘rovi yaratildi', 'finding.updated': 'Topilma holati o‘zgardi', 'retention.pruned': 'Eski tarix tozalandi', 'settings.updated': 'Sozlamalar o‘zgartirildi', 'user.created': 'Foydalanuvchi yaratildi', 'user.updated': 'Foydalanuvchi o‘zgartirildi', 'user.password_changed': 'Parol o‘zgartirildi'};
   function logDetails(value) {
     if (value == null || value === '' || typeof value === 'object' && !Object.keys(value).length) return '—';
     if (typeof value !== 'object') return String(value);
@@ -875,8 +875,74 @@
     if (type === 'knowledge' && value.dataSchemaVersion) fields.push(['Ma’lumot sxemasi', value.dataSchemaVersion]);
     return '<dl class="runtime-kv">' + fields.filter(function (pair) { return pair[1] != null && pair[1] !== ''; }).map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(plain(str(pair[1]))) + '</dd></div>'; }).join('') + '</dl>';
   }
+  var redistributionNames = {approved: 'Tarqatish tasdiqlangan', pending: 'Tarqatish tasdiqlanishi kutilmoqda', not_approved: 'Tarqatish tasdiqlanmagan (faqat ichki foydalanish)'};
+  var nucleiStateNames = {ready: 'Tayyor', disabled: 'O‘chirilgan', not_installed: 'O‘rnatilmagan', no_catalogue: 'Shablonlar yo‘q', unusable: 'Ishlamaydi'};
+  function datasetRows(kn) {
+    var sets = kn && kn.datasets || {};
+    var rows = [['cvss', 'CVSS 3.1 va 4.0 ballari'], ['kev', 'CISA KEV (ekspluatatsiya qilinayotgani ma’lum zaifliklar)'], ['epss', 'FIRST EPSS (ekspluatatsiya ehtimoli)']];
+    return rows.map(function (pair) {
+      var info = sets[pair[0]];
+      if (!info) return [esc(pair[1]), '—', 'Paketda yo‘q', '—', status('stopped', {stopped: 'Noma’lum'})];
+      var version = info.catalogVersion || info.modelVersion;
+      return [esc(pair[1]), esc(String(info.records)), esc(info.source) + (version ? '<small class="runtime-cell-note">Versiya ' + esc(version) + '</small>' : ''),
+        esc(String(info.date || '').slice(0, 10)) + '<small class="runtime-cell-note">' + esc(info.ageDays) + ' kun oldin</small>',
+        info.stale ? status('limited', {limited: 'Eskirgan (30 kundan eski)'}) : status('checked', {checked: 'Dolzarb'})];
+    });
+  }
+  function knowledgeBasePanel(kn) {
+    if (!kn || !kn.installed) return '';
+    var age = kn.stale ? banner('Baza ' + kn.ageDays + ' kun oldin tayyorlangan (' + (kn.staleAfterDays || 30) + ' kundan eski). Yangi zaifliklar unda bo‘lmasligi mumkin; ishonchli manbadan yangi paket oling. Natijalar va baholarda ma’lumot sanasi ko‘rsatiladi.') : '';
+    var head = '<dl class="runtime-kv"><div><dt>Baza versiyasi va sanasi</dt><dd>Ketma-ketlik ' + esc(kn.sequence) + ' · ' + esc(String(kn.createdAt || '').slice(0, 10)) + '</dd></div><div><dt>Paket yoshi</dt><dd>' + esc(kn.ageDays) + ' kun ' + (kn.stale ? status('limited', {limited: 'Eskirgan'}) : status('checked', {checked: 'Dolzarb'})) + '</dd></div>' +
+      '<div><dt>Yangilanish turi</dt><dd>' + esc(kn.updateType === 'delta' ? 'Delta (faqat o‘zgargan fayllar), bazasi ' + kn.baseSequence : 'To‘liq') + '</dd></div>' +
+      '<div><dt>Nuclei shablonlari</dt><dd>' + esc(kn.nucleiTemplates != null ? kn.nucleiTemplates + ' ta ko‘rib chiqilgan shablon' : 'Paketda yo‘q') + '</dd></div></dl>';
+    var datasets = table(['To‘plam', 'Yozuvlar', 'Manba', 'Sana', 'Holat'], datasetRows(kn), '');
+    var sources = list(kn.sources).length ? '<h3>Ma’lumot manbalari va tarqatish shartlari</h3>' + table(['Manba', 'Olingan sana', 'Litsenziya', 'Tarqatish'], list(kn.sources).map(function (item) {
+      return [esc(item.name) + '<small class="runtime-cell-note">' + esc(item.url) + '</small>', esc(String(item.retrievedAt || '').slice(0, 10)), esc(item.license), status(item.redistribution === 'approved' ? 'checked' : 'limited', {checked: redistributionNames.approved, limited: redistributionNames[item.redistribution] || item.redistribution})];
+    }), '') : '';
+    var rollback = isAdmin() && kn.hasPrevious ? '<div class="buttons">' + button('Oldingi bazaga qaytarish', 'knowledge-rollback') + '</div><p class="runtime-muted">Yangi paket o‘rnatilganda oldingisi zaxira sifatida saqlanadi. Qaytarishda ikkalasi qayta tekshiriladi va almashtiriladi; audit ishlayotganda mumkin emas.</p>' : '';
+    return age + head + '<h3>Ma’lumot to‘plamlari</h3>' + datasets + sources + rollback;
+  }
+  function fixLabel(fix) { return esc(fix.provider) + ' · ' + esc(fix.release) + ' · ' + esc(fix.package) + ' ≥ ' + esc(fix.fixedVersion) + (fix.vendorAdvisory ? '<small class="runtime-cell-note">Xabarnoma ' + esc(fix.vendorAdvisory) + '</small>' : ''); }
+  function knowledgeSearchPanel() {
+    var result = S.knowledgeSearch;
+    var form = '<form data-real-form="knowledge-search" class="runtime-search-form">' + field('CVE, mahsulot yoki CPE', 'knowledgeQuery', input('knowledgeQuery', result ? result.query : '', ' required minlength="2" maxlength="128" autocomplete="off" placeholder="Masalan: CVE-2024-12345, openssh yoki cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*"'), 'CVE raqami, mahsulot nomi (qismi ham bo‘ladi) yoki to‘liq CPE 2.3 nomi.') + formError() + '<div class="buttons"><button type="submit" class="primary">' + glyph('search') + 'Qidirish</button></div></form>';
+    var out = '';
+    if (result) {
+      if (!result.base || result.base.installed === false || result.base.configured === false) out = banner(result.note || 'Oflayn bilim paketi o‘rnatilmagan.');
+      else {
+        var base = result.base;
+        out = '<p class="runtime-muted">' + esc(result.total) + ' ta CVE topildi' + (result.truncated ? ' (dastlabki ' + esc(result.returned) + ' tasi ko‘rsatilgan; qidiruvni aniqlashtiring)' : '') + '. Baza: ketma-ketlik ' + esc(base.sequence) + ', ' + esc(String(base.createdAt || '').slice(0, 10)) + (base.stale ? ' — baza eskirgan' : '') + '.</p>' +
+          (result.matches.length ? table(['CVE', 'Mahsulot', 'Manba', 'Vendor tuzatishi', 'Baholar'], result.matches.map(function (row) {
+            return ['<strong class="mono runtime-id">' + esc(row.id) + '</strong>', esc(list(row.products).join(', ')), esc(list(row.sources).join(', ')), list(row.fixes).length ? list(row.fixes).map(fixLabel).join('<br>') : '—', candidateScores({scores: row.scores})];
+          }), '') : empty('Mos yozuv topilmadi', 'O‘rnatilgan paketda bu so‘rovga mos yozuv yo‘q. Bu zaiflik yo‘qligini bildirmaydi.')) +
+          (list(result.bindings).length ? '<h3>Inventar nomi → CPE bog‘lanishi</h3>' + table(['Inventar nomi', 'Turi', 'CPE yoki mahsulot'], list(result.bindings).map(function (row) {
+            return [esc(row.product), esc(row.evidenceKind), esc(row.cpe || row.msrcProduct || '—') + (row.versionPrefix ? '<small class="runtime-cell-note">Versiya prefiksi ' + esc(row.versionPrefix) + '</small>' : '')];
+          }), '') : '') + '<p class="runtime-muted">' + esc(result.note) + '</p>';
+      }
+    }
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Bazadan qidirish</h2><p>O‘rnatilgan imzolangan paketdan CVE raqami, mahsulot yoki CPE nomi bo‘yicha qidiring. Natija faqat shu paketdagi yozuvlarni ko‘rsatadi.</p></div></div>' + form + '<div aria-live="polite">' + out + '</div></section>';
+  }
+  function nucleiPanel() {
+    var n = S.nuclei;
+    var settings = n && n.settings || {enabled: false, rateLimit: 5, concurrency: 2, timeoutSeconds: 120, requestTimeoutSeconds: 10};
+    var disabled = isAdmin() ? '' : ' disabled';
+    var head = '<div class="runtime-section-head"><div><h2>Nuclei (ixtiyoriy)</h2><p>Nuclei — alohida o‘rnatiladigan tashqi dastur. ARKON uni yuklab olmaydi va o‘rnatmaydi: bor bo‘lsagina ishlatadi. Faqat imzolangan paketdagi ko‘rib chiqilgan shablonlar, faqat ruxsat etilgan doirada va faqat o‘qish uchun (GET/HEAD) so‘rovlar bilan. Natija topilma emas, CVE nomzodi sifatida yoziladi.</p></div></div>';
+    if (!n) return '<section class="panel">' + head + '<p class="runtime-muted">Nuclei holati olinmadi.</p></section>';
+    var state = '<dl class="runtime-kv"><div><dt>Holat</dt><dd>' + status(n.state === 'ready' ? 'checked' : 'limited', {checked: 'Tayyor', limited: nucleiStateNames[n.state] || n.state}) + ' ' + esc(n.message) + '</dd></div>' +
+      '<div><dt>Nuclei versiyasi</dt><dd>' + esc(n.installed ? n.version || 'Aniqlanmadi' : 'O‘rnatilmagan') + '</dd></div>' +
+      '<div><dt>Ko‘rib chiqilgan shablonlar</dt><dd>' + esc(String(n.templates || 0)) + '</dd></div></dl>';
+    var form = '<form data-real-form="nuclei"><fieldset' + disabled + '>' +
+      '<label class="runtime-check"><input type="checkbox" name="nucleiEnabled"' + (settings.enabled ? ' checked' : '') + '><span>Yangi auditlarda Nuclei shablonlarini ishlatish<small>Standart holda o‘chirilgan. Dastur o‘rnatilmagan bo‘lsa, audit xatosiz davom etadi va holat «Nuclei o‘rnatilmagan» deb yoziladi.</small></span></label>' +
+      '<div class="runtime-form-grid runtime-form-grid-3">' +
+      field('So‘rovlar tezligi (sekundiga)', 'nucleiRate', input('nucleiRate', settings.rateLimit, ' type="number" min="1" max="50" step="1" required'), '1–50. Kam bo‘lsa, qurilmaga yengilroq.') +
+      field('Bir vaqtdagi shablonlar', 'nucleiConcurrency', input('nucleiConcurrency', settings.concurrency, ' type="number" min="1" max="10" step="1" required'), '1–10.') +
+      field('Umumiy vaqt chegarasi (soniya)', 'nucleiTimeout', input('nucleiTimeout', settings.timeoutSeconds, ' type="number" min="10" max="900" step="1" required'), '10–900. Vaqt tugasa, Nuclei to‘xtatiladi.') +
+      field('Bitta so‘rov vaqti (soniya)', 'nucleiRequestTimeout', input('nucleiRequestTimeout', settings.requestTimeoutSeconds, ' type="number" min="3" max="60" step="1" required'), '3–60.') + '</div>' +
+      formError() + (isAdmin() ? '<div class="buttons"><button type="submit" class="primary">Nuclei sozlamalarini saqlash</button></div>' : '') + '</fieldset></form>' + (!isAdmin() ? banner('Nuclei sozlamalarini administrator o‘zgartiradi.') : '');
+    return '<section class="panel">' + head + state + form + '</section>';
+  }
   function settingsKnowledge() {
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Zaifliklar (CVE) bo‘yicha solishtirish uchun oflayn paket kerak: uni ishonchli manbadan oling (masalan, USB orqali) va «Paket yuklash»ni bosing. Paket bo‘lmasa, zaifliklar solishtirilmaydi; boshqa tekshiruvlar ishlayveradi. Imzo va sxema avtomatik tekshiriladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + '</section><section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + statusDocument(S.license, 'license') + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Zaifliklar (CVE) bo‘yicha solishtirish uchun oflayn paket kerak: uni ishonchli manbadan oling (masalan, USB orqali) va «Paket yuklash»ni bosing. Paket bo‘lmasa, zaifliklar solishtirilmaydi; boshqa tekshiruvlar ishlayveradi. Imzo va sxema avtomatik tekshiriladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + knowledgeBasePanel(S.knowledge) + '</section>' + knowledgeSearchPanel() + nucleiPanel() + '<section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + statusDocument(S.license, 'license') + '</section>';
   }
   // Policy and compliance form builders: pure functions without DOM access (covered by tests/policy-forms.test.mjs).
   var remediationLevels = ['Kritik', 'Yuqori', 'O‘rta', 'Past'];
@@ -1322,7 +1388,7 @@
   }
   async function loadSettingsTab(tab) {
     S.settingsTab = tab;
-    var endpoints = {general: [['settings', '/api/settings']], vault: canWrite() ? [['vault', '/api/vault']] : [], users: isAdmin() ? [['users', '/api/users']] : [], knowledge: [['knowledge', '/api/knowledge'], ['license', '/api/license']], policy: [['policy', '/api/policy'], ['compliance', '/api/compliance'], ['catalog', '/api/catalog']], backup: canWrite() ? [['logs', '/api/logs']] : []};
+    var endpoints = {general: [['settings', '/api/settings']], vault: canWrite() ? [['vault', '/api/vault']] : [], users: isAdmin() ? [['users', '/api/users']] : [], knowledge: [['knowledge', '/api/knowledge'], ['license', '/api/license'], ['nuclei', '/api/nuclei']], policy: [['policy', '/api/policy'], ['compliance', '/api/compliance'], ['catalog', '/api/catalog']], backup: canWrite() ? [['logs', '/api/logs']] : []};
     var requests = endpoints[tab] || [], errors = [];
     var results = await Promise.allSettled(requests.map(function (pair) { return api.get(pair[1]); }));
     results.forEach(function (result, index) {
@@ -1446,7 +1512,7 @@
     S.inventoryVersion += 1;
     S.authenticated = false; S.user = null; S.audits = []; S.inventory = []; S.findings = []; S.vault = []; S.users = []; S.logs = [];
     S.snapshot = S.latest = null; S.selectedId = S.activeId = null;
-    S.settings = {}; S.license = S.knowledge = S.policy = S.compliance = S.catalog = S.logIntegrity = null;
+    S.settings = {}; S.license = S.knowledge = S.nuclei = S.knowledgeSearch = S.policy = S.compliance = S.catalog = S.logIntegrity = null;
     S.errors = {}; S.query = S.category = S.severity = S.findingStatus = ''; S.page = 'home'; S.returnFocus = null; S.lastRefresh = null; S.renderedPage = null;
     el('detail').textContent = ''; el('detail').hidden = true; el('detail').classList.remove('active');
     el('home').hidden = false; el('home').classList.add('active');
@@ -1604,24 +1670,64 @@
   }
 
   function safeServiceUrl(value) { try { var url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch (_) { return null; } }
-  var advisoryBasis = {cpe_configuration: 'NVD CPE sharti', msrc_affected_product: 'MSRC mahsuloti',
+  var advisoryBasis = {cpe_configuration: 'NVD CPE sharti', cpe_range_undecided: 'NVD CPE sharti: versiya oralig‘i aniq solishtirilmadi', msrc_affected_product: 'MSRC mahsuloti',
     msrc_build_below_fix: 'MSRC tuzatish buildidan past', debian_package_version: 'Debian tuzatish chegarasidan past',
-    ubuntu_package_version: 'Ubuntu tuzatish chegarasidan past', rpm_package_version: 'RPM tuzatish chegarasidan past'};
+    ubuntu_package_version: 'Ubuntu tuzatish chegarasidan past', rpm_package_version: 'RPM tuzatish chegarasidan past',
+    nuclei_template: 'Nuclei shabloni javobda belgini topdi (faqat o‘qish so‘rovi)'};
+  var advisoryVendors = {DSA: 'Debian', DLA: 'Debian LTS', USN: 'Ubuntu', RHSA: 'Red Hat', RLSA: 'Rocky Linux', ALSA: 'AlmaLinux', CESA: 'CentOS', ELSA: 'Oracle Linux', FEDORA: 'Fedora'};
+  var cvssNames = {critical: 'Kritik', high: 'Yuqori', medium: 'O‘rta', low: 'Past', none: 'Yo‘q'};
+  var priorityNames = {P0: 'Zudlik bilan', P1: 'Yuqori', P2: 'O‘rta', P3: 'Past'};
+  function scoreChip(label, value, kind) { return '<span class="runtime-score' + (kind ? ' ' + kind : '') + '"><span>' + esc(label) + '</span>' + (value ? '<b>' + esc(value) + '</b>' : '') + '</span>'; }
+  function scoreDay(value) { return value ? String(value).slice(0, 10) : ''; }
+  // CVSS 3.1, CVSS 4.0, KEV and EPSS are shown as separate badges, each with its own source and date. A dataset the package does not carry is
+  // "unknown" (never zero or clean); an old dataset is shown as stale.
+  function candidateScores(item) {
+    var scores = item && item.scores && typeof item.scores === 'object' ? item.scores : null;
+    if (!scores) return '<small class="runtime-cell-note">Baholar: paketda CVSS, KEV va EPSS ma’lumoti yo‘q yoki bu yozuv CVE bilan bog‘lanmagan.</small>';
+    var chips = [], notes = [];
+    var cvss = scores.cvss || {}, kev = scores.kev || {}, epss = scores.epss || {};
+    if (cvss.state === 'scored') {
+      [['v31', 'CVSS 3.1'], ['v40', 'CVSS 4.0']].forEach(function (pair) {
+        var metric = cvss[pair[0]];
+        if (metric && typeof metric.baseScore === 'number') chips.push(scoreChip(pair[1], metric.baseScore.toFixed(1) + ' · ' + (cvssNames[metric.severity] || '') + (metric.scoreMatchesVector === false ? ' · ball vektorga mos emas' : ''), metric.scoreMatchesVector === false ? 'warn' : 'rated ' + esc(metric.severity)));
+        else chips.push(scoreChip(pair[1], 'yozuv yo‘q', 'unknown'));
+      });
+    } else chips.push(scoreChip('CVSS', cvss.state === 'absent' ? 'bazada yo‘q' : 'paketda yo‘q', 'unknown'));
+    if (cvss.state === 'scored' || cvss.state === 'absent') notes.push('CVSS: ' + esc(cvss.source) + ', ' + esc(scoreDay(cvss.date)) + (cvss.stale ? ' (eskirgan)' : ''));
+    if (kev.state === 'listed') chips.push(scoreChip('KEV', 'ro‘yxatda' + (kev.knownRansomwareCampaignUse === 'Known' ? ' · ransomware' : ''), 'kev'));
+    else chips.push(scoreChip('KEV', kev.state === 'not_listed' ? 'ro‘yxatda yo‘q' : 'ma’lumot yo‘q', 'unknown'));
+    if (kev.state === 'listed' || kev.state === 'not_listed') notes.push('KEV: ' + esc(kev.source) + ', ' + esc(scoreDay(kev.date)) + (kev.state === 'listed' ? ', qo‘shilgan ' + esc(kev.dateAdded) + ', muddat ' + esc(kev.dueDate) : '') + (kev.stale ? ' (eskirgan)' : ''));
+    if (epss.state === 'scored') chips.push(scoreChip('EPSS', epss.score + ' · foiz tartibi ' + epss.percentile + (epss.stale ? ' · eskirgan' : ''), epss.stale ? 'stale' : ''));
+    else chips.push(scoreChip('EPSS', epss.state === 'not_scored' ? 'bahosi yo‘q' : 'ma’lumot yo‘q', 'unknown'));
+    if (epss.state === 'scored' || epss.state === 'not_scored') notes.push('EPSS: ' + esc(epss.source) + ' ' + esc(epss.modelVersion) + ', ' + esc(scoreDay(epss.modelDate)) + (epss.stale ? ' (30 kundan eski: ustuvorlikka qo‘shilmadi)' : ''));
+    return '<div class="runtime-scores">' + chips.join('') + '</div>' + (notes.length ? '<small class="runtime-cell-note">' + notes.join(' · ') + '</small>' : '');
+  }
+  function candidatePriority(item) {
+    var risk = item && item.candidateRisk;
+    if (!risk || typeof risk !== 'object') return '';
+    var factors = list(risk.factors).map(function (factor) { return '<li><strong>' + esc(factor.label) + ':</strong> ' + esc(factor.text) + '</li>'; }).join('');
+    return '<div class="runtime-priority">' + severity(risk.level) + '<strong>Ko‘rib chiqish ustuvorligi ' + esc(risk.priority) + (priorityNames[risk.priority] ? ' · ' + esc(priorityNames[risk.priority]) : '') + '</strong></div>' +
+      '<small class="runtime-cell-note">Bu CVE nomzodi: tasdiqlangan topilma emas va topilmalar hisobiga kirmaydi.</small>' +
+      (factors ? '<details class="runtime-details"><summary>Ustuvorlik qanday hisoblandi</summary><ul class="runtime-factor-list">' + factors + '</ul></details>' : '');
+  }
   function deviceAdvisories(device) {
     var matches = list(device.advisories).filter(function (item) {
-      return item && item.source === 'offline_knowledge' && item.matchStatus === 'candidate';
+      return item && (item.source === 'offline_knowledge' || item.source === 'nuclei') && item.matchStatus === 'candidate';
     });
     if (!matches.length) return '';
     return '<h3>CVE nomzodlari</h3><p class="runtime-muted">Versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak.</p>' +
-      table(['Yozuv IDsi', 'Mahsulot', 'Kuzatilgan versiya', 'Moslik asosi'], matches.map(function (item) {
+      table(['Yozuv IDsi', 'Mahsulot', 'Kuzatilgan versiya', 'Moslik asosi', 'Baholar va ustuvorlik'], matches.map(function (item) {
         var range = item.matchedRange;
         var basis = item.matchBasis === 'numeric_version_range' && range && range.minInclusive && range.maxExclusive
           ? '≥ ' + range.minInclusive + ', < ' + range.maxExclusive : advisoryBasis[item.matchBasis] || 'Aniq versiya';
         var packageNote = item.knowledgeSequence == null ? '' : '<small class="runtime-cell-note">Paket ketma-ketligi ' + esc(item.knowledgeSequence) + '</small>';
         var fix = item.fixedVersion || item.fixedBuild;
         var fixNote = fix ? '<small class="runtime-cell-note">Manbadagi tuzatish versiyasi ' + esc(fix) + '</small>' : '';
+        var vendor = item.vendorAdvisory ? '<small class="runtime-cell-note">Vendor xabarnomasi ' + esc(item.vendorAdvisory) + ' (' + esc(advisoryVendors[String(item.vendorAdvisory).split('-')[0]] || 'vendor') + ')</small>' : '';
+        var ambiguity = item.ambiguity && item.ambiguity.text ? '<small class="runtime-cell-note">Noaniqlik sababi: ' + esc(item.ambiguity.text) + '</small>' : '';
         var buildNote = item.installedBuild ? '<small class="runtime-cell-note">UBR bilan build ' + esc(item.installedBuild) + '</small>' : '';
-        return [esc(item.advisoryId || item.id), esc(item.observedProduct || item.product), esc(item.observedVersion) + buildNote, esc(basis) + fixNote + packageNote];
+        var nuclei = item.source === 'nuclei' ? '<small class="runtime-cell-note">Shablon ' + esc(item.templateId) + (item.evidence && item.evidence.details && item.evidence.details.reviewer ? ' · ko‘rib chiquvchi ' + esc(item.evidence.details.reviewer) + ', ' + esc(scoreDay(item.evidence.details.reviewedAt)) : '') + '. Ekspluatatsiya qilinmagan.</small>' : '';
+        return ['<span class="runtime-id">' + esc(item.advisoryId || item.id) + '</span>', esc(item.observedProduct || item.product), esc(item.observedVersion) + buildNote, esc(basis) + ambiguity + vendor + fixNote + nuclei + packageNote, candidateScores(item) + candidatePriority(item)];
       }));
   }
   function deviceBackports(checks) {
@@ -1815,7 +1921,7 @@
       ? (checks.length ? '<dl class="runtime-kv">' + checks.map(function (c) { return '<div><dt>' + esc(c.title || c.id) + '</dt><dd>' + checkEvidence(c) + '</dd></div>'; }).join('') + '</dl>' : '<p class="runtime-muted">Konfiguratsiya nazorati qayd etilmagan.</p>')
       : table(['Tekshiruv', 'Holat', 'Dalil / sabab'], checks.map(function (c) { return [esc(c.title || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)]; }), 'Bu qurilma uchun tekshiruv dalili qayd etilmagan.');
     var advisories = deviceAdvisories(d) + deviceBackports(checks);
-    var advisoryCount = list(d.advisories).filter(function (item) { return item && item.source === 'offline_knowledge' && item.matchStatus === 'candidate'; }).length;
+    var advisoryCount = list(d.advisories).filter(function (item) { return item && (item.source === 'offline_knowledge' || item.source === 'nuclei') && item.matchStatus === 'candidate'; }).length;
     var findingsPanel = findingRows.length ? '<div class="runtime-device-findings">' + findingRows.map(function (finding) {
       var id = typeof finding === 'string' ? finding : finding.id;
       return button((typeof finding === 'object' && finding.severity ? severity(finding.severity) : '') + '<span>' + esc(typeof finding === 'string' ? finding : finding.title || finding.id) + '</span>' + glyph('arrow'), 'finding', attr('id', id) + attr('audit-id', auditId || d.lastAuditId || ''), 'finding-link');
@@ -2022,6 +2128,24 @@
     await loadSettingsTab('backup');
     var deleted = result && (result.deleted != null ? result.deleted : result.deletedCount);
     notify(deleted != null ? deleted + ' ta eski audit yozuvi o‘chirildi.' : 'Saqlash muddati bo‘yicha tarix tozalandi.');
+  }
+  async function searchKnowledge(form) {
+    var query = String(new FormData(form).get('knowledgeQuery') || '').trim();
+    S.knowledgeSearch = await api.get('/api/knowledge/search?q=' + enc(query));
+    S.knowledgeSearch.query = query;
+    preserveRender();
+  }
+  async function rollbackKnowledge() {
+    var result = await api.post('/api/knowledge/rollback', {});
+    closeDialog(); S.knowledgeSearch = null;
+    await loadSettingsTab('knowledge');
+    notify('Bilim bazasi oldingi versiyaga qaytarildi (ketma-ketlik ' + (result && result.sequence != null ? result.sequence : '—') + ').');
+  }
+  async function saveNuclei(form) {
+    var fd = new FormData(form);
+    await api.put('/api/settings', {nuclei: {enabled: fd.has('nucleiEnabled'), rateLimit: Number(fd.get('nucleiRate')), concurrency: Number(fd.get('nucleiConcurrency')), timeoutSeconds: Number(fd.get('nucleiTimeout')), requestTimeoutSeconds: Number(fd.get('nucleiRequestTimeout'))}});
+    await loadSettingsTab('knowledge');
+    notify('Nuclei sozlamalari saqlandi.');
   }
   async function saveSettings(form) {
     var fd = new FormData(form);
@@ -2321,6 +2445,7 @@
       case 'retention': showRetention(); break;
       case 'import': showImport('audit'); break;
       case 'knowledge-import': showImport('knowledge'); break;
+      case 'knowledge-rollback': setDialog('Oldingi bazaga qaytarish', '<p>Hozirgi bilim paketi oldingi (zaxira) paket bilan almashtiriladi. Ikkala paket ham qayta tekshiriladi; nosoz bo‘lsa, hech narsa o‘zgarmaydi. Audit ishlayotganda qaytarib bo‘lmaydi.</p><form data-real-form="knowledge-rollback">' + formError() + formButtons('Qaytarish', true, true) + '</form>'); break;
       case 'license-import': showImport('license'); break;
       case 'license-request': { var request = await api.download('/api/license/request', 'ARKON-license-request.arkreq'); notify(request.filename + ' yuklandi.'); break; }
       case 'manage-license': closeDialog(); S.settingsTab = 'knowledge'; await navigate('settings'); break;
@@ -2350,6 +2475,9 @@
       case 'report': await submitReport(form); break;
       case 'json-document': await saveJsonDocument(form); break;
       case 'policy': await savePolicy(form); break;
+      case 'knowledge-search': await searchKnowledge(form); break;
+      case 'knowledge-rollback': await rollbackKnowledge(); break;
+      case 'nuclei': await saveNuclei(form); break;
       case 'requirement': await saveRequirement(form); break;
       case 'delete-requirement': S.compliance = await api.put('/api/compliance', removeRequirement(S.compliance, form.dataset.id)); closeDialog(); preserveRender(); notify('Band o‘chirildi.'); break;
     }

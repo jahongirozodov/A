@@ -1349,42 +1349,42 @@
     {
       "id": "VUL-03",
       "title": "Vendor xavfsizlik ma’lumotlari va backport tuzatishlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-04",
       "title": "CVSS 3.1 va 4.0.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-05",
       "title": "CISA KEV.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-06",
       "title": "EPSS.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-07",
       "title": "Nuclei integratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-08",
       "title": "Ko‘rib chiqilgan shablon katalogi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

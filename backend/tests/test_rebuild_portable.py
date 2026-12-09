@@ -1,4 +1,6 @@
+import ast
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import stat
@@ -184,6 +186,48 @@ class PortableRebuildTests(unittest.TestCase):
             stream.write(b"\x07")  # Reserved DEFLATE block type.
 
         self.assert_rejected(self.rebuild(), "siqilgan ma’lumoti buzilgan")
+
+
+class RealSourcePackagingTests(unittest.TestCase):
+    """The portable rebuild copies backend/arkon/*.py only; every module the app imports must be in that set."""
+
+    REPOSITORY = Path(__file__).resolve().parents[2]
+    SCORING_MODULES = (
+        "cvss", "knowledge_scores", "knowledge_search", "simple_yaml", "nuclei_templates",
+        "nuclei_adapter", "vendor_advisories", "candidate_risk",
+    )
+
+    @classmethod
+    def packaged(cls):
+        spec = importlib.util.spec_from_file_location("rebuild_portable_under_test", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return set(module.app_files(cls.REPOSITORY))
+
+    def test_vulnerability_base_modules_are_packaged(self):
+        names = self.packaged()
+        for module in self.SCORING_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+
+    def test_relative_imports_resolve_to_packaged_modules_and_no_subpackage_is_left_out(self):
+        names = self.packaged()
+        package = self.REPOSITORY / "backend" / "arkon"
+        self.assertEqual([item.name for item in package.iterdir() if item.is_dir() and item.name != "__pycache__"], [])
+        self.assertIn("backend/arkon/__init__.py", names)
+        initial = ast.parse((package / "__init__.py").read_text(encoding="utf-8"))
+        defined = {target.id for node in ast.walk(initial) if isinstance(node, ast.Assign)
+                   for target in node.targets if isinstance(target, ast.Name)}
+        missing = []
+        for path in sorted(package.glob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.level == 1:
+                    targets = [node.module] if node.module else [alias.name for alias in node.names]
+                    for target in targets:
+                        if node.module is None and target in defined:
+                            continue  # from . import __version__ comes from the packaged __init__.py
+                        if f"backend/arkon/{target.split('.')[0]}.py" not in names:
+                            missing.append(f"{path.name} -> {target}")
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":

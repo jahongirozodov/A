@@ -27,14 +27,19 @@ sys.path[:0] = [str(_ROOT / "backend"), str(_ROOT)]
 from arkon import __version__
 from arkon.advisory_versions import compile_advisory
 from arkon.debian_backports import gather_debian
-from arkon.knowledge import (CVE_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LEGACY_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA, WINDOWS_DATA_SCHEMA, KnowledgeStore,
-                             decode_knowledge_json, verify_license)
+from arkon.knowledge import (CVE_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LEGACY_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA, SCORING_DATA_SCHEMA,
+                             WINDOWS_DATA_SCHEMA, KnowledgeStore, build_archive, decode_knowledge_json, package_metadata, verify_license)
+from arkon.knowledge_scores import SCORE_FILES
+from arkon.nuclei_templates import CATALOGUE_FILE, TEMPLATE_PATH
 from arkon.knowledge_catalog import PublishedCatalogue
 from arkon.storage import canonical, utcnow
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from tools.cve_feeds import gather_msrc, gather_nvd
 from tools.knowledge_fetch import fetch_json
+from tools.nuclei_catalogue import build_catalogue
+from tools.score_feeds import normalise_epss, normalise_kev, normalise_nvd_cvss
+from tools.vendor_feeds import parse_debian_list, parse_oval, parse_ubuntu_notices
 
 
 def _read(path, limit=32 * 1024 * 1024):
@@ -96,28 +101,179 @@ def _keygen(args):
             "note": "Private key’ni ilova bilan tarqatmang; alohida issuer qurilmasida saqlang."}
 
 
-def _build_update(args):
-    advisories = decode_knowledge_json(_read(args.advisories))
-    if not isinstance(advisories, list):
-        raise ValueError("Advisories fayli JSON ro‘yxat bo‘lishi kerak.")
-    content = canonical(advisories)
-    manifest = {"schemaVersion": "1.0", "dataSchemaVersion": args.data_schema_version, "sequence": args.sequence,
-                "createdAt": args.created_at or utcnow(), "minAppVersion": args.min_app_version,
-                "maxAppVersion": args.max_app_version, "files": {"advisories.json": hashlib.sha256(content).hexdigest()}}
-    signed_bytes = canonical(manifest)
-    key = _private(args)
-    members = (("manifest.json", signed_bytes), ("manifest.sig", key.sign(signed_bytes)), ("advisories.json", content))
-    stream = io.BytesIO()
-    with zipfile.ZipFile(stream, "w") as archive:
-        for name, payload in members:
-            entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            entry.create_system = 3
-            entry.external_attr = (stat.S_IFREG | 0o644) << 16
-            archive.writestr(entry, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
-    blob = stream.getvalue()
-    with tempfile.TemporaryDirectory(prefix="arkon-issuer-verify-") as temporary:
+SCORING_OPTIONS = ("cvss", "kev", "epss", "nuclei_dir", "sources", "base_package")
+
+
+def _canonical_file(path):
+    return canonical(decode_knowledge_json(_read(path)))
+
+
+def _scoring_members(args):
+    """The 1.6-only members of a package: normalised score datasets and the reviewed Nuclei catalogue with its templates."""
+    members = {}
+    for option, name in (("cvss", SCORE_FILES["cvss"]), ("kev", SCORE_FILES["kev"]), ("epss", SCORE_FILES["epss"])):
+        if getattr(args, option):
+            members[name] = _canonical_file(getattr(args, option))
+    if args.nuclei_dir:
+        directory = Path(args.nuclei_dir).expanduser()
+        catalogue = directory / CATALOGUE_FILE
+        members[CATALOGUE_FILE] = _canonical_file(catalogue)
+        templates = directory / "templates"
+        if templates.is_symlink() or not templates.is_dir():
+            raise ValueError("Nuclei katalogi yonida templates/ papkasi bo‘lishi kerak.")
+        for entry in sorted(templates.iterdir()):
+            name = "templates/" + entry.name
+            if TEMPLATE_PATH.fullmatch(name) is None:
+                raise ValueError(f"Shablon fayli nomi yaroqsiz: {entry.name}.")
+            members[name] = _read(entry, 64 * 1024)
+    return members
+
+
+def _sources(args):
+    if not args.sources:
+        raise ValueError("1.6 paketi uchun --sources (manbalar, litsenziya va tarqatish holati) kerak.")
+    sources = decode_knowledge_json(_read(args.sources, 256 * 1024))
+    package_metadata({"sequence": args.sequence, "files": {}, "sources": sources})  # the application's own validation
+    unapproved = [item["name"] for item in sources if item["redistribution"] != "approved"]
+    if unapproved and not args.internal_only:
+        raise ValueError("Tarqatish tasdiqlanmagan manbalar: " + ", ".join(unapproved) +
+                         ". Paket faqat ichki foydalanish uchun bo‘lsa --internal-only bering.")
+    return sources
+
+
+def _base_package(args, key):
+    """The full package a delta is made against: verified with the issuer's own key; its sequence and content identity name the base.
+
+    A delta file that leaves files out cannot be a base (it does not install on its own): keep the full package of every
+    sequence you may build on.
+    The identity is the one the application computes (``content_identity``), so a full package of that sequence and the
+    delta of that sequence are interchangeable as a base.
+    """
+    blob = _read(args.base_package, 32 * 1024 * 1024)
+    try:
+        with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+            manifest = decode_knowledge_json(archive.read("manifest.json"))
+            names = set(archive.namelist())
+    except (zipfile.BadZipFile, KeyError, ValueError) as exc:
+        raise ValueError("Bazaviy paket o‘qilmadi.") from exc
+    if not isinstance(manifest, dict) or manifest.get("dataSchemaVersion") != SCORING_DATA_SCHEMA:
+        raise ValueError("Delta faqat 1.6 bazaviy paketiga nisbatan tuziladi.")
+    declared = manifest.get("files") if isinstance(manifest.get("files"), dict) else {}
+    if manifest.get("updateType", "full") != "full" and names != {"manifest.json", "manifest.sig", *declared}:
+        raise ValueError("Bazaviy paket to‘liq paket bo‘lishi kerak; delta paket bazaviy bo‘la olmaydi. "
+                         "Shu ketma-ketlikdagi to‘liq paketni saqlab qo‘ying.")
+    with tempfile.TemporaryDirectory(prefix="arkon-issuer-base-") as temporary:
         status = KnowledgeStore(temporary, key.public_key(), app_version=args.min_app_version).install_bundle(blob)
-    return {"output": _write(args.output, blob), "bytes": len(blob), **status}
+    return blob, status, manifest
+
+
+def _build_update(args):
+    scoring = args.data_schema_version == SCORING_DATA_SCHEMA
+    given = [name for name in SCORING_OPTIONS if getattr(args, name)] + (["update_type"] if args.update_type != "full" else [])
+    if given and not scoring:
+        raise ValueError("--cvss, --kev, --epss, --nuclei-dir, --sources, --update-type va --base-package faqat --data-schema-version 1.6 bilan ishlaydi.")
+    advisories = []
+    for path in args.advisories:
+        part = decode_knowledge_json(_read(path))
+        if not isinstance(part, list):
+            raise ValueError("Advisories fayli JSON ro‘yxat bo‘lishi kerak.")
+        advisories.extend(part)
+    members = {"advisories.json": canonical(advisories)}
+    manifest = {"schemaVersion": "1.0", "dataSchemaVersion": args.data_schema_version, "sequence": args.sequence,
+                "createdAt": args.created_at or utcnow(), "minAppVersion": args.min_app_version, "maxAppVersion": args.max_app_version}
+    key = _private(args)
+    omitted = set()
+    base_blob = None
+    if scoring:
+        members.update(_scoring_members(args))
+        manifest["sources"] = _sources(args)
+        if args.update_type == "delta":
+            if not args.base_package:
+                raise ValueError("Delta paket uchun --base-package kerak.")
+            base_blob, base_status, base_manifest = _base_package(args, key)
+            if args.sequence <= base_status["sequence"]:
+                raise ValueError("Delta paket ketma-ketligi bazaviy paketnikidan katta bo‘lishi kerak.")
+            manifest.update(updateType="delta", baseSequence=base_status["sequence"], baseSha256=base_status["contentSha256"])
+            omitted = {name for name, body in members.items() if base_manifest["files"].get(name) == hashlib.sha256(body).hexdigest()}
+        elif args.base_package:
+            raise ValueError("--base-package faqat --update-type delta bilan ishlatiladi.")
+    manifest["files"] = {name: hashlib.sha256(body).hexdigest() for name, body in members.items()}
+    signed_bytes = canonical(manifest)
+    archive = [("manifest.json", signed_bytes), ("manifest.sig", key.sign(signed_bytes))]
+    archive.extend((name, body) for name, body in members.items() if name not in omitted)
+    blob = build_archive(archive)
+    with tempfile.TemporaryDirectory(prefix="arkon-issuer-verify-") as temporary:
+        store = KnowledgeStore(temporary, key.public_key(), app_version=args.min_app_version)
+        if base_blob is not None:
+            store.install_bundle(base_blob)
+        status = store.install_bundle(blob)
+    result = {"output": _write(args.output, blob), "bytes": len(blob), **status}
+    if omitted:
+        result["omittedUnchangedFiles"] = sorted(omitted)
+    return result
+
+
+def _collect_kev(args):
+    document = normalise_kev(_read(args.input, 256 * 1024 * 1024), retrieved_at=args.retrieved_at)
+    content = canonical(document)
+    return {"output": _write(args.output, content), "records": len(document["records"]), "catalogVersion": document["catalogVersion"],
+            "dateReleased": document["dateReleased"], "sha256": hashlib.sha256(content).hexdigest()}
+
+
+def _cve_ids(path):
+    return {row["id"] for row in decode_knowledge_json(_read(path)) if isinstance(row, dict) and isinstance(row.get("id"), str)}
+
+
+def _collect_epss(args):
+    only = _cve_ids(args.advisories) if args.advisories else None
+    document = normalise_epss(_read(args.input, 256 * 1024 * 1024), retrieved_at=args.retrieved_at, only=only)
+    content = canonical(document)
+    return {"output": _write(args.output, content), "records": len(document["scores"]), "modelVersion": document["modelVersion"],
+            "modelDate": document["modelDate"], "restrictedToAdvisories": only is not None, "sha256": hashlib.sha256(content).hexdigest()}
+
+
+def _collect_cvss(args):
+    documents = [decode_knowledge_json(_read(path, 256 * 1024 * 1024)) for path in args.nvd_response]
+    document, report = normalise_nvd_cvss(documents, retrieved_at=args.retrieved_at)
+    if not document["records"]:
+        raise ValueError("NVD javoblarida CVSS 3.1 yoki 4.0 yozuvi topilmadi.")
+    content = canonical(document)
+    return {"output": _write(args.output, content), "records": len(document["records"]), "report": report,
+            "sha256": hashlib.sha256(content).hexdigest()}
+
+
+def _collect_vendor(args):
+    if not (args.debian_list or args.ubuntu_notices or args.oval):
+        raise ValueError("Debian ro‘yxati, Ubuntu bildirishnomalari yoki OVAL faylini ko‘rsating.")
+    if bool(args.oval) != bool(args.oval_kind or args.oval_release) or (args.oval and not (args.oval_kind and args.oval_release)):
+        raise ValueError("OVAL uchun --oval, --oval-kind va --oval-release birga beriladi.")
+    records, reports = [], {}
+    if args.debian_list:
+        rows, reports["debian"] = parse_debian_list(_read(args.debian_list, 256 * 1024 * 1024), releases=args.debian_release)
+        records.extend(rows)
+    if args.ubuntu_notices:
+        rows, reports["ubuntu"] = parse_ubuntu_notices(_read(args.ubuntu_notices, 256 * 1024 * 1024), releases=args.ubuntu_release)
+        records.extend(rows)
+    if args.oval:
+        rows, reports["oval"] = parse_oval(_read(args.oval, 256 * 1024 * 1024), kind=args.oval_kind, release=args.oval_release)
+        records.extend(rows)
+    if not records:
+        raise ValueError("Tanlangan fayllarda imzolash uchun yaroqli tuzatish yozuvi topilmadi.")
+    content = canonical(records)
+    if len(content) > 32 * 1024 * 1024:
+        raise ValueError("Yig‘ilgan yozuvlar paket chegarasidan katta. Relizlar yoki paketlar bilan toraytiring.")
+    return {"output": _write(args.output, content), "records": len(records), "sha256": hashlib.sha256(content).hexdigest(),
+            "dataSchemaVersion": SCORING_DATA_SCHEMA, "reports": reports}
+
+
+def _catalogue_nuclei(args):
+    files, report = build_catalogue(args.templates_dir, args.reviews)
+    output = Path(args.output_dir).expanduser()
+    if output.exists() or output.is_symlink():
+        raise ValueError(f"Katalog papkasi mavjud; ustiga yozilmaydi: {output}")
+    for name, body in sorted(files.items()):
+        _write(output / name, body)
+    return {"outputDir": str(output.resolve()), **report, "sha256": hashlib.sha256(files[CATALOGUE_FILE]).hexdigest()}
 
 
 def _collect_cve(args):
@@ -151,10 +307,13 @@ def _collect_cve(args):
 
     prior_count = len(records)
     counts = {}
+    cvss_pages = [] if args.cvss_output else None
+    if args.cvss_output and not nvd:
+        raise ValueError("--cvss-output faqat NVD dan yig‘ishda ishlaydi.")
     if nvd:
         key = os.environ.get(args.nvd_key_env) if args.nvd_key_env else None
         rows = gather_nvd(fetch_json, start=args.nvd_start, end=args.nvd_end, cve_id=args.nvd_cve,
-                          api_key=key, page_size=args.nvd_page_size, max_pages=args.nvd_max_pages)
+                          api_key=key, page_size=args.nvd_page_size, max_pages=args.nvd_max_pages, pages_out=cvss_pages)
         counts["NVD"] = len(rows)
         records.extend(rows)
     if msrc:
@@ -175,8 +334,14 @@ def _collect_cve(args):
     content = canonical(records)
     if len(content) > 32 * 1024 * 1024 or len(records) > 100000:
         raise ValueError("Yig‘ilgan ma’lumotlar paket chegarasidan katta. Doirani qisqartiring.")
-    return {"output": _write(args.output, content), "sha256": hashlib.sha256(content).hexdigest(),
-            "dataSchemaVersion": schema, "sourceRecordCounts": counts}
+    result = {"output": _write(args.output, content), "sha256": hashlib.sha256(content).hexdigest(),
+              "dataSchemaVersion": schema, "sourceRecordCounts": counts}
+    if cvss_pages is not None:
+        document, report = normalise_nvd_cvss(cvss_pages)
+        cvss_content = canonical(document)
+        result["cvss"] = {"output": _write(args.cvss_output, cvss_content), "records": len(document["records"]), "report": report,
+                          "sha256": hashlib.sha256(cvss_content).hexdigest()}
+    return result
 
 
 def _issue_license(args):
@@ -225,11 +390,22 @@ def parser():
     update = sub.add_parser("build-update", help="Tekshirilgan advisory yozuvlaridan imzolangan .arkupd paketini tayyorlash.")
     update.add_argument("--private-key", required=True)
     update.add_argument("--password-env")
-    update.add_argument("--advisories", required=True, help="Emitent tekshirgan advisory yozuvlarining JSON ro‘yxati.")
+    update.add_argument("--advisories", required=True, action="append",
+                        help="Emitent tekshirgan advisory yozuvlarining JSON ro‘yxati; bir necha marta berilsa ro‘yxatlar ketma-ket birlashtiriladi.")
     update.add_argument("--data-schema-version", choices=(LEGACY_DATA_SCHEMA, CVE_DATA_SCHEMA, PUBLISHED_DATA_SCHEMA,
-                                                          DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, WINDOWS_DATA_SCHEMA),
+                                                          DISTRIBUTION_DATA_SCHEMA, LIFECYCLE_DATA_SCHEMA, WINDOWS_DATA_SCHEMA, SCORING_DATA_SCHEMA),
                         default=LEGACY_DATA_SCHEMA,
-                        help="1.2 NVD, MSRC va Debian yozuvlarini, 1.3 qo‘shimcha Ubuntu va RPM tuzatish yozuvlarini, 1.4 qo‘shimcha qurilma modelining hayotiy sikl (firmware va qo‘llab-quvvatlash) yozuvlarini, 1.5 qo‘shimcha Windows hayotiy sikli, yangilanishlar katalogi va himoya mahsulotlari yozuvlarini qabul qiladi.")
+                        help="1.2 NVD, MSRC va Debian yozuvlarini, 1.3 qo‘shimcha Ubuntu va RPM tuzatish yozuvlarini, 1.4 qo‘shimcha qurilma modelining hayotiy sikl (firmware va qo‘llab-quvvatlash) yozuvlarini, 1.5 qo‘shimcha Windows hayotiy sikli, yangilanishlar katalogi va himoya mahsulotlari yozuvlarini, 1.6 qo‘shimcha CVSS/KEV/EPSS to‘plamlarini, vendor advisory identifikatorlarini, manbalar tavsifini, delta yangilanishni va ko‘rib chiqilgan Nuclei shablonlari katalogini qabul qiladi.")
+    update.add_argument("--cvss", help="1.6: collect-cvss natijasi (cvss.json).")
+    update.add_argument("--kev", help="1.6: collect-kev natijasi (kev.json).")
+    update.add_argument("--epss", help="1.6: collect-epss natijasi (epss.json).")
+    update.add_argument("--nuclei-dir", help="1.6: catalogue-nuclei natijasi (nuclei-catalogue.json va templates/ papkasi).")
+    update.add_argument("--sources", help="1.6: manbalar tavsifi JSON ro‘yxati (name, url, retrievedAt, license, redistribution[, records]).")
+    update.add_argument("--internal-only", action="store_true",
+                        help="1.6: tarqatish tasdiqlanmagan manbali paketni faqat ichki foydalanish uchun tuzishga ruxsat.")
+    update.add_argument("--update-type", choices=("full", "delta"), default="full",
+                        help="1.6: delta paket faqat o‘zgargan fayllarni olib yuradi va --base-package ga bog‘lanadi.")
+    update.add_argument("--base-package", help="1.6 delta: bazaviy TO‘LIQ paket (.arkupd/.arkkb), qurilmada o‘rnatilgan ketma-ketlik uchun; emitent kaliti bilan tekshiriladi. Delta paket baza bo‘la olmaydi.")
     update.add_argument("--sequence", type=int, required=True)
     update.add_argument("--min-app-version", default=__version__)
     update.add_argument("--max-app-version", default=__version__)
@@ -252,8 +428,40 @@ def parser():
     collect.add_argument("--curated", help="Qo‘lda tayyorlangan 1.1 yozuvlarining mahalliy JSON ro‘yxati.")
     collect.add_argument("--distribution-fixes",
                          help="Emitent tekshirgan Ubuntu va RPM tuzatish yozuvlarining mahalliy JSON ro‘yxati. Natija 1.3 sxemasida bo‘ladi.")
+    collect.add_argument("--cvss-output", help="NVD javoblaridagi CVSS 3.1/4.0 ballarini shu yerga normallashtirib yozadi (1.6 cvss.json).")
     collect.add_argument("--output", required=True)
     collect.set_defaults(handler=_collect_cve)
+    kev = sub.add_parser("collect-kev", help="Saqlangan CISA KEV JSON faylidan 1.6 kev.json tayyorlash (tarmoqsiz).")
+    kev.add_argument("--input", required=True)
+    kev.add_argument("--retrieved-at", help="Faylni rasmiy manbadan olgan UTC vaqt (ISO).")
+    kev.add_argument("--output", required=True)
+    kev.set_defaults(handler=_collect_kev)
+    epss = sub.add_parser("collect-epss", help="Saqlangan FIRST EPSS CSV(.gz) faylidan 1.6 epss.json tayyorlash (tarmoqsiz).")
+    epss.add_argument("--input", required=True)
+    epss.add_argument("--retrieved-at")
+    epss.add_argument("--advisories", help="Faqat shu advisory ro‘yxatidagi CVE lar uchun ballarni qoldirish.")
+    epss.add_argument("--output", required=True)
+    epss.set_defaults(handler=_collect_epss)
+    cvss = sub.add_parser("collect-cvss", help="Saqlangan NVD API 2.0 javoblaridan 1.6 cvss.json tayyorlash (tarmoqsiz).")
+    cvss.add_argument("--nvd-response", action="append", required=True, help="To‘liq NVD CVE API 2.0 javob fayli; takrorlash mumkin.")
+    cvss.add_argument("--retrieved-at")
+    cvss.add_argument("--output", required=True)
+    cvss.set_defaults(handler=_collect_cvss)
+    vendor = sub.add_parser("collect-vendor", help="Saqlangan DSA/DLA ro‘yxati, Ubuntu bildirishnomalari yoki OVAL dan advisory id li tuzatish yozuvlari (1.6).")
+    vendor.add_argument("--debian-list", help="Debian security-tracker data/DSA/list yoki data/DLA/list fayli.")
+    vendor.add_argument("--debian-release", action="append")
+    vendor.add_argument("--ubuntu-notices", help="Ubuntu notices.json fayli.")
+    vendor.add_argument("--ubuntu-release", action="append")
+    vendor.add_argument("--oval", help="Bitta reliz uchun OVAL fayli (cheklangan qism o‘qiladi).")
+    vendor.add_argument("--oval-kind", choices=("rpm", "debian", "ubuntu"))
+    vendor.add_argument("--oval-release", help="rpm uchun rhel-9, rocky-9 kabi; debian/ubuntu uchun kod nomi.")
+    vendor.add_argument("--output", required=True)
+    vendor.set_defaults(handler=_collect_vendor)
+    nuclei = sub.add_parser("catalogue-nuclei", help="Ko‘rib chiqilgan Nuclei shablonlaridan imzolanadigan katalog va templates/ papkasini tayyorlash.")
+    nuclei.add_argument("--templates-dir", required=True)
+    nuclei.add_argument("--reviews", required=True, help="Ko‘rib chiquvchi, sana va allowedTags ko‘rsatilgan JSON.")
+    nuclei.add_argument("--output-dir", required=True, help="Yangi papka; mavjud bo‘lsa xato.")
+    nuclei.set_defaults(handler=_catalogue_nuclei)
     license_parser = sub.add_parser("issue-license", help="Sign an explicitly requested offline license (.arklic).")
     license_parser.add_argument("--private-key", required=True)
     license_parser.add_argument("--password-env")

@@ -122,8 +122,12 @@ def _nvd_page(document, offset, page_size):
 
 
 def gather_nvd(fetch_json, *, start=None, end=None, cve_id=None, api_key=None,
-               page_size=100, max_pages=20, pause=time.sleep):
-    """Return complete NVD applicability records for one explicit interval or CVE ID."""
+               page_size=100, max_pages=20, pause=time.sleep, pages_out=None):
+    """Return complete NVD applicability records for one explicit interval or CVE ID.
+
+    ``pages_out`` (a list) additionally receives every validated raw response page, so the CVSS metrics the
+    applicability records leave out can be normalised from the very same answers (``score_feeds``).
+    """
     if (type(page_size) is not int or not 1 <= page_size <= _MAX_NVD_PAGE_SIZE or
             type(max_pages) is not int or not 1 <= max_pages <= _MAX_NVD_PAGES):
         raise ValueError("NVD sahifa hajmi yoki soni ruxsat etilgan chegaradan tashqarida.")
@@ -152,6 +156,8 @@ def gather_nvd(fetch_json, *, start=None, end=None, cve_id=None, api_key=None,
         query = urlencode({**parameters, "startIndex": offset, "resultsPerPage": page_size})
         document = fetch_json(f"{_NVD_CVES}?{query}", headers=headers)
         reported_total, rows = _nvd_page(document, offset, page_size)
+        if pages_out is not None:
+            pages_out.append(document)
         if total is None:
             total = reported_total
             if total > (1 if cve_id is not None else page_size * max_pages):

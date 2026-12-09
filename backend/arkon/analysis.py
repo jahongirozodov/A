@@ -5,6 +5,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 from .camera_links import apply_camera_links
+from .candidate_risk import candidate_risk, summarize as summarize_candidates
 from .device_policy_links import apply_device_links
 from .network_policy import apply_network_policy, validate_network_policy
 from .platform_policy import apply_platform_thresholds, validate_platform_thresholds
@@ -123,6 +124,21 @@ def compliance_for(snapshot, specification):
             "note": "Faqat kiritilgan va dalil bilan tekshirilgan bandlar. Sertifikatlash xulosasi emas."}
 
 
+def _rate_candidates(result, devices, policy):
+    """Attach the explained review priority to every CVE candidate; the findings and their counts are not touched."""
+    rated = []
+    for device in result.get("devices", []):
+        for item in device.get("advisories") or []:
+            if isinstance(item, dict) and item.get("matchStatus") == "candidate":
+                item["candidateRisk"] = candidate_risk(item, device, policy, risk_for)
+                rated.append(item)
+    top_level = [item for item in result.get("advisories") or [] if isinstance(item, dict) and item.get("matchStatus") == "candidate"]
+    for item in top_level:
+        if "candidateRisk" not in item:
+            item["candidateRisk"] = candidate_risk(item, devices.get(item.get("deviceId")), policy, risk_for)
+    return rated or top_level  # the device lists are the source of truth; the flat list is only counted when they carry none
+
+
 def enrich(snapshot, settings):
     result = deepcopy(snapshot)
     policy = settings.get("policy", DEFAULT_POLICY)
@@ -137,12 +153,14 @@ def enrich(snapshot, settings):
     devices = {d.get("id"): d for d in result.get("devices", [])}
     for f in result.get("findings", []):
         f["contextRisk"] = risk_for(f, devices.get(f.get("deviceId")), policy)
+    candidates = _rate_candidates(result, devices, policy)
     findings = result.get("findings", [])
     levels = [f["contextRisk"]["level"] for f in findings]
     result["risk"] = {"version": RISK_VERSION, "policyVersion": policy.get("version", 1),
                       "highest": max(levels, key=LEVELS.index) if levels else None,
                       "counts": {level: levels.count(level) for level in LEVELS},
                       "provisional": any(f["contextRisk"]["provisional"] for f in findings),
+                      "candidates": summarize_candidates(candidates),
                       "note": "Topilma yo‘qligi barcha tekshiruvlar bajarilganini anglatmaydi."}
     result["checkMetrics"] = check_metrics(result)
     result["policy"] = deepcopy(policy)

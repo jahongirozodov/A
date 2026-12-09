@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.concurrency import run_in_threadpool
 
 from . import __version__
+from .nuclei_adapter import NucleiSession, validate_settings as validate_nuclei_settings
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
 from .configuration_evidence import configuration_snapshot_format
 from .engine import AuditEngine
@@ -124,6 +125,8 @@ class Application:
             value["operator"] = context["operator"]
             value["authorization"] = context.get("authorization", {})
             value["knowledgeVersion"] = context.get("knowledge", {})
+            if context.get("nuclei"):
+                value["nuclei"] = context["nuclei"]
             value["applicationVersion"] = __version__
             self.store.save_run(value, actor=context["operator"])
             self.persistence_error = None
@@ -315,6 +318,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             payload["policy"] = validate_policy(payload["policy"])
         if "compliance" in payload:
             payload["compliance"] = validate_compliance(payload["compliance"])
+        if "nuclei" in payload:
+            payload["nuclei"] = validate_nuclei_settings(payload["nuclei"])
         context.store.save_settings(payload, actor=session.user["username"])
         context.sessions.idle_seconds = context.store.get_settings()["sessionMinutes"] * 60
         return public_settings()
@@ -362,13 +367,16 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                     if context.store.vault_get(ident) is None:
                         raise ValueError("Tanlangan audit hisobi mavjud emas.")
                 knowledge_status, catalogue = context.knowledge.pin()
+                nuclei = nuclei_session(settings, catalogue)
                 context.next_context = {"settings": settings, "operator": session.user["username"],
                     "authorization": payload.get("authorization", {}), "knowledge": knowledge_status}
+                if nuclei.enabled:
+                    context.next_context["nuclei"] = nuclei.state(probe=False)
                 try:
                     snapshot = context.engine.start(payload, knowledge_matcher=catalogue.match_inventory if catalogue else None,
                                                 lifecycle_lookup=catalogue.lifecycle_for if catalogue else None,
                                                 camera_lifecycle_lookup=catalogue.onvif_lifecycle_for if catalogue else None,
-                                                windows_knowledge=catalogue)
+                                                windows_knowledge=catalogue, nuclei=nuclei if nuclei.enabled else None)
                     context.run_context[snapshot["auditId"]] = context.next_context
                     if context.store.get_run(snapshot["auditId"]) is None:
                         context.checkpoint(snapshot)
@@ -579,10 +587,45 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         response.delete_cookie(COOKIE, path="/")
         return response
 
+    def nuclei_session(settings, catalogue, describe=False):
+        """The Nuclei session of one audit: the operator's settings and the reviewed catalogue of the pinned package.
+
+        A disabled Nuclei needs no catalogue, so an audit started with it off does not read one; the status view
+        (``describe``) always does, to show how many reviewed templates the package carries.
+        """
+        configured = settings.get("nuclei")
+        wanted = describe or (isinstance(configured, dict) and configured.get("enabled") is True)
+        reviewed, provenance = catalogue.nuclei_catalogue() if catalogue and wanted else (None, {})
+        return NucleiSession(configured, reviewed, provenance, catalogue.scores_for if catalogue else None)
+
     @app.get("/api/knowledge")
     def knowledge(request: Request):
         session_for(request)
         return context.knowledge.status()
+
+    @app.get("/api/knowledge/search")
+    async def knowledge_search(request: Request, q: str = "", limit: int = 50):
+        session_for(request)
+        return await run_in_threadpool(context.knowledge.search, q, limit)
+
+    @app.post("/api/knowledge/rollback")
+    async def knowledge_rollback(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        def rollback_exclusive():
+            with context.lock:
+                if context.engine.is_busy():
+                    raise HTTPException(409, "Bazani qaytarishdan oldin auditni tugating.")
+                return context.knowledge.rollback()
+        result = await run_in_threadpool(rollback_exclusive)
+        context.store.log_event(session.user["username"], "knowledge.rolled_back", details=result)
+        return result
+
+    @app.get("/api/nuclei")
+    async def nuclei_status(request: Request):
+        session_for(request)
+        settings = context.store.get_settings()
+        _, catalogue = context.knowledge.pin()
+        return await run_in_threadpool(lambda: nuclei_session(settings, catalogue, describe=True).state(probe=True))
 
     @app.post("/api/knowledge")
     async def knowledge_import(request: Request):

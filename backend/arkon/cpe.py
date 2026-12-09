@@ -153,6 +153,21 @@ class _VersionRange:
     lower: _Bound | None
     upper: _Bound | None
     comparable: bool
+    # Why the range cannot be ordered against an observed version (``""`` when it can).
+    reason: str = ""
+
+    def undecided_reason(self, version: _Attribute) -> str | None:
+        """Why ``contains`` is unknown for this version: a stable code, or None when the answer is decided."""
+        if not self.comparable:
+            return self.reason or "range_not_comparable"
+        if self.lower is None and self.upper is None:
+            return None
+        numeric = _numeric_version(version.value) if version.kind == "literal" else None
+        if numeric is None:
+            return "version_not_numeric"
+        if any(len(numeric) != len(bound[0]) for bound in (self.lower, self.upper) if bound):
+            return "component_count_differs"
+        return None
 
     def contains(self, version: _Attribute) -> bool | None:
         if not self.comparable:
@@ -190,12 +205,12 @@ def _range(raw: dict) -> _VersionRange:
         else:
             endpoints[key] = (numeric, key.endswith("Including"))
     if not comparable:
-        return _VersionRange(None, None, False)
+        return _VersionRange(None, None, False, "range_bound_not_numeric")
     lower = endpoints[lower_keys[0]] if lower_keys else None
     upper = endpoints[upper_keys[0]] if upper_keys else None
     if lower and upper:
         if len(lower[0]) != len(upper[0]):
-            return _VersionRange(None, None, False)
+            return _VersionRange(None, None, False, "range_bounds_differ_in_length")
         if lower[0] > upper[0] or (lower[0] == upper[0] and not (lower[1] and upper[1])):
             raise ValueError("CPE versiya oralig‘i bo‘sh yoki chegaralari teskari.")
     return _VersionRange(lower, upper, True)
@@ -230,6 +245,27 @@ class _Criterion:
             return None
         return True
 
+    def undecided(self, inventory: _ObservationIndex) -> dict[int, str]:
+        """Observations of this criterion's product that match in every attribute except a version that cannot be ordered.
+
+        Only a vulnerable criterion with plain (non-pattern) attributes reports; the answer for an observation is
+        the reason the version bound could not be compared. It never decides a match, it only explains an unknown.
+        """
+        if (not self.vulnerable or self.binding.attributes[3].kind != "any"
+                or any(attribute.kind == "pattern" for attribute in self.binding.attributes)):
+            return {}  # an exact version in the criterion is decided by the attribute comparison itself
+        found = {}
+        for index, observed in inventory.get(self.binding.product_key, ()):
+            others = [_attribute_matches(expected, actual)
+                      for position, (expected, actual) in enumerate(zip(self.binding.attributes, observed.attributes)) if position != 3]
+            version = observed.attributes[3]
+            if version.kind != "literal" or any(state is not True for state in others):
+                continue
+            reason = self.versions.undecided_reason(version)
+            if reason is not None:
+                found[index] = reason
+        return found
+
     def evaluate(self, inventory: _ObservationIndex, negate: bool) -> _Evaluation:
         # Only observations of this product can provide evidence about a mismatch.
         observations = inventory.get(self.binding.product_key, ())
@@ -257,6 +293,26 @@ class _Group:
     operator: str | None
     negate: bool
     members: tuple[_Criterion | _Group, ...]
+
+    def undecided(self, inventory: _ObservationIndex) -> dict[int, str]:
+        """Version-ordering obstacles that alone keep this group from a decision, by observation index.
+
+        Nothing is reported under negation, and in an AND group (or one without an operator) nothing is reported
+        when any member is false or unknown for a reason other than an unorderable version: an unsettled
+        platform condition must not be hidden behind a version reason.
+        """
+        if self.negate:
+            return {}
+        found: dict[int, str] = {}
+        and_like = self.operator != "OR"
+        for member in self.members:
+            reasons = member.undecided(inventory)
+            state, _ = member.evaluate(inventory, False)
+            if and_like and (state is False or (state is None and not reasons)):
+                return {}
+            for index, reason in reasons.items():
+                found.setdefault(index, reason)
+        return found
 
     def evaluate(self, inventory: _ObservationIndex, negate: bool = False) -> _Evaluation:
         effective_negation = negate != self.negate
@@ -291,12 +347,21 @@ class CompiledConfigurations:
         return self.match_index(index_observations(observations))
 
     def match_index(self, inventory: _ObservationIndex) -> set[int]:
-        matched = set()
+        return self.match_detail(inventory)[0]
+
+    def match_detail(self, inventory: _ObservationIndex) -> tuple[set[int], dict[int, str]]:
+        """``(matched, undecided)``: matched observations as before, and for configurations that stayed unknown the
+        observations whose only obstacle was a version bound that cannot be ordered, with a stable reason code."""
+        matched: set[int] = set()
+        undecided: dict[int, str] = {}
         for group in self.groups:
             truth, supporting = group.evaluate(inventory)
             if truth is True:
                 matched.update(supporting)
-        return matched
+            elif truth is None:
+                for index, reason in group.undecided(inventory).items():
+                    undecided.setdefault(index, reason)
+        return matched, {index: reason for index, reason in undecided.items() if index not in matched}
 
 
 @dataclass(slots=True)

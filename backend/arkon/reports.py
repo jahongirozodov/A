@@ -110,9 +110,11 @@ def _context(snapshot, settings):
     if snapshot.get("partial") or not snapshot.get("complete"):
         limitations.append("Bu qisman/yakunlanmagan audit. Tekshirilmagan qismlar xavfsiz deb baholanmaydi.")
     candidates = [item for item in snapshot.get("advisories", []) if isinstance(item, dict) and
-                  item.get("source") == "offline_knowledge" and item.get("matchStatus") == "candidate"]
+                  item.get("source") in ("offline_knowledge", "nuclei") and item.get("matchStatus") == "candidate"]
     if kind == "technical" and candidates:
         limitations.append("CVE nomzodining versiya mosligini ishlab chiqaruvchi va patch dalili bilan tasdiqlash kerak.")
+        if any(item.get("scores") for item in candidates):
+            limitations.append("KEV va EPSS faqat CVE nomzodini ko‘rib chiqish tartibini belgilaydi; nomzodni tasdiqlangan topilmaga aylantirmaydi. Har bir ball o‘z manbasi va sanasi bilan ko‘rsatilgan.")
     limitations.extend([
         "Ochiq port yoki banner o‘zi zaiflik isboti emas; topilmaning dalili va tekshirish natijasini o‘qing.",
         "Muvofiqlik faqat bajarilgan nazoratlar bo‘yicha ko‘rsatiladi; tekshirilmagan yoki huquq yetishmagan holatlar pass emas.",
@@ -216,29 +218,78 @@ def _tables(ctx):
         candidates = []
         for item in ctx["candidates"]:
             bounds = item.get("matchedRange")
-            basis = {"cpe_configuration": "NVD CPE sharti", "msrc_affected_product": "MSRC mahsuloti",
-                     "msrc_build_below_fix": "MSRC tuzatish buildidan past",
-                     "debian_package_version": "Debian tuzatish chegarasidan past",
-                     "ubuntu_package_version": "Ubuntu tuzatish chegarasidan past",
-                     "rpm_package_version": "RPM tuzatish chegarasidan past"}.get(item.get("matchBasis"), "Aniq versiya")
+            basis = _CANDIDATE_BASIS.get(item.get("matchBasis"), "Aniq versiya")
             if item.get("matchBasis") == "numeric_version_range" and isinstance(bounds, dict):
                 lower, upper = bounds.get("minInclusive"), bounds.get("maxExclusive")
                 if lower and upper:
                     basis = f"≥ {lower}, < {upper}"
+            if isinstance(item.get("ambiguity"), dict) and item["ambiguity"].get("text"):
+                basis += ". Noaniqlik sababi: " + str(item["ambiguity"]["text"])
+            if item.get("vendorAdvisory"):
+                basis += f". Vendor xabarnomasi: {item['vendorAdvisory']}"
+            if item.get("source") == "nuclei":
+                basis += f". Nuclei shabloni: {item.get('templateId')} (ekspluatatsiya qilinmagan)"
             observed = item.get("observedVersion")
             if item.get("installedBuild"):
                 observed = f"{observed} (UBR bilan {item['installedBuild']})"
+            risk = item.get("candidateRisk") if isinstance(item.get("candidateRisk"), dict) else None
             candidates.append([item.get("ip"), item.get("advisoryId"), item.get("observedProduct"),
                                observed, basis, item.get("fixedVersion") or item.get("fixedBuild"),
+                               _score_text(item.get("scores")),
+                               f"{risk['priority']} ({risk['level']}), tasdiqlanmagan nomzod" if risk else "Hisoblanmagan",
                                item.get("knowledgeSequence")])
         selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi",
-                                          "Tuzatish versiyasi", "Paket ketma-ketligi"], candidates))
+                                          "Tuzatish versiyasi", "Baholar (manba, sana)", "Ko‘rib chiqish ustuvorligi", "Paket ketma-ketligi"], candidates))
     if ctx["kind"] == "management":
         # Executive export still retains every finding in JSON; narrative/table shows highest severity first.
         priorities = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "unknown": 5,
                       "kritik": 0, "yuqori": 1, "o‘rta": 2, "o'rta": 2, "past": 3}
         selected[0] = (selected[0][0], selected[0][1], sorted(findings, key=lambda r: priorities.get(str(r[3]).lower(), 5)))
     return selected
+
+
+_CANDIDATE_BASIS = {"cpe_configuration": "NVD CPE sharti", "cpe_range_undecided": "NVD CPE sharti: versiya oralig‘i aniq solishtirilmadi",
+                    "msrc_affected_product": "MSRC mahsuloti", "msrc_build_below_fix": "MSRC tuzatish buildidan past",
+                    "debian_package_version": "Debian tuzatish chegarasidan past", "ubuntu_package_version": "Ubuntu tuzatish chegarasidan past",
+                    "rpm_package_version": "RPM tuzatish chegarasidan past", "nuclei_template": "Nuclei shabloni javobda belgini topdi"}
+
+
+def _day(value):
+    return str(value)[:10] if value else "sana yo‘q"
+
+
+def _score_text(scores):
+    """CVSS 3.1, CVSS 4.0, KEV and EPSS of one candidate as plain text, each with its source and date; absent data is named, never zero."""
+    if not isinstance(scores, dict):
+        return "Baho ma’lumoti yo‘q"
+    parts = []
+    cvss = scores.get("cvss") if isinstance(scores.get("cvss"), dict) else {}
+    if cvss.get("state") == "scored":
+        for key, label in (("v31", "CVSS 3.1"), ("v40", "CVSS 4.0")):
+            metric = cvss.get(key)
+            if isinstance(metric, dict) and isinstance(metric.get("baseScore"), (int, float)):
+                note = "; ball vektorga mos emas" if metric.get("scoreMatchesVector") is False else ""
+                parts.append(f"{label}: {metric['baseScore']} ({cvss.get('source')}, {_day(cvss.get('date'))}{note})")
+            else:
+                parts.append(f"{label}: yozuv yo‘q")
+    else:
+        parts.append("CVSS: bazada yo‘q" if cvss.get("state") == "absent" else "CVSS: paketda yo‘q")
+    kev = scores.get("kev") if isinstance(scores.get("kev"), dict) else {}
+    if kev.get("state") == "listed":
+        parts.append(f"KEV: ro‘yxatda, qo‘shilgan {kev.get('dateAdded')}, muddat {kev.get('dueDate')} ({kev.get('source')}, {_day(kev.get('date'))})")
+    elif kev.get("state") == "not_listed":
+        parts.append(f"KEV: ro‘yxatda yo‘q ({kev.get('source')}, {_day(kev.get('date'))})")
+    else:
+        parts.append("KEV: ma’lumot yo‘q")
+    epss = scores.get("epss") if isinstance(scores.get("epss"), dict) else {}
+    if epss.get("state") == "scored":
+        stale = "; 30 kundan eski, ustuvorlikka qo‘shilmadi" if epss.get("stale") else ""
+        parts.append(f"EPSS: {epss.get('score')} ({epss.get('source')} {epss.get('modelVersion')}, {_day(epss.get('modelDate'))}{stale})")
+    elif epss.get("state") == "not_scored":
+        parts.append(f"EPSS: bahosi yo‘q ({epss.get('source')}, {_day(epss.get('modelDate'))})")
+    else:
+        parts.append("EPSS: ma’lumot yo‘q")
+    return "; ".join(parts)
 
 
 def _html(ctx):

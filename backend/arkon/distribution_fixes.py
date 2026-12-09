@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass
 
 from .debian_backports import _compare_parsed, _parse_version
+from .vendor_advisories import valid_advisory
 
 
 UBUNTU_RELEASES = {"xenial": "16.04", "bionic": "18.04", "focal": "20.04", "jammy": "22.04",
@@ -174,6 +175,7 @@ class DistributionFix:
     release: str
     fixed_version: str
     _threshold: tuple
+    advisory: str | None = None
 
     @property
     def provider(self) -> str:
@@ -196,11 +198,35 @@ class DistributionFix:
             return None
         return _compare_rpm(installed, self._threshold)
 
+    def unsupported_reason(self, installed_version: str) -> str | None:
+        """Why ``compare_installed`` returned None: module_stream, release_mismatch or invalid_version."""
+        if self.kind == "rpm":
+            return _unsupported_reason_rpm(installed_version, self.release)
+        try:
+            _parse_version(installed_version)
+        except ValueError:
+            return "invalid_version"
+        return None if _ubuntu_release_matches(installed_version, self.release) else "release_mismatch"
 
-def compile_distribution_fix(record: object) -> DistributionFix:
-    if not isinstance(record, dict) or record.keys() != _SIGNED_FIELDS or record["kind"] not in ("ubuntu", "rpm"):
+
+def _unsupported_reason_rpm(installed_version, release):
+    try:
+        installed = parse_rpm_version(installed_version)
+    except ValueError:
+        return "invalid_version"
+    if "module" in installed[2].casefold():
+        return "module_stream"
+    return None if _rpm_release_matches(installed[2], release) else "release_mismatch"
+
+
+def compile_distribution_fix(record: object, advisory_ids: bool = False) -> DistributionFix:
+    """``advisory_ids`` (data schema 1.6) additionally allows the vendor advisory identifier that announced the fix."""
+    fields = _SIGNED_FIELDS | {"advisory"} if advisory_ids and isinstance(record, dict) and "advisory" in record else _SIGNED_FIELDS
+    if not isinstance(record, dict) or record.keys() != fields or record["kind"] not in ("ubuntu", "rpm"):
         raise ValueError("Ubuntu yoki RPM tuzatish yozuvi maydonlari yaroqsiz.")
     kind, cve, package, release, version = (record[field] for field in ("kind", "id", "package", "release", "fixedVersion"))
+    if "advisory" in record and not valid_advisory(kind, release, record["advisory"]):
+        raise ValueError("Vendor advisory identifikatori reliz egasiga mos emas yoki yaroqsiz.")
     if not isinstance(cve, str) or not _CVE_ID.fullmatch(cve):
         raise ValueError("Tuzatish yozuvi uchun yaroqli CVE identifikatori kerak.")
     if kind == "ubuntu":
@@ -216,4 +242,4 @@ def compile_distribution_fix(record: object) -> DistributionFix:
         threshold = parse_rpm_version(version)
         if not _rpm_release_matches(threshold[2], release):
             raise ValueError("RPM tuzatish versiyasi tanlangan distributiv relizi tegiga mos emas.")
-    return DistributionFix(kind, cve, package, release, version, threshold)
+    return DistributionFix(kind, cve, package, release, version, threshold, record.get("advisory"))

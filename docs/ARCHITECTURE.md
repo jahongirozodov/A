@@ -30,6 +30,9 @@ Native oynani yopish audit dvigatelini xavfsiz to‘xtatish va checkpointni saql
 | Saqlash | `storage.py` | AES-GCM recordlar, DPAPI, immutable evidence, workflow, audit chain |
 | Hisobot/import | `reports.py`, `imports.py` | Haqiqiy formatlar, provenance, xavfsiz parser/escaping |
 | Oflayn ishonch | `knowledge.py`, `tools/offline_admin.py` | Ed25519, schema/app compatibility, hash, antirollback, license binding |
+| Zaifliklar bazasi va baholar | `cvss.py`, `knowledge_scores.py`, `knowledge_search.py`, `vendor_advisories.py`, `knowledge_catalog.py`, `cpe.py`, `candidate_risk.py` | VUL-01…06: 1.6 paket (CVSS 3.1/4.0, KEV, EPSS ma’lumot to‘plamlari, vendor xabarnomasi raqami, manbalar) o‘qiladi va tekshiriladi; to‘plam yo‘q bo‘lsa «noma’lum»; EPSS 30 kundan keyin eskirgan. CPE moslashtirish noaniq holatni sabab bilan nomzod qiladi; `candidate_risk` KEV/EPSS/CVSS ni alohida, tushuntirilgan omillar sifatida nomzod ustuvorligiga (P0…P3) qo‘shadi va nomzodni hech qachon tasdiqlamaydi |
+| Nuclei adapteri | `nuclei_templates.py`, `simple_yaml.py`, `nuclei_adapter.py` | VUL-07, 08: qat’iy YAML to‘plami o‘quvchisi va shablon darvozasi (faqat GET/HEAD, taqiqlangan teglar va bo‘limlar rad etiladi); imzolangan katalogdagi xesh va ko‘rib chiquvchi tekshiriladi; tashqi `nuclei` faqat `PATH` da bo‘lsa, tozalangan muhitda, scope va istisnolar ichida, tezlik/vaqt/hajm chegarasi bilan ishlaydi, hech narsa yuklab olmaydi; natija faqat CVE nomzodi |
+| Yig‘uvchilar (issuer) | `tools/score_feeds.py`, `tools/vendor_feeds.py`, `tools/nuclei_catalogue.py`, `tools/cve_feeds.py`, `tools/offline_admin.py` | Faqat mahalliy fayllarni o‘qiydi (KEV, EPSS, NVD CVSS, DSA/DLA, USN, OVAL, Nuclei shablonlari) va imzolangan paketni quradi; `build-update` natijani vaqtinchalik bazada qayta tekshiradi. Portable ZIP `tools/` ni o‘z ichiga olmaydi, `backend/arkon/*.py` esa to‘liq kiradi (`test_rebuild_portable.py`) |
 
 ## Tarmoqqa qanday kiriladi
 

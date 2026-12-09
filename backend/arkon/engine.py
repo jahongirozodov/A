@@ -307,6 +307,28 @@ def _windows_software_observations(checks):
     return list(products.values())
 
 
+def _web_targets(device: dict, approved_ports) -> list[tuple[str, str, int]]:
+    """Web services this audit itself confirmed (HTTP or HTTPS answered) on an approved port: [(scheme, ip, port)]."""
+    targets = []
+    for service in device.get("services", []):
+        port = service.get("port")
+        if not isinstance(port, int) or port not in approved_ports:
+            continue
+        if service.get("name") == "HTTP" and service.get("protocolConfirmed") is True:
+            targets.append(("http", device["ip"], port))
+        elif service.get("name") == "HTTPS" and service.get("url"):
+            targets.append(("https", device["ip"], port))
+    return targets
+
+
+_NUCLEI_REASONS = {
+    "timeout": "Nuclei belgilangan vaqt chegarasida tugamadi; qisman natijalar nomzod sifatida saqlandi, tekshiruv to‘liq emas.",
+    "cancelled": "Audit to‘xtatildi yoki pauza qilindi; Nuclei to‘xtatildi, tekshiruv to‘liq emas.",
+    "truncated": "Nuclei chiqishi hajm chegarasidan oshdi va to‘xtatildi; tekshiruv to‘liq emas.",
+    "unusable": "Nuclei ishga tushirilmadi; tekshiruv bajarilmadi.",
+}
+
+
 class _Run:
     def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
@@ -385,7 +407,7 @@ class AuditEngine:
     def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None,
               lifecycle_lookup: Callable[[str], dict | None] | None = None,
               camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None,
-              windows_knowledge=None) -> dict:
+              windows_knowledge=None, nuclei=None) -> dict:
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
@@ -424,6 +446,7 @@ class AuditEngine:
             run.lifecycle_lookup = lifecycle_lookup
             run.camera_lifecycle_lookup = camera_lifecycle_lookup
             run.windows_knowledge = windows_knowledge
+            run.nuclei = nuclei
             audit_id = run.snapshot["auditId"]
             self._runs[audit_id] = run
             self._latest = audit_id
@@ -627,6 +650,7 @@ class AuditEngine:
             item["deviceId"], item["device"], item["ip"] = device["id"], device["name"], device["ip"]
         self._correlate_neighbor(run, device)
         self._match_knowledge(run, device)
+        self._nuclei_scan(run, device)
         lifecycle, lifecycle_findings = lifecycle_checks(ip, device["checks"], run.lifecycle_lookup)
         device["checks"].extend(lifecycle)
         for item in lifecycle_findings:
@@ -739,6 +763,91 @@ class AuditEngine:
         self._match_device_firmware(run, device)
         self._match_windows_software(run, device)
 
+    def _nuclei_scan(self, run: _Run, device: dict):
+        """VUL-07/08: reviewed read-only Nuclei templates against the confirmed web services of this in-scope device.
+
+        Off unless the operator enabled it. A match is a CVE-style *candidate* with the template evidence; it is
+        never a finding and never says the vulnerability was exploited. A missing executable is a plain state.
+        """
+        session = run.nuclei
+        if session is None or not getattr(session, "enabled", False):
+            return
+        title = "Nuclei shablonlari tekshiruvi"
+        targets = _web_targets(device, run.request["ports"])
+        if not targets:
+            device["checks"].append(check("NUCLEI-SCAN", title, "not_applicable", reason="Qurilmada tasdiqlangan veb-xizmat topilmadi."))
+            return
+        ready, reason = session.usable()
+        if not ready:
+            device["checks"].append(check("NUCLEI-SCAN", title, "not_checked", reason=reason))
+            if not getattr(run, "nuclei_noted", False):
+                run.nuclei_noted = True
+                with self._commit_guard(run) as allowed:
+                    if allowed:
+                        self._event(run, "warning", reason)
+            return
+        if not self._gate(run):
+            return
+        alive = lambda: run.resume_event.is_set() and not run.stop_event.is_set() and datetime.now(timezone.utc) < run.expiry
+        try:
+            result = session.scan(targets, alive, lambda ip: ip == device["ip"] and ip in run.neighbor_wanted)
+        except Exception:
+            device["checks"].append(check("NUCLEI-SCAN", title, "error", reason="Nuclei bilan ishlashda xato; natija tasdiqlanmadi."))
+            return
+        catalogue = session.catalogue
+        provenance = dict(getattr(session, "provenance", {}) or {})
+        added = 0
+        for match in result.matches:
+            if len(device["advisories"]) >= 500:
+                break
+            cves = match["cve"]
+            advisory_id = cves[0] if cves else match["templateId"]
+            candidate_id = stable_id(device["id"], "nuclei", match["templateId"], match["matchedAt"])
+            if any(item["id"] == candidate_id for item in device["advisories"]):
+                continue
+            details = {"templateId": match["templateId"], "templateName": match["name"], "templateSha256": match["templateSha256"],
+                       "reviewer": match["reviewer"], "reviewedAt": match["reviewedAt"], "templateSeverity": match["severity"],
+                       "templateTags": match["tags"], "cve": cves, "matchedAt": match["matchedAt"], "extractedResults": match["extracted"],
+                       "nucleiVersion": result.version, "readOnlyRequestsOnly": True, "exploited": False,
+                       "knowledgeSequence": provenance.get("knowledgeSequence"), "knowledgeSha256": provenance.get("knowledgeSha256")}
+            if match["timestamp"]:
+                details["scannerTimestamp"] = match["timestamp"]
+            proof = evidence("nuclei_template_match", f"{device['ip']}:{match['port']}", details, source="nuclei")
+            candidate = {"id": candidate_id, "advisoryId": advisory_id, "deviceId": device["id"], "ip": device["ip"], "cve": cves,
+                         "observedProduct": match["name"], "observedVersion": match["matchedAt"], "evidenceKind": "nuclei-template",
+                         "matchBasis": "nuclei_template", "matchStatus": "candidate", "confidence": "tentative",
+                         "manualValidationRequired": True, "patchOrBackportValidated": False, "severity": match["severity"],
+                         "evidence": proof, "source": "nuclei", "demo": False, "templateId": match["templateId"],
+                         "knowledgeSequence": provenance.get("knowledgeSequence"), "knowledgeSha256": provenance.get("knowledgeSha256"),
+                         "dataSchemaVersion": provenance.get("dataSchemaVersion"),
+                         "limitation": "Nuclei shabloni javobda o‘z belgisini topdi. Bu zaiflik ekspluatatsiya qilib tasdiqlanmagan; "
+                                       "ishlab chiqaruvchi va patch dalili bilan qo‘lda tekshiring."}
+            if cves and session.scores_for is not None:
+                scores = session.scores_for(cves[0])
+                if scores is not None:
+                    candidate["scores"] = scores
+            device["advisories"].append(candidate)
+            added += 1
+        details = {"targets": [f"{scheme}://{ip}:{port}" for scheme, ip, port in targets[:8]], "templatesRun": result.templates,
+                   "matches": len(result.matches), "candidates": added, "state": result.state, "exitCode": result.exit_code,
+                   "rejected": dict(result.rejected), "outputBytes": result.output_bytes, "seconds": result.seconds,
+                   "nucleiVersion": result.version, "rateLimit": session.settings["rateLimit"], "concurrency": session.settings["concurrency"],
+                   "timeoutSeconds": session.settings["timeoutSeconds"], "catalogueTemplates": len(catalogue.templates) if catalogue else 0,
+                   "knowledgeSequence": provenance.get("knowledgeSequence"), "knowledgeSha256": provenance.get("knowledgeSha256"),
+                   "confirmedVulnerabilities": 0}
+        proof = evidence("nuclei_scan", device["ip"], details, source="nuclei")
+        if result.state == "failed":
+            device["checks"].append(check("NUCLEI-SCAN", title, "error", proof,
+                f"Nuclei xato bilan tugadi (kod {result.exit_code}); natija ishonchsiz va nomzodlar tasdiqlanmadi."))
+        elif result.state == "complete" and result.clean:
+            device["checks"].append(check("NUCLEI-SCAN", title, "observed", proof,
+                "Ko‘rib chiqilgan shablonlar bajarildi; moslashuvlar CVE nomzodi sifatida qayd etildi. Moslashuv topilmasa ham zaiflik yo‘qligi tasdiqlanmaydi."))
+        elif result.state == "complete":
+            device["checks"].append(check("NUCLEI-SCAN", title, "not_checked", proof,
+                "Nuclei natijasining bir qismi rad etildi (noma’lum shablon, scope‘dan tashqari manzil yoki yaroqsiz qator); natija to‘liq emas."))
+        else:
+            device["checks"].append(check("NUCLEI-SCAN", title, "not_checked", proof, _NUCLEI_REASONS.get(result.state, _NUCLEI_REASONS["unusable"])))
+
     def _add_candidates(self, run: _Run, device: dict, products, matched, candidate_ids) -> bool:
         """Turn catalogue matches into reviewable candidates. False when the audit was stopped meanwhile."""
         for index, advisories in matched.candidates.items():
@@ -764,7 +873,7 @@ class AuditEngine:
                     details["packageManager"] = observed.package_manager
                 for field in ("matchedRange", "providers", "cpe", "documentId", "providerProductId", "fixedBuild",
                               "fixedVersion", "sourcePackage", "installedSourceVersion", "distributionRelease",
-                              "contextEvidenceSha256", "installedBuild", "fixThreshold"):
+                              "contextEvidenceSha256", "installedBuild", "fixThreshold", "vendorAdvisory", "scores", "ambiguity"):
                     if field in advisory and advisory[field] is not None:
                         details[field] = copy.deepcopy(advisory[field])
                 proof = evidence("offline_inventory_match", device["ip"], details, source="offline_knowledge")
@@ -821,9 +930,17 @@ class AuditEngine:
             proof = evidence("offline_knowledge_lookup", device["ip"],
                 {"queriedProductVersions": len(matched.checked), "candidateCount": len(device["advisories"]),
                  "fixThresholdCount": len(matched.backports), "fixThresholds": matched.backports[:50],
+                 "unsupportedComparisonCount": len(getattr(matched, "unsupported", [])),
+                 "unsupportedComparisons": list(getattr(matched, "unsupported", []))[:50],
+                 "ambiguousMatchCount": len(getattr(matched, "ambiguous", [])),
+                 "ambiguousMatches": list(getattr(matched, "ambiguous", []))[:50],
                  "confirmedVulnerabilities": 0}, source="offline_knowledge")
             reason = ("Nomzodlar ishlab chiqaruvchi va patch dalili bilan tasdiqlanishi kerak." if device["advisories"] else
                       "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            if any(row.get("reason") == "ambiguous_binding" for row in getattr(matched, "ambiguous", [])):
+                reason += " Ba’zi mahsulotlar bazada bir nechta CPE nomiga bog‘langan; noaniq moslik da’vo qilinmadi."
+            if any(item.get("matchBasis") == "cpe_range_undecided" for item in device["advisories"]):
+                reason += " Ba’zi nomzodlarda versiya oralig‘i aniq solishtirilmadi; sababi har bir nomzodda ko‘rsatilgan."
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "observed", proof, reason))
         except Exception:
             device["checks"].append(check("KNOWLEDGE-MATCH", "Offline advisory mosligi", "error",
@@ -1137,3 +1254,4 @@ class AuditEngine:
             run.lifecycle_lookup = None
             run.camera_lifecycle_lookup = None
             run.windows_knowledge = None
+            run.nuclei = None

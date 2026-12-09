@@ -17,6 +17,7 @@ Emitent yozuvlarni qo‘lda tayyorlashi yoki rasmiy manbalardan `collect-cve` or
 - `1.2` sxemasi 1.1 yozuvlari bilan birga `nvd`, `msrc`, `debian` manba yozuvlarini va `binding` inventar bog‘lanishlarini qabul qiladi.
 - `1.3` sxemasi 1.2 yozuvlariga qo‘shimcha `ubuntu` va `rpm` tuzatish yozuvlarini qabul qiladi. 1.2 paketidagi bunday yozuv rad etiladi.
 - `1.4` sxemasi 1.3 yozuvlariga qo‘shimcha `lifecycle` yozuvlarini, `1.5` sxemasi esa 1.4 yozuvlariga qo‘shimcha `windows-lifecycle`, `windows-updates`, `security-product` va `windows-service` yozuvlarini qabul qiladi ([Windows bilim yozuvlari](#windows-bilim-yozuvlari-15-sxema)). Bunday yozuv eski sxemali paketda rad etiladi.
+- `1.6` sxemasi 1.5 yozuvlariga qo‘shimcha CVSS, KEV va EPSS to‘plamlarini, vendor xabarnomasi raqamini, manbalar tavsifini, Nuclei shablonlari katalogini hamda `full`/`delta` yangilanish turini qabul qiladi ([1.6 sxema](#baholar-vendor-xabarnomalari-va-nuclei-katalogi-16-sxema-vul-03-08)).
 - Oraliqdagi `minInclusive` qiymati kiradi, `maxExclusive` qiymati kirmaydi. Ikkala chegara ham `x.y.z` shaklida bo‘ladi. Har bo‘lak 1–6 ta ASCII raqamdan iborat. `0` qabul qilinadi, `01` kabi boshidagi nollar qabul qilinmaydi. Quyi chegara yuqori chegaradan kichik bo‘lishi kerak.
 - `excludedVersions` aniq versiya satrlarini o‘z ichiga oladi. Istisno aniq versiya va oraliq mosligini bekor qiladi. Distributiv suffiksi, epoch yoki boshqa qo‘shimchasi bo‘lgan kuzatilgan versiya faqat aniq satr orqali solishtiriladi. Har bir yozuvda ko‘pi bilan 64 ta oraliq, `versions` va `excludedVersions` ro‘yxatlarining har birida 10 000 tagacha 128 belgili satr beriladi.
 - Paket 32 MiB, ochilgan tarkib 64 MiB va ro‘yxat 100 000 ta yozuv bilan chegaralangan. Bitta NVD yozuvi uchun 1 MiB, qolgan yozuvlar uchun 64 KiB chegara qo‘llanadi.
@@ -114,7 +115,77 @@ python tools/offline_admin.py build-update --data-schema-version 1.3 --advisorie
 - Boshqa reliz tegi, tegsiz reliz yoki modul oqimi (`module`) belgisi bo‘lgan o‘rnatilgan versiya noma’lum bo‘lib qoladi. Modul oqimlari uchun alohida dalil kerak.
 - Chegaraga yetgan paket qurilma oynasidagi «Tuzatish chegarasiga yetgan paket va buildlar» jadvalida ko‘rsatiladi. Chegaradan past paket nomzod bo‘ladi. Bir xil CVE uchun NVD nomzodi saqlanadi va unga `fixThreshold` dalili biriktiriladi.
 
-Ubuntu CVE Tracker va Red Hat Security Data ma’lumotlarini avtomatik yig‘ish hali qo‘shilmagan. Emitent yozuvlarni rasmiy manbadan tekshirib tayyorlaydi.
+Ubuntu CVE Tracker va Red Hat Security Data ma’lumotlarini tarmoqdan avtomatik yuklab olish qo‘shilmagan: 1.6 sxemada `collect-vendor` emitent saqlagan fayllarni mahalliy o‘qiydi ([quyida](#baholar-vendor-xabarnomalari-va-nuclei-katalogi-16-sxema-vul-03-08)). Emitent yozuvlarni rasmiy manbadan tekshirib tayyorlaydi.
+
+### Baholar, vendor xabarnomalari va Nuclei katalogi (1.6 sxema, VUL-03…08)
+
+`build-update --data-schema-version 1.6` paketi 1.5 yozuvlariga qo‘shimcha quyidagilarni qabul qiladi. Barcha ixtiyoriy fayllar imzolangan manifestning `files` ro‘yxatida bo‘ladi, shuning uchun ularning SHA-256 xeshi ham imzolangan. 1.5 va undan eski paketda bu fayllar yoki maydonlar rad etiladi.
+
+| Qism | Fayl yoki maydon | Mazmuni |
+|---|---|---|
+| CVSS | `cvss.json` | CVE bo‘yicha CVSS 3.1 va 4.0 vektorlari va bazaviy ballari, har biri o‘z manbasi va sanasi bilan. Vektor tahlil qilinadi va tekshiriladi; 3.1 ball qayta hisoblanib faqat nomuvofiqlikni belgilash uchun solishtiriladi, hisoblangan ball bilan almashtirilmaydi; 4.0 ball esa faqat vektor yaroqliligi tekshirilib saqlanadi. |
+| KEV | `kev.json` | CISA KEV: `cveID`, `dateAdded`, `dueDate`, `knownRansomwareCampaignUse`, katalog versiyasi va chiqarilgan sanasi. |
+| EPSS | `epss.json` | FIRST EPSS: `score`, `percentile`, model versiyasi va model sanasi (30 kundan eski ma’lumot «eskirgan» deb belgilanadi va ustuvorlikka qo‘shilmaydi). |
+| Vendor xabarnomalari | `advisory` maydoni (`debian`, `ubuntu`, `rpm` yozuvlarida) | Tuzatish chegarasi bilan birga vendor xabarnomasi raqami: Debian `DSA-`/`DLA-`, Ubuntu `USN-`, Red Hat `RHSA-`, Rocky `RLSA-`, Alma `ALSA-` va boshqalar. Raqam faqat izlanuvchanlik uchun; baholanadigan narsa tuzatish chegarasi va distributivning dpkg yoki rpm tartibidagi taqqoslashidir. Boshqa vendor yoki relizga tegishli raqam rad etiladi. |
+| Nuclei | `nuclei-catalogue.json`, `templates/<id>.yaml` | Ko‘rib chiqilgan shablonlar katalogi: shablon `id`, fayl xeshi, ko‘rib chiquvchi, ko‘rib chiqilgan sana, ruxsat etilgan teglar. |
+| Manbalar | `sources[]` | `name`, `url` (https), `retrievedAt`, `license`, `redistribution` (`approved`, `pending`, `not_approved`), ixtiyoriy `records`. Interfeysda «Ma’lumot manbalari va tarqatish shartlari» jadvalida ko‘rinadi. |
+| Yangilanish turi | `updateType`, `baseSequence`, `baseSha256` | `full` (standart) yoki `delta`. `baseSha256` arxiv baytlarining xeshi emas, bazaviy paketning mazmun xeshi (pastga qarang). |
+
+**Uchta ma’lumot to‘plami mustaqil.** Paketda KEV bo‘lmasa KEV holati «noma’lum» bo‘ladi, «ro‘yxatda yo‘q» emas. To‘plam yuklangan bo‘lib, CVE unda uchramasa, bu shu to‘plamning sanasi bo‘yicha «ro‘yxatda yo‘q» yoki «bahosi yo‘q» degani; ekspluatatsiya yo‘qligini bildirmaydi. Bazaning o‘zi 30 kundan eski bo‘lsa interfeysda «Eskirgan» belgisi chiqadi.
+
+**KEV va EPSS faqat ko‘rib chiqish tartibini o‘zgartiradi.** Ular xavf matritsasida ehtimollikni oshiradi (RISK-04) va har bir omil alohida, manba va sana bilan tushuntiriladi. Ular versiya mosligi nomzodini hech qachon tasdiqlangan topilmaga aylantirmaydi, topilmalar hisobiga va muvofiqlik foiziga qo‘shilmaydi.
+
+**To‘liq va delta paket.** Delta paketda faqat o‘zgargan fayllar bo‘ladi; o‘zgarmaganlari o‘rnatilgan bazaviy paketdan olinadi. `baseSequence` va `baseSha256` o‘rnatilgan paketga aynan mos kelmasa, bazaviy paketda ko‘rsatilgan faylning xeshi boshqa bo‘lsa yoki paket 1.6 bo‘lmasa delta rad etiladi. **Baza qanday nomlanadi.** `baseSha256` ZIP baytlarining xeshi emas: u paketning mazmun xeshi, ya’ni `{dataSchemaVersion, sequence, files}` (har bir faylning SHA-256 xeshi) kanonik JSON ko‘rinishining SHA-256 xeshi (holatda `contentSha256`). Delta ham barcha fayllarni e’lon qiladi, shuning uchun bir ketma-ketlikning to‘liq paketi, deltasi va o‘rnatishda yig‘ilgan arxivi bir xil mazmun xeshiga ega, ZIP ichidagi fayllar tartibi qanday bo‘lishidan qat’i nazar. Shu sababli zanjir ishlaydi: to‘liq 1 → delta 2 → delta 3. Emitent navbatdagi deltani o‘z to‘liq paketidan quradi. O‘rnatishda delta o‘zini o‘zi tekshiradigan to‘liq paketga yig‘iladi, shuning uchun zaxira va qayta tiklash bazaviy paketga muhtoj emas. Yangi paket o‘rnatilganda oldingisi `previous.arkkb` sifatida saqlanadi; **Sozlamalar → Bilim va litsenziya → Oldingi bazaga qaytarish** (`POST /api/knowledge/rollback`, faqat administrator) ikkala paketni qayta tekshiradi va ularni bir amalda almashtiradi. O‘rnatish va qaytarish faol audit paytida bajarilmaydi; audit boshida tekshirilgan paket nusxasi yakungacha qo‘llanadi.
+
+```powershell
+python tools/offline_admin.py collect-kev --input C:/issuer/raw/known_exploited_vulnerabilities.json --retrieved-at 2026-12-08T09:00:00Z --output C:/issuer/kev.json
+python tools/offline_admin.py collect-epss --input C:/issuer/raw/epss_scores.csv.gz --retrieved-at 2026-12-08T09:00:00Z --advisories C:/issuer/publishers.json --output C:/issuer/epss.json
+python tools/offline_admin.py collect-cvss --nvd-response C:/issuer/raw/nvd-page-1.json --nvd-response C:/issuer/raw/nvd-page-2.json --output C:/issuer/cvss.json
+python tools/offline_admin.py collect-vendor --debian-list C:/issuer/raw/DSA-list --debian-release bookworm --ubuntu-notices C:/issuer/raw/notices.json --ubuntu-release noble --output C:/issuer/vendor.json
+python tools/offline_admin.py collect-vendor --oval C:/issuer/raw/rhel-9.oval.xml --oval-kind rpm --oval-release rhel-9 --output C:/issuer/vendor-rhel9.json
+python tools/offline_admin.py catalogue-nuclei --templates-dir C:/issuer/reviewed-templates --reviews C:/issuer/reviews.json --output-dir C:/issuer/nuclei
+python tools/offline_admin.py build-update --data-schema-version 1.6 --advisories C:/issuer/publishers.json --advisories C:/issuer/vendor.json --cvss C:/issuer/cvss.json --kev C:/issuer/kev.json --epss C:/issuer/epss.json --nuclei-dir C:/issuer/nuclei --sources C:/issuer/sources.json --private-key C:/issuer/private.pem --sequence 12 --output C:/issuer/knowledge-12.arkupd
+python tools/offline_admin.py build-update --data-schema-version 1.6 --update-type delta --base-package C:/issuer/knowledge-12.arkupd --advisories C:/issuer/publishers.json --advisories C:/issuer/vendor.json --cvss C:/issuer/cvss.json --kev C:/issuer/kev-new.json --epss C:/issuer/epss.json --nuclei-dir C:/issuer/nuclei --sources C:/issuer/sources.json --private-key C:/issuer/private.pem --sequence 13 --output C:/issuer/knowledge-13.arkupd
+```
+
+- `collect-kev`, `collect-epss`, `collect-cvss`, `collect-vendor` va `catalogue-nuclei` faqat mahalliy fayllarni o‘qiydi, tarmoqqa chiqmaydi va hech narsa yuklab olmaydi. Xom fayllarni emitent rasmiy manbadan o‘zi, internetga ulangan muhitda oladi. Yuklab olinadigan kod yoki tashqi kutubxona qo‘shilmagan.
+- Tuzatish versiyasi yoki chegarasi aniq berilmagan, bir nechta chegarani nomuvofiq beradigan, modul oqimi (`module`) belgisi bor, inkor sharti (`negate`) bilan yozilgan yoki tarkibi tanilmagan OVAL/xabarnoma yozuvi o‘tkazib yuboriladi va hisobotda sanaladi; ularga taxminiy chegara qo‘yilmaydi. OVAL fayllarida `DOCTYPE` rad etiladi. Bir CVE, paket va reliz uchun bir nechta chegara uchrasa, eng yuqori tuzatish versiyasi qoldiriladi. Modul oqimlari qo‘llanmaydi: ularning versiyasi noma’lum bo‘lib qoladi.
+- `--base-package` bazaviy **to‘liq** paketni ko‘rsatadi (o‘sha ketma-ketlik uchun, qurilmada o‘rnatilgan). Delta fayl bazaviy bo‘la olmaydi, chunki u yolg‘iz o‘zi o‘rnatilmaydi: emitent delta tuzishi mumkin bo‘lgan har bir ketma-ketlikning to‘liq paketini saqlab qo‘yishi kerak (masalan, 13-delta uchun 12-to‘liq paketni).
+- `--sources` talab qilinadi. Manbaning `redistribution` qiymati `approved` bo‘lmasa, `build-update` paketni faqat `--internal-only` bilan yig‘adi. Qiymat emitentning huquqiy xulosasi: ARKON uni o‘zi aniqlamaydi va tekshira olmaydi.
+- `build-update` paketni yig‘gach shu paketni vaqtinchalik bazaga o‘rnatib tekshiradi (imzo, xesh, sxema, shablon darvozasi, delta bazasi).
+
+#### Nuclei shablonlari (VUL-07, VUL-08)
+
+Nuclei ixtiyoriy, alohida o‘rnatiladigan tashqi dastur. ARKON uni yuklab olmaydi, o‘rnatmaydi va yangilamaydi: faqat `PATH` da bor bo‘lsa ishlatadi. Dastur yo‘q bo‘lsa Sozlamalarda «Nuclei o‘rnatilmagan» holati ko‘rinadi; bu xato emas, boshqa tekshiruvlar ishlayveradi. Nuclei Sozlamalarda yoqilmaguncha ishlamaydi (standart holda o‘chirilgan).
+
+- Faqat imzolangan paketdagi, ko‘rib chiquvchi nomi va sanasi bilan tasdiqlangan shablonlar ishlatiladi. Har bir shablon uchun id, fayl SHA-256 xeshi, ko‘rib chiquvchi, ko‘rib chiqilgan sana va ruxsat etilgan teglar katalogda bo‘ladi. Xesh mos kelmasa, teg ruxsat etilganlardan tashqarida bo‘lsa yoki paket imzosiz bo‘lsa shablon rad etiladi.
+- Shablon darvozasi qurishda, o‘rnatishda va shablon skanerga berilishidan oldin qayta ishlaydi. So‘rov yo‘li `{{BaseURL}}` yoki `{{RootURL}}` bilan boshlanadi va undan keyin faqat `/` yoki `?` kelishi mumkin: `{{BaseURL}}@boshqa-host/x`, `{{BaseURL}}:81/x`, `{{BaseURL}}.boshqa.uz/x` yoki ikkinchi o‘zgaruvchi so‘rovni boshqa manzilga yo‘naltirgani uchun rad etiladi; yo‘lning qolgan qismida o‘zgaruvchi bo‘lmaydi. Imzo shablon xavfsizligini kafolatlamaydi, shuning uchun bu tekshiruv ko‘rib chiqilgan va imzolangan shablonlarga ham qo‘llanadi. Extractor `cookie`, `token`, `authorization`, `session`, `password` kabi nomli sarlavha yoki namunani yig‘ishi mumkin emas; skaner qaytargan qiymatda shunday so‘z bo‘lsa, u dalilga `[yashirilgan]` bo‘lib yoziladi. `intrusive`, `dos`, `fuzz`, `brute`, `exploit`, `default-login`, `oast`, `headless`, `code`, `javascript`, `workflow`, `sqli`, `xss`, `lfi`, `rce` va shunga o‘xshash teglar, `GET` va `HEAD` dan boshqa metod, so‘rov tanasi, `raw`, `payloads`, redirectlarga ergashish, workflow, code, headless, javascript, dns/tcp/file/ssl/network bo‘limlari rad etiladi. Shablonni o‘qiydigan sodda YAML o‘quvchisi tushunmagan hamma narsani rad etadi.
+- Nuclei faqat ruxsat etilgan doiradagi, istisnolarga tushmaydigan, http/https va audit boshida topilgan portlar uchun ishga tushadi; maqsadlar soni 8 tagacha. Bir vaqtda bitta jarayon, tozalangan muhit (proksi va foydalanuvchi sozlamalarisiz, yozish faqat shaxsiy vaqtinchalik papkada). So‘rovlar tezligi, bir vaqtdagi shablonlar, umumiy va bitta so‘rov vaqti chegaralangan (Sozlamalarda 1–50, 1–10, 10–900 va 3–60). Bekor qilish yoki vaqt tugashi jarayonni to‘xtatadi. JSONL chiqishi 4 MiB, bitta qator 64 KiB va 200 ta moslik bilan chegaralangan; maqsad va shablon id katalogdagi aniq qiymatga mos kelmasa natija qabul qilinmaydi.
+- Natija topilma emas: u dalilli V1 CVE nomzodi (`source: nuclei`, `matchStatus: candidate`). Shablon ekspluatatsiya qilmaydi va nomzod tasdiqlangan deb belgilanmaydi.
+- Hozirgi cheklov: audit pauzaga qo‘yilsa, ishlab turgan Nuclei jarayoni to‘xtatiladi; shu qurilma uchun `NUCLEI-SCAN` tekshiruvi `not_checked` bo‘ladi (hech qachon `pass` emas) va pauzadan keyin qayta ishga tushirilmaydi. Natijasi to‘liq bo‘lmagan, qisman rad etilgan yoki xato bilan tugagan skaner ham `pass` bermaydi.
+
+### Bazadan qidirish va noaniq moslik (VUL-01, VUL-02)
+
+**Sozlamalar → Bilim va litsenziya → Bazadan qidirish** (`GET /api/knowledge/search?q=…`) o‘rnatilgan imzolangan paketdan CVE raqami (`CVE-2026-99010`), mahsulot nomi (qismi ham bo‘ladi) yoki to‘liq CPE 2.3 nomi bo‘yicha qidiradi. Natijada CVE, mahsulot, manba, vendor tuzatishi, xabarnoma raqami va baholar ko‘rinadi; baza ketma-ketligi va sanasi ko‘rsatiladi. Natija faqat shu paketdagi yozuvlarni ko‘rsatadi; yozuv yo‘qligi zaiflik yo‘qligini bildirmaydi.
+
+Inventar nomi bilan CPE o‘rtasidagi `binding` jadvali ham imzolangan. Inventar nomi katta-kichik harf, bo‘shliq va ajratgich farqisiz normallashtiriladi va dalil turi bilan birga kalit bo‘ladi. Bir inventar yozuviga bir nechta turli bog‘lanish mos kelsa, ARKON birini tanlamaydi: bunday yozuv noaniq deb qayd etiladi va CVE nomzodi sifatida da’vo qilinmaydi. Versiya oralig‘i tartibi aniq bo‘lmasa (masalan, vendorning maxsus tartibi yoki ichki wildcard), moslik tasdiqlangan deb hisoblanmaydi: shunday CVE nomzod sifatida, sababi (`ambiguity`) bilan, har bir kuzatuv uchun ko‘pi bilan 25 tagacha ko‘rsatiladi, ortig‘i «ko‘rsatilmagan» yozuvida sanaladi. Nomzod jadvalida «Noaniqlik sababi» matni va ustuvorlik omillarida «Versiya mosligi» qatori chiqadi.
+
+### Rasmiy manbalar va tarqatish shartlari
+
+Quyidagi manzillar va shartlar xotiradan keltirilgan. Bu ish muhitida ularga ulanilmagan va ochilmagan, shuning uchun mazmuni, formati va joriy shartlari **tekshirilmagan**. Emitent har bir manbaning joriy shartlarini rasmiy sahifadan o‘qib, `sources[].redistribution` qiymatini o‘zi belgilaydi. Quyidagi tuzuvchi (parser)lar shu manbalarning umumiy formatiga qarab yozilgan; haqiqiy fayllar bilan sinab ko‘rilmagan, shuning uchun birinchi haqiqiy faylda hisobot (`reports`) va o‘tkazib yuborilgan yozuvlar sonini tekshiring.
+
+| Manba | Rasmiy manzil | Shartlar bo‘yicha eslatma |
+|---|---|---|
+| NVD (CVE, CVSS, CPE) | https://nvd.nist.gov/developers/vulnerabilities | AQSH hukumati ma’lumoti; NIST manba ko‘rsatish va «mahsulotni NVD tasdiqlamagan» izohini so‘raydi. Uchinchi tomon ma’lumoti alohida shartlarga ega bo‘lishi mumkin. |
+| Microsoft MSRC | https://github.com/Microsoft/MSRC-Microsoft-Security-Updates-API | Microsoft API shartlari; tarqatish alohida tasdiqlanadi. |
+| CISA KEV | https://www.cisa.gov/known-exploited-vulnerabilities-catalog | AQSH hukumati ma’lumoti; emitent sahifadagi foydalanish shartini tasdiqlaydi. |
+| FIRST EPSS | https://www.first.org/epss/ | FIRST foydalanish va manba ko‘rsatish shartlari qo‘llanadi; emitent tasdiqlaydi. |
+| Debian xavfsizlik kuzatuvchisi (DSA/DLA) | https://security-tracker.debian.org/tracker/ | Debian loyihasi shartlari; emitent tasdiqlaydi. |
+| Ubuntu xavfsizlik xabarnomalari (USN) | https://ubuntu.com/security/notices | Canonical shartlari; emitent tasdiqlaydi. |
+| Red Hat xavfsizlik ma’lumoti va OVAL | https://access.redhat.com/security/data | Red Hat shartlari; Rocky (https://errata.rockylinux.org/) va AlmaLinux (https://errata.almalinux.org/) uchun alohida. |
+| Nuclei va shablonlar | https://github.com/projectdiscovery/nuclei · https://github.com/projectdiscovery/nuclei-templates | Dastur va shablonlarning litsenziyasi va muallifi har bir shablon bo‘yicha alohida tekshiriladi; katalogga faqat ko‘rib chiqilgani kiradi. |
+
+Shipping (standart) bazada hech qanday CVE, ball yoki shablon uydirilmagan: paket o‘rnatilmaguncha «oflayn bilim paketi o‘rnatilmagan» deyiladi. Testlardagi `CVE-2026-99…`, `example.invalid` manzillari va «test fixture» manbalari sun’iy.
 
 ### Qurilma modeli hayotiy sikli (NET-02, NET-14)
 
