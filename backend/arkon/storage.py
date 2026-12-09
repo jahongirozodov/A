@@ -536,6 +536,10 @@ class Store:
             value.pop("scopes", None)
             if "domainAdmin" in value and type(value["domainAdmin"]) is not bool:
                 raise ValueError("domainAdmin true/false bo‘lishi kerak.")
+            if "advanced" in value and type(value["advanced"]) is not bool:
+                raise ValueError("advanced true/false bo‘lishi kerak.")
+            if "advanced" in value and value["kind"] != "ad":
+                raise ValueError("Katalogni o‘qish sozlamasi faqat Active Directory hisobiga tegishli.")
             value["domainAdmin"] = value.get("domainAdmin", False)
             if value["domainAdmin"] and value["kind"] != "ad":
                 raise ValueError("Domain Admin faqat AD tekshiruvlari uchun alohida hisob bo‘lishi mumkin.")

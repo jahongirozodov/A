@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
+from .ad_directory import collect_directory
 from .ad_policy import evaluate_domain_policy, evaluate_ldaps_verification, evaluate_root_dse
 from .linux_commands import ABSENT, DENIED, SSH_COMMANDS
 from .linux_controls import evaluate_linux_controls
@@ -634,13 +635,6 @@ AD_ROOT_ATTRIBUTES = ["defaultNamingContext", "rootDomainNamingContext", "dnsHos
 AD_ROOT_LEVELS = ["domainFunctionality", "forestFunctionality"]
 AD_POLICY_ATTRIBUTES = ["minPwdLength", "pwdProperties", "maxPwdAge", "minPwdAge", "pwdHistoryLength", "lockoutThreshold", "lockoutDuration", "objectSid"]
 AD_POLICY_INTERVALS = ["maxPwdAge", "minPwdAge", "lockoutDuration"]
-AD_ADVANCED_ATTRIBUTES = {
-    "AD-PRIVILEGED-GROUPS": ["cn", "distinguishedName", "objectSid", "adminCount", "member;range=0-99"],
-    "AD-DOMAIN-CONTROLLERS": ["cn", "distinguishedName", "dNSHostName", "operatingSystem", "operatingSystemVersion", "userAccountControl", "objectSid"],
-    "AD-TRUSTS": ["cn", "distinguishedName", "trustPartner", "trustDirection", "trustType", "trustAttributes", "whenChanged"],
-    "AD-ACCOUNT-METADATA": ["sAMAccountName", "distinguishedName", "userAccountControl", "lastLogonTimestamp", "pwdLastSet", "whenCreated", "adminCount", "objectSid"],
-}
-
 
 def _scalar(value):
     return value[0] if isinstance(value, list) and value else (None if isinstance(value, list) else value)
@@ -673,154 +667,6 @@ def _ldap_attributes(raw: dict, allowed: list[str]) -> dict:
             if base == "member" and ";range=" in name.lower():
                 key += ";" + name.split(";", 1)[1]
             result[key] = _ldap_value(value, key)
-    return result
-
-
-def _sid_filter(sid: str) -> str:
-    parts = sid.split("-")
-    if len(parts) < 4 or parts[0] != "S":
-        raise ValueError("SID noto‘g‘ri.")
-    revision, authority = int(parts[1]), int(parts[2])
-    subs = [int(part) for part in parts[3:]]
-    if len(subs) > 15:
-        raise ValueError("SID noto‘g‘ri.")
-    blob = bytes((revision, len(subs))) + authority.to_bytes(6, "big") + b"".join(part.to_bytes(4, "little") for part in subs)
-    return "".join(f"\\{byte:02x}" for byte in blob)
-
-
-def _filetime(value):
-    value = _scalar(value)
-    if isinstance(value, datetime):
-        return value.replace(tzinfo=value.tzinfo or timezone.utc).astimezone(timezone.utc)
-    try:
-        number = int(value)
-        if number <= 0:
-            return None
-        return datetime(1601, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=number // 10)
-    except (ValueError, TypeError, OverflowError):
-        try:
-            result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-            return result.replace(tzinfo=result.tzinfo or timezone.utc).astimezone(timezone.utc)
-        except (ValueError, TypeError):
-            return None
-
-
-def _ad_advanced(connection, ldap3, ip: str, base_dn: str, domain_sid: str | None,
-                 gate: Callable[[], bool], deadline: float) -> dict:
-    result = _result()
-    if not isinstance(domain_sid, str) or not re.fullmatch(r"S-\d+(?:-\d+){2,15}", domain_sid):
-        domain_sid = None
-    builtin_sids = [f"S-1-5-32-{rid}" for rid in (544, 548, 549, 550, 551)]
-    sids = builtin_sids + ([f"{domain_sid}-{rid}" for rid in (512, 518, 519, 520)] if domain_sid else [])
-    sid_conditions = "".join(f"(objectSid={_sid_filter(sid)})" for sid in sids)
-    queries = (
-        ("AD-PRIVILEGED-GROUPS", "Imtiyozli/protected guruhlar va a’zolik", f"(&(objectClass=group)(|(adminCount=1){sid_conditions}))"),
-        ("AD-DOMAIN-CONTROLLERS", "Domen controller obyektlari", "(&(objectCategory=computer)(userAccountControl:1.2.840.113556.1.4.803:=8192))"),
-        ("AD-TRUSTS", "Domen trust obyektlari", "(objectClass=trustedDomain)"),
-        ("AD-ACCOUNT-METADATA", "Hisob flaglari va faollik nomzodlari", "(&(objectCategory=person)(objectClass=user))"),
-    )
-    total = 0
-    total_members = 0
-    for identifier, title, query in queries:
-        rows, cookie, pages, truncated, referrals_ignored = [], None, 0, False, False
-        previous_cookies = set()
-        error_reason = None
-        error_outcome = "not_checked"
-        row_limit = min(250, 1000 - total)
-        if row_limit <= 0 or not gate() or time.monotonic() >= deadline:
-            result["checks"].append(check(identifier, title, "not_checked", reason="AD advanced umumiy 1000 yozuv yoki vaqt chegarasiga yetdi."))
-            continue
-        try:
-            while len(rows) < row_limit and pages < 3:
-                if not gate() or time.monotonic() >= deadline:
-                    truncated = True
-                    break
-                pages += 1
-                size = min(100, row_limit - len(rows))
-                connection.search(base_dn, query, search_scope=ldap3.SUBTREE,
-                    dereference_aliases=ldap3.DEREF_NEVER, attributes=AD_ADVANCED_ATTRIBUTES[identifier],
-                    paged_size=size, paged_cookie=cookie, size_limit=row_limit,
-                    time_limit=max(1, min(3, int(deadline - time.monotonic()))))
-                response = connection.response or []
-                entries = [entry for entry in response if entry.get("type", "searchResEntry") == "searchResEntry"]
-                referrals_ignored |= any(entry.get("type") == "searchResRef" for entry in response)
-                for entry in entries[:size]:
-                    attrs = _ldap_attributes(entry.get("attributes", {}), AD_ADVANCED_ATTRIBUTES[identifier])
-                    if entry.get("dn"):
-                        attrs["distinguishedName"] = clean_text(entry["dn"], 2048)
-                    if identifier == "AD-PRIVILEGED-GROUPS":
-                        members, member_truncated = [], False
-                        member_truncated |= any(isinstance(value, list) and len(value) > 100 for key, value in entry.get("attributes", {}).items()
-                                                if key.split(";", 1)[0].lower() == "member")
-                        for name in list(attrs):
-                            if name.split(";", 1)[0].lower() == "member":
-                                values = attrs.pop(name)
-                                values = values if isinstance(values, list) else [values]
-                                allowed = max(0, min(100, 1000 - total_members))
-                                members.extend(values[:allowed])
-                                total_members += min(len(values), allowed)
-                                member_truncated |= len(values) > allowed or (";range=" in name.lower() and not name.endswith("-*"))
-                        attrs["members"] = members
-                        attrs["membershipTruncated"] = member_truncated
-                        attrs["membershipExpandedRecursively"] = False
-                        attrs["classification"] = "known_privileged_sid" if _scalar(attrs.get("objectSid")) in sids else "protected_flag_candidate"
-                        attrs["approvedMembershipBaselineApplied"] = False
-                        truncated |= member_truncated
-                    if identifier == "AD-ACCOUNT-METADATA":
-                        raw_flags = _scalar(attrs.get("userAccountControl"))
-                        try:
-                            flags = int(raw_flags)
-                        except (ValueError, TypeError):
-                            flags = None
-                        if flags is not None:
-                            attrs["flags"] = {"disabled": bool(flags & 2), "passwordNotRequired": bool(flags & 32),
-                                "passwordNeverExpires": bool(flags & 65536), "unconstrainedDelegation": bool(flags & 524288),
-                                "kerberosPreauthNotRequired": bool(flags & 4194304)}
-                        logon = _filetime(attrs.get("lastLogonTimestamp"))
-                        if logon:
-                            days = (datetime.now(timezone.utc) - logon).days
-                            attrs["lastLogonTimestampUtc"] = logon.isoformat()
-                            attrs["daysSinceReplicatedLogonTimestamp"] = days
-                            attrs["inactiveCandidate"] = days >= 90
-                        else:
-                            attrs["inactiveCandidate"] = None
-                        attrs["inactivityThresholdDays"] = 90
-                        attrs["manualValidationRequired"] = True
-                    rows.append(attrs)
-                total += min(len(entries), size)
-                truncated |= len(entries) > size
-                ldap_result = connection.result or {}
-                if ldap_result.get("result", 0) not in (0,):
-                    truncated = True
-                cookie = ldap_result.get("controls", {}).get("1.2.840.113556.1.4.319", {}).get("value", {}).get("cookie")
-                if not cookie:
-                    break
-                cookie_key = bytes(cookie) if isinstance(cookie, (bytes, bytearray)) else str(cookie)
-                if cookie_key in previous_cookies:
-                    truncated = True
-                    break
-                previous_cookies.add(cookie_key)
-            truncated |= bool(cookie) or referrals_ignored or len(rows) >= row_limit
-        except Exception as error:
-            # Module errors do not cancel the other advanced modules.
-            error_reason = f"AD metadata so‘rovi cheklangan ({type(error).__name__})."
-            error_outcome = "permission_denied" if "InsufficientAccess" in type(error).__name__ else "error"
-            truncated = True
-        proof = evidence("ldaps_advanced_read_only", ip, {"queryId": identifier, "baseDn": base_dn,
-            "filter": query, "attributes": AD_ADVANCED_ATTRIBUTES[identifier], "records": rows,
-            "rowLimit": row_limit, "globalRowLimit": 1000, "pageCount": pages, "truncated": truncated,
-            "referralsFollowed": False, "aliasesDereferenced": False, "automaticRangeExpansion": False})
-        result["checks"].append(check(identifier, title, "observed" if rows or not error_reason else error_outcome, proof,
-            error_reason or "Metadata kuzatuvi; tasdiqlangan baseline bilan avtomatik moslik baholanmadi."))
-        result["inventory"][identifier] = rows
-        if truncated:
-            result["checks"].append(check(identifier + "-COVERAGE", title + " qamrovi", "not_checked",
-                reason=error_reason or "Natija qisman: yozuv/a’zolik/vaqt chegarasi yoki referral mavjud. To‘liq inventar deb olinmaydi."))
-    result["limitations"].extend([
-        "Advanced AD so‘rovlari shu LDAPS serverda cheklangan; boshqa DC/trust manzillariga ulanish yo‘q.",
-        "Guruh a’zoligi recursive kengaytirilmaydi; approved baseline bo‘lmagani uchun administratorlar ortiqcha deb belgilanmaydi.",
-        "adminCount=1 joriy imtiyozni mustaqil isbotlamaydi; lastLogonTimestamp replikatsiyasi kechikishi mumkin, inactiveCandidate qo‘lda tasdiqlanadi.",
-    ])
     return result
 
 
@@ -973,14 +819,22 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
         result["findings"].extend(findings)
         if attrs is not None:
             result["inventory"]["domainPasswordPolicy"] = attrs
-            if credential.get("domainAdmin") is True or credential.get("advanced") is True:
-                advanced = _ad_advanced(connection, ldap3, ip, base_dn, _scalar(attrs.get("objectSid")), gate, deadline)
-                for key in ("checks", "findings", "limitations"):
-                    result[key].extend(advanced[key])
-                result["inventory"].update(advanced["inventory"])
-            else:
-                result["checks"].append(check("AD-ADVANCED", "AD advanced metadata", "not_checked",
-                    reason="Hisob uchun advanced rejim yoqilmagan. Domain Admin ixtiyoriy; delegatsiya qilingan hisobda advanced=true bilan ishlashi mumkin."))
+        if credential.get("advanced") is False:
+            result["checks"].append(check("AD-ADVANCED", "AD katalogini o‘qish", "not_checked",
+                reason="Hisob uchun katalog o‘qish o‘chirib qo‘yilgan (advanced=false); AD-001…AD-024 nazoratlari baholanmaydi."))
+        elif not isinstance(base_dn, str) or not base_dn.strip():
+            result["checks"].append(check("AD-DIR-ROOT", "Katalog xizmati metama’lumoti (RootDSE)", "not_checked",
+                reason="defaultNamingContext aniqlanmagani sababli katalog o‘qilmadi."))
+        else:
+            try:
+                directory, queries = collect_directory(connection, ldap3, ip, base_dn.strip(), gate, deadline)
+            except Exception as error:  # an unexpected directory answer must not erase what the bind and the policy read already proved
+                directory, queries = [check("AD-DIR-ROOT", "Katalog xizmati metama’lumoti (RootDSE)", "error",
+                                            reason=f"Katalogni o‘qishda kutilmagan xato ({type(error).__name__}); AD-001…AD-024 baholanmaydi.")], 0
+            result["checks"].extend(directory)
+            result["inventory"]["directoryQueries"] = queries
+            result["limitations"].append("Katalog faqat shu LDAPS serverdan o‘qiladi (yo‘naltirishlarga ergashilmaydi, boshqa DC yoki trust manziliga ulanilmaydi); "
+                                         "hisob ruxsati bo‘lmagan, cheklovga yetgan yoki o‘qilmagan bo‘limlar ro‘yxatda alohida ko‘rsatiladi.")
     except Exception as error:
         name = type(error).__name__
         outcome = "permission_denied" if isinstance(error, PermissionError) or "InvalidCredentials" in name or "InsufficientAccess" in name else "error"
@@ -991,7 +845,7 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
                 connection.unbind()
             except Exception:
                 pass
-    result["limitations"].append("AD collector metadata asosida ishlaydi; FGPP, trust konfiguratsiyasi, replication, GPO va AD CS to‘liq baholanmagan.")
+    result["limitations"].append("AD collector faqat katalog ma’lumotini o‘qiydi; FGPP, GPO, AD CS, LDAP imzolash va kanal bog‘lash talabi, DNS server sozlamalari va boshqa DClardagi holat baholanmagan.")
     return result
 
 

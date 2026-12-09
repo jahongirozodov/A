@@ -6,12 +6,17 @@ from datetime import datetime, timedelta, timezone
 import json
 import unittest
 
-from backend.arkon.camera_controls import camera_checks
+from backend.arkon.camera_controls import MAX_RETENTION_SPAN_SECONDS, camera_checks
 from backend.arkon.network import check, evidence
 from backend.tests import onvif_fixtures as fx
 from backend.tests.test_onvif_extended import collect
 
-NOW = datetime.now(timezone.utc)
+
+
+def moment(**offset):
+    """A time relative to the clock at the moment of the call. Nothing is taken from the clock when the module is imported: a long test run
+    would otherwise move the fixed instant away from the recorder fixture (which reads the clock when it is built) and shift span limits."""
+    return datetime.now(timezone.utc) + timedelta(**offset)
 
 
 def network_checks(refused=(), opened=(), timed_out=(), attempted=(21, 23)):
@@ -538,13 +543,13 @@ class RecordingTests(unittest.TestCase):
         controls, _findings, _result = run(spec)
         self.assertEqual(controls["CAM-19"]["outcome"], "finding")
         spec = fx.recorder(2)
-        spec["summary"]["until"] = NOW - timedelta(hours=2)
+        spec["summary"]["until"] = moment(hours=-2)
         controls, findings, _result = run(spec)
         self.assertEqual((controls["CAM-19"]["outcome"], codes(findings)), ("finding", ["CAM-19"]))
 
     def test_stale_data_is_a_suspected_finding_because_recording_may_follow_motion(self):
         spec = fx.recorder(2)
-        spec["summary"]["until"] = NOW - timedelta(hours=2)
+        spec["summary"]["until"] = moment(hours=-2)
         controls, findings, _result = run(spec)
         self.assertEqual([(item["checkId"], item["confidence"]) for item in findings], [("CAM-19", "suspected")])
         self.assertIn("Harakat bo‘yicha", controls["CAM-19"]["reason"])
@@ -597,7 +602,7 @@ class RecordingTests(unittest.TestCase):
         cases = {"no jobs": fx.recorder(2, jobs=[]), "state read dropped": fx.recorder(2, drop={"GetRecordingJobState"}),
                  "no summary": fx.recorder(2, faults={"GetRecordingSummary": "NotAuthorized"}),
                  "data from the future": fx.recorder(2)}
-        cases["data from the future"]["summary"]["until"] = NOW + timedelta(hours=3)
+        cases["data from the future"]["summary"]["until"] = moment(hours=3)
         for name, spec in cases.items():
             controls, findings, _result = run(spec)
             self.assertEqual((controls["CAM-19"]["outcome"], findings), ("observed", []), name)
@@ -641,13 +646,22 @@ class RetentionTests(unittest.TestCase):
         epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
         self.assertEqual(judged(**{"from": epoch})["outcome"], "not_checked")
         self.assertEqual(judged(**{"from": datetime(1999, 12, 31, tzinfo=timezone.utc)})["outcome"], "not_checked")
-        self.assertEqual(judged(**{"from": NOW - timedelta(days=3651)})["outcome"], "not_checked")
-        self.assertEqual(judged(until=NOW + timedelta(days=2))["outcome"], "not_checked")
+        self.assertEqual(judged(until=moment(days=2))["outcome"], "not_checked")
         controls, _findings, _result = run(fx.recorder(2))
         self.assertEqual(controls["CAM-20"]["measurement"]["unit"], "seconds")
+        # The span limit is tested against the recorder's own newest time, so the result does not depend on how long the run has been going.
+        limit = MAX_RETENTION_SPAN_SECONDS
         spec = fx.recorder(2)
-        spec["summary"]["from"] = NOW - timedelta(days=3650)
-        self.assertIn("measurement", run(spec)[0]["CAM-20"])
+        spec["summary"]["from"] = spec["summary"]["until"] - timedelta(seconds=limit)
+        self.assertEqual(run(spec)[0]["CAM-20"]["measurement"], {"value": limit, "unit": "seconds"})
+        spec = fx.recorder(2)
+        spec["summary"]["from"] = spec["summary"]["until"] - timedelta(seconds=limit + 1)
+        item = run(spec)[0]["CAM-20"]
+        self.assertEqual(item["outcome"], "not_checked")
+        self.assertNotIn("measurement", item)
+        spec = fx.recorder(2)
+        spec["summary"]["from"] = spec["summary"]["until"] - timedelta(days=3651)
+        self.assertEqual(run(spec)[0]["CAM-20"]["outcome"], "not_checked")
 
     def test_missing_or_contradictory_times_give_no_measurement(self):
         spec = fx.recorder(2)

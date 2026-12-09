@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Callable
 
+from .ad_controls import CONTROL_IDS as AD_CONTROL_IDS, ad_checks, ad_summary
 from .camera_controls import camera_checks, read as read_onvif_check
 from .camera_lifecycle import camera_lifecycle_checks
 from .collectors import capabilities, collect_for_host
@@ -49,6 +50,7 @@ KnowledgeMatcher = Callable[[list[InventoryVersion]], InventoryMatches]
 # Windows controls judged from the stored raw checks (which already decide the module status), like the CAM-/PRN-/IOT- controls.
 # The raw checks of optional components (TPM, RSoP, VSS, Run keys ...) are excluded too: a machine without one must not make the module "limited".
 WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | frozenset(WINDOWS_HARDENING_IDS) | WINDOWS_OPTIONAL_RAW_IDS | {"WIN-05"}
+AD_DERIVED_IDS = frozenset(AD_CONTROL_IDS)  # AD-001 ... AD-024 are judged from the raw AD-DIR-* checks, which decide the module status themselves
 
 
 def _integer(value, name: str, minimum: int, maximum: int) -> int:
@@ -625,6 +627,7 @@ class AuditEngine:
         self._camera_controls(run, device)
         self._device_controls(run, device)
         self._windows_controls(run, device)
+        self._ad_controls(run, device)
         self._linux_controls(device)
         add_policy_facts(device)
         return device
@@ -663,6 +666,22 @@ class AuditEngine:
         for item in findings:
             item["device"] = device["name"]
         device["findings"].extend(findings)
+
+    def _ad_controls(self, run: _Run, device: dict):
+        """AD-001 ... AD-024 of a domain controller read over LDAPS; derived only from the directory checks already stored for it (and its Windows checks, when it has them)."""
+        checks, findings = ad_checks(device["ip"], device["checks"], run.windows_knowledge)
+        if not checks:
+            return
+        device["checks"].extend(checks)
+        for item in findings:
+            item["device"] = device["name"]
+        device["findings"].extend(findings)
+        try:
+            summary = ad_summary(device["checks"])
+        except Exception:  # a view of the stored sections: if it fails the panel shows "O‘qilmadi", but the controls just derived are kept
+            summary = None
+        if summary is not None and isinstance(device.get("inventory"), dict):
+            device["inventory"]["activeDirectory"] = summary
 
     def _linux_controls(self, device: dict):
         """LNX-* controls of a device read over SSH; derived only from the checks and CVE candidates already stored for it."""
@@ -1075,7 +1094,7 @@ class AuditEngine:
                     return
                 run.snapshot["phase"] = copy.deepcopy(PHASES[3])
                 run.snapshot["modules"][1]["status"] = "complete"
-                auth_checks = [item for device in run.snapshot["devices"] for item in device["checks"] if item["id"].startswith(("WIN-", "LIN-", "AD-", "AUTH-", "SNMP-", "ONVIF-")) and item["id"] not in WINDOWS_DERIVED_IDS]
+                auth_checks = [item for device in run.snapshot["devices"] for item in device["checks"] if item["id"].startswith(("WIN-", "LIN-", "AD-", "AUTH-", "SNMP-", "ONVIF-")) and item["id"] not in WINDOWS_DERIVED_IDS and item["id"] not in AD_DERIVED_IDS]
                 run.snapshot["modules"][2]["status"] = "complete" if auth_checks and all(item["outcome"] in {"observed", "pass", "finding", "not_applicable"} for item in auth_checks) else "limited"
                 run.snapshot["modules"][3]["status"] = "complete"
                 run.snapshot["modules"][4]["status"] = "running"

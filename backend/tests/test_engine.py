@@ -637,7 +637,8 @@ class CollectorTests(unittest.TestCase):
 
     def test_ad_advanced_readonly_scoped_and_no_secret_attributes(self):
         import ldap3
-        fixture = self._ldap_fixture()
+        from backend.tests import ad_fixtures
+        fixture = ad_fixtures.connection()
         credential = {"kind": "ad", "scope": "127.0.0.1", "username": "audit@test.local", "password": "vault-secret",
                       "domainAdmin": True, "expectedHostname": "dc.test.local"}
         with patch.object(ldap3, "Server") as server, patch.object(ldap3, "Tls") as tls, patch.object(ldap3, "Connection", return_value=fixture) as connection:
@@ -649,35 +650,47 @@ class CollectorTests(unittest.TestCase):
         self.assertFalse(connection.call_args.kwargs["auto_referrals"])
         self.assertFalse(connection.call_args.kwargs["auto_range"])
         self.assertTrue(connection.call_args.kwargs["read_only"])
-        self.assertEqual(len(fixture.calls), 6)
+        self.assertGreater(len(fixture.calls), 20)
         self.assertTrue(all(call[2]["dereference_aliases"] == ldap3.DEREF_NEVER for call in fixture.calls))
         requested = [attribute.lower() for _base, _query, options in fixture.calls for attribute in options["attributes"]]
-        self.assertNotIn("unicodepwd", requested)
-        self.assertNotIn("mslaps-password", requested)
+        for secret in ("unicodepwd", "mslaps-password", "ms-mcs-admpwd", "msds-managedpassword", "supplementalcredentials", "ntpwdhistory", "trustauthincoming"):
+            self.assertNotIn(secret, requested)
         serialized = json.dumps(result)
-        self.assertNotIn("LDAP-SECRET", serialized)
-        self.assertNotIn("LAPS-SECRET", serialized)
-        self.assertNotIn("vault-secret", serialized)
-        self.assertEqual(result["inventory"]["AD-PRIVILEGED-GROUPS"][0]["classification"], "known_privileged_sid")
-        self.assertTrue(result["inventory"]["AD-ACCOUNT-METADATA"][0]["inactiveCandidate"])
+        for secret in list(ad_fixtures.SECRET_VALUES.values()) + ["TRUST-SECRET", "vault-secret"]:
+            self.assertNotIn(secret, serialized)
+        sections = {item["id"]: item for item in result["checks"] if item["id"].startswith("AD-DIR-")}
+        self.assertEqual({name: item["outcome"] for name, item in sections.items()}, {name: "observed" for name in sections})
+        groups = {group["key"]: group for group in sections["AD-DIR-PRIVILEGED"]["evidence"]["details"]["groups"]}
+        self.assertIn("Administrator", [member["sam"] for member in groups["domainAdmins"]["members"]])
+        self.assertEqual(sections["AD-DIR-USERS"]["evidence"]["details"]["agedAtLeast"]["90"], 3)
         self.assertFalse(result["findings"])
 
     def test_ad_advanced_paging_is_bounded_and_reports_truncation(self):
         import ldap3
-        fixture = self._ldap_fixture(large=True)
+        from backend.tests import ad_fixtures
+
+        def endless(base, query, kwargs):
+            if "objectCategory=person" in query and kwargs.get("paged_size"):
+                entry = {"type": "searchResEntry", "dn": "CN=u,CN=Users," + ad_fixtures.BASE, "raw_attributes": {},
+                         "attributes": {"sAMAccountName": "u", "userAccountControl": 512, "lastLogonTimestamp": ad_fixtures.ticks(1)}}
+                return {"response": [dict(entry) for _ in range(kwargs["paged_size"])],
+                        "result": {"result": 0, "controls": {"1.2.840.113556.1.4.319": {"value": {"cookie": b"more"}}}}}
+            return None
+
+        fixture = ad_fixtures.connection(hook=endless)
         credential = {"kind": "ad", "scope": "127.0.0.1", "username": "delegated", "password": "secret", "advanced": True}
         with patch.object(ldap3, "Server"), patch.object(ldap3, "Tls"), patch.object(ldap3, "Connection", return_value=fixture):
             result = collectors.collect_ad("127.0.0.1", credential)
-        advanced_rows = sum(len(rows) for key, rows in result["inventory"].items() if key in collectors.AD_ADVANCED_ATTRIBUTES)
-        self.assertEqual(advanced_rows, 1000)
-        self.assertLessEqual(len(fixture.calls), 14)
-        self.assertTrue(any(item["id"].endswith("-COVERAGE") and item["outcome"] == "not_checked" for item in result["checks"]))
+        users = [item for item in result["checks"] if item["id"] == "AD-DIR-USERS"][0]
+        self.assertEqual(users["outcome"], "not_checked")
+        self.assertFalse(users["evidence"]["details"]["complete"])
+        self.assertLessEqual(len(fixture.calls), 200)
         self.assertFalse(result["findings"])
 
     def test_ad_without_advanced_flag_runs_basic_and_out_of_scope_never_connects(self):
         import ldap3
         fixture = self._ldap_fixture()
-        credential = {"kind": "ad", "scope": "127.0.0.1", "username": "delegated", "password": "secret"}
+        credential = {"kind": "ad", "scope": "127.0.0.1", "username": "delegated", "password": "secret", "advanced": False}
         with patch.object(ldap3, "Server") as server, patch.object(ldap3, "Tls"), patch.object(ldap3, "Connection", return_value=fixture):
             result = collectors.collect_ad("127.0.0.1", credential)
             self.assertEqual(len(fixture.calls), 2)

@@ -259,168 +259,168 @@
       "title": "Domen nomi va infratuzilmasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Tekshirilgan LDAPS ulanishida faqat o‘qish bilan domen nomi, NetBIOS nomi, forest ildizi, forestdagi domenlar, saytlar, domen kontrollerlari va global katalog soni o‘qiladi; son faqat o‘qilgan ma’lumotdan sanaladi. Natija kuzatuv: «o‘tdi» emas. Subnetlar, sayt aloqalari va DNS serverlari o‘qilmaydi; ma’lumot faqat javob bergan DC ko‘rgan katalogdan. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-002",
       "title": "Forest va domen funksional darajalari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "RootDSE dalilidan domen va forest funksional darajalari alohida kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
+      "acceptanceNote": "RootDSE dan domen, forest va kontroller funksional darajalari nomi bilan o‘qiladi. Tashkilot minimal darajani (Sozlamalar → Siyosat → Active Directory) bergan bo‘lsa, daraja past bo‘lganda topilma, yetarli bo‘lganda o‘tdi beriladi; siyosat bo‘lmasa yoki daraja yaroqsiz bo‘lsa holat kuzatuv yoki «tekshirilmagan», o‘tdi emas. Sinovlar: ijobiy, salbiy va tekshirilmagan holatlar. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-003",
       "title": "Domen kontrollerlari ro‘yxati.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerlari hisoblari va katalog xizmati yozuvlari (saytlar, global katalog, faqat o‘qiladigan DC) solishtirib ro‘yxatlanadi; ikki manba mos kelmasa natija nomzod (tentative). Tashkilotning tasdiqlangan DC ro‘yxati berilgan bo‘lsa, ro‘yxatda yo‘q kontroller topilma; ro‘yxat berilmasa faqat kuzatuv. Bo‘sh, kesilgan yoki o‘qilmagan so‘rov «DC yo‘q» deb talqin qilinmaydi: DC hisoblari ro‘yxati bo‘sh qaytsa bo‘lim o‘qilmagan (tekshirilmagan) deb olinadi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-004",
       "title": "FSMO rollari.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Beshta FSMO roli egasi (PDC emulator, RID, Infrastructure, Domain naming, Schema) o‘qiladi va saytlar ro‘yxatidagi mavjud katalog nusxasi bilan solishtiriladi: barcha rol mavjud DC da bo‘lsa o‘tdi, rol mavjud bo‘lmagan DC ga ko‘rsatsa topilma, saytlar ro‘yxati o‘qilmagan bo‘lsa faqat kuzatuv. Rolning haqiqatan javob berishi tekshirilmaydi. Rollar o‘zgartirilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-005",
       "title": "Kontroller operatsion tizimi va versiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Har bir domen kontrollerining OT nomi va build raqami katalogdan o‘qiladi va imzolangan oflayn Windows hayotiy sikl bazasi bilan solishtiriladi: qo‘llab-quvvatlash tugagan bo‘lsa topilma, hammasi muddat ichida bo‘lsa o‘tdi (yangilanish o‘rnatilgani degani emas). Baza yoki yozuv bo‘lmasa, OT nomi yoki build yo‘q bo‘lsa natija kuzatuv bo‘lib qoladi («o‘tdi» emas), sana uydirilmaydi. Haqiqiy imzolangan Microsoft hayotiy sikl ma’lumoti bu yerda yo‘q. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-006",
       "title": "Domenlararo ishonch munosabatlari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Trust obyektlari (yo‘nalish, tur, trustAttributes) o‘qiladi; sirlar o‘qilmaydi. Tashqi trustda SID filtrlash (karantin) yoqilmagan bo‘lsa yoki eski NT turidagi trust bo‘lsa topilma; trust yo‘q bo‘lsa o‘tdi (faqat CN=System konteyneri o‘qilgandan keyin; konteyner o‘qilmasa bo‘sh ro‘yxat «trust yo‘q» emas, tekshirilmagan); tashkilotning tasdiqlangan trustlar ro‘yxati bo‘lsa, ro‘yxatda yo‘q tashqi, forest yoki realm trust topilma. SID filtrlash faqat chiquvchi va ikki tomonlama trustda baholanadi: faqat kiruvchi trustda (bu domen ishonilgan tomon) u qo‘llanilmaydi va topilma bo‘lmaydi. Forest trustlarida SID filtrlash holati trustAttributes dan aniq o‘qilmaydi, shu sababli ular uchun bu qism ochiq. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-007",
       "title": "Replikatsiya holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Faqat javob bergan DC ning kiruvchi replikatsiya sheriklari o‘qiladi: xato kodi yoki ketma-ket xatolar, yoki oxirgi muvaffaqiyatli replikatsiya 24 soatdan eski bo‘lsa topilma (kesilgan ro‘yxatda ham topilma qoladi va shu aytiladi). Toza va yangi bo‘lsa ham natijada «faqat shu DC ning kiruvchi holati» deyiladi; boshqa DClar, chiquvchi aloqalar va replikatsiya navbati o‘qilmaydi. Sheriklar qaytmasa yoki ro‘yxat kesilgan bo‘lsa holat «tekshirilmagan»; domen, konfiguratsiya yoki sxema nomlar kontekstlaridan birortasidan sheriklar qaytmasa natija kuzatuv, «o‘tdi» emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-008",
       "title": "DNS konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "AD-integratsiyalangan DNS zonalarining dinamik yangilash rejimi o‘qiladi: xavfsiz bo‘lmagan yangilashni qabul qiluvchi zona topilma; hammasi faqat xavfsiz yoki o‘chirilgan bo‘lsa o‘tdi; rejimi o‘qilmagan zona bo‘lsa kuzatuv. DNS serverning o‘zi (forwarder, rekursiya, scavenging) va AD-integratsiyalanmagan zonalar o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-009",
       "title": "Vaqt sinxronizatsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LDAP katalogi orqali vaqt sozlamasi olinmaydi. Natija shu qurilmaning Windows tekshiruvi (WIN-31) mavjud bo‘lgandagina u natijadan olinadi va unga havola qiladi; domen kontrolleriga WinRM hisobi biriktirilmagan bo‘lsa holat «tekshirilmagan». PDC emulatori domen ierarxiyasidan (NT5DS) sinxronlansa o‘tdi emas, kuzatuv. Real WinRM va domen kontrollerida qabul ochiq."
     },
     {
       "id": "AD-010",
       "title": "Kontrollerlarning xavfsizlik yangilanishlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LDAP katalogi orqali yangilanishlar o‘qilmaydi. Natija shu qurilmaning Windows tekshiruvi (WIN-03: o‘rnatilgan yangilanishlar va imzolangan katalog) mavjud bo‘lgandagina undan olinadi va unga havola qiladi; domen kontrolleriga WinRM hisobi biriktirilmagan yoki Windows tekshiruvi to‘liq bo‘lmasa holat «tekshirilmagan». Real WinRM va domen kontrollerida qabul ochiq."
     },
     {
       "id": "AD-011",
       "title": "Ortiqcha administrator huquqlari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imtiyozli guruhlar (Domain, Enterprise, Schema Admins, Administrators, operatorlar guruhlari, Group Policy Creator Owners, DnsAdmins, Key Admins, Enterprise Key Admins) a’zolari ichma-ich guruhlar bilan birga o‘qiladi, adminCount belgisi qoldiq nomzodlari bilan solishtiriladi (faqat hamma guruh o‘qilganda). Hamma yoki deyarli hamma hisobni qamrab oluvchi a’zo (masalan, Authenticated Users) topilma. Tashkilotning tasdiqlangan ro‘yxati va chegarasi (maxPrivilegedAccounts) bo‘lsa shu bilan solishtiriladi; ro‘yxat bo‘lmasa faqat kuzatuv, a’zolikning o‘zi topilma emas. O‘qilmagan, kesilgan, ruxsatsiz yoki topilmagan guruh bo‘sh guruh deb olinmaydi va «o‘tdi» bermaydi (DnsAdmins DNS roli bilan, Key Admins va Enterprise Key Admins Windows Server 2016 sxemasi bilan paydo bo‘ladi: bu guruhlar domenda yo‘q yoki ko‘rinmasa nazorat kuzatuv bo‘lib qoladi); Domain Admins va Administrators hech qachon bo‘sh bo‘lmaydi, shu sababli a’zosiz qaytsa o‘qilmagan hisoblanadi. Forest ildiz domenidagi guruhlar (Enterprise Admins, Schema Admins, Enterprise Key Admins) bola domen DC si orqali o‘qilmaydi: bunda nazorat hech qachon «o‘tdi» bermaydi (kuzatuv; o‘qilgan guruhlardagi buzilish esa topilma), imtiyozli hisoblar soni «o‘qilmadi» bo‘ladi va shu aytiladi; ular ildiz domen DC si audit qilinganda o‘qiladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-012",
       "title": "Domain Admins guruhi a’zolari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domain Admins guruhi a’zolari to‘g‘ridan-to‘g‘ri va ichma-ich guruhlar orqali (siklni aniqlab) o‘qiladi va tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi: ro‘yxatda yo‘q hisob topilma, ro‘yxat bo‘lmasa faqat kuzatuv. «O‘tdi» faqat imtiyozli guruhlar bo‘limi to‘liq o‘qilganda beriladi. Parollar va kalitlar o‘qilmaydi. Kesilgan yoki ruxsatsiz o‘qish hech qachon «bo‘sh guruh» emas; Domain Admins a’zosiz qaytsa o‘qilmagan hisoblanadi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-013",
       "title": "Enterprise Admins guruhi a’zolari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Enterprise Admins guruhi a’zolari to‘g‘ridan-to‘g‘ri va ichma-ich guruhlar orqali o‘qiladi va tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi (ro‘yxat bo‘lmasa faqat kuzatuv). Guruh forest ildizi domenida bo‘ladi: bola domen orqali o‘qilsa guruh o‘qilmaydi va holat «tekshirilmadi» bo‘lib qoladi (o‘tdi emas). Bo‘sh a’zolik ro‘yxati (bo‘sh Enterprise Admins odatiy va tavsiya etiladi) «bo‘sh guruh» deb faqat shu o‘qishda Domain Admins yoki Administrators a’zolari qaytgan bo‘lsagina olinadi; hech qanday a’zolik qaytmagan o‘qishda bo‘sh ro‘yxat o‘qilmagan hisoblanadi va hatto bo‘sh tasdiqlangan ro‘yxat bilan ham o‘tdi bermaydi. Imtiyozli guruhlar bo‘limi to‘liq o‘qilmagan bo‘lsa ham o‘tdi yo‘q. Kesilgan yoki ruxsatsiz o‘qish hech qachon o‘tdi emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-014",
       "title": "Schema Admins guruhi a’zolari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Schema Admins guruhi a’zolari to‘g‘ridan-to‘g‘ri va ichma-ich guruhlar orqali o‘qiladi va tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi (ro‘yxat bo‘lmasa faqat kuzatuv). Guruh forest ildizi domenida bo‘ladi: bola domen orqali o‘qilsa guruh o‘qilmaydi va holat «tekshirilmadi» bo‘lib qoladi (o‘tdi emas). Bo‘sh a’zolik ro‘yxati (bo‘sh Schema Admins odatiy va tavsiya etiladi) «bo‘sh guruh» deb faqat shu o‘qishda Domain Admins yoki Administrators a’zolari qaytgan bo‘lsagina olinadi; hech qanday a’zolik qaytmagan o‘qishda bo‘sh ro‘yxat o‘qilmagan hisoblanadi va hatto bo‘sh tasdiqlangan ro‘yxat bilan ham o‘tdi bermaydi. Imtiyozli guruhlar bo‘limi to‘liq o‘qilmagan bo‘lsa ham o‘tdi yo‘q. Kesilgan yoki ruxsatsiz o‘qish hech qachon o‘tdi emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-015",
       "title": "Bilvosita olingan administrator huquqlari.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imtiyozli guruhga ichma-ich guruhlar orqali kirgan hisoblar oddiy ro‘yxat ko‘rinishida butun zanjir bilan (masalan, bob.ops → Helpdesk → IT-Staff → Domain Admins) dalilga saqlanadi va Active Directory oynasida ko‘rsatiladi. Tashkilotning tasdiqlangan ro‘yxatida bo‘lmagan bilvosita hisob topilma; ro‘yxat bo‘lmasa faqat kuzatuv. Takrorlanuvchi (sikl) a’zolik va o‘qilmagan guruh alohida aytiladi; biror imtiyozli guruh o‘qilmagan bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa, tasdiqlangan ro‘yxat bilan solishtirishda «o‘tdi» berilmaydi (kuzatuv; topilgan buzilish esa topilma). «Bilvosita a’zolik topilmadi» natijasi faqat imtiyozli guruhlar bo‘limi to‘liq o‘qilganda (Domain Admins va Administrators a’zolari qaytganda) beriladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-016",
       "title": "Faol bo‘lmagan foydalanuvchilar.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Foydalanuvchi hisoblari soni 30, 45, 60, 90, 120, 180, 270, 365 va 730 kunlik chegaralar bo‘yicha jamlanma sifatida sanaladi (hech kirmagan, o‘chirilgan va faolligi aniqlanmagan hisoblar alohida). Tashkilot shu chegaralardan birini tanlaganda chegaradan eski faol hisob topilma, bo‘lmasa o‘tdi; siyosat bo‘lmasa kuzatuv. Faolligi aniqlanmagan hisob bo‘lsa, ro‘yxat kesilgan yoki bo‘sh qaytgan bo‘lsa (katalogda hisob doim bor: bo‘sh javob o‘qilmagan ro‘yxat) o‘tdi berilmaydi. lastLogonTimestamp 14 kungacha kechikadi, shu sababli 30 kundan kam muddat baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-017",
       "title": "Faol bo‘lmagan kompyuter hisoblari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Kompyuter hisoblari soni 30, 45, 60, 90, 120, 180, 270, 365 va 730 kunlik chegaralar bo‘yicha jamlanma sifatida sanaladi. Tashkilot shu chegaralardan birini tanlaganda chegaradan eski faol kompyuter hisobi topilma, bo‘lmasa o‘tdi; siyosat bo‘lmasa kuzatuv. Faolligi aniqlanmagan hisob bo‘lsa, ro‘yxat kesilgan yoki bo‘sh qaytgan bo‘lsa (katalogda kompyuter hisobi doim bor) o‘tdi berilmaydi. lastLogonTimestamp 14 kungacha kechikadi, shu sababli 30 kundan kam muddat baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-018",
       "title": "Faol bo‘lmagan administratorlar.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Faol imtiyozli foydalanuvchilar (ichma-ich guruhlar bilan) ro‘yxatlanadi va oxirgi kirishdan beri o‘tgan kun hisoblanadi. Tashkilot muddatni (30–3650 kun) bergan bo‘lsa, muddatdan eski administrator topilma, bo‘lmasa o‘tdi; siyosat bo‘lmasa kuzatuv. Oxirgi kirishi aniqlanmagan administrator bo‘lsa, biror imtiyozli guruh to‘liq o‘qilmagan bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa o‘tdi berilmaydi (kuzatuv; topilgan buzilish esa topilma). lastLogonTimestamp 14 kungacha kechikadi, shu sababli 30 kundan kam muddat baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-019",
       "title": "Muddati cheklanmagan parollar.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Faol foydalanuvchilarda «parol muddati cheklanmagan» bayrog‘i (DONT_EXPIRE_PASSWORD) sanaladi: oddiy hisob, xizmat hisobi (SPN) va imtiyozli hisob alohida ko‘rsatiladi, namunalar dalilga yoziladi. Bayroqli hisob bo‘lsa topilma (imtiyozli bo‘lsa jiddiyroq), kesilgan ro‘yxatda ham topilma qoladi va shu aytiladi. O‘tdi faqat to‘liq o‘qilgan, bo‘sh bo‘lmagan, faol hisobi bor va holati aniqlanmagan hisobsiz ro‘yxatda beriladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-020",
       "title": "Siyosatga zid hisob sozlamalari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Foydalanuvchi va kompyuter hisoblarida o‘rnatilgan xavfli bayroqlar sanaladi: parol talab qilinmaydi, qaytariladigan shifr, faqat DES, Kerberos oldindan autentifikatsiyasiz, cheklanmagan delegatsiya (DC dan tashqari) va domen kontrolleri xizmatiga cheklangan delegatsiya. Domen kontrolleri xizmatiga delegatsiya har bir hisob uchun o‘qish paytida kontrollerlar nomlari bilan solishtiriladi (namuna emas). Topilsa topilma; to‘liq o‘qilgan, bo‘sh bo‘lmagan, holati aniqlanmagan hisobsiz va kontrollerlar ro‘yxati to‘liq o‘qilgan bo‘lsa o‘tdi (hisobning delegatsiya manzillari ro‘yxati qisqartirilgan bo‘lsa o‘tdi berilmaydi). Bayroqlar ro‘yxati qat’iy va tashkilot mezoni bilan o‘zgartirilmaydi; boshqa «siyosatga zid» sozlamalar (GPO, atributlar) o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-021",
       "title": "Ortiqcha vakolatli xizmat hisoblari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Xizmat hisobi (SPN bor foydalanuvchi) imtiyozli guruh a’zosi bo‘lsa (ichma-ich guruhlar bilan) tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi: ro‘yxatda yo‘q hisob topilma, ro‘yxat bo‘lmasa faqat kuzatuv; imtiyozli xizmat hisobi bo‘lmasa va barcha imtiyozli guruhlar to‘liq o‘qilgan bo‘lsa o‘tdi. O‘qilmagan guruh bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa o‘tdi berilmaydi (kuzatuv). Imtiyoz faqat guruh a’zoligi bo‘yicha aniqlanadi; delegatsiya va ruxsat ro‘yxatlari (ACL) orqali olingan vakolat va boshqariladigan xizmat hisoblari (gMSA) bu nazoratga kirmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-022",
       "title": "Takrorlangan yoki eskirgan hisoblar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Ko‘rinadigan nom, xodim raqami (foydalanuvchilarda) va DNS nomi (kompyuterlarda) bo‘yicha takrorlanish hamda 90 kundan oldin yaratilib hech kirilmagan hisoblar nomzod sifatida (tentative) ko‘rsatiladi: ikki haqiqiy odam bir xil nomli bo‘lishi mumkin, shu sababli qo‘lda tasdiqlash kerak. Faqat shu maydonlar solishtiriladi; boshqa mezonlar bo‘yicha takror hisoblar aniqlanmaydi. Ro‘yxat to‘liq o‘qilmagan, bo‘sh qaytgan yoki takrorlanishni kuzatish chegarasiga (60 000 ta alohida nom) yetilgan bo‘lsa o‘tdi berilmaydi va chegara aytiladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-023",
       "title": "Delegatsiya qilingan huquqlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Tashkiliy birliklar (OU) xavfsizlik deskriptorining DACL qismi (faqat o‘qish uchun mo‘ljallangan SD flags boshqaruvi bilan) o‘qilganda, meros bo‘lmagan aniq ruxsat beruvchi yozuvlar vakil nomi bilan ro‘yxatlanadi. Hamma hisobni qamrab oluvchi guruhga yozish huquqi topilma; tashkilotning tasdiqlangan vakillar ro‘yxatidan tashqari vakil topilma, ro‘yxat bo‘lmasa faqat kuzatuv. Deskriptor o‘qilmasa yoki OU ro‘yxati bo‘sh qaytsa (domenda doim «Domain Controllers» OU bor) holat «tekshirilmagan». Rad etuvchi va meros yozuvlar hamda OU bo‘lmagan konteynerlar (domen ildizi, AdminSDHolder) o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-024",
       "title": "Tasdiqlangan vakolatlar ro‘yxatiga nomuvofiqlik.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imtiyozli guruhlardagi hisoblar va OU delegatsiyalari tashkilotning tasdiqlangan vakolatlar ro‘yxatlari (imtiyozli hisoblar va vakillar) bilan solishtirish uchun dalilga saqlanadi; ro‘yxatda yo‘q hisob yoki vakil nomuvofiqlik topilmasi, ro‘yxat bo‘lmasa faqat kuzatuv. Tashkilot vakillar ro‘yxatini bergan bo‘lsa, o‘qilmagan, kesilgan yoki ruxsatsiz delegatsiya bilan «o‘tdi» berilmaydi (ro‘yxat bilan taqqoslanmagan). O‘qilmagan imtiyozli guruh bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa ham o‘tdi berilmaydi (kuzatuv; topilgan nomuvofiqlik esa topilma). Delegatsiya qismi AD-023 chegarasiga bog‘liq (faqat OU, aniq ruxsat beruvchi yozuvlar), shu sababli vakolatlarning to‘liq ro‘yxati solishtirilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-025",

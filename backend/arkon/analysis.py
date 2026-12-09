@@ -11,6 +11,7 @@ from .platform_policy import apply_platform_thresholds, validate_platform_thresh
 from .web_policy import apply_web_policy, validate_web_access
 from .linux_policy import apply_linux_policy, validate_linux_policy
 from .windows_policy import apply_windows_policy, validate_windows_policy
+from .ad_org_policy import apply_ad_policy, validate_ad_policy
 
 RISK_VERSION = "arkon-matrix-1.0"
 LEVELS = ["Past", "O‘rta", "Yuqori", "Kritik"]
@@ -25,7 +26,7 @@ DEFAULT_POLICY = {
     "riskVersion": RISK_VERSION,
     "remediationDays": {"Kritik": 3, "Yuqori": 7, "O‘rta": 30, "Past": 90},
     "assetCriticality": {}, "allowedServices": [], "forbiddenSoftware": [], "platformThresholds": {},
-    "webAccess": {}, "approvedInventory": [], "serviceAllowlist": {}, "segmentation": {}, "windowsPolicy": {}, "linuxPolicy": {},
+    "webAccess": {}, "approvedInventory": [], "serviceAllowlist": {}, "segmentation": {}, "windowsPolicy": {}, "linuxPolicy": {}, "adPolicy": {},
     "exclusions": [], "notes": "Chegaralar tashkilot siyosati asosida tasdiqlanadi.",
 }
 DEFAULT_COMPLIANCE = {"version": 1, "documents": [], "requirements": []}
@@ -129,6 +130,7 @@ def enrich(snapshot, settings):
     apply_web_policy(result, policy)
     apply_windows_policy(result, policy)
     apply_linux_policy(result, policy)
+    apply_ad_policy(result, policy)
     apply_network_policy(result, policy)
     apply_camera_links(result)
     apply_device_links(result)
@@ -200,6 +202,7 @@ def validate_policy(policy):
     validate_web_access(result["webAccess"])
     validate_windows_policy(result["windowsPolicy"])
     validate_linux_policy(result["linuxPolicy"])
+    validate_ad_policy(result["adPolicy"])
     validate_network_policy(result)
     return result
 

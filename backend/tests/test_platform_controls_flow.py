@@ -88,7 +88,8 @@ class PlatformControlFlowTests(unittest.TestCase):
             return policy_search_ok if base else True
 
         connection.search.side_effect = search
-        credential = {"scope": HOST, "username": "test", "password": "test-only"}
+        # ``advanced: False`` keeps the directory read (AD-001 ... AD-024, see test_ad_directory) out of these tests of the two basic reads.
+        credential = {"scope": HOST, "username": "test", "password": "test-only", "advanced": False}
         with (patch.object(ldap3, "Tls"), patch.object(ldap3, "Server"),
               patch.object(ldap3, "Connection", return_value=connection)):
             result = collectors.collect_ad(HOST, credential)

@@ -24,6 +24,25 @@ test('a saved account with the profile is labelled so the operator can tell it a
   assert.match(runtime, /value\.deviceProfile === 'printer-iot' \? label \+ ' · Printer \/ IoT' : label/);
 });
 
+test('the AD account form offers the directory read as a checked option that is sent only with an AD account', () => {
+  for (const text of [runtime, built]) {
+    assert.match(text, /<input type="checkbox" name="credentialDirectory" checked>/);
+    assert.match(text, /if \(kind === 'ad'\) \{[^\n]*payload\.advanced = fd\.has\('credentialDirectory'\); \}/);
+  }
+  assert.doesNotMatch(runtime, /payload\.advanced[^\n]*\n\s*if \(kind === 'ssh'/);
+});
+
+test('the directory option names the read-only method and what is never read, and Domain Admin stays optional', () => {
+  assert.match(runtime, /Oddiy domen hisobi yetarli\. Faqat o‘qish qidiruvlari ishlatiladi: LDAPS, sahifalab, ruxsat etilgan atributlar bilan; parol va kalit atributlari o‘qilmaydi/);
+  assert.match(runtime, /Shart emas\. Hisob boshqa hisoblar kabi shifrlangan omborda saqlanadi; kerak bo‘lmasa Hisoblar omboridan o‘chiring\./);
+  assert.doesNotMatch(runtime, /doimiy saqlanmaydi/);
+  assert.match(runtime, /AD-001…AD-024 nazoratlari baholanmaydi/);
+});
+
+test('a saved AD account with the directory read switched off is labelled so the operator can tell it apart', () => {
+  assert.match(runtime, /value\.kind === 'ad' && value\.advanced === false\) return label \+ ' · katalog o‘qilmaydi'/);
+});
+
 // Text fields hide their outline on :focus-visible and draw a box-shadow ring instead; the dialog checkboxes clear that
 // shadow, so a checkbox needs its own visible outline or keyboard users cannot see where the focus is (WCAG 2.4.7).
 const styles = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');

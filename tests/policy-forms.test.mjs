@@ -21,10 +21,11 @@ const code = [
   oneLine('list'), oneLine('esc'),
   between('  // Policy and compliance form builders', '  // End of policy form builders.'),
   between('  function validationText(', '  function showFieldError('),
+  between('  // Active Directory panel model', '  // End of Active Directory panel model.'),
   oneLine('portList'), oneLine('togglePortList'), oneLine('checkGroup'),
   between('  var logActions =', '  var plainTerms ='),
   between('  var plainTerms =', '  var confidenceNames ='),
-  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, parseWindowsPolicy, formatWindowsList, parseLinuxPolicy, linuxListFields, linuxNumberFields, linuxFlags, windowsListFields, windowsNumberFields, windowsHardeningListFields, windowsHardeningNumberFields, windowsHardeningFlags, windowsUsbChoices, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
+  'this.api = {list, parseApprovedInventory, formatApprovedInventory, parseServiceAllowlist, formatServiceAllowlist, parseSegmentation, formatZones, formatForbidden, buildPolicyDocument, parseWindowsPolicy, formatWindowsList, parseLinuxPolicy, linuxListFields, linuxNumberFields, linuxFlags, windowsListFields, windowsNumberFields, windowsHardeningListFields, windowsHardeningNumberFields, windowsHardeningFlags, windowsUsbChoices, parseAdPolicy, adLevelRows, adLevelChoices, adLevelFields, adListFields, adPrivilegedFields, adEdgeDays, adEdgeFields, adNumberFields, adPanelModel, adControlOrder, upsertRequirement, removeRequirement, parseTokens, toggleToken, filterCatalog, validationText, togglePortList, portList, logDetails, plain, checkGroup, policyThresholds, remediationLevels, catalogStatusNames, logActions};'
 ].join('\n');
 const context = vm.createContext({});
 vm.runInContext(code, context);
@@ -414,4 +415,118 @@ test('Linux form fields equal the fields and ranges the service enforces', () =>
     assert.ok(rule[1].length > 0 && rule[1].length <= 80, rule[0] + ' has a label');
     assert.ok(String(rule[rule.length === 5 ? 4 : 2]).length > 0, rule[0] + ' has a hint');
   }
+});
+
+test('Active Directory policy form (AD-002 ... AD-024) builds the document the service validates', () => {
+  const rules = api.parseAdPolicy({
+    minDomainLevel: '7', minForestLevel: '', approvedDomainControllers: ' dc01 \n\ndc02.corp.example', approvedTrusts: 'partner.example.com', approvedDelegates: 'Helpdesk\nDOMEN\\ou-admin',
+    priv: { domainAdmins: 'Administrator\nalice', enterpriseAdmins: '', schemaAdmins: '', builtin: '', any: '' }, privNone: { enterpriseAdmins: true, schemaAdmins: true, domainAdmins: false },
+    inactiveUserDays: '90', inactiveComputerDays: '', inactiveAdminDays: ' 60 ', maxPrivilegedAccounts: '12'
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(rules)), {
+    approvedDomainControllers: ['dc01', 'dc02.corp.example'], approvedTrusts: ['partner.example.com'], approvedDelegates: ['Helpdesk', 'DOMEN\\ou-admin'],
+    approvedPrivileged: { domainAdmins: ['Administrator', 'alice'], enterpriseAdmins: [], schemaAdmins: [] }, minDomainLevel: 7, inactiveUserDays: 90, inactiveAdminDays: 60, maxPrivilegedAccounts: 12
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseAdPolicy({ minDomainLevel: '', approvedTrusts: '', priv: { any: '' }, privNone: { any: false } }))), {}, 'empty means not judged');
+  assert.deepEqual(JSON.parse(JSON.stringify(api.parseAdPolicy({ minForestLevel: '0' }))), { minForestLevel: 0 }, 'level 0 is a value, not an empty field');
+  const doc = api.buildPolicyDocument(base(), values({ ad: { approvedTrusts: 'partner.example.com' } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.adPolicy)), { approvedTrusts: ['partner.example.com'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.futureField)), { keep: true }, 'other fields stay');
+});
+
+test('an empty privileged list is written only through the explicit "hech kimga" check box', () => {
+  const nobody = api.parseAdPolicy({ priv: { schemaAdmins: '' }, privNone: { schemaAdmins: true } });
+  assert.deepEqual(JSON.parse(JSON.stringify(nobody)), { approvedPrivileged: { schemaAdmins: [] } });
+  assert.equal('approvedPrivileged' in api.parseAdPolicy({ priv: { schemaAdmins: '  \n ' }, privNone: {} }), false, 'a blank text field approves nobody only by an explicit choice');
+  assert.throws(() => api.parseAdPolicy({ priv: { schemaAdmins: 'alice' }, privNone: { schemaAdmins: true } }), /hech kimga/);
+});
+
+test('empty Active Directory policy removes the rules and a missing form keeps them', () => {
+  const stored = { ...base(), adPolicy: { approvedTrusts: ['x'], inactiveAdminDays: 90 } };
+  const cleared = api.buildPolicyDocument(stored, values({ ad: { approvedTrusts: '', inactiveAdminDays: '', priv: {}, privNone: {} } }));
+  assert.equal('adPolicy' in cleared, false, 'no rule means no judgement');
+  const untouched = api.buildPolicyDocument(stored, values());
+  assert.deepEqual(JSON.parse(JSON.stringify(untouched.adPolicy)), { approvedTrusts: ['x'], inactiveAdminDays: 90 });
+  assert.deepEqual(Object.keys(stored.adPolicy), ['approvedTrusts', 'inactiveAdminDays'], 'input is not mutated');
+});
+
+test('Active Directory policy form rejects what the service would reject, with a plain message', () => {
+  assert.throws(() => api.parseAdPolicy({ approvedTrusts: 'a.example\nA.EXAMPLE' }), /takrorlangan/);
+  assert.throws(() => api.parseAdPolicy({ approvedDomainControllers: 'x'.repeat(257) }), /256 belgidan/);
+  assert.throws(() => api.parseAdPolicy({ approvedDelegates: 'Help\u0007desk' }), /oddiy matn/);
+  assert.throws(() => api.parseAdPolicy({ approvedDomainControllers: Array.from({ length: 201 }, (_, i) => 'dc' + i).join('\n') }), /ko‘pi bilan 200/);
+  assert.throws(() => api.parseAdPolicy({ approvedDelegates: Array.from({ length: 501 }, (_, i) => 'u' + i).join('\n') }), /ko‘pi bilan 500/);
+  assert.throws(() => api.parseAdPolicy({ priv: { any: Array.from({ length: 501 }, (_, i) => 'u' + i).join('\n') } }), /ko‘pi bilan 500/);
+  assert.throws(() => api.parseAdPolicy({ minDomainLevel: '11' }), /0–10/);
+  assert.throws(() => api.parseAdPolicy({ minForestLevel: '7.5' }), /0–10/);
+  assert.throws(() => api.parseAdPolicy({ inactiveUserDays: '100' }), /30, 45, 60/);
+  assert.throws(() => api.parseAdPolicy({ inactiveComputerDays: '14' }), /ro‘yxatdagi/);
+  assert.throws(() => api.parseAdPolicy({ inactiveAdminDays: '29' }), /30–3650/);
+  assert.throws(() => api.parseAdPolicy({ inactiveAdminDays: '3651' }), /30–3650/);
+  assert.throws(() => api.parseAdPolicy({ maxPrivilegedAccounts: '0' }), /1–10000/);
+  assert.throws(() => api.parseAdPolicy({ maxPrivilegedAccounts: '1e2' }), /butun son/);
+  assert.doesNotThrow(() => api.parseAdPolicy({ inactiveAdminDays: '3650', maxPrivilegedAccounts: '10000', inactiveUserDays: '730' }));
+});
+
+test('Active Directory form fields equal the fields and ranges the service enforces', () => {
+  assert.deepEqual(Array.from(api.adNumberFields, rule => [rule[0], rule[2], rule[3]]), [['inactiveAdminDays', 30, 3650], ['maxPrivilegedAccounts', 1, 10000]]);
+  assert.deepEqual(Array.from(api.adListFields, rule => [rule[0], rule[3]]), [['approvedDomainControllers', 200], ['approvedTrusts', 200], ['approvedDelegates', 500]]);
+  assert.deepEqual(Array.from(api.adPrivilegedFields, rule => rule[0]), ['domainAdmins', 'enterpriseAdmins', 'schemaAdmins', 'builtin', 'any']);
+  assert.deepEqual(Array.from(api.adEdgeDays), [30, 45, 60, 90, 120, 180, 270, 365, 730]);
+  assert.deepEqual(Array.from(api.adEdgeFields, rule => rule[0]), ['inactiveUserDays', 'inactiveComputerDays']);
+  assert.deepEqual(Array.from(api.adLevelFields, rule => rule[0]), ['minDomainLevel', 'minForestLevel']);
+  assert.deepEqual(Array.from(api.adLevelChoices, row => row[0]), ['', '2', '3', '4', '5', '6', '7', '10']);
+  for (const rule of [...api.adLevelFields, ...api.adListFields, ...api.adPrivilegedFields, ...api.adEdgeFields, ...api.adNumberFields]) {
+    assert.ok(rule[1].length > 0 && rule[1].length <= 80, rule[0] + ' has a label');
+    assert.ok(String(rule[rule.length === 5 ? 4 : rule.length === 4 ? 2 : 2]).length > 0, rule[0] + ' has a hint');
+  }
+});
+
+test('a stored level the form does not name is kept as an option so saving never drops it', () => {
+  assert.equal(api.adLevelRows(null), api.adLevelChoices);
+  assert.equal(api.adLevelRows(7), api.adLevelChoices);
+  const rows = api.adLevelRows(8);
+  assert.deepEqual(Array.from(rows[rows.length - 1]), ['8', 'Daraja 8']);
+  assert.equal(rows.length, api.adLevelChoices.length + 1);
+});
+
+const adDevice = (over = {}) => ({
+  inventory: { activeDirectory: { domain: 'corp.example.test', forestRoot: 'corp.example.test', domainControllers: 2, sites: 2, trusts: 2, users: 12, enabledUsers: 11, computers: 7, groups: 12,
+    serviceAccounts: 1, privilegedAccounts: 5, privilegedGroups: [{ label: 'Domain Admins', members: 5, complete: true }, { label: 'Schema Admins', members: null, complete: false }] } },
+  checks: [
+    { id: 'AD-015', title: 'Bilvosita', outcome: 'observed', reason: 'zanjir', evidence: { details: { complete: true, chainCount: 1, chains: [{ account: 'bob.ops', group: 'Domain Admins', depth: 3, chain: ['bob.ops', 'Helpdesk', 'IT-Staff', 'Domain Admins'] }] } } },
+    { id: 'AD-003', title: 'DC', outcome: 'observed', reason: '', evidence: { details: { dcs: [{ name: 'dc01.corp.example.test', site: 'Default-First-Site-Name', gc: true, os: 'Windows Server 2022', rodc: false }] } } },
+    { id: 'AD-009', title: 'Vaqt', outcome: 'not_checked', reason: 'Windows tekshiruvi yo‘q', evidence: null }
+  ], ...over
+});
+
+test('the Active Directory panel shows only numbers the audit stored and "null" for what it did not read', () => {
+  const model = api.adPanelModel(adDevice());
+  const stats = Object.fromEntries(model.stats);
+  assert.deepEqual([stats['Domen'], stats['Domen kontrollerlari'], stats['Foydalanuvchi hisoblari'], stats['Shundan yoqilgan'], stats['Imtiyozli hisoblar']], ['corp.example.test', 2, 12, 11, 5]);
+  assert.deepEqual(Array.from(model.groups, row => [row.label, row.members, row.complete]), [['Domain Admins', 5, true], ['Schema Admins', null, false]]);
+  assert.deepEqual(Array.from(model.chains.rows, row => row.chain.join(' > ')), ['bob.ops > Helpdesk > IT-Staff > Domain Admins']);
+  assert.equal(model.chains.complete, true);
+  assert.equal(model.controllers[0].name, 'dc01.corp.example.test');
+  assert.deepEqual(Array.from(model.controls, row => [row.id, row.outcome]), [['AD-003', 'observed'], ['AD-009', 'not_checked'], ['AD-015', 'observed']]);
+  const missing = api.adPanelModel(adDevice({ inventory: { activeDirectory: { domain: 'corp.example.test', users: null, computers: 'many', groups: -4 } } }));
+  const gaps = Object.fromEntries(missing.stats);
+  assert.deepEqual([gaps['Foydalanuvchi hisoblari'], gaps['Kompyuter hisoblari'], gaps['Guruhlar'], gaps['Trustlar'], gaps['Imtiyozli hisoblar']], [null, null, null, null, null], 'invalid or absent values are never shown as numbers');
+});
+
+test('a device without directory evidence has no Active Directory panel, and damaged evidence is ignored', () => {
+  assert.equal(api.adPanelModel({ checks: [{ id: 'WIN-02', outcome: 'pass' }], inventory: {} }), null);
+  assert.equal(api.adPanelModel(null), null);
+  assert.equal(api.adPanelModel({}), null);
+  const twice = adDevice();
+  twice.checks.push({ ...twice.checks[0] });
+  assert.equal(api.adPanelModel(twice).chains.rows.length, 0, 'two checks with one id are not trusted');
+  const damaged = adDevice({ checks: [{ id: 'AD-015', outcome: 'observed', evidence: { details: { chains: [{ chain: 'not a list' }, null, { chain: ['only one'] }] } } }, { id: 'AD-003', evidence: { details: { dcs: 'x' } } }] });
+  const model = api.adPanelModel(damaged);
+  assert.deepEqual([model.chains.rows.length, model.chains.complete, model.controllers.length], [0, false, 0]);
+});
+
+test('an unread chain list gives its reason instead of an empty "no chains" claim', () => {
+  const model = api.adPanelModel(adDevice({ checks: [{ id: 'AD-015', title: 'Bilvosita', outcome: 'permission_denied', reason: 'Guruhlar o‘qilmadi', evidence: null }] }));
+  assert.deepEqual([model.chains.rows.length, model.chains.outcome, model.chains.reason], [0, 'permission_denied', 'Guruhlar o‘qilmadi']);
 });
