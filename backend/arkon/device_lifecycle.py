@@ -28,18 +28,27 @@ def _text(value, field, limit=_MAX_TEXT):
 
 def compile_lifecycle(record):
     """Validate one signed record; returns the normalized row the catalogue keeps."""
-    allowed = {"kind", "sysObjectId", "vendor", "model", "firmwareMarker", "minimumFirmware", "endOfSupport", "source"}
+    allowed = {"kind", "sysObjectId", "vendor", "model", "firmwareMarker", "minimumFirmware", "endOfSupport", "source",
+               "onvifManufacturer", "onvifModel"}
     if set(record) - allowed:
         raise ValueError("Hayotiy sikl yozuvida noma’lum maydon bor.")
-    row = {"sysObjectId": model_oid(record.get("sysObjectId")), "vendor": _text(record.get("vendor"), "vendor"),
+    # A camera or recorder record names its model by the exact text the device reports in ONVIF GetDeviceInformation
+    # (CAM-04, CAM-21) instead of an SNMP sysObjectID; the firmware is then read from the device's own firmware field.
+    onvif = "onvifManufacturer" in record or "onvifModel" in record
+    row = {"sysObjectId": None if onvif else model_oid(record.get("sysObjectId")), "vendor": _text(record.get("vendor"), "vendor"),
            "model": _text(record.get("model"), "model"), "source": _text(record.get("source"), "source", 256)}
-    if row["sysObjectId"] is None:
+    if onvif:
+        if "sysObjectId" in record or "firmwareMarker" in record:
+            raise ValueError("ONVIF hayotiy sikl yozuvida sysObjectId va firmwareMarker bo‘lmaydi.")
+        row["onvifManufacturer"] = _text(record.get("onvifManufacturer"), "onvifManufacturer")
+        row["onvifModel"] = _text(record.get("onvifModel"), "onvifModel")
+    elif row["sysObjectId"] is None:
         raise ValueError("Hayotiy sikl yozuvida yaroqli sysObjectId kerak.")
     minimum, marker, end = record.get("minimumFirmware"), record.get("firmwareMarker"), record.get("endOfSupport")
     if minimum is None and end is None:
         raise ValueError("Hayotiy sikl yozuvida minimumFirmware yoki endOfSupport bo‘lishi kerak.")
     if minimum is not None:
-        if not isinstance(minimum, str) or not _VERSION.fullmatch(minimum) or marker is None:
+        if not isinstance(minimum, str) or not _VERSION.fullmatch(minimum) or (marker is None and not onvif):
             raise ValueError("minimumFirmware raqamli versiya va firmwareMarker bilan birga berilishi kerak.")
         row["minimumFirmware"] = minimum
     if marker is not None:
@@ -56,6 +65,11 @@ def compile_lifecycle(record):
             raise ValueError("endOfSupport haqiqiy sana bo‘lishi kerak.") from None
         row["endOfSupport"] = end
     return row
+
+
+def onvif_model_key(manufacturer, model):
+    """Catalogue key of a camera or recorder model: the exact device-reported text, compared case-insensitively."""
+    return ("onvif", " ".join(str(manufacturer).split()).casefold(), " ".join(str(model).split()).casefold())
 
 
 def _tuple(version):

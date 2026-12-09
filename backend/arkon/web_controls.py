@@ -448,6 +448,53 @@ def _http_checks(device: dict, service: dict, scheme: str, ip: str) -> tuple[lis
     return checks, findings
 
 
+def assess_certificate(details: dict, certificate: dict) -> dict:
+    """Verdict on one TLS certificate that was read in full (``notAfter`` present, no metadata limitation).
+
+    Shared by WEB-03 (web ports) and the camera certificate control, so one rule judges both. ``outcome`` is
+    ``finding`` for a failed trust, name or period check or a weak key or signature, ``pass`` only when the
+    certificate was trusted and both the key and the signature algorithm were read and are not weak, and
+    ``not_checked`` otherwise. A value that could not be read is unknown, never "not weak".
+    """
+    problems, key, digest = [], certificate.get("publicKey"), certificate.get("signatureHash")
+    if details.get("validationError"):
+        problems.append({"validation": details["validationError"]})
+    if certificate.get("expired") and details.get("validationError") != "validity_period":
+        problems.append({"validation": "expired"})
+    key_readable = (isinstance(key, dict) and key.get("algorithm") in _KEY_ALGORITHMS
+                    and type(key.get("bits")) is int and key["bits"] > 0)
+    # A hash name was read. ``None`` (EdDSA: no separate hash) counts only when the reader said so explicitly.
+    flag = certificate.get("signatureReadable")
+    signature_readable = flag is not False and (isinstance(digest, str) or (digest is None and flag is True and "signatureHash" in certificate))
+    weak_key = key_readable and (key["algorithm"] == "DSA" or (key["algorithm"] == "RSA" and key["bits"] < 2048)
+                                 or (key["algorithm"] == "EC" and key["bits"] < 224))
+    weak_signature = signature_readable and digest in _WEAK_DIGESTS
+    if weak_key:
+        problems.append({"weakKey": key})
+    if weak_signature:
+        problems.append({"weakSignature": digest})
+    unread = [name for name, readable in (("kaliti", key_readable), ("imzo algoritmi", signature_readable)) if not readable]
+    if problems:
+        parts = []
+        if details.get("validationError") or certificate.get("expired"):
+            parts.append("ishonch, nom yoki muddat tekshiruvidan o‘tmadi")
+        if weak_key:
+            parts.append(f"{key['algorithm']} kaliti {key['bits']} bit")
+        if weak_signature:
+            parts.append(f"imzo algoritmi {digest.upper()}")
+        reason = "Sertifikat muammolari: " + "; ".join(parts) + "."
+        if unread:
+            reason += " Sertifikatning " + " va ".join(unread) + " o‘qilmadi; ular baholanmadi."
+        outcome = "finding"
+    elif details.get("verified") is True and key_readable and signature_readable:
+        outcome, reason = "pass", "Sertifikat ishonchli zanjir, nom va muddat tekshiruvidan o‘tdi; kalit va imzo algoritmi zaif emas."
+    elif details.get("verified") is not True:
+        outcome, reason = "not_checked", "Sertifikatning ishonch holati aniqlanmadi."
+    else:
+        outcome, reason = "not_checked", "Sertifikatning " + " va ".join(unread) + " o‘qilmadi; uning mustahkamligi baholanmadi."
+    return {"outcome": outcome, "reason": reason, "weakKey": weak_key, "weakSignature": weak_signature, "key": key, "digest": digest}
+
+
 def _tls_checks(service: dict, ip: str) -> tuple[list[dict], list[dict]]:
     port, checks, findings = service["port"], [], []
     label = _label("https", port)
@@ -485,47 +532,9 @@ def _tls_checks(service: dict, ip: str) -> tuple[list[dict], list[dict]]:
     elif "notAfter" not in certificate or certificate.get("metadataLimitation"):
         item = check("WEB-03", title, "not_checked", tls_proof, "Sertifikat metama’lumoti to‘liq o‘qilmadi; muddat va kalit baholanmadi.")
     else:
-        problems, key, digest = [], certificate.get("publicKey"), certificate.get("signatureHash")
-        if details.get("validationError"):
-            problems.append({"validation": details["validationError"]})
-        if certificate.get("expired") and details.get("validationError") != "validity_period":
-            problems.append({"validation": "expired"})
-        # Only a key and a signature algorithm that were read can be judged strong. A missing or malformed
-        # value is unknown, never "not weak".
-        key_readable = (isinstance(key, dict) and key.get("algorithm") in _KEY_ALGORITHMS
-                        and type(key.get("bits")) is int and key["bits"] > 0)
-        # A hash name was read. ``None`` (EdDSA: no separate hash) counts only when the reader said so explicitly.
-        flag = certificate.get("signatureReadable")
-        signature_readable = flag is not False and (isinstance(digest, str) or (digest is None and flag is True and "signatureHash" in certificate))
-        weak_key = key_readable and (key["algorithm"] == "DSA" or (key["algorithm"] == "RSA" and key["bits"] < 2048)
-                                     or (key["algorithm"] == "EC" and key["bits"] < 224))
-        weak_signature = signature_readable and digest in _WEAK_DIGESTS
-        if weak_key:
-            problems.append({"weakKey": key})
-        if weak_signature:
-            problems.append({"weakSignature": digest})
-        if problems:
-            parts = []
-            if details.get("validationError") or certificate.get("expired"):
-                parts.append("ishonch, nom yoki muddat tekshiruvidan o‘tmadi")
-            if weak_key:
-                parts.append(f"{key['algorithm']} kaliti {key['bits']} bit")
-            if weak_signature:
-                parts.append(f"imzo algoritmi {digest.upper()}")
-            reason = "Sertifikat muammolari: " + "; ".join(parts) + "."
-            unread = [name for name, readable in (("kaliti", key_readable), ("imzo algoritmi", signature_readable)) if not readable]
-            if unread:
-                reason += " Sertifikatning " + " va ".join(unread) + " o‘qilmadi; ular baholanmadi."
-            item = check("WEB-03", title, "finding", tls_proof, reason)
-        elif details.get("verified") is True and key_readable and signature_readable:
-            item = check("WEB-03", title, "pass", tls_proof,
-                         "Sertifikat ishonchli zanjir, nom va muddat tekshiruvidan o‘tdi; kalit va imzo algoritmi zaif emas.")
-        elif details.get("verified") is not True:
-            item = check("WEB-03", title, "not_checked", tls_proof, "Sertifikatning ishonch holati aniqlanmadi.")
-        else:
-            unread = [name for name, readable in (("kaliti", key_readable), ("imzo algoritmi", signature_readable)) if not readable]
-            item = check("WEB-03", title, "not_checked", tls_proof,
-                         "Sertifikatning " + " va ".join(unread) + " o‘qilmadi; uning mustahkamligi baholanmadi.")
+        verdict = assess_certificate(details, certificate)
+        item = check("WEB-03", title, verdict["outcome"], tls_proof, verdict["reason"])
+        weak_key, weak_signature, key, digest = verdict["weakKey"], verdict["weakSignature"], verdict["key"], verdict["digest"]
         if weak_key:
             findings.append(finding(ip, port, "WEB-CERT-WEAK-KEY", "Sertifikat kaliti yetarli darajada mustahkam emas", "O‘rta", tls_proof,
                 "Kamida RSA 2048 bit yoki EC P-256 kalitli sertifikat chiqaring."))

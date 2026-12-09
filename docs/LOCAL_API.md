@@ -99,8 +99,12 @@ Administrator **Sozlamalar → Siyosat va mezonlar → Audit siyosati** oynasida
 | `adLockoutThresholdMax` | Asosiy domen siyosatida hisob bloklanishidan oldingi eng katta urinish soni | 1–65535 ta |
 | `webCertificateExpiryMinDays` | Veb-xizmat sertifikati tugashiga qolishi kerak bo‘lgan eng kam muddat | 1–3650 kun |
 | `webHstsMaxAgeMinDays` | `Strict-Transport-Security` `max-age` qiymatining eng kam muddati | 1–3650 kun |
+| `cameraRetentionMinDays` | Kamera/NVR yozuvlarining ONVIF orqali o‘qilgan eng eski va eng yangi qaydi oralig‘i uchun eng kam muddat (CAM-20) | 1–3650 kun |
+| `cameraAdminAccountsMax` | Kamera/NVR dagi Administrator darajali hisoblarning eng ko‘p soni (CAM-22) | 1–1000 ta |
 
 Mezon kiritilmagan nazorat yaroqli sonni `observed` sifatida ko‘rsatadi. SSH autentifikatsiya muddati yoki AD bloklash chegarasidagi nol cheklov o‘chirilganini bildiradi. Musbat yuqori chegara belgilansa, shunday dalil topilma bo‘ladi. Audit boshlanishda amaldagi mezonlarni oladi. `policyCriterion` tekshiruvda va topilmada mezon qiymati, birligi, solishtirish turi va siyosat versiyasini saqlaydi.
+
+Kamera mezonlari ONVIF dalili o‘qilgan qurilma uchun baholanadi. `cameraRetentionMinDays` kunlarda beriladi, `CAM-20` o‘lchovi esa soniyada saqlanadi. `CAM-20` o‘lchovi faqat ONVIF yozuvlar xulosasida yozuvlar soni 1 va undan ko‘p bo‘lib, eng eski va eng yangi qayd yaroqli va ishonchli bo‘lganda mavjud (yuqoridagi jadvalga qarang); `CAM-22` o‘lchovi faqat barcha hisoblar to‘liq o‘qilganda mavjud. Sig‘imga bog‘liq saqlash rejimi uchun muddat kutilmaydi. Mezon kiritilmasa `CAM-20` va `CAM-22` faqat o‘lchovni `observed` sifatida ko‘rsatadi.
 
 Veb mezonlari har bir veb-port uchun alohida baholanadi. `webHstsMaxAgeMinDays` kunlarda beriladi, `WEB-HSTS-MAX-AGE` o‘lchovi esa soniyada saqlanadi.
 
@@ -173,6 +177,60 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-platform-eviden
 
 Faqat ruxsat etilgan, yaroqli qiymatlar saqlanadi. Yetishmagan nazorat `not_checked` bo‘ladi. Qurilma yozuvi takrorlansa, uning konfiguratsiyasi baholanmaydi. `assessment` fayldagi dalilga chiqarilgan bahoni, `evidence.provenance` esa fayl nomi, qator raqami va SHA-256 qiymatini bildiradi. Natijalar **Auditlar → Qurilma tafsilotlari** va texnik hisobotda ko‘rinadi. Ushbu format inventarning jonli kuzatuvlariga va muvofiqlik foiziga qo‘shilmaydi. AD bo‘yicha baho siyosat ta’riflariga tegishli. Hisobga amalda tatbiq etilgan siyosat uchun alohida dalil kerak.
 
+## Kamera va NVR nazoratlari
+
+TZ 11-bo‘limdagi nazoratlar (CAM-01…23) audit hisobi `onvif` protokoli bo‘lgan host uchun bajariladi. Faqat o‘qish rejimidagi ONVIF operatsiyalari ruxsat etilgan ro‘yxatdan yuboriladi: `GetServices`, `GetUsers`, `GetDynamicDNS`, `GetVideoSources`, `GetProfiles`, `GetStreamUri`, `GetRecordingSummary`, `GetRecordings`, `GetRecordingJobs`, `GetRecordingJobState`, `GetReceivers`, `GetReceiverState` va avvalgi qurilma, vaqt, protokol, NTP va imkoniyat o‘qishlari. Sozlashni o‘zgartiradigan, qayta yuklaydigan, tizim jurnali yoki zaxira nusxasini oladigan va video yoki audio oqimini oladigan operatsiyalar mavjud emas. `GetStreamUri` faqat manzil matnini qaytaradi, oqimga ulanilmaydi.
+
+Barcha so‘rovlar audit hostining tekshirilgan HTTPS ulanishida ketma-ket, 256 KiB javob va 80 so‘rov chegarasi bilan yuboriladi; qo‘shimcha bosqich uchun alohida muddat (`min(60, timeout × 3)` soniya) bor. Ketma-ket ikki transport xatosi, HTTP darajasidagi rad etish (401/403; bitta amal haqidagi SOAP `NotAuthorized` xatosi emas), sertifikat tekshiruvining muvaffaqiyatsizligi yoki so‘rov byudjetining tugashi bosqichni to‘xtatadi, qolgan o‘qishlar `not_checked` bo‘ladi. Qurilma e’lon qilgan xizmat manzili faqat `/onvif/…` yo‘li sifatida va faqat uning hosti audit qilinayotgan IP yoki kutilgan host nomiga teng bo‘lganda, allaqachon ruxsat etilgan endpointda ishlatiladi. Boshqa host, so‘rov qatori, userinfo yoki yaroqsiz yo‘l ko‘rsatilsa manzil kuzatilmaydi va `ONVIF-ENDPOINTS` da `other_host` / `invalid_path` deb yoziladi. Yo‘naltirish (redirect) hech qachon kuzatilmaydi.
+
+Qurilma turi (kamera yoki NVR/DVR) faqat qurilmaning o‘zi e’lon qilgan xizmatlar, video manbalar soni, qabul qilgichlar (receiver) yoki o‘z model nomi bo‘yicha aniqlanadi; port yoki banner bo‘yicha taxmin qilinmaydi. Noaniq qurilma `unclassified` bo‘lib qoladi va tur belgilanmaydi.
+
+Har bir `CAM-*` tekshiruvi `camera_control_analysis` usuli bilan yoziladi va manba ONVIF tekshiruvlarini identifikator hamda SHA-256 orqali ko‘rsatadi. Manba faqat bitta bo‘lsa, `observed` bo‘lsa, usuli `onvif_https_read_only` bo‘lsa va TLS tekshirilgan bo‘lsa ishlatiladi. Takroriy, soxta yoki muvaffaqiyatsiz manba `not_checked` yoki manbaning o‘z natijasini (`permission_denied`, `unreachable`, `error`, `not_applicable`) beradi, hech qachon `pass` emas.
+
+| Kod | Dalil | Baholash |
+|---|---|---|
+| CAM-01, CAM-02, CAM-03 | `GetDeviceInformation`, `GetServices`, `GetCapabilities`, `GetVideoSources`, `GetReceivers` | Kamera yoki NVR/DVR faqat qurilma o‘zi e’lon qilgan belgilar bo‘yicha `observed`; faqat model nomiga tayansa `tentative`; noaniq — `not_checked`. Ishlab chiqaruvchi va model «qurilmaning o‘z ma’lumoti» deb yoziladi |
+| CAM-04, CAM-21 | ONVIF firmware va imzolangan 1.4 paketdagi `onvifManufacturer` + `onvifModel` yozuvi ([OFFLINE_TRUST.md](OFFLINE_TRUST.md#qurilma-modeli-hayotiy-sikli-net-02-net-14)) | Firmware `observed`; minimal versiyadan past — `finding`, past emas — `pass`; muddat tugagan — `finding`. Yozuv, paket yoki o‘qilgan firmware yo‘q bo‘lsa `not_checked`; ma’lumotnoma xatosi `error` |
+| CAM-05 | Qurilma e’lon qilgan ishlab chiqaruvchi, model va firmware matni; `camera-firmware` turidagi imzolangan advisory | Faqat `candidate` (`tentative`, qo‘lda tasdiqlash kerak). Hech qachon `pass` yoki tasdiqlangan topilma emas |
+| CAM-06 | `GetNetworkProtocols`, TCP ochiq/rad etilgan portlar (21, 23), `WEB-04` | ONVIF HTTP yoqilgan, 21/23 ochiq yoki veb-portda eskirgan TLS (`WEB-04` `finding`) — `finding`. `pass` faqat ro‘yxatda bitta HTTP qatori bo‘lib uning `Enabled` qiymati aniq `false`/`0` o‘qilganda, 21 va 23 rad etilganda va har bir `WEB-04` natijasi `pass` yoki `not_applicable` bo‘lganda. Bo‘sh yoki kesilgan ro‘yxat, HTTP qatori yo‘qligi yoki takrorlanishi, o‘qilmagan `Enabled`, baholanmagan `WEB-04` (`not_checked`, `error`, `unreachable`) va bir portga takroriy `WEB-04` — `not_checked`. Veb TLS bo‘yicha da’vo faqat baholangan veb-port bo‘lsa yoziladi |
+| CAM-07 | `GetStreamUri`, `GetProfiles` | `rtsp://` yoki `http://` — shifrlanmagan (Past); manzilda foydalanuvchi ma’lumoti bo‘lsa — Yuqori (manzildagi foydalanuvchi nomi va parol hech qayerda saqlanmaydi); multicast avtomatik boshlanishi — `finding`. `pass` faqat barcha profillar uchun manzil va multicast holati to‘liq va xavfsiz o‘qilganda (profillar ro‘yxati o‘z sanog‘iga mos bo‘lishi shart). `pass` matni bu faqat qurilma taklif qilgan manzil ekanini, oddiy RTSP ham qabul qilinishi mumkinligini va oqim ochilmaganini yozadi |
+| CAM-08, CAM-10 | `GetReceivers`, `GetReceiverState` va shu auditdagi boshqa qurilmalar | NVR manbalaridan faqat shu auditdagi qurilma manzillari bog‘lanadi; audit tashqarisidagi manzilga ulanilmaydi. Qabul qilgich `NotConnected` va kamera javobsiz — `finding` (O‘rta); `NotConnected`, kamera javob beradi — `finding` (Past, `tentative`); ulangan va javob beradi — `pass`; qolgan zid yoki noaniq holat `observed` / `not_checked` |
+| CAM-09 | `GetReceivers`, `GetReceiverState` | Ulanishi kerak bo‘lgan barcha qabul qilgichlar `Connected` va ro‘yxat to‘liq — `pass`; `NotConnected` — `finding`. Rejimi `NeverConnect` bo‘lgan qabul qilgichning `NotConnected` holati kutilgan holat: topilma emas, `pass` hisobida ham yo‘q deb alohida yoziladi. Takrorlangan qabul qilgich belgisi, ro‘yxatda yo‘q belgi uchun holat qatori, kesilgan yoki o‘qilmagan holat — `observed`, hech qachon `pass`. Kamera uchun `not_applicable` |
+| CAM-11 | `WEB-05`, `WEB-06`, `WEB-09`, `WEB-12` | Bitta CAM-11 topilmasi (biror port uchun `finding` bo‘lsa). `pass` faqat har bir kuzatilgan veb-port to‘liq baholanganda: `WEB-05`, `WEB-09`, `WEB-12` har biri bir martadan va `pass`/`not_applicable`; HTTP port uchun qo‘shimcha `WEB-06` `pass` (HTTPS portda `WEB-06` yo‘q va bo‘lmasligi kerak); port sxemasi dalilda yozilgan bo‘lishi shart. Bitta tekshiruv, yetishmaydigan, takrorlangan, noma’lum yoki o‘qilmagan natija — `observed`. `pass` matni faqat haqiqatda baholangan tekshiruvlarni sanaydi va baholanmaganini («Baholanmagan: WEB-06 …» — faqat HTTPS port bo‘lsa) alohida yozadi; faqat ildiz sahifaning HEAD javobi tahlil qilingani aytiladi |
+| CAM-12 | `NET-09` | Kamera/NVR uchun `NET-09` natijasining aksi; yangi topilma yaratmaydi |
+| CAM-13 | `GetUsers` | Zavod hisobini eslatuvchi nom — `tentative`, aks holda `observed`; ro‘yxat kesilgan va zavod nomi ko‘rinmagan bo‘lsa `not_checked` (faqat o‘qilgan nomlar sanaladi). Parol hech qachon sinalmaydi, `pass` yo‘q |
+| CAM-14 | `ONVIF-TLS` va `WEB-03` | WEB-03 bilan bir xil sertifikat mezonlari (muddat, kalit, imzo, ishonch) |
+| CAM-15 | `GetSystemDateAndTime`, `GetNTP` | 300 soniyadan ortiq farq yoki qo‘lda vaqt va NTP yo‘q — `finding`; NTP, server va farq ma’lum bo‘lsa `pass` (server bilan aloqa tekshirilmaydi); server DHCP orqali olinadigan bo‘lsa va nom ko‘rsatilmasa, matn buni «DHCP orqali» deb yozadi |
+| CAM-16, CAM-18, CAM-23 | Standart ONVIF o‘qishida yo‘q (jurnal, disk, zaxira) | Jonli holatda `not_checked`; `GetSystemLog` va `GetSystemBackup` hech qachon chaqirilmaydi. Quyidagi `recorder` / `camera` oflayn dalili ishlatiladi |
+| CAM-17 | `GetDynamicDNS` | `ClientUpdates` yoki `ServerUpdates` yoqilgan — `finding`, aks holda `observed` |
+| CAM-19 | `GetRecordingJobs`, `GetRecordingJobState`, `GetRecordingSummary` | Xato holati yoki `Idle` (topshiriq rejimi yoki o‘z holati) — `finding`; faol topshiriq bilan 900 soniyadan eski ma’lumot — `finding` (`suspected`, harakat bo‘yicha yozuvda bu me’yor bo‘lishi mumkin). `pass` faqat har bir topshiriqning rejimi ham, o‘z holati ham `Active` deb aniq o‘qilganda (bo‘sh, yo‘q, noma’lum yoki boshqa holat tasdiqlanmagan hisoblanadi), topshiriq belgilari takrorlanmaganda, ro‘yxat to‘liq va oxirgi yozuv yangi bo‘lganda. Aks holda `observed` |
+| CAM-20 | `GetRecordingSummary`, `GetRecordings` | Eng eski va eng yangi qayd oralig‘i `measurement` (soniya); `cameraRetentionMinDays` bo‘lsa shu bo‘yicha baholanadi. O‘lchov faqat yozuvlar soni 1 va undan ko‘p butun son bo‘lsa, ikkala vaqt yaroqli bo‘lsa, eng eskisi 2000-yil 1-yanvardan keyin, eng yangisi qurilma vaqtidan (o‘qilmasa audit kompyuteri vaqtidan) 300 soniyadan ortiq keyin bo‘lmasa va oraliq 3650 kundan oshmasa beriladi. Yozuvlar soni 0 — `observed` (o‘lchovsiz); soni o‘qilmagan yoki vaqtlar ishonchsiz — `not_checked`. Bunday holatda tashkilot mezoni hech qachon `pass`/`finding` bermaydi |
+| CAM-22 | `GetUsers` | Administrator darajali hisoblar soni `measurement` (ta hisob); `cameraAdminAccountsMax` bo‘lsa shu bo‘yicha. O‘lchov faqat ro‘yxat bo‘sh emas, kesilmagan, har bir hisobning nomi bor va darajasi ONVIF darajalaridan biri (`Administrator`, `Operator`, `User`, `Anonymous`, `Extended`; harf kattaligi hisobga olinmaydi) bo‘lsa va nomlar takrorlanmasa beriladi. `Anonymous` darajasi — `finding`; ro‘yxat kesilgan, bo‘sh, o‘qilmagan/noma’lum daraja yoki takroriy nom bo‘lsa `not_checked` (o‘lchovsiz, mezon qo‘llanmaydi) |
+
+Natijalar qurilma tafsilotida, muvofiqlik sahifasida (`checkIds` ga `CAM-07` kabi kod yoziladi) va hisobotlarda boshqa tekshiruvlar bilan bir xil yo‘l orqali ko‘rinadi. Saqlangan audit natijasi o‘zgarmaydi: tashkilot mezonlari va qurilmalararo bog‘lanishlar (CAM-08, CAM-10, CAM-12) natija o‘qilganda nusxaga qo‘llanadi.
+
+### Kamera va NVR sozlamalari dalili
+
+Quyidagi bo‘limlar `arkon-device-evidence-v1` import faylida (yuqoridagi «Qurilma konfiguratsiyasi dalilini import qilish» bo‘limiga qarang) qurilmaning o‘z sozlamalaridan olingan ma’lumotni beradi. Ro‘yxatda yo‘q maydon hech qachon nusxalanmaydi; mantiqiy qiymat o‘rniga matn yoki son, oraliqdan tashqari son, takroriy disk yoki o‘zaro zid qiymat `not_checked` beradi va tafsilotsiz qoladi. Natija operator taqdim etgan ma’lumotga tayanadi, audit uni jonli kuzatmagan.
+
+| Bo‘lim | Maydonlar | Nazorat |
+|---|---|---|
+| `recorder` | `channelCount` (butun, 1–4096), `channelsConnected` va `channelsRecording` (butun, 0 dan `channelCount` gacha) | `NVR-CHANNELS` (CAM-09), `NVR-RECORDING` (CAM-19) |
+| | `disks`: `[{"slot": "1", "state": "healthy"}]` (1–64 ta; `slot` takrorlanmaydi; `state`: `healthy`, `degraded`, `failed`, `missing`) | `NVR-DISKS` (CAM-18) |
+| | `effectiveRetentionDays` (butun, 0–36500), ixtiyoriy `requiredRetentionDays` (1–3650) | `NVR-EFFECTIVE-RETENTION` (CAM-20) |
+| | `adminAccountCount` (butun, 0–1000), ixtiyoriy `maxAdminAccounts` (1–1000) | `NVR-ADMIN-ACCOUNTS` (CAM-22) |
+| | `securityLogEnabled`, `logForwardingConfigured` | `NVR-SECURITY-LOG` (CAM-16) |
+| | `configurationBackupConfigured`, `lastBackupDate` | `NVR-CONFIG-BACKUP` (CAM-23) |
+| | `ntpEnabled` | `NVR-NTP` (CAM-15) |
+| `camera` | `telnetEnabled`, `ftpEnabled`, `httpEnabled` | `CAMERA-LEGACY-PROTOCOLS` (CAM-06) |
+| | `streamEncryptionEnabled`, `multicastEnabled` | `CAMERA-STREAM-PROTECTION` (CAM-07) |
+| | `managementHttpsOnly` | `CAMERA-MANAGEMENT-CHANNEL` (CAM-11) |
+| | `factoryDefaultCredentialsInUse` | `CAMERA-DEFAULT-ACCOUNT` (CAM-13) |
+| | `cloudServiceEnabled`, `p2pEnabled` | `CAMERA-CLOUD-P2P` (CAM-17) |
+| | `adminAccountCount`, `securityLogEnabled`, `logForwardingConfigured`, `configurationBackupConfigured`, `ntpEnabled` | `CAMERA-ADMIN-ACCOUNTS`, `CAMERA-SECURITY-LOG`, `CAMERA-CONFIG-BACKUP`, `CAMERA-NTP` (CAM-22, 16, 23, 15) |
+
+Mavjud `nvr` bo‘limi (`NVR-RETENTION-CONFIG`) o‘zgarmagan. Import natijasi doim `observed` yoki `not_checked`; fayldagi baho `assessment` maydonida saqlanadi.
+
 ## Tarmoq siyosati: tasdiqlangan inventar, xizmatlar va segmentatsiya
 
 `GET/PUT /api/policy` (yoki Sozlamalar → Siyosat va mezonlar → «Tarmoq siyosati») uchta ixtiyoriy maydonni saqlaydi. Audit faqat faktlarni yozadi (manzil, qo‘shnilar jadvalidagi MAC, ochiq TCP portlar, port tekshiruvi to‘liqligi); siyosat audit boshlanishida olinadi, audit nuqtalarida hamda import paytida nusxaga tatbiq etiladi va saqlangan natijaga siyosat versiyasi yoziladi (saqlangan natija keyin qayta baholanmaydi). Siyosat bo‘sh bo‘lsa NET-01, NET-07 va NET-09 `not_checked` bo‘lib qoladi.
@@ -211,6 +269,8 @@ Administrator yoki auditor **Auditlar → Import** orqali `arkon-device-evidence
 | `printer` | `retainCompletedJobs` mantiqiy qiymat | Yakunlangan chop etish ishlarini qurilmada saqlash sozlamasi |
 | `iot` | `cloudServiceEnabled` mantiqiy qiymat | Bulut xizmati sozlamasi |
 | `nvr` | `fixed_days` rejimida `configuredRetentionDays` 1–2 147 483 647 oralig‘idagi butun son. `capacity_based` rejimida kun qiymati berilmaydi. `unknown` noma’lum holatni bildiradi | Yozuvni saqlash rejimi va sozlangan muddat |
+| `recorder` | NVR/DVR kanallari, yozuv, disklar, amaldagi saqlash muddati, administrator hisoblari, jurnal, zaxira va NTP. Maydonlar [Kamera va NVR sozlamalari dalili](#kamera-va-nvr-sozlamalari-dalili) jadvalida | CAM-09, 15, 16, 18, 19, 20, 22, 23 uchun qurilmaning o‘z sozlamalari |
+| `camera` | Eskirgan protokollar, oqim himoyasi, boshqaruv kanali, zavod hisobi, bulut/P2P, administrator hisoblari, jurnal, zaxira va NTP. Maydonlar xuddi shu jadvalda | CAM-06, 07, 11, 13, 15, 16, 17, 22, 23 uchun qurilmaning o‘z sozlamalari |
 
 `network` bo‘limi quyidagi qo‘shimcha maydonlarni ham qabul qiladi. Nazorat faqat uning maydonlaridan kamida biri faylda bo‘lsa chiqariladi; mantiqiy qiymat o‘rniga matn, son yoki noaniq ro‘yxat `not_checked` beradi. Dalil faqat sonlarni saqlaydi (server nomlari va sirlar saqlanmaydi).
 

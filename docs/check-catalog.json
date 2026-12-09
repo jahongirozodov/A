@@ -957,21 +957,21 @@
     {
       "id": "CAM-05",
       "title": "Ma’lum CVE.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "CAM-06",
       "title": "Eskirgan boshqaruv protokollari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "CAM-07",
       "title": "Himoyalanmagan video uzatish konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -985,7 +985,7 @@
     {
       "id": "CAM-09",
       "title": "NVR kanallari holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -999,7 +999,7 @@
     {
       "id": "CAM-11",
       "title": "Boshqaruv interfeysi xavfsizligi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1013,14 +1013,14 @@
     {
       "id": "CAM-13",
       "title": "Standart hisoblar konfiguratsiyasi (parol sinashsiz).",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "CAM-14",
       "title": "SSL/TLS sertifikatlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1041,21 +1041,21 @@
     {
       "id": "CAM-17",
       "title": "Tashqi bulut/P2P xizmatlari konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "CAM-18",
       "title": "NVR disklarining holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "CAM-19",
       "title": "Video yozuv holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1069,21 +1069,21 @@
     {
       "id": "CAM-21",
       "title": "Qo‘llab-quvvatlash muddati tugagan qurilmalar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "CAM-22",
       "title": "Ortiqcha foydalanuvchi huquqlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "CAM-23",
       "title": "Konfiguratsiya zaxiralash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

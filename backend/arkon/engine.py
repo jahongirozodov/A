@@ -17,6 +17,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Callable
 
+from .camera_controls import camera_checks, read as read_onvif_check
+from .camera_lifecycle import camera_lifecycle_checks
 from .collectors import capabilities, collect_for_host
 from .device_lifecycle import lifecycle_checks
 from .distribution_fixes import parse_source_rpm
@@ -248,6 +250,19 @@ def _web_banner_observations(checks):
     return list(products.values())
 
 
+def _camera_firmware_observations(checks):
+    """Manufacturer, model and firmware a camera or recorder reported through ONVIF (CAM-05), when all three are plain text."""
+    info = read_onvif_check(checks, "ONVIF-DEVICE")
+    if info is None:
+        return []
+    response, source = info
+    vendor, model, version = (" ".join(str(response.get(key) or "").split()) for key in ("Manufacturer", "Model", "FirmwareVersion"))
+    if (not vendor or not model or not version or len(version) > 128
+            or not all(value.isprintable() and "\ufffd" not in value for value in (vendor, model, version))):
+        return []
+    return [InventoryVersion(f"{vendor} {model}", version, "camera-firmware", "ONVIF-DEVICE", source["evidence"].get("sha256"))]
+
+
 class _Run:
     def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
@@ -267,6 +282,7 @@ class _Run:
         self.neighbor_read_at: float | None = None
         self.neighbor_wanted = frozenset(plan.addresses)
         self.lifecycle_lookup: Callable[[str], dict | None] | None = None
+        self.camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None
         self.completed = 0
         self.snapshot = {
             "schemaVersion": "2.0", "auditId": "AUD-" + uuid.uuid4().hex[:16].upper(),
@@ -320,7 +336,8 @@ class AuditEngine:
         self._closed = False
 
     def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None,
-              lifecycle_lookup: Callable[[str], dict | None] | None = None) -> dict:
+              lifecycle_lookup: Callable[[str], dict | None] | None = None,
+              camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None) -> dict:
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
@@ -357,6 +374,7 @@ class AuditEngine:
                           "collectorTimeoutMs": collector_timeout, "credentialIds": list(dict.fromkeys(credential_ids))}
             run = _Run(plan, normalized, expiry, knowledge_matcher)
             run.lifecycle_lookup = lifecycle_lookup
+            run.camera_lifecycle_lookup = camera_lifecycle_lookup
             audit_id = run.snapshot["auditId"]
             self._runs[audit_id] = run
             self._latest = audit_id
@@ -532,6 +550,8 @@ class AuditEngine:
             if inventory.get("category") in {"server", "workstation", "network", "camera", "printer", "other"}:
                 device["category"] = inventory["category"]
                 device["type"] = {"server": "Server", "workstation": "Ishchi stansiya", "network": "Tarmoq qurilmasi", "camera": "Kamera", "printer": "Printer", "other": "Noma’lum"}[inventory["category"]]
+                if inventory["category"] == "camera" and inventory.get("deviceType") in {"Kamera", "NVR / DVR"}:
+                    device["type"] = inventory["deviceType"]
             observed_auth = any(item["outcome"] in {"observed", "pass", "finding"} for item in auth["checks"])
             if observed_auth:
                 device["responsive"] = True
@@ -555,8 +575,22 @@ class AuditEngine:
         for item in lifecycle_findings:
             item["device"] = device["name"]
         device["findings"].extend(lifecycle_findings)
+        self._camera_controls(run, device)
         add_policy_facts(device)
         return device
+
+    def _camera_controls(self, run: _Run, device: dict):
+        """CAM-* controls of a device read through ONVIF; derived only from the checks already stored for it."""
+        inventory = device.get("inventory") if isinstance(device.get("inventory"), dict) else {}
+        checks, findings = camera_checks(device["ip"], device["checks"], inventory, device.get("category"))
+        if not checks:
+            return
+        port = inventory.get("onvifEndpoint", {}).get("port", 0)
+        lifecycle, lifecycle_findings = camera_lifecycle_checks(device["ip"], port, device["checks"], run.camera_lifecycle_lookup)
+        device["checks"].extend(checks + lifecycle)
+        for item in findings + lifecycle_findings:
+            item["device"] = device["name"]
+        device["findings"].extend(findings + lifecycle_findings)
 
     def _correlate_neighbor(self, run: _Run, device: dict):
         """LAN-03: the MAC of an audited address, taken from this computer's neighbour table (no packet is sent).
@@ -594,6 +628,7 @@ class AuditEngine:
         device["advisories"] = []
         self._match_inventory(run, device)
         self._match_web_banners(run, device)
+        self._match_camera_firmware(run, device)
 
     def _add_candidates(self, run: _Run, device: dict, products, matched, candidate_ids) -> bool:
         """Turn catalogue matches into reviewable candidates. False when the audit was stopped meanwhile."""
@@ -627,6 +662,9 @@ class AuditEngine:
                 limitation = ("Versiya veb-serverning o‘zi e’lon qilgan sarlavhasidan olingan: u soxtalashtirilgan yoki yashirilgan bo‘lishi mumkin, "
                               "patch/backport va aniq build holatini isbotlamaydi."
                               if kind == "web-banner" else
+                              "Ishlab chiqaruvchi, model va firmware qurilmaning o‘zi ONVIF orqali e’lon qilgan matnidan olingan: u noto‘g‘ri yoki yashirilgan bo‘lishi mumkin, "
+                              "vendor tuzatmasi (patch) va aniq build holatini isbotlamaydi."
+                              if kind == "camera-firmware" else
                               "Versiya mosligi patch/backport, aniq build yoki real ekspluatatsiya holatini isbotlamaydi.")
                 candidate = {**copy.deepcopy(advisory), "advisoryId": advisory_id, "id": candidate_id,
                     "deviceId": device["id"], "ip": device["ip"], "observedProduct": product,
@@ -722,6 +760,52 @@ class AuditEngine:
         except Exception:
             device["checks"].append(check("WEB-08", title, "error",
                 reason="Bilim bazasini tekshirishda xato; veb-server CVE holati tasdiqlanmadi."))
+
+    def _match_camera_firmware(self, run: _Run, device: dict):
+        """CAM-05: CVE candidates for the firmware a camera or recorder reported about itself through ONVIF.
+
+        Never a pass and never a confirmed vulnerability: the device states its own manufacturer, model and
+        firmware text, and a vendor fix may not change that text, so every match stays a candidate that needs
+        manual validation.
+        """
+        if not any(str(item.get("id", "")).startswith("ONVIF-") for item in device["checks"]):
+            return
+        title = "Kamera/NVR firmware CVE tahlili"
+        products = _camera_firmware_observations(device["checks"])
+        if not products:
+            device["checks"].append(check("CAM-05", title, "not_checked",
+                reason="Qurilma ishlab chiqaruvchi, model va firmware matnini to‘liq e’lon qilmadi yoki ONVIF qurilma ma’lumoti o‘qilmadi; CVE bilan solishtirib bo‘lmadi."))
+            return
+        matcher = run.knowledge_matcher
+        if matcher is None:
+            device["checks"].append(check("CAM-05", title, "not_checked",
+                reason="Faol imzolangan oflayn bilim bazasi mavjud emas; firmware CVE bilan solishtirilmadi."))
+            return
+        if not self._gate(run):
+            return
+        before = len(device["advisories"])
+        try:
+            matched = matcher(products)
+            if not self._add_candidates(run, device, products, matched, {item["id"] for item in device["advisories"]}):
+                return
+            if not self._gate(run):
+                return
+            candidates = len(device["advisories"]) - before
+            if not matched.checked:
+                device["checks"].append(check("CAM-05", title, "not_checked",
+                    reason="Imzolangan bazada bu ishlab chiqaruvchi va model uchun firmware qoidasi yo‘q; zaiflik yo‘qligi tasdiqlanmadi."))
+                return
+            proof = evidence("offline_knowledge_lookup", device["ip"],
+                {"evidenceKind": "camera-firmware", "queriedProductVersions": len(products), "coveredByKnowledge": len(matched.checked),
+                 "products": [{"product": item.product, "version": item.version} for item in products],
+                 "candidateCount": candidates, "confirmedVulnerabilities": 0, "deviceReported": True}, source="offline_knowledge")
+            reason = (f"{candidates} ta CVE nomzodi topildi: bu firmware matni mosligi, zaiflik tasdig‘i emas. Matn qurilmaning o‘z ma’lumoti, "
+                      "tuzatma esa versiyani o‘zgartirmasdan kiritilgan bo‘lishi mumkin; ishlab chiqaruvchi bilan tekshiring."
+                      if candidates else "Imzolangan bazada moslik topilmadi. Bu zaiflik yo‘qligini tasdiqlamaydi.")
+            device["checks"].append(check("CAM-05", title, "observed", proof, reason))
+        except Exception:
+            device["checks"].append(check("CAM-05", title, "error",
+                reason="Bilim bazasini tekshirishda xato; firmware CVE holati tasdiqlanmadi."))
 
     def _worker(self, run: _Run):
         try:
@@ -837,3 +921,4 @@ class AuditEngine:
             run.credentials.clear()
             run.knowledge_matcher = None
             run.lifecycle_lookup = None
+            run.camera_lifecycle_lookup = None

@@ -45,9 +45,14 @@ _RULES = (
                at_most=False, per_port=True, target_kind="endpoint"),
     _Threshold("webHstsMaxAgeMinDays", "WEB-HSTS-MAX-AGE", "https_head", "seconds", (1, 3650),
                at_most=False, unit_multiplier=86400, per_port=True, target_kind="https_url"),
+    # Camera and recorder controls (derived ONVIF analysis, one measurement per device at its ONVIF endpoint).
+    _Threshold("cameraRetentionMinDays", "CAM-20", "camera_control_analysis", "seconds", (1, 3650),
+               at_most=False, unit_multiplier=86400, target_kind="endpoint"),
+    _Threshold("cameraAdminAccountsMax", "CAM-22", "camera_control_analysis", "accounts", (1, 1000),
+               target_kind="endpoint"),
 )
 _FIELDS = {rule.field: rule for rule in _RULES}
-_UNITS = {"seconds": "soniya", "days": "kun", "attempts": "ta urinish", "characters": "belgi", "passwords": "ta parol"}
+_UNITS = {"seconds": "soniya", "days": "kun", "attempts": "ta urinish", "characters": "belgi", "passwords": "ta parol", "accounts": "ta hisob"}
 
 
 def validate_platform_thresholds(value):

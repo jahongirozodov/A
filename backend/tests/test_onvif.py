@@ -62,7 +62,9 @@ def response_xml(operation):
 
 
 @contextmanager
-def onvif_server(context, digest=False, redirect=False, malicious_xml=False, chunked=False):
+def onvif_server(context, digest=False, redirect=False, malicious_xml=False, chunked=False, script=None):
+    """``script(operation, body, path, state)`` may answer an operation itself: bytes (200), (status, bytes) or
+    ``"drop"`` (close the connection without a response). ``None`` leaves the default fixture answer."""
     state = {"operations": [], "authenticated": 0, "plaintextPasswordReceived": False, "paths": []}
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -105,9 +107,19 @@ def onvif_server(context, digest=False, redirect=False, malicious_xml=False, chu
                 self.end_headers()
                 return
             payload = response_xml(operation)
+            status = 200
+            if script is not None:
+                scripted = script(operation, body, self.path, state)
+                if scripted == "drop":
+                    self.close_connection = True
+                    return
+                if isinstance(scripted, tuple):
+                    status, payload = scripted
+                elif scripted is not None:
+                    payload = scripted
             if malicious_xml:
                 payload = b'<!DOCTYPE x [<!ENTITY external SYSTEM "file:///etc/passwd">]><x>&external;</x>'
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "application/soap+xml")
             self.send_header("Transfer-Encoding" if chunked else "Content-Length", "chunked" if chunked else str(len(payload)))
             self.end_headers()
@@ -123,6 +135,7 @@ def onvif_server(context, digest=False, redirect=False, malicious_xml=False, chu
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    state["port"] = server.server_port
     server.daemon_threads = True
     server.socket = context.wrap_socket(server.socket, server_side=True)
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)

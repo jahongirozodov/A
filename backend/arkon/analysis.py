@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime, timezone
 
+from .camera_links import apply_camera_links
 from .network_policy import apply_network_policy, validate_network_policy
 from .platform_policy import apply_platform_thresholds, validate_platform_thresholds
 from .web_policy import apply_web_policy, validate_web_access
@@ -124,6 +125,7 @@ def enrich(snapshot, settings):
     apply_platform_thresholds(result, policy)
     apply_web_policy(result, policy)
     apply_network_policy(result, policy)
+    apply_camera_links(result)
     devices = {d.get("id"): d for d in result.get("devices", [])}
     for f in result.get("findings", []):
         f["contextRisk"] = risk_for(f, devices.get(f.get("deviceId")), policy)

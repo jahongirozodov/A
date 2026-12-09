@@ -1,6 +1,7 @@
 """Record allowlisted settings from operator-supplied equipment evidence."""
 from __future__ import annotations
 
+from .camera_configuration import EVALUATORS as CAMERA_EVALUATORS
 from .network_device_controls import evaluate_network_device_controls
 
 
@@ -77,4 +78,4 @@ def _nvr(settings: object) -> list[_Control]:
     return [("NVR-RETENTION-CONFIG", "NVR yozuvlarini saqlash sozlamasi", *_nvr_retention(settings))]
 
 
-DEVICE_EVALUATORS = {"network": _network, "printer": _printer, "iot": _iot, "nvr": _nvr}
+DEVICE_EVALUATORS = {"network": _network, "printer": _printer, "iot": _iot, "nvr": _nvr, **CAMERA_EVALUATORS}

@@ -366,7 +366,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                     "authorization": payload.get("authorization", {}), "knowledge": knowledge_status}
                 try:
                     snapshot = context.engine.start(payload, knowledge_matcher=catalogue.match_inventory if catalogue else None,
-                                                lifecycle_lookup=catalogue.lifecycle_for if catalogue else None)
+                                                lifecycle_lookup=catalogue.lifecycle_for if catalogue else None,
+                                                camera_lifecycle_lookup=catalogue.onvif_lifecycle_for if catalogue else None)
                     context.run_context[snapshot["auditId"]] = context.next_context
                     if context.store.get_run(snapshot["auditId"]) is None:
                         context.checkpoint(snapshot)

@@ -28,7 +28,7 @@
   var lifecycleNames = {new: 'Yangi', observed: 'Kuzatilgan', reappeared: 'Qayta paydo bo‘lgan', missing: 'Oxirgi auditda ko‘rinmagan'};
   var identityNames = {ip_only: 'Faqat IP', ip_mac: 'Kuzatilgan IP va MAC'};
   var windowsNeighborSource = 'Windows qo‘shnilar jadvali';
-  var checkNames = {observed: 'Kuzatuv', finding: 'Talabga mos emas', failed: 'Talabga mos emas', fail: 'Talabga mos emas', non_compliant: 'Talabga mos emas', not_checked: 'Tekshirilmagan', permission_denied: 'Ruxsat yetarli emas', unreachable: 'Javob olinmadi', not_applicable: 'Qo‘llanilmaydi', error: 'Xatolik', pass: 'Talabga mos', compliant: 'Talabga mos', passed: 'Talabga mos'};
+  var checkNames = {observed: 'Kuzatuv', finding: 'Talabga mos emas', failed: 'Talabga mos emas', fail: 'Talabga mos emas', non_compliant: 'Talabga mos emas', not_checked: 'Tekshirilmagan', tentative: 'Taxminiy', permission_denied: 'Ruxsat yetarli emas', unreachable: 'Javob olinmadi', not_applicable: 'Qo‘llanilmaydi', error: 'Xatolik', pass: 'Talabga mos', compliant: 'Talabga mos', passed: 'Talabga mos'};
   var categories = [['', 'Barcha turlar'], ['server', 'Serverlar'], ['workstation', 'Ishchi stansiyalar'], ['network', 'Tarmoq qurilmalari'], ['camera', 'Kamera / NVR'], ['printer', 'Printer / IoT'], ['other', 'Turi aniqlanmagan']];
   var pageTitles = {home: 'Bosh sahifa', history: 'Auditlar', audit: 'Audit', devices: 'Qurilmalar', findings: 'Topilmalar', topology: 'Topologiya', compliance: 'Muvofiqlik', reports: 'Hisobotlar', settings: 'Sozlamalar'};
   var categoryIcons = {server: 'server', network: 'router', camera: 'camera', printer: 'printer', workstation: 'devices', other: 'devices'};
@@ -881,7 +881,9 @@
     ['adPasswordHistoryMin', 'AD: parol tarixi kamida (ta parol)', 0, 65535, 'Qayta ishlatish mumkin bo‘lmagan eski parollar soni.'],
     ['adLockoutThresholdMax', 'AD: bloklash chegarasi ko‘pi bilan (urinish)', 1, 65535, 'Shu urinishdan keyin hisob bloklanishi kerak.'],
     ['webCertificateExpiryMinDays', 'Veb-sertifikat muddati kamida (kun)', 1, 3650, 'Veb-xizmat sertifikati tugashiga shundan kam kun qolsa, topilma chiqadi.'],
-    ['webHstsMaxAgeMinDays', 'HSTS amal qilish muddati kamida (kun)', 1, 3650, 'Strict-Transport-Security max-age qiymati shundan qisqa bo‘lsa, topilma chiqadi.']
+    ['webHstsMaxAgeMinDays', 'HSTS amal qilish muddati kamida (kun)', 1, 3650, 'Strict-Transport-Security max-age qiymati shundan qisqa bo‘lsa, topilma chiqadi.'],
+    ['cameraRetentionMinDays', 'Kamera/NVR: saqlangan yozuvlar oralig‘i kamida (kun)', 1, 3650, 'ONVIF orqali o‘qilgan eng eski va eng yangi yozuv oralig‘i shundan qisqa bo‘lsa, topilma chiqadi.'],
+    ['cameraAdminAccountsMax', 'Kamera/NVR: administrator hisoblari ko‘pi bilan', 1, 1000, 'ONVIF ro‘yxatidagi Administrator darajali hisoblar shundan ko‘p bo‘lsa, topilma chiqadi.']
   ];
   function buildPolicyDocument(base, values) {
     var doc = Object.assign({}, base || {}), days = Object.assign({}, doc.remediationDays), limits = Object.assign({}, doc.platformThresholds), notes = String(values.notes || '').trim();

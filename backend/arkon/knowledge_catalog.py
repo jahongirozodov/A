@@ -5,7 +5,7 @@ import re
 from .advisory_versions import EVIDENCE_KINDS
 from .cpe import compile_binding, compile_configurations, index_observations
 from .debian_backports import compile_backport
-from .device_lifecycle import compile_lifecycle
+from .device_lifecycle import compile_lifecycle, onvif_model_key
 from .distribution_fixes import compile_distribution_fix, rpm_release_key
 
 
@@ -103,8 +103,10 @@ class PublishedCatalogue:
             return
         if kind == "lifecycle" and self._lifecycle:
             row = compile_lifecycle(record)
-            self._unique("lifecycle", row["sysObjectId"])
-            self.lifecycle[row["sysObjectId"]] = row
+            key = (onvif_model_key(row["onvifManufacturer"], row["onvifModel"]) if row.get("onvifManufacturer")
+                   else row["sysObjectId"])
+            self._unique("lifecycle", key)
+            self.lifecycle[key] = row
             return
         identifier = record.get("id")
         if not isinstance(identifier, str) or not _CVE.fullmatch(identifier):

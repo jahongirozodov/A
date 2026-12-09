@@ -77,7 +77,8 @@ test('form ranges equal the ranges the service enforces', () => {
   assert.deepEqual(ranges, {
     windowsDefenderSignatureAgeMaxDays: [1, 3650], linuxSshAuthTriesMax: [1, 65535], linuxSshLoginGraceMaxSeconds: [1, 2147483647],
     adPasswordLengthMin: [1, 65535], adPasswordHistoryMin: [0, 65535], adLockoutThresholdMax: [1, 65535],
-    webCertificateExpiryMinDays: [1, 3650], webHstsMaxAgeMinDays: [1, 3650]
+    webCertificateExpiryMinDays: [1, 3650], webHstsMaxAgeMinDays: [1, 3650],
+    cameraRetentionMinDays: [1, 3650], cameraAdminAccountsMax: [1, 1000]
   });
   assert.deepEqual(Array.from(api.remediationLevels), ['Kritik', 'Yuqori', 'O‘rta', 'Past']);
 });
@@ -255,4 +256,17 @@ test('policy form writes the network policy only when the form supplied it', () 
   assert.deepEqual(plain(written.segmentation), {});
   const cleared = api.buildPolicyDocument(Object.assign(base(), { approvedInventory: [{ ip: '10.0.0.1' }] }), values({ network: { approved: '', services: '', zones: '', rules: '' } }));
   assert.deepEqual(plain(cleared.approvedInventory), []);
+});
+
+// Every result a check can carry has a plain Uzbek label; none is shown to the administrator as an English keyword.
+test('every check outcome the service emits has an Uzbek label', () => {
+  const names = source.match(/^  var checkNames = .*$/m);
+  assert.ok(names, 'checkNames exists');
+  const labels = vm.createContext({});
+  vm.runInContext([oneLine('esc'), names[0], oneLine('status'), 'this.api = {checkNames, status};'].join('\n'), labels);
+  for (const outcome of ['observed', 'finding', 'not_checked', 'tentative', 'permission_denied', 'unreachable', 'not_applicable', 'error', 'pass']) {
+    const html = labels.api.status(outcome, labels.api.checkNames);
+    assert.ok(!html.includes('>' + outcome + '<'), outcome + ' is not shown as a keyword: ' + html);
+  }
+  assert.match(labels.api.status('tentative', labels.api.checkNames), />Taxminiy</);
 });
