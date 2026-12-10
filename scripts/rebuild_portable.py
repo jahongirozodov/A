@@ -113,6 +113,11 @@ def source_path(root: Path, relative: str, *, directory: bool = False) -> Path:
 def app_files(root: Path) -> dict[str, bytes]:
     backend = source_path(root, "backend/arkon", directory=True)
     names = APP_FILES | {path.relative_to(root).as_posix() for path in backend.glob("*.py")}
+    # The built-in baselines (SET-10) are data files read at run time; a package without them would silently offer no baseline.
+    baselines = {path.relative_to(root).as_posix() for path in source_path(root, "baselines", directory=True).glob("*.json")}
+    if not baselines:
+        raise ValueError("Manba katalogida «baselines/*.json» topilmadi: paketda andoza siyosatlari bo‘lishi shart.")
+    names |= baselines
     contents = {}
     total = 0
     for name in sorted(names):

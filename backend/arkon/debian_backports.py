@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass
 from itertools import zip_longest
 
+from .vendor_advisories import valid_advisory
+
 
 DEBIAN_TRACKER_URL = "https://security-tracker.debian.org/tracker/data/json"
 DEBIAN_RELEASES = frozenset({"bullseye", "bookworm", "trixie", "forky", "sid", "bookworm-backports", "trixie-backports"})
@@ -96,6 +98,7 @@ class DebianBackport:
     release: str
     fixed_version: str
     _threshold: _Version
+    advisory: str | None = None
 
     def compare_installed(self, installed_version: str) -> int | None:
         """Compare versions after the caller has independently bound the package and release."""
@@ -106,6 +109,14 @@ class DebianBackport:
         if not _version_matches_release(installed_version, self.release):
             return None
         return _compare_parsed(installed, self._threshold)
+
+    def unsupported_reason(self, installed_version: str) -> str | None:
+        """Why ``compare_installed`` returned None: invalid_version or release_mismatch."""
+        try:
+            _parse_version(installed_version)
+        except ValueError:
+            return "invalid_version"
+        return None if _version_matches_release(installed_version, self.release) else "release_mismatch"
 
     def is_fixed(self, *, package: str, release: str, installed_version: str) -> bool:
         if package != self.package or release != self.release:
@@ -122,10 +133,14 @@ def _is_source_package(package: object) -> bool:
     return isinstance(package, str) and _SOURCE_PACKAGE.fullmatch(package) is not None
 
 
-def compile_backport(record: object) -> DebianBackport:
-    if not isinstance(record, dict) or record.keys() != _SIGNED_FIELDS or record["kind"] != "debian":
+def compile_backport(record: object, advisory_ids: bool = False) -> DebianBackport:
+    """``advisory_ids`` (data schema 1.6) additionally allows the DSA or DLA identifier that announced the fix."""
+    fields = _SIGNED_FIELDS | {"advisory"} if advisory_ids and isinstance(record, dict) and "advisory" in record else _SIGNED_FIELDS
+    if not isinstance(record, dict) or record.keys() != fields or record["kind"] != "debian":
         raise ValueError("Debian tuzatish yozuvi maydonlari yaroqsiz.")
     cve, package, release, version = (record[field] for field in ("id", "package", "release", "fixedVersion"))
+    if "advisory" in record and not valid_advisory("debian", release, record["advisory"]):
+        raise ValueError("Debian DSA/DLA identifikatori yaroqsiz.")
     if not isinstance(cve, str) or not _CVE_ID.fullmatch(cve):
         raise ValueError("Debian tuzatish yozuvi uchun yaroqli CVE identifikatori kerak.")
     if not _is_source_package(package) or not _is_release(release):
@@ -133,7 +148,7 @@ def compile_backport(record: object) -> DebianBackport:
     threshold = _parse_version(version)
     if _compare_parsed(threshold, (0, "0", "0")) == 0 or not _version_matches_release(version, release):
         raise ValueError("Debian reliziga tegishli haqiqiy tuzatish versiyasi kerak.")
-    return DebianBackport(cve, package, release, version, threshold)
+    return DebianBackport(cve, package, release, version, threshold, record.get("advisory"))
 
 
 def gather_debian(fetch_json, *, release: str, packages) -> list[dict[str, str]]:

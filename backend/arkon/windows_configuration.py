@@ -1,4 +1,5 @@
 """Offline assessment of allowlisted Windows configuration evidence."""
+from .windows_import_evidence import evaluate_audit_policy, evaluate_backup, evaluate_gpresult, evaluate_laps
 
 
 _SECURE_BOOT_ASSESSMENTS = {
@@ -50,13 +51,46 @@ def _secure_boot_status(value: object) -> tuple[str, dict, str]:
     return "not_checked", {}, "Secure Boot holati uchun yaroqli dalil yetishmaydi."
 
 
+# Values of the ``[System Access]`` section of ``secedit /export`` (WIN-13): name in the file -> allowed range. A value outside
+# its range, or of the wrong type, is not stored: a damaged number must never look like a policy.
+_PASSWORD_NUMBERS = {"minimumPasswordLength": (0, 128), "maximumPasswordAge": (-1, 999), "minimumPasswordAge": (0, 999),
+                     "passwordHistorySize": (0, 24), "lockoutBadCount": (0, 999)}
+_PASSWORD_SWITCHES = ("passwordComplexity", "clearTextPassword")
+
+
+def _password_policy(value: object) -> tuple[str, dict, str]:
+    """Local password policy exported by ``secedit``. Read as facts here; the organisation limits are applied by ``windows_policy``."""
+    if not isinstance(value, dict):
+        return "not_checked", {}, "Lokal parol siyosati bo‘limi obyekt emas."
+    result = {}
+    for name, (lower, upper) in _PASSWORD_NUMBERS.items():
+        number = value.get(name)
+        result[name] = number if type(number) is int and lower <= number <= upper else None
+    for name in _PASSWORD_SWITCHES:
+        switch = value.get(name)
+        result[name] = switch if type(switch) is bool else bool(switch) if type(switch) is int and switch in (0, 1) else None
+    known = {name: item for name, item in result.items() if item is not None}
+    if not known:
+        return "not_checked", {}, "Lokal parol siyosatining birorta qiymati yaroqli emas."
+    return "observed", {"passwordPolicy": result, "format": "secedit"}, (
+        f"Lokal parol siyosatining {len(known)} ta qiymati o‘qildi (secedit natijasi). Tashkilot mezoni (Sozlamalar › Siyosat) berilmaguncha baholanmaydi."
+    )
+
+
 def evaluate_windows_configuration(settings: object) -> list[tuple[str, str, str, dict, str]]:
     """Return control assessments of the supplied file evidence."""
     fields = settings if isinstance(settings, dict) else {}
     enabled = _uac_policy(fields.get("enableLua"))
-    return [
+    results = [
         ("WIN-UAC-ENABLELUA", "UAC tasdiqlash rejimi siyosati", *_uac_status(enabled)),
         ("WIN-UAC-ADMIN-PROMPT", "Administrator uchun UAC so‘rovi siyosati",
          *_admin_prompt(enabled, fields.get("consentPromptBehaviorAdmin"))),
         ("WIN-SECURE-BOOT", "Secure Boot holati", *_secure_boot_status(fields.get("secureBoot"))),
     ]
+    if "passwordPolicy" in fields:
+        results.append(("WIN-13", "Lokal parol siyosati", *_password_policy(fields["passwordPolicy"])))
+    # Exports of the Windows tools (WIN-20, WIN-21, WIN-29, WIN-30); each is read as text or a small object and never executed.
+    for name, evaluator in (("gpresultXml", evaluate_gpresult), ("auditPolicyCsv", evaluate_audit_policy), ("laps", evaluate_laps), ("backup", evaluate_backup)):
+        if name in fields:
+            results.append(evaluator(fields[name]))
+    return results

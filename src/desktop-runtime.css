@@ -52,6 +52,7 @@
 .runtime-table-scroll .data-table td{vertical-align:top;overflow-wrap:anywhere;line-height:1.5}
 .runtime-table-scroll .data-table td:first-child strong{color:var(--text)}
 .runtime-table-scroll .data-table strong{font-weight:600}
+.runtime-nowrap{white-space:nowrap}
 .runtime-table-scroll .data-table td[data-label=""]:last-child{text-align:right;white-space:nowrap;vertical-align:middle}
 .runtime-table-scroll .data-table .text-button .ico{width:15px;height:15px;margin-left:4px}
 .runtime-inline-evidence{max-width:60ch;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--text-2)}
@@ -142,6 +143,29 @@ dialog.runtime-dialog-wide form>.buttons{bottom:-32px;margin:20px -28px -32px;pa
 .runtime-kv>div{padding-bottom:10px;border-bottom:1px solid var(--border)}
 .runtime-kv dt{margin:0 0 4px;font-size:12px;color:var(--text-3)}
 .runtime-kv dd{margin:0;font-size:14px;color:var(--text);overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.55}
+
+/* CVE candidate badges: CVSS 3.1, CVSS 4.0, KEV and EPSS are separate, each with its own state; colour is never the only signal (text states it). */
+.runtime-scores{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.runtime-score{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 8px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface-2);color:var(--text-2);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.runtime-score>span:first-child{flex:none;white-space:nowrap}
+.runtime-score b{font-weight:600;color:var(--text)}
+.runtime-score.rated.critical{border-color:var(--critical);background:var(--critical-soft)}
+.runtime-score.rated.critical b{color:var(--critical-text)}
+.runtime-score.rated.high{border-color:var(--high);background:var(--high-soft)}
+.runtime-score.rated.high b{color:var(--high-text)}
+.runtime-score.rated.medium{border-color:var(--medium);background:var(--medium-soft)}
+.runtime-score.rated.medium b{color:var(--medium-text)}
+.runtime-score.rated.low b,.runtime-score.rated.none b{color:var(--low-text)}
+.runtime-score.kev{border-color:var(--critical);background:var(--critical-soft)}
+.runtime-score.kev b{color:var(--critical-text)}
+.runtime-score.warn{border-color:var(--high);background:var(--high-soft)}
+.runtime-score.warn b{color:var(--high-text)}
+.runtime-score.stale,.runtime-score.unknown{border-style:dashed}
+.runtime-priority{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 2px;font-size:13px}
+.runtime-factor-list{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--text-2)}
+.runtime-id{white-space:nowrap;font-variant-numeric:tabular-nums}
+.runtime-search-form{max-width:760px;margin-bottom:14px}
+.runtime-search-form .buttons{justify-content:flex-start}
 
 .runtime-capabilities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:12px;gap:12px}
 .runtime-capabilities>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2)}
@@ -260,7 +284,7 @@ button.row-link>span{overflow-wrap:anywhere}
 .runtime-gap-fallback button.row-link .ico{margin-right:9px}
 
 /* ---- v3: device drawer */
-.device-tabs .tabs{position:sticky;top:52px;z-index:2;margin:0 -28px 16px;padding:0 28px;background:var(--surface)}
+.device-tabs .tabs{position:sticky;top:52px;z-index:2;flex-wrap:wrap;overflow-x:visible;margin:0 -28px 16px;padding:0 28px;background:var(--surface)}
 .kv-group{margin:0 0 18px}
 .kv-group h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
 .kv{margin:0;border-top:1px solid var(--border)}
@@ -359,6 +383,31 @@ body.motion-off .topo-world.is-animated{transition:none}
 .table-panel .data-table td:first-child{white-space:normal}
 .table-panel .data-table td{vertical-align:middle}
 .detail>.tabs{margin:0 auto 18px}
+.runtime-settings-tabs{flex-wrap:wrap;overflow-x:visible}
+.runtime-settings-tabs>button{margin-bottom:0}
+/* Settings sections SET-01 ... SET-21 (markup in src/settings-panels.js) */
+.runtime-field-title{margin:18px 0 6px;font-size:13px;font-weight:600;color:var(--text-2)}
+.runtime-check-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));grid-column-gap:24px;column-gap:24px}
+.runtime-check-grid .runtime-check{margin:6px 0}
+/* Reports REP-11, 16, 20 (markup in src/report-panels.js): the section constructor and the actions of a stored copy */
+.runtime-locked-list,.runtime-section-list{list-style:none;margin:6px 0 10px;padding:0}
+.runtime-locked-list .runtime-check{margin:6px 0}
+.runtime-section-list{counter-reset:section}
+.runtime-section-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0;border-bottom:1px solid var(--border);counter-increment:section}
+.runtime-section-item::before{content:counter(section);flex:none;width:22px;font-family:var(--mono);font-size:12px;color:var(--text-3);text-align:right}
+.runtime-section-item .runtime-check{flex:1 1 auto;margin:6px 0}
+.runtime-section-move{display:flex;flex:none;gap:6px}
+.runtime-section-move .text-button:disabled{opacity:.45;cursor:default}
+.runtime-row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 14px}
+.runtime-logo-preview{display:block;max-width:240px;max-height:120px;width:auto;height:auto;margin:8px 0 12px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:#fff} /* report paper is white in both themes */
+.runtime-list{margin:10px 0 14px;padding-left:20px;color:var(--text-2);font-size:13.5px;line-height:1.6}
+.runtime-blockers{padding:10px 14px 10px 32px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2)}
+.runtime-blockers[hidden]{display:none}
+.runtime-test-result{margin-top:16px}
+.runtime-retention-plan:empty{display:none}
+.runtime-retention-plan{margin-top:18px}
+.runtime-retention-plan h3{margin:18px 0 6px}
+.runtime-retention-apply{margin-top:18px}
 
 /* Local network detection: suggestions only */
 .runtime-field-group{min-width:0}
@@ -415,3 +464,58 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-report-help{margin:4px 0 12px;font-size:13px}
 .runtime-report-help dt{color:var(--text);font-weight:600}
 .runtime-report-help dd{margin:2px 0 0;color:var(--text-2)}
+.runtime-chain-list{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column}
+.runtime-chain-list>li{display:flex;flex-direction:column;gap:2px;padding:9px 8px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;line-height:1.5}
+.runtime-chain-list>li>.mono{font-size:13px;color:var(--text)}
+.runtime-chain-list>li>small{font-size:12px}
+
+/* VUL-B: ishonchlilik belgisi, qayta tekshiruv natijasi, tarix va eskirgan baza ogohlantirishi. Ranglar mavjud tokenlardan; daraja shakl bilan ham farqlanadi. */
+.runtime-banner.warn{border-color:var(--warn);background:var(--warn-soft);color:var(--warn-text)}
+.runtime-banner.warn>.ico{color:var(--warn-text)}
+.confidence-chip{display:inline-flex;align-items:center;gap:6px;min-height:22px;padding:0 8px;border:1px solid transparent;border-radius:5px;font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;vertical-align:middle;background:var(--neutral-soft);color:var(--neutral-text)}
+.confidence-chip::before{content:'';flex:none;width:8px;height:8px;background:currentColor}
+.confidence-chip.level-confirmed{background:var(--ok-soft);color:var(--ok-text)}
+.confidence-chip.level-confirmed::before{clip-path:circle(50%)}
+.confidence-chip.level-likely{background:var(--medium-soft);color:var(--medium-text)}
+.confidence-chip.level-likely::before{clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%)}
+.confidence-chip.level-tentative{background:var(--warn-soft);color:var(--warn-text)}
+.confidence-chip.level-tentative::before{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.confidence-chip.level-unverifiable{background:var(--neutral-soft);color:var(--neutral-text);border-color:var(--border-strong)}
+.confidence-chip.level-unverifiable::before{clip-path:inset(40% 0)}
+.confidence-chip.level-false_positive{background:transparent;color:var(--text-2);border:1px dashed var(--border-strong);text-decoration:line-through}
+.confidence-chip.level-false_positive::before{clip-path:polygon(20% 0,50% 30%,80% 0,100% 20%,70% 50%,100% 80%,80% 100%,50% 70%,20% 100%,0 80%,30% 50%,0 20%)}
+.runtime-confidence{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 6px}
+.runtime-timeline{list-style:none;margin:8px 0 12px;padding:0 0 0 14px;border-left:2px solid var(--border-strong)}
+.runtime-timeline>li{position:relative;padding:4px 0 8px 12px;font-size:13.5px;line-height:1.5;color:var(--text-2)}
+.runtime-timeline>li::before{content:'';position:absolute;left:-21px;top:11px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.runtime-timeline>li>strong{color:var(--text)}
+.runtime-timeline small{display:block}
+.runtime-retest-result{margin:0 0 12px;padding:12px 14px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2)}
+.runtime-retest-result>strong{font-size:15px;color:var(--text)}
+.runtime-retest-result>p{margin:6px 0 0;color:var(--text-2);line-height:1.55}
+.runtime-retest-result.closed{border-color:var(--ok);background:var(--ok-soft)}
+.runtime-retest-result.present{border-color:var(--critical);background:var(--critical-soft)}
+.runtime-retest-result.insufficient{border-color:var(--warn);background:var(--warn-soft)}
+.runtime-inline-form{margin:12px 0 16px}
+.runtime-inline-form fieldset{margin:0;padding:0;border:0}
+.runtime-inline-form input[type=number]{max-width:160px}
+.runtime-connection{margin:14px 0;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface-2)}
+.runtime-connection>header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px}
+.runtime-connection>header strong{font-size:15px;color:var(--text)}
+.runtime-connection .runtime-banner{margin:0 0 12px}
+.runtime-connection-privilege{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.runtime-connection-privilege>span:first-child{display:inline-block;margin-right:10px;font-size:13px;font-weight:600;color:var(--text-2)}
+.runtime-connection-privilege p{margin:8px 0 0;color:var(--text-2);font-size:14px;line-height:1.55}
+.runtime-chart-figure{margin:12px 0}
+.runtime-chart-scroll{overflow-x:auto;padding:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2)}
+.runtime-chart{display:block;width:100%;min-width:640px;height:auto}
+.runtime-chart .grid{stroke:var(--border);stroke-width:1}
+.runtime-chart .axis,.runtime-chart .axis-title{fill:var(--text-2);font-size:12px;font-family:inherit}
+.runtime-chart-figure .line{fill:none;stroke-width:2.25;stroke:var(--c)}
+.runtime-chart-figure .mk{fill:var(--c);stroke:var(--c);stroke-width:2}
+.runtime-chart-figure .mk.hollow{fill:var(--surface-2)}
+.c-critical{--c:var(--critical)}.c-high{--c:var(--high)}.c-medium{--c:var(--medium)}.c-low{--c:var(--low)}.c-neutral{--c:var(--text-2)}
+.runtime-chart-legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin:10px 0 0;padding:0;list-style:none;font-size:13px;color:var(--text-2)}
+.runtime-chart-legend li{display:flex;align-items:center;gap:8px;min-height:24px}
+.runtime-nowrap{white-space:nowrap}
+.runtime-plain-list{list-style:none;padding-left:0}

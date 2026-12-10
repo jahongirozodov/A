@@ -1,0 +1,208 @@
+"""REP-09: the observation map of an audit as SVG and PNG, drawn locally (no external renderer, no network, no web font).
+
+The map shows what the audit observed and nothing else: one card per observed device, grouped by category, with the audit's observation point on top. A line
+joins the observation point to a group; it means "observed by the auditor", never a physical link: no link between two devices is invented. A legend, the
+audit's scope, source and date, the confidentiality marking and the snapshot hash are part of every map. Both formats are drawn from the same scene, so
+they cannot differ.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import ipaddress
+from html import escape
+
+CATEGORY_ORDER = ("server", "network", "workstation", "camera", "printer", "other")
+CATEGORY_LABELS = {"server": "Serverlar", "network": "Tarmoq qurilmalari", "workstation": "Ishchi stansiyalar", "camera": "Kameralar", "printer": "Printerlar", "other": "Boshqa / noma’lum"}
+STATUS = {"checked": ("To‘liq tekshirilgan", "#2fbf9b"), "limited": ("Cheklangan", "#e0b04a"), "unreachable": ("Javobsiz", "#e0735f")}
+UNKNOWN_STATUS = "#8fa3b3"
+MAX_PNG_SIDE = 20000
+STYLES = {"title": (24, True, "#dfedf0"), "meta": (12, False, "#9fb4c3"), "ip": (16, True, "#d6f4ea"), "name": (13, False, "#c3d4de"), "group": (14, True, "#dfedf0"),
+          "mark": (14, True, "#f1d48a"), "note": (12, False, "#b4c6d2")}
+BACKGROUND, CARD, CARD_LINE, LINE = "#111e2b", "#1a2c3b", "#35505d", "#4d6b78"
+CARD_W, CARD_H, GAP, MARGIN = 258, 112, 24, 42
+
+
+def _ip_key(device):
+    try:
+        return (0, int(ipaddress.ip_address(str(device.get("ip")))), "")
+    except ValueError:
+        return (1, 0, str(device.get("ip") or ""))
+
+
+ip_key = _ip_key  # the same order the map uses, for the technical report's topology table
+
+
+def _group_of(device):
+    value = str(device.get("category") or "")
+    return value if value in CATEGORY_LABELS else "other"
+
+
+def _columns(count):
+    return 4 if count <= 80 else 6 if count <= 300 else 8
+
+
+def _services(device):
+    ports = [str(item.get("port")) for item in device.get("services", []) if isinstance(item, dict) and item.get("port") is not None]
+    return ", ".join(ports) or "Servis dalili yo‘q"
+
+
+def _text(value):
+    return " ".join(str(value if value is not None else "—").split())
+
+
+def build_scene(ctx) -> dict:
+    """The drawing as a list of primitives (``rect``, ``text``, ``line``, ``image``) plus its size."""
+    devices = [item for item in ctx["devices"] if isinstance(item, dict)]
+    run = ctx["snapshot"]
+    columns = _columns(len(devices))
+    width = max(1200, 2 * MARGIN + columns * CARD_W + (columns - 1) * GAP)
+    items = []
+
+    def rect(x, y, w, h, fill, stroke=None, radius=8, dash=False):
+        items.append(("rect", x, y, w, h, fill, stroke, radius, dash))
+
+    def text(x, y, value, style, anchor="start"):
+        items.append(("text", x, y, _text(value), style, anchor))
+
+    def line(points, color=LINE, dash=True):
+        items.append(("line", points, color, dash))
+
+    y = 30
+    if ctx.get("logo"):
+        from PIL import Image
+        with Image.open(io.BytesIO(ctx["logo"])) as image:
+            scale = min(150 / image.width, 44 / image.height)
+            logo_w, logo_h = max(1, round(image.width * scale)), max(1, round(image.height * scale))
+        items.append(("image", MARGIN, y - 4, logo_w, logo_h, ctx["logo"]))
+        text(MARGIN + logo_w + 16, y + 20, ctx["organization"], "group")
+        y += logo_h + 8
+    else:
+        text(MARGIN, y + 10, ctx["organization"], "group")
+        y += 26
+    marking = ctx.get("marking")
+    if marking:
+        text(width - MARGIN, 36, marking, "mark", "end")
+    text(MARGIN, y + 24, "ARKON · Audit kuzatuv xaritasi", "title")
+    meta = [f"Audit: {run.get('auditId') or '—'} · manba: {run.get('source') or '—'} · {len(devices)} ta kuzatilgan aktiv",
+            f"Doira (scope): {_text(run.get('scope'))[:160] or '—'}",
+            f"Audit sanasi: {str(run.get('finishedAt') or run.get('startedAt') or '—')[:19]} · xarita yaratilgan: {ctx['generatedAt'][:19]}"]
+    if ctx.get("masking"):
+        meta.append(ctx["masking"])
+    for index, row in enumerate(meta):
+        text(MARGIN, y + 52 + index * 20, row, "meta")
+    y += 52 + len(meta) * 20 + 12
+    # Legend: what the colours, the card and the line mean.
+    rect(MARGIN, y, width - 2 * MARGIN, 64, "#162636", CARD_LINE, 8)
+    text(MARGIN + 14, y + 22, "Shartli belgilar", "group")
+    x = MARGIN + 170
+    for label, color in [*STATUS.values(), ("Holat noma’lum", UNKNOWN_STATUS)]:
+        rect(x, y + 10, 16, 16, color, None, 3)
+        text(x + 24, y + 23, label, "meta")
+        x += 24 + 9 * len(label) + 28
+    line([(x, y + 18), (x + 40, y + 18)])
+    text(x + 50, y + 23, "Auditor kuzatuvi (fizik ulanish emas)", "meta")
+    text(MARGIN + 14, y + 50, "Karta: IP, nomi, kuzatilgan portlar, tekshiruv holati. Qurilmalar orasidagi ulanishlar topilmagan va chizilmagan.", "note")
+    y += 84
+    rect(width / 2 - 110, y, 220, 44, "#205c57", "#44b99c", 8)
+    text(width / 2, y + 28, "Audit kuzatuv nuqtasi", "ip", "middle")
+    anchor_y = y + 44
+    y += 44 + 34
+    groups = {key: sorted([item for item in devices if _group_of(item) == key], key=_ip_key) for key in CATEGORY_ORDER}
+    for key in CATEGORY_ORDER:
+        members = groups[key]
+        if not members:
+            continue
+        line([(width / 2, anchor_y), (width / 2, y - 14), (MARGIN + 6, y - 14), (MARGIN + 6, y + 4)])
+        text(MARGIN + 18, y + 16, f"{CATEGORY_LABELS[key]} ({len(members)})", "group")
+        y += 34
+        for index, device in enumerate(members):
+            cx = MARGIN + (index % columns) * (CARD_W + GAP)
+            cy = y + (index // columns) * (CARD_H + 18)
+            label, color = STATUS.get(str(device.get("status")), (_text(device.get("status")) if device.get("status") else "Holat noma’lum", UNKNOWN_STATUS))
+            rect(cx, cy, CARD_W, CARD_H, CARD, CARD_LINE, 8)
+            rect(cx, cy + 8, 5, CARD_H - 16, color, None, 2)
+            text(cx + 18, cy + 28, device.get("ip"), "ip")
+            text(cx + 18, cy + 52, _text(device.get("name"))[:31], "name")
+            text(cx + 18, cy + 77, "Portlar: " + _services(device)[:30], "meta")
+            text(cx + 18, cy + 98, label[:35], "meta")
+        y += ((len(members) - 1) // columns + 1) * (CARD_H + 18) + 18
+    if not devices:
+        text(MARGIN, y + 10, "Bu auditda kuzatilgan aktiv yo‘q.", "name")
+        y += 40
+    text(MARGIN, y + 16, "Snapshot SHA-256: " + ctx["sha256"], "meta")
+    if marking:
+        text(MARGIN, y + 38, marking, "mark")
+        y += 22
+    return {"width": width, "height": y + 40, "items": items}
+
+
+def render_svg(scene) -> bytes:
+    parts = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{scene['width']}' height='{scene['height']}' viewBox='0 0 {scene['width']} {scene['height']}' role='img' aria-label='Audit kuzatuv xaritasi'>",
+             "<style>text{font-family:'Segoe UI',Arial,sans-serif}" + "".join(f".{name}{{font-size:{size}px;{'font-weight:700;' if bold else ''}fill:{fill}}}" for name, (size, bold, fill) in STYLES.items()) + "</style>",
+             f"<rect width='{scene['width']}' height='{scene['height']}' fill='{BACKGROUND}'/>"]
+    for item in scene["items"]:
+        kind = item[0]
+        if kind == "rect":
+            _, x, y, w, h, fill, stroke, radius, dash = item
+            parts.append(f"<rect x='{x:g}' y='{y:g}' width='{w:g}' height='{h:g}' rx='{radius}' fill='{fill}'" + (f" stroke='{stroke}'" if stroke else "") + "/>")
+        elif kind == "text":
+            _, x, y, value, style, anchor = item
+            parts.append(f"<text x='{x:g}' y='{y:g}' class='{style}' text-anchor='{anchor}'>{escape(value)}</text>")
+        elif kind == "line":
+            _, points, color, dash = item
+            path = "M" + " L".join(f"{px:g} {py:g}" for px, py in points)
+            parts.append(f"<path d='{path}' stroke='{color}' stroke-width='1.5' fill='none'" + (" stroke-dasharray='5 4'" if dash else "") + "/>")
+        elif kind == "image":
+            _, x, y, w, h, png = item
+            parts.append(f"<image x='{x:g}' y='{y:g}' width='{w:g}' height='{h:g}' href='data:image/png;base64,{base64.b64encode(png).decode('ascii')}'/>")
+    parts.append("</svg>")
+    return "".join(parts).encode("utf-8")
+
+
+def render_png(scene, fonts) -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+    if scene["height"] > MAX_PNG_SIDE or scene["width"] > MAX_PNG_SIDE:
+        raise ValueError("PNG xarita juda katta: barcha aktivlar uchun SVG eksportdan foydalaning.")
+    regular, bold = fonts
+    cache = {}
+
+    def font(style):
+        if style not in cache:
+            size, strong, _ = STYLES[style]
+            cache[style] = ImageFont.truetype(str(bold if strong else regular), size)
+        return cache[style]
+    canvas = Image.new("RGB", (int(scene["width"]), int(scene["height"])), BACKGROUND)
+    draw = ImageDraw.Draw(canvas)
+    for item in scene["items"]:
+        kind = item[0]
+        if kind == "rect":
+            _, x, y, w, h, fill, stroke, radius, dash = item
+            draw.rounded_rectangle((x, y, x + w, y + h), radius=radius, fill=fill, outline=stroke)
+        elif kind == "text":
+            _, x, y, value, style, anchor = item
+            drawn = font(style)
+            left = x
+            if anchor != "start":
+                span = draw.textlength(value, font=drawn)
+                left = x - span if anchor == "end" else x - span / 2
+            draw.text((left, y), value, font=drawn, fill=STYLES[style][2], anchor="ls")
+        elif kind == "line":
+            _, points, color, dash = item
+            for start, end in zip(points, points[1:]):
+                if not dash:
+                    draw.line([start, end], fill=color, width=2)
+                    continue
+                length = max(abs(end[0] - start[0]), abs(end[1] - start[1]))
+                steps = int(length // 9) + 1
+                for step in range(steps):
+                    a, b = step * 9 / max(length, 1), min(step * 9 + 5, length) / max(length, 1)
+                    draw.line([(start[0] + (end[0] - start[0]) * a, start[1] + (end[1] - start[1]) * a), (start[0] + (end[0] - start[0]) * b, start[1] + (end[1] - start[1]) * b)], fill=color, width=2)
+        elif kind == "image":
+            _, x, y, w, h, png = item
+            with Image.open(io.BytesIO(png)) as picture:
+                picture = picture.convert("RGBA").resize((max(1, int(w)), max(1, int(h))), Image.Resampling.LANCZOS)
+            canvas.paste(picture, (int(x), int(y)), picture)
+    output = io.BytesIO()
+    canvas.save(output, format="PNG")
+    return output.getvalue()

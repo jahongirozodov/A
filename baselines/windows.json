@@ -1,0 +1,49 @@
+{
+  "schema": "arkon-baseline-1",
+  "version": "1.0",
+  "date": "2026-12-09",
+  "status": "ARKON tavsiyasi (sertifikatlanmagan)",
+  "notice": "Bu ARKON tomonidan tuzilgan boshlang‘ich tavsiya. U CIS, Microsoft, NIST yoki boshqa tashkilot tomonidan sertifikatlanmagan va ularning rasmiy talabi emas. Qiymatlar ehtiyotkor tanlangan; o‘z tashkilotingiz talablariga moslab ko‘rib chiqing.",
+  "id": "windows",
+  "title": "Windows ish stansiyalari va serverlari",
+  "platform": "Windows",
+  "summary": "Lokal hisoblar, parol qoidalari, ekran bloklash, jurnal hajmi va Defender imzosi yoshi.",
+  "sources": [
+    {
+      "title": "ARKON ichki tavsiyasi",
+      "kind": "arkon",
+      "note": "Umumiy amaliyotdagi ehtiyotkor qiymatlar; tashqi standartdan nusxa olinmagan va tasdiqlanmagan."
+    },
+    {
+      "title": "Microsoft hujjatlari bilan solishtirish",
+      "kind": "note",
+      "note": "Qiymatlarni Microsoft Security Baseline hujjatlari bilan o‘zingiz solishtiring; ARKON ularni nusxalamagan."
+    }
+  ],
+  "policy": {
+    "windowsPolicy": {
+      "inactiveAccountDays": 90,
+      "passwordMinLength": 12,
+      "passwordHistoryMin": 10,
+      "lockoutThresholdMax": 10,
+      "passwordComplexityRequired": true,
+      "screenLockMaxSeconds": 900,
+      "securityLogMinMB": 128,
+      "forbiddenServices": [
+        "TlntSvr"
+      ]
+    },
+    "platformThresholds": {
+      "windowsDefenderSignatureAgeMaxDays": 7
+    }
+  },
+  "rationale": {
+    "windowsPolicy.inactiveAccountDays": "90 kun ishlatilmagan lokal hisob odatda keraksiz hisob belgisi.",
+    "windowsPolicy.passwordMinLength": "12 belgi: qisqa parollarga qarshi ehtiyotkor minimum.",
+    "windowsPolicy.lockoutThresholdMax": "Noto‘g‘ri parol urinishlaridan keyin hisob 10 urinishdan kechikmay bloklanishi kerak.",
+    "windowsPolicy.screenLockMaxSeconds": "Ekran 15 daqiqada bloklanishi kerak.",
+    "windowsPolicy.securityLogMinMB": "Security jurnali juda kichik bo‘lsa, hodisalar tez ustiga yoziladi.",
+    "windowsPolicy.forbiddenServices": "Telnet xizmati (TlntSvr) ochiq matnda ishlaydi va hozir deyarli ishlatilmaydi.",
+    "platformThresholds.windowsDefenderSignatureAgeMaxDays": "Defender imzolari 7 kundan eski bo‘lmasligi kerak."
+  }
+}

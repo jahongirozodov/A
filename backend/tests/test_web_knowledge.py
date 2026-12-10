@@ -14,7 +14,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from backend.arkon import __version__, network
-from backend.arkon.engine import AuditEngine, _web_banner_observations
+from backend.arkon.engine import AuditEngine, _candidates_cut, _product_rows, _web_banner_observations
+from backend.arkon.knowledge_catalog import InventoryVersion
+from backend.arkon.retest import evaluate
+from backend.arkon.vuln_records import build_records
 from backend.arkon.knowledge import KnowledgeStore
 from backend.arkon.storage import canonical
 from backend.tests.test_engine import authorized, until
@@ -262,6 +265,61 @@ class EndToEndTests(KnowledgeBase):
             engine._match_web_banners(run, device)
         self.assertEqual(one(device, "WEB-08")["outcome"], "observed")
         self.assertEqual(len(device["advisories"]), 1)
+
+
+class ProductRowTests(unittest.TestCase):
+    """The per-product ``checked`` flag a retest relies on: true only when the base compared the product and left nothing open for it."""
+
+    def test_a_product_is_checked_only_when_the_base_compared_it_and_nothing_was_left_open(self):
+        products = [InventoryVersion("alpha", "1.0", "linux-package", "LIN-PACKAGES", "a" * 64, source_package="alpha-src", source_version="1.0-1"),
+                    InventoryVersion("beta", "2.0", "linux-package", "LIN-PACKAGES", "a" * 64, source_package="beta-src", source_version="2.0-1"),
+                    InventoryVersion("Gamma", "3.0", "linux-package", "LIN-PACKAGES", "a" * 64, source_package="gamma-src", source_version="3.0-1"),
+                    InventoryVersion("delta", "4.0", "linux-package", "LIN-PACKAGES", "a" * 64, source_package="delta-src", source_version="4.0-1")]
+        matched = SimpleNamespace(checked={0, 1, 2},
+                                  unsupported=[{"id": "DSA-1", "sourcePackage": "beta-src", "installedSourceVersion": "2.0-1", "inventoryEvidenceSha256": "a" * 64}],
+                                  ambiguous=[{"reason": "ambiguous_binding", "observedProduct": "gamma", "observedVersion": "3.0", "evidenceKind": "linux-package"}])
+        rows = _product_rows(products, matched, 200)
+        self.assertEqual([(row["product"], row["checked"]) for row in rows], [("alpha", True), ("beta", False), ("Gamma", False), ("delta", False)])
+        self.assertEqual(rows[0], {"product": "alpha", "version": "1.0", "kind": "linux-package", "checked": True})
+
+    def test_an_unsupported_row_of_another_package_does_not_uncheck_a_product(self):
+        item = InventoryVersion("alpha", "1.0", "linux-package", "LIN-PACKAGES", "a" * 64, source_package="alpha-src", source_version="1.0-1")
+        matched = SimpleNamespace(checked={0}, unsupported=[{"sourcePackage": "other-src", "installedSourceVersion": "1.0-1", "inventoryEvidenceSha256": "a" * 64}], ambiguous=[])
+        self.assertTrue(_product_rows([item], matched, 200)[0]["checked"])
+
+    def test_the_list_is_cut_at_the_limit_and_a_matcher_without_open_rows_is_accepted(self):
+        items = [InventoryVersion(f"p{index}", "1.0", "web-banner", "WEB-02", None) for index in range(5)]
+        rows = _product_rows(items, SimpleNamespace(checked={0, 4}), 3)
+        self.assertEqual([(row["product"], row["checked"]) for row in rows], [("p0", True), ("p1", False), ("p2", False)])
+
+    def test_candidate_cut_is_read_from_the_device_limitations(self):
+        self.assertFalse(_candidates_cut({"limitations": ["Boshqa cheklov."]}))
+        self.assertFalse(_candidates_cut({}))
+        self.assertTrue(_candidates_cut({"limitations": ["Advisory nomzodlari 500 yozuv chegarasiga yetdi; qolgan mosliklar ko‘rsatilmagan."]}))
+
+
+class RetestEvidenceTests(KnowledgeBase):
+    """The evidence the engine really writes is what ``retest.evaluate`` can close on: end to end, with the real matcher."""
+
+    def serve(self, banner, matcher):
+        return self.audit(response("200 OK", [HTML, *([("Server", banner)] if banner else [])]), matcher)
+
+    def test_banner_rows_carry_the_checked_flag_and_the_cut_flags(self):
+        _status, matcher = self.install([RANGE, EXACT])
+        snapshot, _port = self.serve("nginx/1.18.0", matcher)
+        details = one(snapshot["devices"][0], "WEB-08")["evidence"]["details"]
+        self.assertEqual(details["products"], [{"product": "nginx", "version": "1.18.0", "kind": "web-banner", "checked": True}])
+        self.assertEqual((details["productsTruncated"], details["candidatesTruncated"]), (False, False))
+
+    def test_a_new_banner_version_the_base_compared_closes_the_candidate_and_anything_else_does_not(self):
+        _status, matcher = self.install([RANGE, EXACT])
+        before, _port = self.serve("nginx/1.18.0", matcher)
+        record = next(item for item in build_records(before) if item["candidateIds"])
+        outcomes = {}
+        for banner in ("nginx/1.24.0", "nginx/1.18.0", "nginx/1.24.0b", None):
+            fresh, _port = self.serve(banner, matcher)
+            outcomes[banner] = evaluate(record, before, fresh)["outcome"]
+        self.assertEqual(outcomes, {"nginx/1.24.0": "closed", "nginx/1.18.0": "present", "nginx/1.24.0b": "insufficient", None: "insufficient"})
 
 
 if __name__ == "__main__":

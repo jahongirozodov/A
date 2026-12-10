@@ -1,4 +1,6 @@
+import ast
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import stat
@@ -29,6 +31,7 @@ APP_FILES = {
     "assets/fonts/OpenSans-Regular.woff": b"font",
     "assets/fonts/OpenSans-Semibold.woff": b"font",
     "docs/check-catalog.json": b"[]",
+    "baselines/arkon-default.json": b"{}",
     "requirements-windows.lock": b"pinned lock",
     "trust/README.md": b"trust instructions",
 }
@@ -184,6 +187,92 @@ class PortableRebuildTests(unittest.TestCase):
             stream.write(b"\x07")  # Reserved DEFLATE block type.
 
         self.assert_rejected(self.rebuild(), "siqilgan ma’lumoti buzilgan")
+
+
+class RealSourcePackagingTests(unittest.TestCase):
+    """The portable rebuild copies backend/arkon/*.py only; every module the app imports must be in that set."""
+
+    REPOSITORY = Path(__file__).resolve().parents[2]
+    SCORING_MODULES = (
+        "cvss", "knowledge_scores", "knowledge_search", "simple_yaml", "nuclei_templates",
+        "nuclei_adapter", "vendor_advisories", "candidate_risk",
+        "vuln_confidence", "vuln_records", "vuln_history", "vuln_web", "retest", "safe_confirmation", "knowledge_age",
+    )
+    RISK_AND_CONNECTION_MODULES = (
+        "risk_model", "risk_assess", "risk_inputs", "risk_reassess", "risk_register",
+        "connection_methods", "connection_errors", "account_privilege",
+    )
+
+    SETTINGS_MODULES = (
+        "risk_settings", "policy_versions", "software_lists", "baselines", "finding_exceptions", "general_settings",
+        "netsource", "credential_probe", "report_template", "retention", "license_state",
+    )
+
+    REPORT_MODULES = (
+        "normative", "audit_comparison", "remediation_plan", "report_sections", "report_topology",
+        "report_masking", "report_integrity", "report_service",
+    )
+
+    @classmethod
+    def packaged(cls):
+        spec = importlib.util.spec_from_file_location("rebuild_portable_under_test", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return set(module.app_files(cls.REPOSITORY))
+
+    def test_vulnerability_base_modules_are_packaged(self):
+        names = self.packaged()
+        for module in self.SCORING_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+
+    def test_settings_modules_and_every_builtin_baseline_are_packaged(self):
+        names = self.packaged()
+        for module in self.SETTINGS_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+        on_disk = {f"baselines/{path.name}" for path in (self.REPOSITORY / "baselines").glob("*.json")}
+        self.assertGreaterEqual(len(on_disk), 5, "ARKON default, Windows, Linux, AD and Network baselines are shipped")
+        self.assertTrue(on_disk <= names, sorted(on_disk - names))
+
+    def test_a_source_tree_without_baselines_is_refused_instead_of_packaged_without_them(self):
+        spec = importlib.util.spec_from_file_location("rebuild_portable_empty", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "backend" / "arkon").mkdir(parents=True)
+            (root / "baselines").mkdir()
+            with self.assertRaises((ValueError, FileNotFoundError, OSError)):
+                module.app_files(root)
+
+    def test_report_and_normative_modules_are_packaged(self):
+        names = self.packaged()
+        for module in self.REPORT_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+
+    def test_risk_and_connection_modules_are_packaged(self):
+        names = self.packaged()
+        for module in self.RISK_AND_CONNECTION_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+
+    def test_relative_imports_resolve_to_packaged_modules_and_no_subpackage_is_left_out(self):
+        names = self.packaged()
+        package = self.REPOSITORY / "backend" / "arkon"
+        self.assertEqual([item.name for item in package.iterdir() if item.is_dir() and item.name != "__pycache__"], [])
+        self.assertIn("backend/arkon/__init__.py", names)
+        initial = ast.parse((package / "__init__.py").read_text(encoding="utf-8"))
+        defined = {target.id for node in ast.walk(initial) if isinstance(node, ast.Assign)
+                   for target in node.targets if isinstance(target, ast.Name)}
+        missing = []
+        for path in sorted(package.glob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.level == 1:
+                    targets = [node.module] if node.module else [alias.name for alias in node.names]
+                    for target in targets:
+                        if node.module is None and target in defined:
+                            continue  # from . import __version__ comes from the packaged __init__.py
+                        if f"backend/arkon/{target.split('.')[0]}.py" not in names:
+                            missing.append(f"{path.name} -> {target}")
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":

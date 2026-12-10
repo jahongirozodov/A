@@ -452,6 +452,7 @@ def parse_import(filename, blob, scope=None):
                        "Import jonli qamrov va muvofiqlik natijalariga qo‘shilmaydi."]
         if any("activeDirectory" in sections for sections in configurations.values()):
             limitations.append("AD maxsus parol siyosatlari uchun hisobga tatbiq etilgan siyosat baholanmagan.")
+            limitations.append("GPO e’lonlari faqat taqdim etilgan GptTmpl.inf va Registry.pol matnidan o‘qiladi (SYSVOL o‘qilmaydi); u kimga tatbiq etilishi va mashinaning amaldagi sozlamasi baholanmagan.")
     elif configuration_format == DEVICE_CONFIGURATION_FORMAT:
         coverage = dict.fromkeys(coverage, 0)
         limitations = ["Sozlamalar operator taqdim etgan qurilma konfiguratsiyasi faylidan olingan.",

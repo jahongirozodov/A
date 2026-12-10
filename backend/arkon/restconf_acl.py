@@ -12,6 +12,7 @@ import ssl
 import time
 from typing import Callable
 
+from . import netsource
 from .network import check, evidence
 from .network_profiles import certificate_name, expected_model, local_ca_path, single_target_ip
 
@@ -130,6 +131,9 @@ def _get(ip: str, port: int, identity: str, path: str, authorization: str,
     try:
         with socket.socket(family, socket.SOCK_STREAM) as raw:
             raw.settimeout(_remaining(deadline))
+            source = netsource.source_for(ip)  # SET-03: the operator's chosen source address, if any
+            if source is not None:
+                raw.bind(source)
             raw.connect((ip, port))
             raw.settimeout(_remaining(deadline))
             with context.wrap_socket(raw, server_hostname=identity) as connection:

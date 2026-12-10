@@ -16,7 +16,7 @@ $runtime = $inputManifest | Where-Object Name -eq 'ARKON_Desktop_Windows_x64_v2.
   --output '../artifacts/ARKON_Desktop_2.0.1_x64_portable.zip'
 ```
 
-`docs/WINDOWS_PORTABLE_REBUILD.json` joriy ilova versiyasi va manba fayllari xeshlarini, asl runtime arxivini hamda dependency lock xeshini o‘zaro bog‘laydi. Paketdagi CycloneDX va runtime provenance hujjatlari asl runtime yig‘imidan olingan. Paket ochilgandan yoki o‘rnatilgandan keyin tasdiqlangan emitentning ochiq kalitlarini `knowledge-public.pem` yoki `license-public.pem` nomi bilan joylang. Portable layout uchun `trust/`, compiled layout uchun `_internal/trust/` ishlatiladi. Yig‘ish papkasining `trust` katalogiga faqat `README.md` kiradi.
+`docs/WINDOWS_PORTABLE_REBUILD.json` joriy ilova versiyasi va manba fayllari xeshlarini, asl runtime arxivini hamda dependency lock xeshini o‘zaro bog‘laydi. Paketdagi CycloneDX va runtime provenance hujjatlari asl runtime yig‘imidan olingan. Paket ochilgandan yoki o‘rnatilgandan keyin tasdiqlangan emitentning ochiq kalitlarini `knowledge-public.pem` yoki `license-public.pem` nomi bilan joylang. Portable layout uchun `trust/`, compiled layout uchun `_internal/trust/` ishlatiladi. Yig‘ish papkasining `trust` katalogiga faqat `README.md` kiradi. Portable ZIP va compiled paket manba `baselines/*.json` fayllarini (SET-10: ARKON default, Windows, Linux, AD, Network) ham olib o‘tadi: ularsiz paket yig‘ilmaydi, chunki dastur ular bilan baseline ro‘yxatini tuzadi. Compiled paketda ular `--add-data` orqali `baselines` katalogiga, portable paketda ildizdagi `baselines/` ga joylanadi.
 
 ## Windows installer yig‘ish
 

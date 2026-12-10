@@ -92,7 +92,7 @@ Qurilma holatlari:
 | `limited` | Ruxsat cheklovi; tekshirilgan deb hisoblanmaydi |
 | `unreachable` | Namuna urinishida javob olinmagan; o‘chirilgan deb xulosa qilinmaydi |
 
-Modul identifikatorlari: `preflight`, `discovery`, `device-checks`, `advanced-ad`, `report`. Modul holatlari: `waiting`, `running`, `complete`, `limited`. Kengaytirilgan AD moduli tekshiruv bosqichidan boshlab `limited`: haqiqiy hisob va haqiqiy AD tekshiruvi mavjud emas.
+Modul identifikatorlari: `preflight`, `discovery`, `device-checks`, `advanced-ad`, `report`. Modul holatlari: `waiting`, `running`, `complete`, `limited`. Kengaytirilgan AD moduli tekshiruv bosqichidan boshlab `limited`: haqiqiy hisob va haqiqiy AD tekshiruvi mavjud emas. Bu faqat namoyish adapteriga tegishli; haqiqiy auditda AD katalogi nazoratlari (AD-001…044) hisob va scope ichidagi domen kontrollerida ishlaydi: [LOCAL_API.md](LOCAL_API.md#active-directory-katalogi-ad-001ad-044).
 
 Sakkiz hostli to‘liq namoyishda 6 ta qurilma `checked`, 1 ta `limited`, 1 ta `unreachable`; to‘rtta namuna topilma bo‘ladi. Cheklangan va javobsiz qurilmalarga topilma yo‘qligi asosida «xavfsiz» bahosi berilmaydi. Hisob invarianti:
 

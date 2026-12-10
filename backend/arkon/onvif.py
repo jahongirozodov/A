@@ -27,6 +27,7 @@ from .network import check, clean_text, evidence, finding
 from .onvif_services import (BY_NAME, TDS, TOKEN, TT, SERVICE_NAMESPACES, capability_endpoints,  # TT, TDS: namespaces other modules read from here
                              children_of as _children, safe_url as _safe_url, text_of as _text)
 from .scope import address_in_scope
+from . import netsource
 
 SOAP = "http://www.w3.org/2003/05/soap-envelope"
 WSSE = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd"
@@ -143,7 +144,7 @@ def _post(ip: str, port: int, identity: str, path: str, operation: str, body: by
     if authorization:
         headers.append("Authorization: " + authorization)
     request = ("\r\n".join(headers) + "\r\n\r\n").encode("ascii") + body
-    with socket.create_connection((ip, port), timeout=timeout) as raw:
+    with netsource.create_connection((ip, port), timeout=timeout) as raw:
         raw.settimeout(max(.01, deadline - time.monotonic()))
         with context.wrap_socket(raw, server_hostname=identity) as connection:
             connection.settimeout(max(.01, deadline - time.monotonic()))

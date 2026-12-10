@@ -15,6 +15,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from .tls_versions import probe_protocols
 from .web_http import INVALID_REDIRECT, https_redirect_state, parse_head
+from . import netsource
 
 DEFAULT_PORTS = [22, 80, 443, 445, 3389, 5986, 8080, 8443]
 PORT_HINTS = {21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS/TCP",
@@ -231,7 +232,7 @@ def _tls_probe(ip: str, port: int, timeout: float, server_name: str | None,
     http_details = None
     try:
         verified_context = context or ssl.create_default_context()
-        with socket.create_connection((ip, port), timeout=timeout) as raw:
+        with netsource.create_connection((ip, port), timeout=timeout) as raw:
             with verified_context.wrap_socket(raw, server_hostname=identity) as secure:
                 details.update({"verified": True, "protocol": secure.version(),
                                 "cipher": secure.cipher()[0] if secure.cipher() else None,
@@ -252,7 +253,7 @@ def _tls_probe(ip: str, port: int, timeout: float, server_name: str | None,
             observation_context.check_hostname = False
             observation_context.verify_mode = ssl.CERT_NONE
             try:
-                with socket.create_connection((ip, port), timeout=timeout) as raw:
+                with netsource.create_connection((ip, port), timeout=timeout) as raw:
                     with observation_context.wrap_socket(raw, server_hostname=identity) as secure:
                         details.update({"certificateObservationOnly": True, "applicationDataSent": False,
                                         "protocol": secure.version(),
@@ -309,7 +310,7 @@ def inspect_host(ip: str, ports: list[int], timeout: float = 0.5,
         attempted.append(port)
         started = time.monotonic()
         try:
-            connection = socket.create_connection((ip, port), timeout=timeout)
+            connection = netsource.create_connection((ip, port), timeout=timeout)
         except ConnectionRefusedError:
             refused.append(port)
             active = True

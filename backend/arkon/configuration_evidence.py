@@ -4,9 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 
-from .apparmor_configuration import evaluate_apparmor_configuration
 from .device_configuration import DEVICE_EVALUATORS
-from .fgpp_configuration import evaluate_fgpp_configuration
+from .ad_gpo_configuration import evaluate_active_directory
+from .linux_configuration import evaluate_linux_configuration
 from .network import check
 from .storage import canonical
 from .windows_configuration import evaluate_windows_configuration
@@ -19,8 +19,8 @@ MAX_CONFIGURATION_ROWS = 500
 _EVALUATORS = {
     PLATFORM_CONFIGURATION_FORMAT: {
         "windows": evaluate_windows_configuration,
-        "linux": evaluate_apparmor_configuration,
-        "activeDirectory": evaluate_fgpp_configuration,
+        "linux": evaluate_linux_configuration,
+        "activeDirectory": evaluate_active_directory,
     },
     DEVICE_CONFIGURATION_FORMAT: DEVICE_EVALUATORS,
 }

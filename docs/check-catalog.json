@@ -21,56 +21,56 @@
       "title": "Domenli va domensiz muhitlarni qo‘llab-quvvatlash.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "PRODUCT.md: lokal xizmat domen a’zoligisiz ishlaydi. collectors.py: LDAPS orqali AD dalili olinadi. Domenli va domensiz Windows muhitlari qabul sinovidan o‘tmagan."
+      "acceptanceNote": "connection_methods.py va collectors.py: domenli va domensiz hisob turi saqlanadi, usul tanlashda hisobga olinadi. Testlar faqat nazoratli localhost va soxta javoblar bilan; real domenli va domensiz Windows muhiti sinalmagan. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-03",
       "title": "WinRM orqali ruxsatli masofaviy Windows auditi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "collectors.py: oldindan sozlangan WinRM HTTPS orqali tanlangan Windows ma’lumotlari o‘qiladi. VALIDATION.md: real WinRM hosti bilan moslik ochiq."
+      "acceptanceNote": "connection_methods.py va collectors.py: WinRM faqat HTTPS orqali, Kerberos/Negotiate/NTLM; Basic yoki HTTP rad etiladi. Windows yo‘li faqat soxta PowerShell javoblari bilan sinalgan, real WinRM hosti yo‘q. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-04",
       "title": "WMI/CIM orqali ruxsatli tizim ma’lumotlarini olish.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "collectors.py: CimSession orqali OS, yangilanishlar va tanlangan konfiguratsiya o‘qiladi. VALIDATION.md: CIM natijalari test javoblari bilan tekshirilgan."
+      "acceptanceNote": "collectors.py: CimSession orqali o‘qish tanlangan WinRM usuli bilan birga qayd etiladi. CIM natijalari test javoblari bilan tekshirilgan, real Windows hosti yo‘q. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-05",
       "title": "SSH orqali Linux auditi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "ARCHITECTURE.md: tasdiqlangan known_hosts orqali cheklangan read-only dalillar olinadi. VALIDATION.md: real SSH hostida qabul sinovi ochiq."
+      "acceptanceNote": "connection_methods.py va collectors.py: SSH kalit yoki parol bilan, faqat tasdiqlangan known_hosts (host kalitini mahkamlash); none, keyboard-interactive va agent rad etiladi. Testlar: test_connection_methods.py, test_connection_flow.py, test_connection_errors.py (127.0.0.1). Real SSH hostida qabul sinovi ochiq; validated false."
     },
     {
       "id": "CON-06",
       "title": "Domen va lokal hisoblarni qo‘llab-quvvatlash.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "storage.py va collectors.py: kerakli ulanish turi va qamrovi bilan hisob tanlanadi. Lokal va domen hisoblari real muhitlar kesimida sinalmagan."
+      "acceptanceNote": "connection_methods.py va storage.py: domen va lokal hisob turi alohida saqlanadi va tanlangan usulda qayd etiladi. Real domen va lokal hisoblar kesimida sinalmagan, Windows yo‘li soxta javoblar bilan. Real WinRM/SSH/AD laboratoriyasida qabul sinovi o‘tkazilmagan; validated false qoladi."
     },
     {
       "id": "CON-07",
       "title": "Hisobning haqiqiy vakolatlarini baholash.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "collectors.py: ayrim o‘qish amallari uchun ruxsat yetishmasligi qayd etiladi. Haqiqiy vakolatlarni to‘liq baholash mavjud emas."
+      "acceptanceNote": "account_privilege.py: daraja «to‘liq / cheklangan / noma’lum» faqat audit allaqachon bajargan o‘qishlar natijasidan xulosa qilinadi (rad etilgan o‘qish «cheklangan», javobsiz o‘qish «noma’lum»), vakolat oshirilmaydi. Hisobning haqiqiy huquqlari (guruh a’zoligi, token imtiyozlari, UAC, sudo) o‘qilmaydi, shuning uchun bu to‘liq baholash emas. Qolgan: faqat o‘qish dalili bilan haqiqiy vakolatni olish (Windowsda guruh va token, SSHda id va sudo -n -l) hamda localhost fixture testlari. Testlar: test_account_privilege.py, test_connection_flow.py. Real hisoblar bilan qabul sinovi ochiq."
     },
     {
       "id": "CON-08",
       "title": "Ruxsatli mavjud ulanish usulini tanlash; himoyani chetlab o‘tmaslik.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "collectors.py: ulanish usuli tanlangan hisob turiga va qamrovga bog‘liq. ARCHITECTURE.md: himoya sozlamalari o‘zgartirilmaydi. Avtomatik protokol tanlovi cheklangan."
+      "acceptanceNote": "connection_methods.py (select): faqat operator ruxsat bergan usul, pasaytirish va zaxira usulga o‘tish yo‘q, tanlangan usul dalilda (connection_method) qayd etiladi. Testlar: test_connection_methods.py, test_connection_flow.py. Real muhit bilan qabul sinovi ochiq."
     },
     {
       "id": "CON-09",
       "title": "Ulanishdagi xatolik sabablarini ko‘rsatish.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "collectors.py: vaqt chegarasi va ayrim ulanish xatolari ko‘rsatiladi. WinRM TLS, tarmoq yoki hisob xatolarini ayrim holatlarda bitta sabablar guruhi sifatida qaytaradi."
+      "acceptanceNote": "connection_errors.py: ulanish xatosining sababi va tavsiyasi o‘zbek tilida (tarmoq, TLS, hisob, host kaliti va boshqalar); xom xato matni saqlanmaydi, aniqlanmasa «noma’lum». Testlar: test_connection_errors.py, test_connection_flow.py (127.0.0.1 nazoratli serverlar). Real WinRM/AD/SSH xatolari bilan qabul sinovi ochiq."
     },
     {
       "id": "CON-10",
@@ -91,7 +91,7 @@
       "title": "Ixtiyoriy Local Collector — keyingi versiya, mahalliy imzolangan dalil eksporti.",
       "implementation": "not_implemented",
       "validated": false,
-      "acceptanceNote": "TZ v1.2, 4.1-bo‘lim: imzolangan dalil eksporti bilan ixtiyoriy Local Collector keyingi versiyaga qoldirilgan."
+      "acceptanceNote": "TZ v1.2, 4.1-bo‘lim: imzolangan dalil eksporti bilan ixtiyoriy Local Collector keyingi versiyaga qoldirilgan. Bu paketda kollektor ham, imzolangan dalil import formati ham kiritilmadi; LOCAL_API.md bunda faqat chegarani bayon qiladi."
     },
     {
       "id": "LAN-01",
@@ -259,308 +259,308 @@
       "title": "Domen nomi va infratuzilmasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Tekshirilgan LDAPS ulanishida faqat o‘qish bilan domen nomi, NetBIOS nomi, forest ildizi, forestdagi domenlar, saytlar, domen kontrollerlari va global katalog soni o‘qiladi; son faqat o‘qilgan ma’lumotdan sanaladi. Natija kuzatuv: «o‘tdi» emas. Subnetlar, sayt aloqalari va DNS serverlari o‘qilmaydi; ma’lumot faqat javob bergan DC ko‘rgan katalogdan. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-002",
       "title": "Forest va domen funksional darajalari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "RootDSE dalilidan domen va forest funksional darajalari alohida kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
+      "acceptanceNote": "RootDSE dan domen, forest va kontroller funksional darajalari nomi bilan o‘qiladi. Tashkilot minimal darajani (Sozlamalar → Siyosat → Active Directory) bergan bo‘lsa, daraja past bo‘lganda topilma, yetarli bo‘lganda o‘tdi beriladi; siyosat bo‘lmasa yoki daraja yaroqsiz bo‘lsa holat kuzatuv yoki «tekshirilmagan», o‘tdi emas. Sinovlar: ijobiy, salbiy va tekshirilmagan holatlar. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-003",
       "title": "Domen kontrollerlari ro‘yxati.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerlari hisoblari va katalog xizmati yozuvlari (saytlar, global katalog, faqat o‘qiladigan DC) solishtirib ro‘yxatlanadi; ikki manba mos kelmasa natija nomzod (tentative). Tashkilotning tasdiqlangan DC ro‘yxati berilgan bo‘lsa, ro‘yxatda yo‘q kontroller topilma; ro‘yxat berilmasa faqat kuzatuv. Bo‘sh, kesilgan yoki o‘qilmagan so‘rov «DC yo‘q» deb talqin qilinmaydi: DC hisoblari ro‘yxati bo‘sh qaytsa bo‘lim o‘qilmagan (tekshirilmagan) deb olinadi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-004",
       "title": "FSMO rollari.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Beshta FSMO roli egasi (PDC emulator, RID, Infrastructure, Domain naming, Schema) o‘qiladi va saytlar ro‘yxatidagi mavjud katalog nusxasi bilan solishtiriladi: barcha rol mavjud DC da bo‘lsa o‘tdi, rol mavjud bo‘lmagan DC ga ko‘rsatsa topilma, saytlar ro‘yxati o‘qilmagan bo‘lsa faqat kuzatuv. Rolning haqiqatan javob berishi tekshirilmaydi. Rollar o‘zgartirilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-005",
       "title": "Kontroller operatsion tizimi va versiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Har bir domen kontrollerining OT nomi va build raqami katalogdan o‘qiladi va imzolangan oflayn Windows hayotiy sikl bazasi bilan solishtiriladi: qo‘llab-quvvatlash tugagan bo‘lsa topilma, hammasi muddat ichida bo‘lsa o‘tdi (yangilanish o‘rnatilgani degani emas). Baza yoki yozuv bo‘lmasa, OT nomi yoki build yo‘q bo‘lsa natija kuzatuv bo‘lib qoladi («o‘tdi» emas), sana uydirilmaydi. Haqiqiy imzolangan Microsoft hayotiy sikl ma’lumoti bu yerda yo‘q. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-006",
       "title": "Domenlararo ishonch munosabatlari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Trust obyektlari (yo‘nalish, tur, trustAttributes) o‘qiladi; sirlar o‘qilmaydi. Tashqi trustda SID filtrlash (karantin) yoqilmagan bo‘lsa yoki eski NT turidagi trust bo‘lsa topilma; trust yo‘q bo‘lsa o‘tdi (faqat CN=System konteyneri o‘qilgandan keyin; konteyner o‘qilmasa bo‘sh ro‘yxat «trust yo‘q» emas, tekshirilmagan); tashkilotning tasdiqlangan trustlar ro‘yxati bo‘lsa, ro‘yxatda yo‘q tashqi, forest yoki realm trust topilma. SID filtrlash faqat chiquvchi va ikki tomonlama trustda baholanadi: faqat kiruvchi trustda (bu domen ishonilgan tomon) u qo‘llanilmaydi va topilma bo‘lmaydi. Forest trustlarida SID filtrlash holati trustAttributes dan aniq o‘qilmaydi, shu sababli ular uchun bu qism ochiq. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-007",
       "title": "Replikatsiya holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Faqat javob bergan DC ning kiruvchi replikatsiya sheriklari o‘qiladi: xato kodi yoki ketma-ket xatolar, yoki oxirgi muvaffaqiyatli replikatsiya 24 soatdan eski bo‘lsa topilma (kesilgan ro‘yxatda ham topilma qoladi va shu aytiladi). Toza va yangi bo‘lsa ham natijada «faqat shu DC ning kiruvchi holati» deyiladi; boshqa DClar, chiquvchi aloqalar va replikatsiya navbati o‘qilmaydi. Sheriklar qaytmasa yoki ro‘yxat kesilgan bo‘lsa holat «tekshirilmagan»; domen, konfiguratsiya yoki sxema nomlar kontekstlaridan birortasidan sheriklar qaytmasa natija kuzatuv, «o‘tdi» emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-008",
       "title": "DNS konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "AD-integratsiyalangan DNS zonalarining dinamik yangilash rejimi o‘qiladi: xavfsiz bo‘lmagan yangilashni qabul qiluvchi zona topilma; hammasi faqat xavfsiz yoki o‘chirilgan bo‘lsa o‘tdi; rejimi o‘qilmagan zona bo‘lsa kuzatuv. DNS serverning o‘zi (forwarder, rekursiya, scavenging) va AD-integratsiyalanmagan zonalar o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-009",
       "title": "Vaqt sinxronizatsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LDAP katalogi orqali vaqt sozlamasi olinmaydi. Natija shu qurilmaning Windows tekshiruvi (WIN-31) mavjud bo‘lgandagina u natijadan olinadi va unga havola qiladi; domen kontrolleriga WinRM hisobi biriktirilmagan bo‘lsa holat «tekshirilmagan». PDC emulatori domen ierarxiyasidan (NT5DS) sinxronlansa o‘tdi emas, kuzatuv. Real WinRM va domen kontrollerida qabul ochiq."
     },
     {
       "id": "AD-010",
       "title": "Kontrollerlarning xavfsizlik yangilanishlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LDAP katalogi orqali yangilanishlar o‘qilmaydi. Natija shu qurilmaning Windows tekshiruvi (WIN-03: o‘rnatilgan yangilanishlar va imzolangan katalog) mavjud bo‘lgandagina undan olinadi va unga havola qiladi; domen kontrolleriga WinRM hisobi biriktirilmagan yoki Windows tekshiruvi to‘liq bo‘lmasa holat «tekshirilmagan». Real WinRM va domen kontrollerida qabul ochiq."
     },
     {
       "id": "AD-011",
       "title": "Ortiqcha administrator huquqlari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imtiyozli guruhlar (Domain, Enterprise, Schema Admins, Administrators, operatorlar guruhlari, Group Policy Creator Owners, DnsAdmins, Key Admins, Enterprise Key Admins) a’zolari ichma-ich guruhlar bilan birga o‘qiladi, adminCount belgisi qoldiq nomzodlari bilan solishtiriladi (faqat hamma guruh o‘qilganda). Hamma yoki deyarli hamma hisobni qamrab oluvchi a’zo (masalan, Authenticated Users) topilma. Tashkilotning tasdiqlangan ro‘yxati va chegarasi (maxPrivilegedAccounts) bo‘lsa shu bilan solishtiriladi; ro‘yxat bo‘lmasa faqat kuzatuv, a’zolikning o‘zi topilma emas. O‘qilmagan, kesilgan, ruxsatsiz yoki topilmagan guruh bo‘sh guruh deb olinmaydi va «o‘tdi» bermaydi (DnsAdmins DNS roli bilan, Key Admins va Enterprise Key Admins Windows Server 2016 sxemasi bilan paydo bo‘ladi: bu guruhlar domenda yo‘q yoki ko‘rinmasa nazorat kuzatuv bo‘lib qoladi); Domain Admins va Administrators hech qachon bo‘sh bo‘lmaydi, shu sababli a’zosiz qaytsa o‘qilmagan hisoblanadi. Forest ildiz domenidagi guruhlar (Enterprise Admins, Schema Admins, Enterprise Key Admins) bola domen DC si orqali o‘qilmaydi: bunda nazorat hech qachon «o‘tdi» bermaydi (kuzatuv; o‘qilgan guruhlardagi buzilish esa topilma), imtiyozli hisoblar soni «o‘qilmadi» bo‘ladi va shu aytiladi; ular ildiz domen DC si audit qilinganda o‘qiladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-012",
       "title": "Domain Admins guruhi a’zolari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domain Admins guruhi a’zolari to‘g‘ridan-to‘g‘ri va ichma-ich guruhlar orqali (siklni aniqlab) o‘qiladi va tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi: ro‘yxatda yo‘q hisob topilma, ro‘yxat bo‘lmasa faqat kuzatuv. «O‘tdi» faqat imtiyozli guruhlar bo‘limi to‘liq o‘qilganda beriladi. Parollar va kalitlar o‘qilmaydi. Kesilgan yoki ruxsatsiz o‘qish hech qachon «bo‘sh guruh» emas; Domain Admins a’zosiz qaytsa o‘qilmagan hisoblanadi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-013",
       "title": "Enterprise Admins guruhi a’zolari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Enterprise Admins guruhi a’zolari to‘g‘ridan-to‘g‘ri va ichma-ich guruhlar orqali o‘qiladi va tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi (ro‘yxat bo‘lmasa faqat kuzatuv). Guruh forest ildizi domenida bo‘ladi: bola domen orqali o‘qilsa guruh o‘qilmaydi va holat «tekshirilmadi» bo‘lib qoladi (o‘tdi emas). Bo‘sh a’zolik ro‘yxati (bo‘sh Enterprise Admins odatiy va tavsiya etiladi) «bo‘sh guruh» deb faqat shu o‘qishda Domain Admins yoki Administrators a’zolari qaytgan bo‘lsagina olinadi; hech qanday a’zolik qaytmagan o‘qishda bo‘sh ro‘yxat o‘qilmagan hisoblanadi va hatto bo‘sh tasdiqlangan ro‘yxat bilan ham o‘tdi bermaydi. Imtiyozli guruhlar bo‘limi to‘liq o‘qilmagan bo‘lsa ham o‘tdi yo‘q. Kesilgan yoki ruxsatsiz o‘qish hech qachon o‘tdi emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-014",
       "title": "Schema Admins guruhi a’zolari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Schema Admins guruhi a’zolari to‘g‘ridan-to‘g‘ri va ichma-ich guruhlar orqali o‘qiladi va tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi (ro‘yxat bo‘lmasa faqat kuzatuv). Guruh forest ildizi domenida bo‘ladi: bola domen orqali o‘qilsa guruh o‘qilmaydi va holat «tekshirilmadi» bo‘lib qoladi (o‘tdi emas). Bo‘sh a’zolik ro‘yxati (bo‘sh Schema Admins odatiy va tavsiya etiladi) «bo‘sh guruh» deb faqat shu o‘qishda Domain Admins yoki Administrators a’zolari qaytgan bo‘lsagina olinadi; hech qanday a’zolik qaytmagan o‘qishda bo‘sh ro‘yxat o‘qilmagan hisoblanadi va hatto bo‘sh tasdiqlangan ro‘yxat bilan ham o‘tdi bermaydi. Imtiyozli guruhlar bo‘limi to‘liq o‘qilmagan bo‘lsa ham o‘tdi yo‘q. Kesilgan yoki ruxsatsiz o‘qish hech qachon o‘tdi emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-015",
       "title": "Bilvosita olingan administrator huquqlari.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imtiyozli guruhga ichma-ich guruhlar orqali kirgan hisoblar oddiy ro‘yxat ko‘rinishida butun zanjir bilan (masalan, bob.ops → Helpdesk → IT-Staff → Domain Admins) dalilga saqlanadi va Active Directory oynasida ko‘rsatiladi. Tashkilotning tasdiqlangan ro‘yxatida bo‘lmagan bilvosita hisob topilma; ro‘yxat bo‘lmasa faqat kuzatuv. Takrorlanuvchi (sikl) a’zolik va o‘qilmagan guruh alohida aytiladi; biror imtiyozli guruh o‘qilmagan bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa, tasdiqlangan ro‘yxat bilan solishtirishda «o‘tdi» berilmaydi (kuzatuv; topilgan buzilish esa topilma). «Bilvosita a’zolik topilmadi» natijasi faqat imtiyozli guruhlar bo‘limi to‘liq o‘qilganda (Domain Admins va Administrators a’zolari qaytganda) beriladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-016",
       "title": "Faol bo‘lmagan foydalanuvchilar.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Foydalanuvchi hisoblari soni 30, 45, 60, 90, 120, 180, 270, 365 va 730 kunlik chegaralar bo‘yicha jamlanma sifatida sanaladi (hech kirmagan, o‘chirilgan va faolligi aniqlanmagan hisoblar alohida). Tashkilot shu chegaralardan birini tanlaganda chegaradan eski faol hisob topilma, bo‘lmasa o‘tdi; siyosat bo‘lmasa kuzatuv. Faolligi aniqlanmagan hisob bo‘lsa, ro‘yxat kesilgan yoki bo‘sh qaytgan bo‘lsa (katalogda hisob doim bor: bo‘sh javob o‘qilmagan ro‘yxat) o‘tdi berilmaydi. lastLogonTimestamp 14 kungacha kechikadi, shu sababli 30 kundan kam muddat baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-017",
       "title": "Faol bo‘lmagan kompyuter hisoblari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Kompyuter hisoblari soni 30, 45, 60, 90, 120, 180, 270, 365 va 730 kunlik chegaralar bo‘yicha jamlanma sifatida sanaladi. Tashkilot shu chegaralardan birini tanlaganda chegaradan eski faol kompyuter hisobi topilma, bo‘lmasa o‘tdi; siyosat bo‘lmasa kuzatuv. Faolligi aniqlanmagan hisob bo‘lsa, ro‘yxat kesilgan yoki bo‘sh qaytgan bo‘lsa (katalogda kompyuter hisobi doim bor) o‘tdi berilmaydi. lastLogonTimestamp 14 kungacha kechikadi, shu sababli 30 kundan kam muddat baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-018",
       "title": "Faol bo‘lmagan administratorlar.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Faol imtiyozli foydalanuvchilar (ichma-ich guruhlar bilan) ro‘yxatlanadi va oxirgi kirishdan beri o‘tgan kun hisoblanadi. Tashkilot muddatni (30–3650 kun) bergan bo‘lsa, muddatdan eski administrator topilma, bo‘lmasa o‘tdi; siyosat bo‘lmasa kuzatuv. Oxirgi kirishi aniqlanmagan administrator bo‘lsa, biror imtiyozli guruh to‘liq o‘qilmagan bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa o‘tdi berilmaydi (kuzatuv; topilgan buzilish esa topilma). lastLogonTimestamp 14 kungacha kechikadi, shu sababli 30 kundan kam muddat baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-019",
       "title": "Muddati cheklanmagan parollar.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Faol foydalanuvchilarda «parol muddati cheklanmagan» bayrog‘i (DONT_EXPIRE_PASSWORD) sanaladi: oddiy hisob, xizmat hisobi (SPN) va imtiyozli hisob alohida ko‘rsatiladi, namunalar dalilga yoziladi. Bayroqli hisob bo‘lsa topilma (imtiyozli bo‘lsa jiddiyroq), kesilgan ro‘yxatda ham topilma qoladi va shu aytiladi. O‘tdi faqat to‘liq o‘qilgan, bo‘sh bo‘lmagan, faol hisobi bor va holati aniqlanmagan hisobsiz ro‘yxatda beriladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-020",
       "title": "Siyosatga zid hisob sozlamalari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Foydalanuvchi va kompyuter hisoblarida o‘rnatilgan xavfli bayroqlar sanaladi: parol talab qilinmaydi, qaytariladigan shifr, faqat DES, Kerberos oldindan autentifikatsiyasiz, cheklanmagan delegatsiya (DC dan tashqari) va domen kontrolleri xizmatiga cheklangan delegatsiya. Domen kontrolleri xizmatiga delegatsiya har bir hisob uchun o‘qish paytida kontrollerlar nomlari bilan solishtiriladi (namuna emas). Topilsa topilma; to‘liq o‘qilgan, bo‘sh bo‘lmagan, holati aniqlanmagan hisobsiz va kontrollerlar ro‘yxati to‘liq o‘qilgan bo‘lsa o‘tdi (hisobning delegatsiya manzillari ro‘yxati qisqartirilgan bo‘lsa o‘tdi berilmaydi). Bayroqlar ro‘yxati qat’iy va tashkilot mezoni bilan o‘zgartirilmaydi; boshqa «siyosatga zid» sozlamalar (GPO, atributlar) o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-021",
       "title": "Ortiqcha vakolatli xizmat hisoblari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Xizmat hisobi (SPN bor foydalanuvchi) imtiyozli guruh a’zosi bo‘lsa (ichma-ich guruhlar bilan) tashkilotning tasdiqlangan ro‘yxati bilan solishtiriladi: ro‘yxatda yo‘q hisob topilma, ro‘yxat bo‘lmasa faqat kuzatuv; imtiyozli xizmat hisobi bo‘lmasa va barcha imtiyozli guruhlar to‘liq o‘qilgan bo‘lsa o‘tdi. O‘qilmagan guruh bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa o‘tdi berilmaydi (kuzatuv). Imtiyoz faqat guruh a’zoligi bo‘yicha aniqlanadi; delegatsiya va ruxsat ro‘yxatlari (ACL) orqali olingan vakolat va boshqariladigan xizmat hisoblari (gMSA) bu nazoratga kirmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-022",
       "title": "Takrorlangan yoki eskirgan hisoblar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Ko‘rinadigan nom, xodim raqami (foydalanuvchilarda) va DNS nomi (kompyuterlarda) bo‘yicha takrorlanish hamda 90 kundan oldin yaratilib hech kirilmagan hisoblar nomzod sifatida (tentative) ko‘rsatiladi: ikki haqiqiy odam bir xil nomli bo‘lishi mumkin, shu sababli qo‘lda tasdiqlash kerak. Faqat shu maydonlar solishtiriladi; boshqa mezonlar bo‘yicha takror hisoblar aniqlanmaydi. Ro‘yxat to‘liq o‘qilmagan, bo‘sh qaytgan yoki takrorlanishni kuzatish chegarasiga (60 000 ta alohida nom) yetilgan bo‘lsa o‘tdi berilmaydi va chegara aytiladi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-023",
       "title": "Delegatsiya qilingan huquqlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Tashkiliy birliklar (OU) xavfsizlik deskriptorining DACL qismi (faqat o‘qish uchun mo‘ljallangan SD flags boshqaruvi bilan) o‘qilganda, meros bo‘lmagan aniq ruxsat beruvchi yozuvlar vakil nomi bilan ro‘yxatlanadi. Hamma hisobni qamrab oluvchi guruhga yozish huquqi topilma; tashkilotning tasdiqlangan vakillar ro‘yxatidan tashqari vakil topilma, ro‘yxat bo‘lmasa faqat kuzatuv. Deskriptor o‘qilmasa yoki OU ro‘yxati bo‘sh qaytsa (domenda doim «Domain Controllers» OU bor) holat «tekshirilmagan». Rad etuvchi va meros yozuvlar hamda OU bo‘lmagan konteynerlar (domen ildizi, AdminSDHolder) o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-024",
       "title": "Tasdiqlangan vakolatlar ro‘yxatiga nomuvofiqlik.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Imtiyozli guruhlardagi hisoblar va OU delegatsiyalari tashkilotning tasdiqlangan vakolatlar ro‘yxatlari (imtiyozli hisoblar va vakillar) bilan solishtirish uchun dalilga saqlanadi; ro‘yxatda yo‘q hisob yoki vakil nomuvofiqlik topilmasi, ro‘yxat bo‘lmasa faqat kuzatuv. Tashkilot vakillar ro‘yxatini bergan bo‘lsa, o‘qilmagan, kesilgan yoki ruxsatsiz delegatsiya bilan «o‘tdi» berilmaydi (ro‘yxat bilan taqqoslanmagan). O‘qilmagan imtiyozli guruh bo‘lsa yoki forest ildiz domenidagi guruhlar bola domen DC si orqali o‘qib bo‘lmasa ham o‘tdi berilmaydi (kuzatuv; topilgan nomuvofiqlik esa topilma). Delegatsiya qismi AD-023 chegarasiga bog‘liq (faqat OU, aniq ruxsat beruvchi yozuvlar), shu sababli vakolatlarning to‘liq ro‘yxati solishtirilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-025",
       "title": "Parol minimal uzunligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi minimal uzunlik kuzatiladi va tashkilot mezoni kiritilgan bo‘lsa baholanadi. Real AD qabuli ochiq."
+      "acceptanceNote": "Domenning asosiy siyosatidagi minimal parol uzunligi (minPwdLength) va domendagi PSO lar o‘qiladi. Tashkilot mezoni (platforma chegarasi adPasswordLengthMin) berilgan bo‘lsa, domen yoki hisoblarga tatbiq etilgan PSO mezondan past bo‘lganda topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi; mezon bo‘lmasa faqat kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Har bir hisobning amaldagi qiymati faqat imtiyozli hisoblar uchun (msDS-ResultantPSO, AD-031) o‘qiladi. Parol qoidasining o‘zi sinab ko‘rilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-026",
       "title": "Parol murakkabligi talablari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "AD-PASSWORD-COMPLEXITY asosiy domen siyosatidagi murakkablik belgisini baholaydi. Maxsus yoki hisobga tatbiq etilgan siyosat baholanmagan."
+      "acceptanceNote": "Domen siyosatidagi murakkablik biti (pwdProperties, DOMAIN_PASSWORD_COMPLEX) va PSO larning murakkablik bayrog‘i o‘qiladi: o‘chirilgan bo‘lsa (yoki hisobga tatbiq etilgan PSO da o‘chirilgan bo‘lsa) topilma; domen va barcha PSO to‘liq o‘qilgan va yoqilgan bo‘lsa o‘tdi. Murakkablik qoidasining mazmuni (belgi sinflari, ism qismlari) tekshirilmaydi. Tatbiq etilmagan PSO ta’sir qilmaydi deb alohida aytiladi. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-027",
       "title": "Parollar tarixi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi tarix uzunligi kuzatiladi va tashkilot mezoni kiritilgan bo‘lsa baholanadi. Real AD qabuli ochiq."
+      "acceptanceNote": "Parollar tarixi uzunligi (pwdHistoryLength) va PSO tarixi o‘qiladi va tashkilot mezoni (adPasswordHistoryMin) bilan solishtiriladi: domen yoki hisobga tatbiq etilgan PSO mezondan qisqa bo‘lsa topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi, mezon bo‘lmasa kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-028",
       "title": "Parolning amal qilish siyosati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi minimal va maksimal amal qilish muddati kuzatuv sifatida qayd etiladi. Hisob istisnolari baholanmagan."
+      "acceptanceNote": "Parolning eng uzun (maxPwdAge; «hech qachon tugamaydi» alohida) va eng qisqa (minPwdAge) muddati domen siyosati va PSO lardan o‘qiladi. Tashkilot mezoni (Sozlamalar → Siyosat → Active Directory: maxPasswordAgeDays, minPasswordAgeDays) berilgan bo‘lsa, mezondan uzun yoki cheklanmagan hamda mezondan qisqa muddat topilma; to‘liq o‘qilgan va mos bo‘lsa o‘tdi; mezon bo‘lmasa faqat kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-029",
       "title": "Hisobni bloklash chegarasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi bloklash chegarasi, shu jumladan nol qiymati, tashkilot mezoniga tekshirilishi mumkin. Real AD qabuli ochiq."
+      "acceptanceNote": "Hisobni bloklash chegarasi (lockoutThreshold) domen siyosati va PSO lardan o‘qiladi va tashkilot mezoni (adLockoutThresholdMax) bilan solishtiriladi: 0 (bloklash o‘chirilgan) yoki mezondan katta qiymat topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi, mezon bo‘lmasa kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-030",
       "title": "Hisobni bloklash muddati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Asosiy domen siyosatidagi bloklash muddati va qo‘lda ochish holati kuzatuv sifatida qayd etiladi. Real AD qabuli ochiq."
+      "acceptanceNote": "Bloklash muddati (lockoutDuration; administrator ochadigan blok alohida) va kuzatuv oynasi domen siyosati va PSO lardan o‘qiladi. Tashkilot mezoni (lockoutDurationMinutes) berilgan bo‘lsa, mezondan qisqa muddat topilma, faqat administrator ochadigan blok mezonga mos; bloklash chegarasi 0 bo‘lsa muddat qo‘llanilmaydi va solishtirilmaydi (kuzatuv); mezon bo‘lmasa kuzatuv. PSO lar (Password Settings Container) odatda faqat Domain Admins yoki unga delegatsiya qilingan hisob o‘qiy oladi: o‘qilmasa, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi berilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-031",
       "title": "Maxsus (Fine-Grained) parol siyosatlari va amaldagi tatbiqi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Import qilingan anonim maxsus siyosat ta’riflari bo‘yicha murakkablik, qaytariladigan shaklda saqlash, uzunlik, tarix va bloklash qiymatlari ko‘rsatiladi. Hisobga amalda tatbiq etilgan siyosat va jonli AD qabuli ochiq."
+      "acceptanceNote": "Password Settings Container dagi PSO lar (ustuvorlik, uzunlik, tarix, murakkablik, qaytariladigan shifr, muddatlar, bloklash, tatbiq etilgan obyektlar soni) o‘qiladi; imtiyozli hisoblar uchun amaldagi PSO msDS-ResultantPSO atributidan so‘raladi. Tatbiq etilgan PSO tashkilot mezonlaridan (uzunlik, tarix, bloklash chegarasi va muddatlari) zaif bo‘lsa topilma; PSO yo‘q deyilishi faqat konteyner o‘qilgan bo‘lsagina, atribut yo‘qligi esa «PSO yo‘q» ni isbotlamaydi. Konteyner o‘qilmasa (odatda Domain Admins huquqi kerak) holat noma’lum yoki ruxsatsiz. Oflayn import orqali kelgan AD-FGPP-* konfiguratsiya natijasi alohida (e’lon) qoladi va bu dalil bilan aralashmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-032",
       "title": "Parolni qaytariladigan shaklda saqlash sozlamasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "AD-REVERSIBLE asosiy domen siyosatidagi sozlamani dalil bilan baholaydi. Hisobga tatbiq etilgan maxsus siyosat va real AD qabuli ochiq."
+      "acceptanceNote": "Qaytariladigan shifrlash (ENCRYPTED_TEXT_PWD_ALLOWED) uch joyda tekshiriladi: domen siyosati (pwdProperties biti), PSO lar va foydalanuvchi hamda kompyuter hisoblari bayrog‘i. Birortasida yoqilgan bo‘lsa topilma; hammasi to‘liq o‘qilgan va yoqilmagan bo‘lsagina o‘tdi; PSO yoki hisob ro‘yxati o‘qilmagan, kesilgan yoki ruxsatsiz bo‘lsa o‘tdi emas (kuzatuv). Parolning haqiqiy saqlanish shakli (hash turi) bu yerda tekshirilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-033",
       "title": "ZeroLogon bo‘yicha yangilanish va himoya konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerining Netlogon FullSecureChannelProtection reyestr qiymati shu qurilmaning Windows (WinRM HTTPS, faqat o‘qish) tekshiruvidan olinadi: 0 qiymati topilma (ZeroLogon nomzodi), boshqa hollarda kuzatuv; qiymat belgilanmagani xavfsiz deb olinmaydi. CVE-2020-1472 hech qachon tasdiqlanmaydi va «o‘tdi» berilmaydi: yamoq dalilini imzolangan katalog bermaydi (u yangilanish raqamlarini ro‘yxatlaydi), Netlogon xavfsiz kanalida autentifikatsiya yoki ekspluatatsiya urinilmaydi. Windows tekshiruvi yoki DC roli noma’lum bo‘lsa holat noma’lum. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-034",
       "title": "PrintNightmare bo‘yicha yangilanish va Print Spooler siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Print Spooler xizmati (holati va ishga tushirish turi) hamda Point and Print siyosat qiymatlari domen kontrolleridan faqat o‘qiladi: xizmat yoqilgan bo‘lsa topilma; faqat to‘xtagan va o‘chirilgan (Disabled) bo‘lsa o‘tdi (hujum yuzasi yo‘q). Yamoq o‘rnatilganligi isbotlanmaydi, CVE-2021-34527 nomzod bo‘lib qoladi; GPO e’loni (oflayn import) bilan kontrollerdagi amaldagi reyestr qiymati alohida natijalar. Drayver o‘rnatilmaydi va hech narsa chop etilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-035",
       "title": "Kerberos autentifikatsiyasi va shifrlash konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Kerberos sozlamalari faqat katalog atributlaridan o‘qiladi (hech qanday Kerberos bileti so‘ralmaydi): domen kontrolleri va SPN li xizmat hisoblarining msDS-SupportedEncryptionTypes sinflari (DES, faqat RC4, AES), USE_DES_KEY_ONLY va DONT_REQ_PREAUTH bayroqlari hamda krbtgt parolining yoshi. DES ruxsat etilgan yoki faqat RC4 sozlangan kontroller/xizmat hisobi topilma; tashkilot mezoni (krbtgtMaxAgeDays) bo‘lsa eski krbtgt paroli topilma. Natija hech qachon «o‘tdi» emas: atribut belgilanmagan hisobning amaldagi shifr turi Windows standartiga bog‘liq va bu yerda noma’lum. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-036",
       "title": "NTLM autentifikatsiya siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerining LmCompatibilityLevel va NTLM cheklash reyestr qiymatlari (RestrictNTLMInDomain, RestrictSending/ReceivingNTLMTraffic, audit) shu qurilmaning Windows tekshiruvidan faqat o‘qiladi: daraja 3 dan past (LM/NTLMv1 ruxsat etilgan) bo‘lsa topilma; tashkilot mezoni (lmCompatibilityMin) bo‘lsa mezondan past daraja topilma, mezonga mos bo‘lsa va Windows sozlamalari javobi to‘liq bo‘lsagina o‘tdi (to‘liq bo‘lmasa kuzatuv); mezonsiz kuzatuv. Belgilanmagan qiymat xavfsiz deb olinmaydi. GPO e’loni oflayn importda alohida. Qiymatlarning raqamli ma’nolari hujjatlashtirilgan jadvaldan olingan. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-037",
       "title": "LDAP imzolash va himoyalangan ulanish.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "AD-LDAPS-VERIFIED audit foydalanayotgan himoyalangan ulanishni baholaydi. Serverning LDAP imzolash talabi alohida nazorat."
+      "acceptanceNote": "LDAP server imzolash (LDAPServerIntegrity) va LDAPS kanal bog‘lash (LdapEnforceChannelBinding) qiymatlari domen kontrolleri reyestridan (WinRM HTTPS, faqat o‘qish) olinadi: imzo majburiy emas yoki kanal bog‘lash o‘chirilgan bo‘lsa topilma; ikkalasi majburiy (2) bo‘lsa va reyestr javobi to‘liq (kesilmagan, takrorlanmagan, yaroqsiz yozuvsiz, jadvaldagi hamma qiymat bor) bo‘lsagina o‘tdi, aks holda kuzatuv; belgilanmagan yoki yaroqsiz qiymat noma’lum (Windows standartiga tegishli). Auditning o‘z LDAPS ulanishi alohida; imzosiz bog‘lanish sinab ko‘rilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-038",
       "title": "SMBv1 va SMB imzolash siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "SMBv1 server protokoli va SMB serveri imzosi shu domen kontrolleri uchun saqlangan Windows natijalaridan (WIN-SMB1, WIN-SMB-SIGNING) olinadi va ularga havola qiladi: SMBv1 yoqilgan yoki imzo majburiy emas bo‘lsa topilma (ikkinchi marta yozilmaydi), ikkalasi to‘g‘ri bo‘lsa o‘tdi; Windows tekshiruvi yo‘q yoki to‘liq emas bo‘lsa noma’lum. SMBv1 mijoz komponenti va SMB shifrlash bu yerda baholanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-039",
       "title": "AD CS shablonlar va ruxsatlar tahlili.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Sertifikat xizmatlari obyektlari (pKIEnrollmentService, sertifikat shablonlari, ularning bayroqlari, EKU va DACL) katalogdan faqat o‘qiladi va bayroq hamda DACL dan ESC1-ESC4 uslubidagi nomzod naqshlar chiqariladi (tentative). Sertifikat so‘ralmaydi, CA ning o‘z sozlamalari (masalan, EDITF bayroqlari) va ESC5-ESC8 naqshlari tekshirilmaydi; nomzod qo‘lda tasdiqlanadi. Baholab bo‘lmagan shablon bo‘lsa «nomzod yo‘q» deyilmaydi. Natija hech qachon «o‘tdi» emas. Enroll huquqi GUID i real AD da tasdiqlanmagan. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-040",
       "title": "Windows LAPS konfiguratsiyasi (sirlarni yig‘masdan).",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "LAPS sxemasi (Windows LAPS va eski Microsoft LAPS atributlari) bor-yo‘qligi va faol Windows kompyuterlarning LAPS muddat atributi (faqat vaqt tamg‘asi) ko‘rinishi sanaladi: qamrov foizi va muddati o‘tganlar soni dalilga yoziladi. LAPS parol atributlari hech qachon so‘ralmaydi va o‘qilmaydi (testlar buni isbotlaydi). Tashkilot mezoni (lapsCoverageMinPercent) bo‘lsa, past qamrov topilma, to‘liq o‘qilgan va mos bo‘lsa o‘tdi; mezonsiz kuzatuv. Ko‘rinmaslik «LAPS yo‘q» yoki «atribut o‘qib bo‘lmaydi» degani bo‘lishi mumkin va ular farqlanmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-041",
       "title": "Credential Guard holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Credential Guard holati shu domen kontrollerining Windows tekshiruvi (WIN-28) natijasidan olinadi va unga havola qiladi (kuzatuv). Domen kontrollerlarida Credential Guard qo‘llab-quvvatlanmaydi, shu sababli natija «o‘tdi» emas va yo‘qligi topilma emas; Windows tekshiruvi mavjud bo‘lmasa holat noma’lum. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-042",
       "title": "GPO xavfsizlik siyosatlari va tatbiq etilish doirasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Guruh siyosati obyektlari (groupPolicyContainer: nomi, bayroqlari, versiya, WMI filtri) va domen, OU hamda saytlardagi gPLink ulanishlari (o‘chirilgan, majburiy, meros bloklangan) katalogdan faqat o‘qiladi; mavjud bo‘lmagan GPO ga ulanish va hech qayerga ulanmagan GPO ro‘yxatlanadi. Tashkilotning majburiy GPO ro‘yxati (requiredGpos) berilgan bo‘lsa, katalogda yo‘q yoki ulanmagan/o‘chirilgan GPO topilma; GPO kimga amalda tatbiq etilishi (xavfsizlik filtri, meros, WMI) va ichidagi sozlamalar tekshirilmaydi. GPO e’loni SYSVOL dan o‘qilmaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-043",
       "title": "GPO orqali Firewall, USB, antivirus, audit jurnali va ekran bloklash talablari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Katalogdan o‘qilgan GPO obyektlari va ulanishlari (AD-042) bilan GPO ichidagi e’lon qilingan sozlamalar alohida: GptTmpl.inf va Registry.pol matni faqat oflayn importdan (activeDirectory.gpos) o‘qiladi, SYSVOL tarmoq orqali o‘qilmaydi, shu sababli jonli AD tekshiruvida bu nazorat har doim «tekshirilmadi». Import natijalari (AD-GPO-*) «GPO e’loni» deb belgilanadi va kompyuterdagi amaldagi sozlama (RSoP) emas; to‘liq eksport va ziddiyatsiz bo‘lsagina e’lon «mos» deyiladi, zaif e’lon topilma. Shikastlangan, kesilgan yoki takroriy fayl o‘tdi bermaydi. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "AD-044",
       "title": "Domen kontrolleri ichki konfiguratsiyasi va ruxsatli xavfsizlik jurnallari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Domen kontrollerining ichki konfiguratsiyasi shu qurilmaning Windows tekshiruvidan (WinRM HTTPS, faqat o‘qish) olinadi: DSRM hisobi bilan kirish tartibi (DsrmAdminLogonBehavior), NTDS bazasi, NTDS jurnallari va SYSVOL yo‘llari hamda Security jurnalining o‘lchami va to‘lganda yozish tartibi (WIN-21 natijasi). DSRM hisobi bilan tarmoq orqali doim kirish mumkin bo‘lsa (qiymat 2) topilma; qolgan hollarda kuzatuv, ruxsat berilmasa ruxsatsiz. Hodisalar mazmuni va jonli audit siyosati (auditpol) o‘qilmaydi, tashkilot mezoni yo‘q: natija hech qachon «o‘tdi» emas. Haqiqiy Active Directory laboratoriyasida qabul ochiq."
     },
     {
       "id": "WIN-01",
@@ -574,77 +574,77 @@
       "title": "BitLocker holati (kalitlarni yig‘masdan).",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "WIN-BITLOCKER-PROTECTION himoya faolligi va shifrlash holati mosligidan xulosa chiqaradi. Real WinRM qabuli ochiq."
+      "acceptanceNote": "Win32_EncryptableVolume ProtectionStatus/ConversionStatus va faqat GetEncryptionMethod o‘qiladi; kalit himoyachilari, tiklash kaliti va parol hech qachon o‘qilmaydi. Tizim diski himoyalanmagan bo‘lsa topilma; himoya va to‘liq shifrlash bilan birga kuchli usul o‘qilgan bo‘lsa o‘tdi. Usul o‘qilmasa, ro‘yxat kesilsa yoki shifrlash oraliq holatda bo‘lsa o‘tdi berilmaydi; ma’lumot disklari alohida ko‘rsatiladi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-02",
       "title": "OS qo‘llab-quvvatlash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Windows build raqami imzolangan 1.5 paketdagi hayotiy sikl yozuvi (windows-lifecycle) bilan solishtiriladi: ishlab chiqaruvchi qo‘llab-quvvatlashi tugagan bo‘lsa topilma, tugamagan bo‘lsa o‘tdi (yangilanishlar o‘rnatilgani degani emas). Paket yoki build uchun yozuv bo‘lmasa holat noma’lum, sana hech qachon uydirilmaydi. Haqiqiy imzolangan Microsoft hayotiy sikl ma’lumoti va real WinRM bilan qabul ochiq."
     },
     {
       "id": "WIN-19",
       "title": "USB foydalanish siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "USBSTOR Start qiymati va RemovableStorageDevices siyosat kalitlari o‘qiladi (bloklangan, faqat o‘qish, cheklanmagan yoki noma’lum). Tashkilot talabi (usbStoragePolicy: block yoki readOnly) berilmaguncha natija kuzatildi bo‘lib qoladi; talab bo‘lsa mos kelmagani topilma. O‘qilmagan yoki ruxsat rad etilgan qiymat o‘tdi bermaydi. Ulangan qurilmalar ro‘yxati o‘qilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-03",
       "title": "Yetishmayotgan xavfsizlik yangilanishlari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "O‘rnatilgan QFE ro‘yxati va registry revizyasi (UBR) imzolangan yangilanishlar katalogi (windows-updates, build bo‘yicha) bilan solishtiriladi. Katalogda yozuv bo‘lmasa, ro‘yxat kesilgan yoki yaroqsiz bo‘lsa, almashtirilgan yangilanish ehtimoli bo‘lsa yoki katalog 45 kundan eski bo‘lsa o‘tdi berilmaydi. Haqiqiy katalog, yangilanishlarning almashtirilish zanjiri va real WinRM bilan qabul ochiq."
     },
     {
       "id": "WIN-20",
       "title": "Amalda qo‘llanilgan GPO.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Amalda qo‘llangan GPO nomlari oflayn gpresult /x XML faylidan import qilinadi (windows.gpresultXml: qo‘llangan va rad etilgan GPO nomlari; DOCTYPE/ENTITY rad etiladi, hisob ma’lumoti saqlanmaydi) va jonli RSoP_GPO faqat o‘qiladi. Tashkilot ro‘yxatidagi (requiredGpos) GPO qo‘llanmagan bo‘lsa topilma; ro‘yxat to‘liq bo‘lmasa o‘tdi berilmaydi. Hozircha gpresult jonli bajarilmaydi. Real WinRM va domen laboratoriyasi qabuli ochiq."
     },
     {
       "id": "WIN-04",
       "title": "O‘rnatilgan dasturlar va versiyalar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Reyestrning Uninstall bo‘limidan (64 va 32 bit, StdRegProv; Win32_Product ishlatilmaydi) dastur nomi, versiyasi va ishlab chiqaruvchisi faqat o‘qiladi. Tashkilot taqiqlangan, ruxsat etilgan va qurilmaga xos istisno ro‘yxatlari (Sozlamalar › Siyosat) bilan solishtirish server tomonida tekshirilgan siyosat bilan bajariladi; siyosat bo‘lmasa faqat kuzatuv, avtomatik o‘chirish yo‘q. Reyestrga yozilmagan (portativ) dasturlar ko‘rinmaydi. Asosiy (64-bit) bo‘limdan birorta ham dastur o‘qilmagan, bo‘sh yoki kesilgan ro‘yxat bilan hech narsa baholanmaydi va ruxsat etilgan ro‘yxat bilan ham o‘tdi berilmaydi. Versiyasi reyestrda yo‘q dastur versiya talab qiladigan qoidaga nisbatan baholanmaydi: natija kuzatuv bo‘lib qoladi, o‘tdi berilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-21",
       "title": "Xavfsizlik hodisalari jurnali.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_NTEventlogFile orqali Security jurnalining MaxFileSize va OverWritePolicy o‘qiladi, hodisalar mazmuni o‘qilmaydi. Audit siyosati oflayn auditpol /backup CSV faylidan import qilinadi (windows.auditPolicyCsv). Tashkilot mezoni (securityLogMinMB, requiredAuditSettings) berilmaguncha kuzatildi; mezon bo‘lsa mos kelmagani topilma. auditpol jonli bajarilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-05",
       "title": "Dasturlardagi CVE.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Reyestrdagi dastur nomi va versiyasi imzolangan 1.5 paketdagi windows-software bog‘lanishi va zaiflik yozuvi bilan solishtiriladi. Versiya mosligi faqat nomzod (tentative, qo‘lda tasdiqlanadi), hech qachon tasdiqlangan zaiflik yoki o‘tdi emas; to‘liq bo‘lmagan dasturlar ro‘yxati bilan solishtirish o‘tkazilmaydi. Haqiqiy bilim paketi va real qurilmalar bilan qabul ochiq."
     },
     {
       "id": "WIN-22",
       "title": "UAC sozlamalari.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Taqdim etilgan EnableLUA va administrator tasdiqlash so‘rovi siyosati baholanadi. Amaldagi sessiya holati va jonli Windows qabuli ochiq."
+      "acceptanceNote": "EnableLUA va ConsentPromptBehaviorAdmin reyestrdan o‘qiladi. UAC o‘chirilgan yoki so‘rovsiz ko‘tarilish bo‘lsa topilma; yoqilgan va so‘rov bilan bo‘lsa o‘tdi. Standart (5) yoki o‘qilmagan qiymat o‘tdi bermaydi, oflayn import ham mavjud. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-06",
       "title": "Antivirus mavjudligi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Windows xizmatlari, Security Center (AntiVirusProduct) va Defender yozuvlari birga baholanadi; imzolangan mahsulot ro‘yxati (1.5 sxema) bo‘lsa, boshqa ishlab chiqaruvchilarning antiviruslari ham xizmat va Security Center nomi bo‘yicha aniqlanadi. Manbalar bir-biriga zid yoki o‘qilmasa xulosa chiqarilmaydi. Security Center productState talqini ommaviy hujjatlarga asoslangan taxminiy kodlash; real mahsulotlar va real WinRM bilan qabul ochiq. Har bir aniqlangan mahsulot uchun o‘rnatilgan, faol, yangilangan (mahsulotning o‘z imzo holati e’loni) va qamrovdagi (o‘z real-time himoyasi yoqilgani) holatlar alohida ko‘rsatiladi; dalil bo‘lmagan holat noma’lum (null) bo‘lib qoladi."
     },
     {
       "id": "WIN-23",
       "title": "Keraksiz va xavfli xizmatlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_Service ro‘yxati imzolangan keraksiz/xavfli xizmatlar ro‘yxati (1.5 sxemadagi windows-service yozuvi) va tashkilot ro‘yxatlari (forbiddenServices, allowedServices) bilan solishtiriladi. Ro‘yxatdagi xizmat yoqilgan bo‘lsa ro‘yxat darajasidagi topilma; xizmatlar ro‘yxati to‘liq bo‘lmasa o‘tdi berilmaydi; bo‘sh ro‘yxat (xizmat qaytmadi) o‘qilmagan deb hisoblanadi (not_checked) va hech qachon o‘tdi bermaydi. Imzolangan ro‘yxat bo‘lmasa xizmatlar baholanmaydi. Haqiqiy imzolangan xizmat ro‘yxati va real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-07",
@@ -656,9 +656,9 @@
     {
       "id": "WIN-24",
       "title": "Avtomatik ishga tushuvchi dasturlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "HKLM Run/RunOnce kalitlari va Win32_StartupCommand o‘qiladi (foydalanuvchining shaxsiy Run kalitlari bevosita o‘qilmaydi, ular faqat Win32_StartupCommand orqali ko‘rinishi mumkin); faqat dastur yo‘li va argument bor-yo‘qligi saqlanadi, argument matni saqlanmaydi. Foydalanuvchi yoza oladigan yo‘ldagi dastur ehtimoliy topilma (yo‘l shakliga asoslangan taxmin); tashkilot ro‘yxati (allowedAutoruns) berilsa, ro‘yxatdagi dasturlar o‘tdi, ro‘yxatdan tashqari dastur topilma bo‘ladi; bo‘sh ro‘yxat hech qachon o‘tdi bermaydi; ro‘yxatsiz natija kuzatildi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-08",
@@ -670,23 +670,23 @@
     {
       "id": "WIN-25",
       "title": "Rejalashtirilgan vazifalar konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "MSFT_ScheduledTask ro‘yxati o‘qiladi; faqat Execute harakatlarining dastur yo‘li saqlanadi, argument matni saqlanmaydi va vazifa ichidagi skriptlar o‘qilmaydi. SYSTEM huquqli yoqilgan vazifa foydalanuvchi yoza oladigan yo‘ldagi dasturni ishga tushirsa, yo‘l aniq bo‘lgandagina ehtimoliy topilma; tashkilot ro‘yxati (allowedScheduledTasks) berilsa solishtiriladi (\\Microsoft\\ ostidagi vazifalar solishtirilmaydi), bo‘sh ro‘yxat hech qachon o‘tdi bermaydi; ro‘yxatsiz natija kuzatildi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-09",
       "title": "EDR mavjudligi va kuzatiladigan holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Microsoft Defender for Endpoint (Sense) xizmati hamda imzolangan ro‘yxatdagi EDR xizmat va Security Center nomlari bo‘yicha EDR mavjudligi va xizmat holati baholanadi; ishlamayotgan EDR topilma: avtomatik ishga tushadigan (Auto) to‘xtagan Sense xizmati yoki o‘chiq imzolangan EDR. Qo‘lda ishga tushadigan (Manual) yoki o‘chirilgan (Disabled) to‘xtagan Sense xizmati ulanmagan Defender for Endpoint bo‘lishi mumkin, shu sababli EDR hisoblanmaydi va topilma bermaydi; Sense holati noaniq bo‘lsa kuzatuv. Mahsulot aniqlanmasa yoki xizmatlar ro‘yxati to‘liq bo‘lmasa (kesilgan yoki yaroqsiz yozuv) natija kuzatuv bo‘lib qoladi (yo‘qligining isboti emas, o‘tdi berilmaydi). Sensor sog‘lig‘i, telemetriya va samaradorlik tekshirilmaydi. Real EDR mahsulotlari va WinRM bilan qabul ochiq. Har bir aniqlangan mahsulot uchun o‘rnatilgan, faol, yangilangan (mahsulotning o‘z imzo holati e’loni) va qamrovdagi (o‘z real-time himoyasi yoqilgani) holatlar alohida ko‘rsatiladi; dalil bo‘lmagan holat noma’lum (null) bo‘lib qoladi."
     },
     {
       "id": "WIN-26",
       "title": "Secure Boot holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Taqdim etilgan dalildagi Secure Boot yoqilgan, o‘chirilgan, qo‘llanmaydigan va noma’lum holatlari ajratiladi. Jonli firmware tekshiruvi ochiq."
+      "acceptanceNote": "UEFISecureBootEnabled reyestr qiymati o‘qiladi (oxirgi yuklanishdagi holat; firmware sozlamasi jonli tekshirilmaydi). 1 bo‘lsa o‘tdi, 0 bo‘lsa topilma; qiymat yo‘q yoki o‘qilmasa tekshirilmadi, ruxsat rad etilsa shunday ko‘rsatiladi. Oflayn import ham mavjud. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-10",
@@ -698,51 +698,51 @@
     {
       "id": "WIN-27",
       "title": "TPM mavjudligi va holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_Tpm IsEnabled, IsActivated va SpecVersion o‘qiladi (faqat IsEnabled/IsActivated metodlari; egalik sirlari va kalitlar o‘qilmaydi). Mavjud TPM yoqilmagan yoki faollashtirilmagan bo‘lsa topilma; yoqilgan, faol va 2.0 bo‘lsa o‘tdi. TPM yo‘qligi tashkilot talabi (tpmRequired) berilmaguncha baholanmaydi. Real WinRM va turli apparat qabuli ochiq."
     },
     {
       "id": "WIN-11",
       "title": "Lokal administratorlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Lokal Administrators guruhi a’zolari Win32_Group va Win32_GroupUser orqali SID bilan o‘qiladi (ichma-ich guruhlar kengaytirilmaydi). Everyone, Authenticated Users, Users, Guest va Domain Users a’zoligi siyosatsiz ham topilma; qolgan a’zolar tashkilot ruxsat etgan ro‘yxati bilan solishtiriladi, ro‘yxat bo‘lmasa faqat kuzatuv. A’zosiz (bo‘sh) javob o‘qilmagan guruh hisoblanadi va o‘tdi berilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-28",
       "title": "Credential Guard holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Win32_DeviceGuard SecurityServicesRunning va SecurityServicesConfigured o‘qiladi. Credential Guard ishlayotgan bo‘lsa o‘tdi; sozlangan, lekin ishlamayotgan bo‘lsa topilma; ikkalasi ham yo‘q bo‘lsa tashkilot talabi (credentialGuardRequired) berilmaguncha kuzatildi. Windows nashri va apparatga bog‘liq. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-12",
       "title": "Faol bo‘lmagan lokal hisoblar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Lokal hisoblar holati va Win32_NetworkLoginProfile oxirgi kirish vaqti o‘qiladi; yoqilgan hisob tashkilot belgilagan kundan uzoq kirmagan bo‘lsa topilma. Kirish tarixi yo‘q hisob uchun muddat noma’lum, siyosat bo‘lmasa faqat kuzatuv. Domen hisoblari va real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-29",
       "title": "Windows LAPS holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Windows LAPS siyosati reyestr kalitlari (guruh siyosati, MDM/CSP, mahalliy sozlama va eski LAPS) mavjudligi o‘qiladi; parol va msLAPS-PasswordExpirationTime atributi jonli o‘qilmaydi. Atributning bor-yo‘qligi oflayn import (windows.laps) bilan baholanadi: atribut bor va muddat dalil olingan paytdan keyin tugasa o‘tdi (muddat va dalil olingan vaqt ikkalasi ham berilishi shart; biri yo‘q bo‘lsa kuzatildi, yaroqsiz sana bo‘lsa butun bo‘lim not_checked), atribut yo‘q yoki muddati o‘tgan bo‘lsa topilma; bo‘limning yuqori darajasida parolga o‘xshash kalit bo‘lsa fayl rad etiladi. Jonli reyestr dalili hech qachon o‘tdi bermaydi (siyosat parol saqlanganini isbotlamaydi); o‘chirilgan siyosat va domen kompyuterida siyosat yo‘qligi topilma. Real WinRM va AD atributini jonli o‘qish ochiq."
     },
     {
       "id": "WIN-13",
       "title": "Lokal parol siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Lokal parol siyosati faqat o‘qish rejimidagi jonli CIM orqali olinmaydi (natija «tekshirilmadi»). Administrator secedit /export natijasini oflayn dalil faylining windows.passwordPolicy bo‘limi sifatida import qiladi; import qilingan qiymatlar tashkilot mezonlari (uzunlik, muddat, tarix, bloklash, murakkablik) bilan solishtiriladi va import dalili sifatida alohida belgilanadi. Jonli o‘qish va real qurilma bilan qabul ochiq."
     },
     {
       "id": "WIN-30",
       "title": "Zaxira nusxalash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Zaxira holati faqat dalildan: jonli VSS soya nusxalari (Win32_ShadowCopy, faqat soni va sanasi) ko‘rsatiladi, lekin soya nusxa zaxira emas va o‘tdi bermaydi. Operator tayyorlagan oflayn dalil (windows.backup: vosita nomi, oxirgi muvaffaqiyatli zaxira vaqti va dalil olingan vaqt) import qilinadi; oxirgi nusxa yoshi tashkilot mezoni (backupMaxAgeDays) bilan solishtiriladi, tiklash sinovi tekshirilmaydi. Dalil bo‘lmasa noma’lum. Windows Server Backup va boshqa zaxira vositalarini jonli o‘qish hamda real qabul ochiq."
     },
     {
       "id": "WIN-14",
@@ -754,23 +754,23 @@
     {
       "id": "WIN-31",
       "title": "Vaqt sinxronizatsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "W32Time xizmati holati va Type/NtpServer reyestr qiymatlari (guruh siyosati mahalliydan ustun) o‘qiladi, bitta o‘lchovdan soat farqi axborot sifatida ko‘rsatiladi. NoSync, o‘chirilgan yoki avtomatik bo‘lib to‘xtagan xizmat topilma; ishlayotgan xizmat va aniq NT5DS/AllSync yoki NTP server bilan o‘tdi. Noaniq holat o‘tdi bermaydi. Real WinRM va domen vaqt ierarxiyasi qabuli ochiq."
     },
     {
       "id": "WIN-15",
       "title": "Ortiqcha papka ruxsatlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Ulashuvlarning xavfsizlik deskriptori (Win32_LogicalShareSecuritySetting, faqat o‘qish) tekshirilib, Everyone yoki Authenticated Users uchun Change, Full Control yoki yozish ruxsati topilma bo‘ladi. Faqat ulashuv darajasi baholanadi; NTFS ruxsatlari va ichki papka ACL o‘qilmaydi. To‘liq bo‘lmagan ro‘yxat, rad etuvchi yozuv yoki oddiy ruxsat/rad etishdan boshqa turdagi yozuv bilan o‘tdi berilmaydi. Javobda ruxsat ro‘yxati (DACL) bo‘lmagan ulashuv (yo‘q DACL bilan bo‘sh DACL farqlanmaydi) baholanmagan hisoblanadi va topilma ham, o‘tdi ham bermaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-32",
       "title": "Ekran avtomatik bloklash siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Yuklangan foydalanuvchi to‘plamlaridagi ekran saqlagich (ScreenSaveTimeOut, ScreenSaverIsSecure) va qurilma darajasidagi InactivityTimeoutSecs o‘qiladi; yuklanmagan profillar o‘qilmaydi. Tashkilot chegarasi (screenLockMaxSeconds) berilmaguncha kuzatildi. Chegara bo‘lsa kompyuter darajasidagi muddat chegaradan oshmasa o‘tdi; uzoq muddat yoki foydalanuvchida bloklash yo‘qligi topilma; faqat foydalanuvchi sozlamasi mos kelsa boshqa foydalanuvchilar noma’lum bo‘lgani uchun o‘tdi berilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-16",
@@ -782,156 +782,156 @@
     {
       "id": "WIN-33",
       "title": "Eskirgan va xavfli tarmoq protokollari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "SMBv1 (server va mijoz), LLMNR, NetBIOS over TCP/IP, WPAD, SCHANNEL orqali SSL 2.0/3.0 va TLS 1.0/1.1 va NTLMv1 (LmCompatibilityLevel) alohida ko‘rsatiladi. Aniq yoqilgan eskirgan komponent topilma; o‘tdi faqat har bir talab qilingan komponent aniq o‘chirilgan bo‘lsa beriladi, OS standart (qiymat yo‘q) holati xavfsiz deb hisoblanmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "WIN-17",
       "title": "RDP xavfsizlik konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "RDP reyestr qiymatlari (fDenyTSConnections, UserAuthentication, SecurityLayer, MinEncryptionLevel) StdRegProv orqali o‘qiladi, guruh siyosati qiymati mahalliy qiymatdan ustun qo‘yiladi. RDP yoqilgan bo‘lib NLA o‘chiq yoki xavfsizlik qatlami/shifrlash zaif bo‘lsa topilma; qiymat o‘qilmasa (guruh siyosati qiymati ham) yoki o‘z oralig‘idan tashqarida bo‘lsa o‘tdi berilmaydi. Foydalanuvchilar ro‘yxati va tarmoq ruxsatlari tekshirilmaydi. Real WinRM qabuli ochiq."
     },
     {
       "id": "LNX-01",
       "title": "Linux distributivi va versiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/os-release dan distributiv nomi, versiyasi va oilasi o‘qiladi (bitta ma’noli yozuv bo‘lmasa holat noma’lum). Natija faqat kuzatuv: hech qachon «mos» emas. Qo‘llab-quvvatlash muddati tugaganini aniqlash uchun imzolangan hayotiy sikl yozuvi turi hali yo‘q. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-02",
       "title": "Kernel versiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "uname dan kernel versiyasi va arxitektura o‘qiladi; shakl kutilganidan farq qilsa holat noma’lum. Natija faqat kuzatuv: kernel qo‘llab-quvvatlash muddati va ochiq zaifliklari bu nazoratda baholanmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-03",
       "title": "Xavfsizlik yangilanishlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Paketlar ro‘yxati va imzolangan oflayn tuzatma yozuvlari (Ubuntu, Debian, RPM chegaralari, backport hisobga olinadi) solishtiriladi: tuzatmadan past versiya nomzod (tentative), teng yoki yuqori bo‘lsa faqat kuzatuv. Imzolangan to‘plam yoki mos yozuv bo‘lmasa holat noma’lum; hech qachon «mos» emas, paket menejeri bazasi yangilanmaydi. Emitent tekshirgan haqiqiy Ubuntu/Debian/RPM tuzatma ma’lumoti va real serverlarda qabul sinovi ochiq."
     },
     {
       "id": "LNX-04",
       "title": "O‘rnatilgan paketlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "dpkg yoki rpm ro‘yxati faqat o‘qish bilan olinadi (ko‘pi bilan 50 000 qator); kesilgan, yaroqsiz yoki takroriy ro‘yxat noma’lum bo‘ladi. Natija faqat kuzatuv va CVE nomzodlari uchun asos. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-05",
       "title": "Paketlardagi CVE.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Paket nomi va versiyasi imzolangan oflayn bilim bazasi bilan solishtiriladi; distributiv tuzatma versiyasi (backport) hisobga olinadi. Versiya mosligi tasdiqlanmagan nomzod bo‘lib qoladi, hech qachon tasdiqlangan zaiflik yoki «mos» emas; yozuv yo‘qligi zaiflik yo‘qligini bildirmaydi. Emitentning haqiqiy distributiv ma’lumoti va real serverlarda qabul sinovi ochiq."
     },
     {
       "id": "LNX-06",
       "title": "Foydalanuvchilar va guruhlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/passwd, /etc/group va /etc/shadow holati (parol belgisi: o‘rnatilgan, bloklangan yoki bo‘sh; xesh hech qachon chiqarilmaydi, uzatilmaydi yoki saqlanmaydi: nishondagi awk uni faqat bo‘shmi yoki bloklanganmi deb tekshiradi; passwd va group dagi parol maydoni va passwd izohi nishon xostning o‘zida olib tashlanadi) bo‘yicha qo‘shimcha UID 0, parolsiz hisob va takroriy UID yoki nom (passwd, group, shadow) topilma bo‘ladi. Shadow o‘qilmasa «mos» berilmaydi; bo‘sh yoki yaroqsiz passwd/group fayli noma’lum. Hisoblarning kerakliligi tashkilot ro‘yxati bilan solishtirilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-07",
       "title": "Root va sudo huquqlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/sudoers va sudoers.d (include bilan) o‘qiladi: hamma uchun to‘liq sudo yoki parolsiz sudo topilma. Ruxsat etilgan to‘liq sudo hisoblari tashkilot siyosatidan (`linuxPolicy.allowedSudoUsers`) olinadi; siyosat bo‘lmasa faqat kuzatuv. Fayl o‘qilmasa (root huquqi kerak) holat «ruxsat rad etildi» yoki kuzatuv, parol so‘ralmaydi. `#uid` qoidasi passwd bo‘yicha hisob nomiga aylanadi. Qator oxiridagi # izoh kesiladi (qo‘shtirnoq ichidagi matn, # dan oldin teskari chiziq qo‘yilgani va #raqam saqlanadi); teskari chiziq bilan tugagan izoh, buyruq ro‘yxatidagi #raqam yoki yopilmagan qo‘shtirnoqli qator tushunarsiz qator hisoblanadi. Mahalliy hisob yoki guruhga aylanmagan nom (domen guruhi, netgroup, passwdda yo‘q raqam, aniqlanmagan alias) yoki tushunarsiz qator ro‘yxatni to‘liq emas qiladi va siyosat bilan ham «mos» berilmaydi. Tashqi katalog (LDAP/SSSD) sudo qoidalari ko‘rilmaydi. Takroriy hisob yoki guruh nomi a’zolikni noaniq qiladi (ro‘yxat to‘liq emas). Faqat ALL buyrug‘i to‘liq huquq hisoblanadi: ALL bo‘lmagan, lekin qobiq, su, muharrir yoki shunga o‘xshash dastur ishga tushiradigan qoidalar alohida ro‘yxatga olinadi va siyosatdagi ro‘yxatda yo‘q hisob uchun «mos» bermaydi; boshqa cheklangan buyruq ro‘yxatlari baholanmaydi. Umumiy `Defaults !authenticate` topilma, ma’lum doira bilan cheklangani (`Defaults:user`, `@host`, `>runas`, `!cmd`) doirasi ko‘rsatilgan alohida topilma. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-08",
       "title": "SSH xavfsizlik konfiguratsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Umumiy root login, bo‘sh parol, ochiq kalit, X11 yo‘naltirish, urinish chegarasi va kirish muddati qayd etiladi. Sonli mezonlar tashkilot siyosatidan olinadi. SSH Match va distributivlar qabuli ochiq."
+      "acceptanceNote": "sshd_config va include fayllari hamda mumkin bo‘lsa `sshd -T` natijasi o‘qiladi. Umumiy sozlamada va Match bloklarida root login hamda bo‘sh parol qayd etiladi, qolgan kalit so‘zlar (parol, kalit, X11, urinishlar, kirish muddati) faqat ko‘rsatiladi; standart qiymat taxmin qilinmaydi. Match shartlari (foydalanuvchi, manzil) alohida baholanmaydi, o‘qib bo‘lmagan include «mos» bermaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-09",
       "title": "Firewall holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "firewalld, ufw va (root bo‘lsa) nftables/iptables holati faqat o‘qiladi: yoqilgan xizmat yoki kiruvchi trafikni taqiqlovchi yadro filtri «mos», umumiy ruxsat topilma. Faol firewallning standart siyosati (zona yoki DEFAULT_INPUT_POLICY) o‘qilmasa kuzatuv. Root huquqi bo‘lmasa yadro filtri o‘qilmaydi va holat «ruxsat rad etildi»; qo‘lda yozilgan qoidalarning yetarliligi baholanmaydi. firewall-cmd faqat systemd firewalld ni faol deb aytsa chaqiriladi (to‘xtatilgan xizmat D-Bus chaqiruvidan ishga tushib ketmasligi uchun). Root bo‘lganda iptables va nft faqat o‘qiydi, lekin eski (legacy) iptables yadro modulini avtomatik yuklashi mumkin. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-10",
       "title": "Ishlayotgan xizmatlar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "`systemctl` ishlayotgan xizmatlar ro‘yxati o‘qiladi: eskirgan shifrlanmagan xizmatlar (telnet, rsh, tftp va boshqalar) topilma. Taqiqlangan va ruxsat etilgan xizmatlar tashkilot siyosatidan (`linuxPolicy.forbiddenServices`, `allowedServices`); siyosat bo‘lmasa faqat kuzatuv. Faqat .service birliklari o‘qiladi (socket orqali ishga tushadigan xizmat tekshirilmaydi); siyosatda faqat xizmat nomi yoziladi, .socket kabi birliklar rad etiladi. Xizmat to‘xtatilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-11",
       "title": "Avtomatik ishga tushuvchi xizmatlar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Avtomatik yoqiladigan xizmat birliklari (unit-files) o‘qiladi: eskirgan shifrlanmagan xizmatlar topilma; taqiqlangan va ruxsat etilgan xizmatlar tashkilot siyosatidan, siyosat bo‘lmasa faqat kuzatuv. Faqat .service birliklari o‘qiladi, .socket orqali ishga tushadigan xizmat tekshirilmaydi; systemd bo‘lmagan boshlash tizimlari qamralmagan. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-12",
       "title": "Muhim tizim fayllarining ruxsatlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "passwd, group, shadow, gshadow, sshd_config, sudoers va boshqa muhim fayllarning egasi, guruhi va ruxsatlari belgilangan jadval bo‘yicha o‘qiladi (`stat`, fayl mazmuni emas). Noto‘g‘ri ruxsat topilma, majburiy fayl ro‘yxatda bo‘lmasa «mos» berilmaydi. RHEL oilasidagi shadow va gshadow (rejim 000, stat «0» chiqaradi) o‘qiladi. Jadvaldan tashqari fayllar tekshirilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-13",
       "title": "Parol siyosati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "login.defs, pwquality, PAM va shadow muddatlari o‘qiladi; qiymat topilmasa standart taxmin qilinmaydi (noma’lum). Minimal qiymatlar tashkilot siyosatidan (`linuxPolicy.passwordMinLength`, `passwordMaxAgeDays`, `passwordHistoryMin`, `lockoutThresholdMax`); siyosat bo‘lmasa faqat kuzatuv. Parol xeshi chiqarilmaydi va saqlanmaydi; PAM da parol, kalit, token kabi nomli argumentlarning qiymati nishonda olib tashlanadi. Ijobiy kredit qoidalari (dcredit=1 va shunga o‘xshash, PAM argumenti yoki pwquality.conf) haqiqiy eng kam uzunlikni kamaytirishi mumkin: bunda uzunlik talabi uchun «mos» berilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-14",
       "title": "Xavfsizlik jurnallari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "rsyslog, journald, syslog-ng holati, doimiy jurnal va autentifikatsiya jurnali fayli faqat o‘qiladi (jurnal mazmuni o‘qilmaydi). Jurnal xizmati faol emasligi topilma. auditd talabi tashkilot siyosatidan (`linuxPolicy.auditdRequired`: topilma); auditd holati aniqlanmasa (systemctl javob bermadi) topilma qayd etilmaydi va «mos» berilmaydi: faqat aniq inactive yoki failed javobi topilma. Uzoq serverga yuborish talabi (`remoteLoggingRequired`) faqat rsyslog qoidasi bo‘yicha nomzod, boshqa vositalar tekshirilmaydi. Jurnal mazmuni va saqlash muddati tahlil qilinmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-15",
       "title": "SELinux/AppArmor holati.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "LIN-SELINUX tizim rejimini baholaydi. Taqdim etilgan AppArmor dalili yoqilganlikni hamda enforce va complain profil sonlarini ko‘rsatadi. Distributivlararo jonli qabul sinovi ochiq."
+      "acceptanceNote": "SELinux rejimi (Enforcing «mos», Permissive topilma) va AppArmor yoqilganligi hamda enforce va complain profil sonlari. Profil sonlari root huquqini talab qiladi: o‘qilmasa «mos» berilmaydi; oflayn AppArmor dalili ham qabul qilinadi. Hech biri faol bo‘lmasa avtomatik topilma qo‘shilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-16",
       "title": "Disk shifrlash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "lsblk dan ildiz, ulangan hajmlar va swap (ulanish nuqtasi [SWAP]) dm-crypt/LUKS ustida turishi o‘qiladi (kalit va sarlavha o‘qilmaydi; /proc/swaps o‘qilmaydi). Hamma hajm va swap shifrlangan bo‘lsa «mos», shifrlanmagan swap kuzatuv; shifrlanmaganlari tashkilot siyosatiga (`linuxPolicy.diskEncryptionRequired`) ko‘ra topilma, siyosat bo‘lmasa faqat kuzatuv. Bulut yoki saqlash tizimi darajasidagi shifrlash ko‘rinmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-17",
       "title": "Rejalashtirilgan vazifalar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "/etc/crontab, cron.d, davriy cron kataloglari (fayl nomlari), root bo‘lsa foydalanuvchi crontab lari va systemd timer lar o‘qiladi (vazifa matni emas: jadval, hisob va dastur yo‘li; muhit qiymatlari va argumentlar olinmaydi): hamma yoza oladigan joydagi dastur topilma. Vazifalarning kerakliligi tasdiqlangan ro‘yxat yo‘qligi uchun baholanmaydi, shuning uchun «mos» berilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-18",
       "title": "Zaxira nusxalash holati.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Jonli rejimda faqat zaxira vositasi paketi (masalan, restic, borg, bacula) o‘rnatilganligi ko‘rsatiladi: zaxira bajarilganini isbotlamaydi, shuning uchun jonli natija hech qachon «mos» emas. Oxirgi zaxira yoshi faqat offlayn import (`linux.backup`) va tashkilot mezoni (`linuxPolicy.backupMaxAgeDays`) bilan baholanadi; tiklash sinovi tekshirilmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-19",
       "title": "Vaqt sinxronizatsiyasi.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "LIN-TIME joriy sinxronizatsiyani baholaydi, LIN-TIME-NTP esa NTP xizmati holatini qayd etadi. Vaqt manbasi va real distributivlar qabuli alohida."
+      "acceptanceNote": "timedatectl bo‘yicha joriy sinxronizatsiya (bir martalik kuzatuv) «mos» yoki topilma bo‘ladi; chrony, timesyncd, ntp sozlamalaridagi vaqt serverlari o‘qiladi va tashkilot siyosatidagi ro‘yxat (`linuxPolicy.allowedTimeServers`) bilan solishtiriladi. Soat farqi (sekund) o‘lchanmaydi. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "LNX-20",
       "title": "Docker va konteynerlar xavfsizlik konfiguratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Docker sozlamalari (daemon.json, soket huquqi, ochiq API porti, imtiyozli yoki host rejimidagi konteynerlar) faqat o‘qiladi; daemon.json nishonda bir qatorga keltirilib, URL dagi parol va token, parol, kalit kabi nomli kalitlarning qiymati (oddiy massiv ham) olib tashlanadi (filtr kalit nomi bo‘yicha: boshqa nom bilan yozilgan yoki ichma-ich massivdagi sir o‘tib ketishi mumkin), muhit o‘zgaruvchilari va konteyner ichi o‘qilmaydi, konteyner to‘xtatilmaydi. Docker buyruqlari faqat systemd docker.service ni faol deb aytsa ishlatiladi: to‘xtatilgan xizmatning soketiga ulanish xizmatni (va konteynerlarni) ishga tushirib yuborishi mumkin, shuning uchun xizmat to‘xtagan yoki holati noma’lum bo‘lsa Docker ga umuman so‘rov yuborilmaydi, konteynerlar tekshirilmaydi va natija kuzatuv bo‘ladi. «Mos» uchun daemon.json (yo‘q yoki yaroqli), 2375/2376 portlarni tinglovchilar (ss bilan), soket ruxsati va konteynerlar ro‘yxati aniq bo‘lishi kerak, aks holda kuzatuv. Shifrlanmagan ochiq API porti va hamma yoza oladigan soket topilma; imtiyozli yoki host rejimli konteyner faqat kuzatuv, tashkilot siyosati (`linuxPolicy.allowedPrivilegedContainers`) bilan topilma. Docker API ni o‘qish uchun hisobda docker guruhi huquqi kerak (u root ga teng): bo‘lmasa konteynerlar tekshirilmaydi. Podman, Kubernetes va tasvir zaifliklari qamralmagan. Haqiqiy Linux serverlarda (Ubuntu, Debian, RHEL oilasi) qabul sinovi o‘tkazilmagan."
     },
     {
       "id": "CAM-01",
@@ -1349,42 +1349,42 @@
     {
       "id": "VUL-03",
       "title": "Vendor xavfsizlik ma’lumotlari va backport tuzatishlari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-04",
       "title": "CVSS 3.1 va 4.0.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-05",
       "title": "CISA KEV.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-06",
       "title": "EPSS.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-07",
       "title": "Nuclei integratsiyasi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-08",
       "title": "Ko‘rib chiqilgan shablon katalogi.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1405,7 +1405,7 @@
     {
       "id": "VUL-11",
       "title": "Topilma ishonchliligi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1440,14 +1440,14 @@
     {
       "id": "VUL-16",
       "title": "Ruxsatli xavfsiz tasdiqlash.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "VUL-17",
       "title": "Alohida topilmani qayta tekshirish.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1461,7 +1461,7 @@
     {
       "id": "VUL-19",
       "title": "Eskirgan baza haqida ogohlantirish.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1475,9 +1475,9 @@
     {
       "id": "RISK-01",
       "title": "Deterministik xavf dvigateli.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_model.py: bitta hujjatlashtirilgan deterministik formula, algoritm identifikatori arkon-matrix-2.0 va ko‘rinadigan og‘irliklar (MODEL, fingerprint). Bir xil kirish har doim bir xil natija beradi. Testlar: test_risk_model.py. Pilot kalibrlash va TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-02",
@@ -1489,30 +1489,30 @@
     {
       "id": "RISK-03",
       "title": "Qurilma muhimligi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_inputs.py va storage.py: qurilma yoki guruh muhimligini faqat operator sabab bilan belgilaydi; saqlangan snapshotdan tashqarida (ish qatlamida) turadi; qiymat berilmasa «belgilanmagan» bo‘lib qoladi, taxmin qilinmaydi. Testlar: test_risk_inputs.py, test_risk_api.py. Pilot kalibrlash va TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-04",
       "title": "EPSS va KEV.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_model.py va risk_assess.py: KEV va EPSS ARKON bahosiga kiradi, CVSS alohida qoladi; 30 kundan eski EPSS e’tiborga olinmaydi va sababi «stale» holati bilan ko‘rsatiladi. Testlar: test_risk_model.py, test_risk_reassess.py. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-05",
       "title": "Tarmoq ochiqligi/segmentatsiya.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_inputs.py va risk_model.py: tarmoqqa ochiqlik faqat operator belgisidan olinadi, noma’lum holat xavfni pasaytirmaydi. VLAN/segment ma’lumotlari yoki dalildan avtomatik ochiqlik aniqlash yo‘q, shu sababli partial. Testlar: test_risk_model.py, test_risk_inputs.py."
     },
     {
       "id": "RISK-06",
       "title": "Tasdiqlangan himoya choralari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_inputs.py va api.py: himoya chorasi dalil havolasi, muallif, sana va muddat bilan yoziladi; xavfni faqat amal qilish muddatida pasaytiradi, bekor qilinishi sabab bilan saqlanadi. Testlar: test_risk_inputs.py, test_risk_api.py, test_risk_model.py. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-07",
@@ -1566,23 +1566,23 @@
     {
       "id": "RISK-14",
       "title": "Xavflar reyestri.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_register.py: audit bo‘yicha xavflar reyestri (API va ko‘rinish), hisobotlarga eksport qilinadi; nomzod CVE tasdiqlanmagan sifatida ko‘rsatiladi. Testlar: test_risk_register.py, tests/risk-connection-ui.test.mjs. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-15",
       "title": "Xavflar tarixi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_register.py (build_risk_history): qurilma va tashkilot bo‘yicha xavf tarixi faqat saqlangan auditlardan tuziladi; ?assetId= so‘rovi faqat qurilmalar ro‘yxatini toraytiradi, audit ro‘yxati (series) to‘liq qoladi, shuning uchun qurilma ro‘yxatga olinmagan audit chiziqda bo‘shliq bo‘ladi, taxminiy nuqta qo‘shilmaydi. Testlar: test_risk_register.py, test_risk_api.py (assetId javobi), tests/risk-connection-ui.test.mjs (qurilma panelidagi loadDeviceRisk yo‘li). TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-16",
       "title": "Qayta baholash.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "risk_reassess.py va storage.py: qayta baholash yangi versiya sifatida saqlanadi, asosi o‘zgarmagan bo‘lsa rad etiladi, audit snapshoti o‘zgarmaydi. Testlar: test_risk_reassess.py, test_risk_api.py. TZ qabul sinovi ochiq."
     },
     {
       "id": "RISK-17",
@@ -1664,28 +1664,28 @@
     {
       "id": "SET-10",
       "title": "Tayyor ARKON/Windows/Linux/AD/Network siyosatlari.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "SET-11",
       "title": "Ruxsat etilgan, taqiqlangan va maxsus ruxsatli dasturlar.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "SET-12",
       "title": "Istisnolar: obyekt, sabab, mas’ul, muddat; hisobotda ko‘rsatish.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "SET-13",
       "title": "Risk Engine sozlamalari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1741,7 +1741,7 @@
     {
       "id": "SET-21",
       "title": "Oflayn litsenziyalash.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1755,21 +1755,21 @@
     {
       "id": "REP-01",
       "title": "Audit yakunida avtomatik hisobot.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-02",
       "title": "Rahbariyat uchun hisobot.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-03",
       "title": "Batafsil texnik hisobot.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1783,21 +1783,21 @@
     {
       "id": "REP-05",
       "title": "Muvofiqlik hisoboti.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-06",
       "title": "Auditlar taqqoslanishi: yangi, tuzatilgan, saqlangan, qayta paydo bo‘lgan.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-07",
       "title": "Chora-tadbirlar rejasi: mas’ul, ustuvorlik, muddat.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1825,7 +1825,7 @@
     {
       "id": "REP-11",
       "title": "Hisobot konstruktori; majburiy qamrov va cheklovlar yashirilmaydi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1839,28 +1839,28 @@
     {
       "id": "REP-13",
       "title": "Normativ hujjatlar konstruktori: nom, raqam, sana, band, versiya, amal doirasi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-14",
       "title": "Tekshiruvlarni bir yoki bir nechta normativ bandga bog‘lash.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-15",
       "title": "Muvofiqlik ko‘rsatkichlari: mos, zid, tekshirilmagan, tatbiq etilmaydi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-16",
       "title": "Tarixiy hisobot nusxasi va versiyasi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1888,7 +1888,7 @@
     {
       "id": "REP-20",
       "title": "Tasdiqlash va eksport tarixi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

@@ -81,8 +81,9 @@ $copied | ConvertTo-Json | Set-Content -Path (Join-Path $target 'fixture-inputs.
 exit 0
 """, encoding="ascii",
         )
-        expected = {".": "index.html", "assets": "assets", "docs": "docs/check-catalog.json", "trust": "trust/README.md"}
+        expected = {".": "index.html", "assets": "assets", "docs": "docs/check-catalog.json", "baselines": "baselines", "trust": "trust/README.md"}
         (self.root / "assets").mkdir()
+        (self.root / "baselines").mkdir()
         (self.root / "backend").mkdir()
         for relative in ("index.html", "docs/check-catalog.json", "trust/README.md", "run_arkon.py", "trust/excluded.pem"):
             path = self.root / relative

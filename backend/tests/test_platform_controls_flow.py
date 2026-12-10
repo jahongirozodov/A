@@ -32,7 +32,7 @@ class PlatformControlFlowTests(unittest.TestCase):
             known_hosts.touch()
             with (patch.object(paramiko, "SSHClient", return_value=client),
                   patch.object(collectors, "_ssh_read", side_effect=readings)):
-                return collectors.collect_ssh(HOST, {"username": "test", "knownHostsPath": str(known_hosts)})
+                return collectors.collect_ssh(HOST, {"username": "test", "password": "fixture-only-value", "knownHostsPath": str(known_hosts)})
 
     def test_linux_findings_and_compliance_use_the_same_control_evidence(self):
         result = self.collect_ssh_evidence({"LIN-OS": "ID=test\nPRETTY_NAME=Test Linux",
@@ -88,7 +88,8 @@ class PlatformControlFlowTests(unittest.TestCase):
             return policy_search_ok if base else True
 
         connection.search.side_effect = search
-        credential = {"scope": HOST, "username": "test", "password": "test-only"}
+        # ``advanced: False`` keeps the directory read (AD-001 ... AD-024, see test_ad_directory) out of these tests of the two basic reads.
+        credential = {"scope": HOST, "username": "test", "password": "test-only", "advanced": False}
         with (patch.object(ldap3, "Tls"), patch.object(ldap3, "Server"),
               patch.object(ldap3, "Connection", return_value=connection)):
             result = collectors.collect_ad(HOST, credential)

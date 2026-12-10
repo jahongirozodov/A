@@ -95,10 +95,15 @@
     return {filename: link.download, bytes: response.blob.size};
   }
 
+  /** A limit as the operator reads it: whole megabytes from 1 MB up, kilobytes below (256 KiB must not read as «0 MB»). */
+  function sizeLabel(bytes) {
+    return bytes >= 1048576 ? Math.round(bytes / 1048576 * 10) / 10 + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+
   function readFile(file, maximumBytes) {
     maximumBytes = maximumBytes || 32 * 1024 * 1024;
     if (!file) return Promise.reject(new BackendError('Fayl tanlanmagan.', 0, 'missing_file'));
-    if (!file.size || file.size > maximumBytes) return Promise.reject(new BackendError('Fayl bo‘sh yoki ruxsat etilgan hajmdan katta (' + Math.round(maximumBytes / 1024 / 1024) + ' MB).', 0, 'file_size'));
+    if (!file.size || file.size > maximumBytes) return Promise.reject(new BackendError('Fayl bo‘sh yoki ruxsat etilgan hajmdan katta (ko‘pi bilan ' + sizeLabel(maximumBytes) + ').', 0, 'file_size'));
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onerror = function () { reject(new BackendError('Faylni o‘qib bo‘lmadi.', 0, 'file_read')); };

@@ -6,7 +6,7 @@ GitHub shart emas. Ushbu loyiha papkasi to‘liq manba; ZIPni ochib shu joydan d
 
 Lokal FastAPI API → AuditEngine → scope bilan chegaralangan TCP/HTTP/TLS/SSH/CIM/LDAPS/SNMPv3/ONVIF → shifrlangan Store → haqiqiy hisobot generatori. NiceGUI native qobig‘i `/dashboard`ni iframe orqali ochadi. Browser rejimi xuddi shu xizmatga ulanadi. Importlar yangi source=import snapshot yaratadi; ularni real skan deb ko‘rsatmaydi.
 
-`src/desktop-runtime.js` faqat local bootstrapdan keyin eski fixture amallarini almashtiradi. `src/backend-client.js` CSRF/session transportini boshqaradi. `src/audit-view.js` ikkala adapter uchun ekran. Build ketma-ketligi: icons, fixture, view, app, backend-client, desktop-runtime. `index.html`ga qo‘lda o‘zgartirish kiritmang.
+`src/desktop-runtime.js` faqat local bootstrapdan keyin eski fixture amallarini almashtiradi. `src/backend-client.js` CSRF/session transportini boshqaradi. `src/audit-view.js` ikkala adapter uchun ekran. Build ketma-ketligi: icons, fixture, view, app, backend-client, settings-panels, desktop-runtime. `src/settings-panels.js` Sozlamalar sahifasining sof (DOMsiz) belgilash va forma-o‘qish funksiyalarini beradi (`window.ARKONSettings`); `tests/settings-panels.test.mjs` uni tekshiradi. `index.html`ga qo‘lda o‘zgartirish kiritmang.
 
 ## O‘zgarmaydigan chegaralar
 

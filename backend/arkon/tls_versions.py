@@ -17,6 +17,8 @@ import struct
 import time
 from typing import Callable
 
+from . import netsource
+
 ACCEPTED, REFUSED, NOT_TLS, UNKNOWN, UNTESTABLE = "accepted", "refused", "not_tls", "unknown", "untestable"
 LEGACY = ("SSLv2", "SSLv3", "TLSv1.0", "TLSv1.1")
 MODERN = ("TLSv1.2", "TLSv1.3")
@@ -165,7 +167,7 @@ def _read_reply(connection: socket.socket, deadline: float) -> tuple[bytes, bool
 def _raw_probe(ip: str, port: int, protocol: str, timeout: float, server_name: str | None) -> dict:
     hello = sslv2_hello() if protocol == "SSLv2" else client_hello(_WIRE[protocol], server_name)
     try:
-        with socket.create_connection((ip, port), timeout=timeout) as connection:
+        with netsource.create_connection((ip, port), timeout=timeout) as connection:
             connection.settimeout(timeout)
             connection.sendall(hello)
             data, closed, timed_out = _read_reply(connection, time.monotonic() + timeout)
@@ -195,7 +197,7 @@ def _modern_probe(ip: str, port: int, protocol: str, timeout: float, server_name
     name = _dns_name(server_name)
     sni = name.decode("ascii") if name else None
     try:
-        with socket.create_connection((ip, port), timeout=timeout) as raw:
+        with netsource.create_connection((ip, port), timeout=timeout) as raw:
             with context.wrap_socket(raw, server_hostname=sni) as secure:
                 cipher = secure.cipher()
                 return _result(ACCEPTED, protocol + " qo‘l siqish yakunlandi", negotiated=secure.version(),

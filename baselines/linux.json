@@ -1,0 +1,42 @@
+{
+  "schema": "arkon-baseline-1",
+  "version": "1.0",
+  "date": "2026-12-09",
+  "status": "ARKON tavsiyasi (sertifikatlanmagan)",
+  "notice": "Bu ARKON tomonidan tuzilgan boshlang‘ich tavsiya. U CIS, Microsoft, NIST yoki boshqa tashkilot tomonidan sertifikatlanmagan va ularning rasmiy talabi emas. Qiymatlar ehtiyotkor tanlangan; o‘z tashkilotingiz talablariga moslab ko‘rib chiqing.",
+  "id": "linux",
+  "title": "Linux serverlari",
+  "platform": "Linux",
+  "summary": "Parol va bloklash chegaralari, eski xizmatlar va SSH sozlamalari chegaralari.",
+  "sources": [
+    {
+      "title": "ARKON ichki tavsiyasi",
+      "kind": "arkon",
+      "note": "Umumiy amaliyotdagi ehtiyotkor qiymatlar; tashqi standartdan nusxa olinmagan va tasdiqlanmagan."
+    }
+  ],
+  "policy": {
+    "linuxPolicy": {
+      "passwordMinLength": 12,
+      "passwordHistoryMin": 5,
+      "lockoutThresholdMax": 10,
+      "forbiddenServices": [
+        "telnet*",
+        "rsh*",
+        "rlogin*",
+        "rexec*",
+        "tftp*"
+      ]
+    },
+    "platformThresholds": {
+      "linuxSshAuthTriesMax": 4,
+      "linuxSshLoginGraceMaxSeconds": 60
+    }
+  },
+  "rationale": {
+    "linuxPolicy.passwordMinLength": "12 belgi: ehtiyotkor minimum.",
+    "linuxPolicy.forbiddenServices": "Telnet, rsh, rlogin, rexec va tftp parol va ma’lumotni ochiq matnda uzatadi.",
+    "platformThresholds.linuxSshAuthTriesMax": "SSH da bitta ulanishda 4 tadan ortiq urinishga ruxsat berilmasligi tavsiya etiladi.",
+    "platformThresholds.linuxSshLoginGraceMaxSeconds": "Kirish kutish vaqti 60 soniyadan oshmasligi kerak."
+  }
+}
