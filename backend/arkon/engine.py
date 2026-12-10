@@ -31,7 +31,8 @@ from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, s
 from .network_policy import add_policy_facts
 from . import egress, netsource, redaction
 from .local_networks import read_local_interfaces
-from .preflight import build_preflight, read_default_route
+from .device_classification import apply_classification
+from .preflight import build_preflight, read_default_gateway, read_default_route
 from .printer_controls import printer_checks
 from .scope import ScopePlan, _interval as _scope_interval, _tokens as _scope_tokens, address_in_scope, parse_scope
 from .linux_analysis import linux_checks
@@ -107,7 +108,8 @@ def _read_preflight_sources():
         interfaces = read_local_interfaces()
     except Exception:
         interfaces = []
-    return interfaces, read_default_route()
+    route = read_default_route()
+    return interfaces, route, read_default_gateway() if route == "present" else None
 
 
 def _inventory_proof(checks, check_id, method):
@@ -454,7 +456,7 @@ class AuditEngine:
     def __init__(self, on_snapshot: Callable[[dict], None] | None = None,
                  credential_lookup: Callable[[str], dict] | None = None,
                  neighbor_reader: Callable[[], list] | None = None,
-                 preflight_reader: Callable[[], tuple[list, str]] | None = None,
+                 preflight_reader: Callable[[], tuple] | None = None,
                  credential_release: Callable[[list], None] | None = None):
         self._on_snapshot = on_snapshot
         self._preflight_reader = preflight_reader or _read_preflight_sources
@@ -755,6 +757,8 @@ class AuditEngine:
         self._windows_controls(run, device)
         self._ad_controls(run, device)
         self._linux_controls(device)
+        if device.get("responsive"):
+            apply_classification(device)  # LAN-05: the role, its reason and its confidence, derived from the checks stored above; before the policy facts read the category
         add_policy_facts(device)
         return device
 
@@ -1260,8 +1264,10 @@ class AuditEngine:
                     return
                 run.snapshot["localHost"] = _local_inventory()
                 try:
-                    interfaces, route = self._preflight_reader()
-                    run.snapshot["preflight"] = build_preflight(run.plan, run.request, run.expiry, interfaces, route)
+                    sources = self._preflight_reader()  # (interfaces, route) or (interfaces, route, gateway)
+                    interfaces, route = sources[0], sources[1]
+                    run.snapshot["preflight"] = build_preflight(run.plan, run.request, run.expiry, interfaces, route,
+                                                                default_gateway=sources[2] if len(sources) > 2 else None)
                 except Exception:
                     run.snapshot["preflight"] = {"status": "unknown", "warnings": ["Tayyorgarlik ma’lumotlari o‘qilmadi."], "networkRequests": False}
                 for warning in run.snapshot["preflight"]["warnings"]:

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 
 from . import report_template, report_topology
+from .topology import KIND_LABELS, KINDS, endpoint_label
 from .risk_register import OPEN_STATUSES
 from .remediation_plan import advisories_by_id, findings_by_id, steps_for, table_rows as plan_table_rows, COLUMNS as PLAN_COLUMNS
 from .storage import canonical
@@ -318,6 +319,14 @@ def finding_details_table(ctx):
 MAX_TOPOLOGY_ADDRESSES = 20
 NO_LINKS_NOTE = ("Qurilmalar orasidagi ulanishlar bu auditda kuzatilmagan: ular chizilmaydi va taxmin qilinmaydi. Jadval faqat kuzatilgan qurilmalarni turi bo‘yicha guruhlaydi; "
                  "xaritaning o‘zi SVG va PNG fayl sifatida alohida eksport qilinadi.")
+SOME_LINKS_NOTE = ("Dalili bor bog‘lanishlar keyingi jadvalda alohida ko‘rsatilgan; boshqa qurilmalar orasidagi ulanishlar kuzatilmagan va taxmin qilinmaydi. "
+                   "Jadval kuzatilgan qurilmalarni turi bo‘yicha guruhlaydi; xaritaning o‘zi SVG va PNG fayl sifatida alohida eksport qilinadi.")
+MAX_LINK_ROWS = 300
+
+
+def _links_of(ctx):
+    view = ctx.get("topology") if isinstance(ctx.get("topology"), dict) else None
+    return (view, [link for link in view.get("links", []) if isinstance(link, dict)]) if view else (None, [])
 
 
 def topology_table(ctx):
@@ -340,8 +349,47 @@ def topology_table(ctx):
         rows.append([report_topology.CATEGORY_LABELS[name], len(members), status["checked"], status["limited"], status["unreachable"], other, shown])
     if not rows:
         rows = [["Kuzatilgan qurilma yo‘q", 0, 0, 0, 0, 0, MISSING]]
-    rows.append(["Ulanishlar", MISSING, MISSING, MISSING, MISSING, MISSING, NO_LINKS_NOTE])
+    rows.append(["Ulanishlar", MISSING, MISSING, MISSING, MISSING, MISSING, SOME_LINKS_NOTE if _links_of(ctx)[1] else NO_LINKS_NOTE])
     return ("Tarmoq tuzilishi (topologiya)", ["Guruh", "Qurilmalar", "To‘liq tekshirilgan", "Cheklangan", "Javobsiz", "Boshqa holat", "Manzillar / izoh"], rows)
+
+
+def _matrix_tables(view):
+    """The zone matrix of the organization's forbidden ports: one row per cell with its service, source segment, time, evidence and result. A clean answer reads «Ochiq kuzatilmadi», never «mos»."""
+    matrix = view.get("matrix") if isinstance(view, dict) else None
+    cells = [cell for cell in (matrix or {}).get("cells", []) if isinstance(cell, dict)]
+    if not cells:
+        return []
+    states = {item["state"]: item["label"] for item in matrix.get("states", [])}
+    rows = []
+    for cell in cells[:MAX_LINK_ROWS]:
+        proof = [ref for ref in cell.get("evidence", []) if isinstance(ref, dict)]
+        shown = ", ".join(f"{ref.get('checkId')}:{str(ref.get('sha256') or '')[:12]}" for ref in proof[:3]) or MISSING
+        rows.append([cell.get("from"), cell.get("to"), cell.get("service"), states.get(cell.get("state"), MISSING), str(cell.get("observedAt") or MISSING)[:19], shown, cell.get("reason") or MISSING])
+    rows.append(["«Mos» va «Bloklangan»", MISSING, MISSING, "Berilmaydi", MISSING, MISSING, (matrix.get("compliant") or {}).get("reason", MISSING) + " " + (matrix.get("blocked") or {}).get("reason", "")])
+    return [("Zonalararo matritsa (taqiqlangan portlar)", ["Manba zona", "Maqsad zona", "Xizmat", "Holat", "Kuzatuv vaqti", "Dalil (tekshiruv:SHA-256)", "Natija"], rows)]
+
+
+def topology_link_tables(ctx):
+    """TZ 6.1: the links the audit has evidence for, each kind apart (confirmed physical, logical, estimated, unknown) with its basis and the evidence it comes from.
+    No table when there is no link: the topology table already says so. A link is never inferred from addresses."""
+    view, links = _links_of(ctx)
+    tables = _matrix_tables(view)
+    if not links:
+        return tables
+    order = {kind: index for index, kind in enumerate(KINDS)}
+    rows = []
+    for link in sorted(links, key=lambda item: (order.get(item.get("kind"), 9), str(item.get("a")), str(item.get("b"))))[:MAX_LINK_ROWS]:
+        proof = [ref for ref in link.get("evidence", []) if isinstance(ref, dict)]
+        shown = ", ".join(f"{ref.get('checkId') or ref.get('source') or MISSING}:{str(ref.get('sha256') or '')[:12] or MISSING}" for ref in proof[:3]) or MISSING
+        rows.append([KIND_LABELS.get(link.get("kind"), MISSING), endpoint_label(view, link.get("a")), link.get("portA") or MISSING, endpoint_label(view, link.get("b")), link.get("portB") or MISSING,
+                     link.get("basisText") or MISSING, shown, SOURCE_TEXT.get(link.get("source"), link.get("source") or MISSING)])
+    counts = view.get("counts", {}).get("links", {})
+    summary = [[KIND_LABELS[kind], counts.get(kind, 0)] for kind in KINDS]
+    tables = [("Bog‘lanishlar soni (turi bo‘yicha)", ["Tur", "Soni"], summary),
+              ("Dalili bor bog‘lanishlar", ["Tur", "Qurilma A", "Port A", "Qurilma B", "Port B", "Asos", "Dalil (tekshiruv:SHA-256)", "Manba"], rows)] + tables
+    if len(links) > MAX_LINK_ROWS:
+        tables.append(("Bog‘lanishlar jadvali qisqartirildi", ["Izoh"], [[f"Jadvalda {MAX_LINK_ROWS} ta bog‘lanish ko‘rsatildi; qolgani audit JSON eksportida."]]))
+    return tables
 
 
 # -- REP-05: the compliance report ------------------------------------------------------------------------------------------------------

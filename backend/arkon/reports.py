@@ -16,6 +16,7 @@ import threading
 
 from .configuration_evidence import DEVICE_CONFIGURATION_FORMAT, configuration_snapshot_format, is_configuration_snapshot
 from . import i18n, report_masking, report_sections, report_template, report_topology
+from .topology import build_topology
 from .inventory_identity import normalize_mac
 from .remediation_plan import build_plan
 from .storage import canonical, utcnow
@@ -161,7 +162,7 @@ def _context(snapshot, settings):
     if isinstance(baseline, dict) and isinstance(baseline.get("snapshot"), dict):
         baseline = baseline["snapshot"]
     # REP-17: credentials are scrubbed and, when asked, IPs / device names / account names are replaced in everything the report is built from. The hashes stay those of the real audit.
-    masked, masking = report_masking.apply({"snapshot": snapshot, "baseline": baseline if isinstance(baseline, dict) and "devices" in baseline else None, "plan": plan,
+    masked, masking = report_masking.apply({"topology": _topology_of(snapshot), "snapshot": snapshot, "baseline": baseline if isinstance(baseline, dict) and "devices" in baseline else None, "plan": plan,
                                             "comparisonResult": settings.get("comparisonResult") if isinstance(settings.get("comparisonResult"), dict) else None,
                                             "complianceResult": settings.get("complianceResult") if isinstance(settings.get("complianceResult"), dict) else None,
                                             "exceptions": settings.get("exceptions") if isinstance(settings.get("exceptions"), list) else None},
@@ -208,7 +209,8 @@ def _context(snapshot, settings):
     limitations.extend([
         "Ochiq port yoki banner o‘zi zaiflik isboti emas; topilmaning dalili va tekshirish natijasini o‘qing.",
         "Muvofiqlik faqat bajarilgan nazoratlar bo‘yicha ko‘rsatiladi; tekshirilmagan yoki huquq yetishmagan holatlar pass emas.",
-        "Topologiya auditor kuzatuvi va qayd etilgan manzillarni ko‘rsatadi; fizik ulanishlar aniqlangan deb olinmaydi.",
+        ("Topologiya auditor kuzatuvi, qayd etilgan manzillar va dalili bor bog‘lanishlarni ko‘rsatadi; fizik ulanish faqat ikkala qurilma bir-birini LLDP yoki CDP orqali e’lon qilganda tasdiqlangan hisoblanadi."
+         if (masked.get("topology") or {}).get("links") else "Topologiya auditor kuzatuvi va qayd etilgan manzillarni ko‘rsatadi; fizik ulanishlar aniqlangan deb olinmaydi."),
     ])
     if plan_note:
         limitations.append(plan_note)
@@ -260,7 +262,7 @@ def _context(snapshot, settings):
            "devices": devices, "findings": findings, "checks": checks, "candidates": candidates,
            "coverage": snapshot.get("coverage", {}), "limitations": limitations, "comparison": comparison,
            "comparisonResult": result if isinstance(result, dict) else None, "comparisonNote": settings.get("comparisonNote"),
-           "plan": plan, "complianceResult": masked["complianceResult"], "sectionKeys": section_keys,
+           "plan": plan, "complianceResult": masked["complianceResult"], "sectionKeys": section_keys, "topology": masked.get("topology"),
            "baselineId": baseline.get("auditId") if isinstance(baseline, dict) else (result or {}).get("olderId") if isinstance(result, dict) else None,
            "severity": dict(Counter(str(f.get("severity") or "unknown") for f in findings))}
     if kind != "risk_register" and (settings.get("sections") is not None or settings.get("exclude")):
@@ -588,7 +590,7 @@ def _builders(ctx):
     return {"summary": lambda: [report_sections.executive_summary_table(ctx)], "topRisks": lambda: [report_sections.top_risks_table(ctx)],
             "trend": lambda: [report_sections.trend_table(ctx)], "gaps": lambda: [report_sections.gaps_table(ctx)], "findings": findings_table,
             "devices": lambda: [report_sections.devices_table(ctx)], "findingDetails": lambda: [report_sections.finding_details_table(ctx)],
-            "assets": lambda: [_asset_table(ctx)], "topology": lambda: [report_sections.topology_table(ctx)], "checks": lambda: [_check_table(ctx)], "actions": actions,
+            "assets": lambda: [_asset_table(ctx)], "topology": lambda: [report_sections.topology_table(ctx), *report_sections.topology_link_tables(ctx)], "checks": lambda: [_check_table(ctx)], "actions": actions,
             "candidates": lambda: [_candidate_table(ctx)] if ctx["candidates"] else [], "connections": lambda: _connection_tables(ctx), "vulnerabilities": vulnerabilities,
             "exceptions": exceptions, "complianceDocs": lambda: report_sections.compliance_tables(ctx)[:1], "requirements": lambda: report_sections.compliance_tables(ctx)[1:],
             "comparison": comparison}
@@ -901,6 +903,16 @@ def _pdf(ctx):
         canvas.restoreState()
     document.build(story, onFirstPage=footer, onLaterPages=footer)
     return output.getvalue()
+
+
+def _topology_of(snapshot):
+    """The segment and link view of the audit (``topology.py``), derived from the stored evidence; None for a configuration-evidence snapshot or when it cannot be built."""
+    if is_configuration_snapshot(snapshot):
+        return None
+    try:
+        return build_topology(snapshot)
+    except (TypeError, ValueError, KeyError, AttributeError, IndexError):
+        return None  # the map and the table then say no link was read, exactly as before
 
 
 def _topology_scene(ctx):

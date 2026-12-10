@@ -298,7 +298,7 @@ button.row-link>span{overflow-wrap:anywhere}
 .auth-lead{margin:0 0 20px;color:var(--text-2);font-size:14px}
 
 /* ---- v3: topology map */
-.detail>.panel.topo-panel{display:flex;flex-direction:column;padding:0;margin-bottom:0;height:calc(100vh - 198px);min-height:440px;overflow:hidden}
+.detail>.panel.topo-panel{display:flex;flex-direction:column;padding:0;margin-bottom:0;height:calc(100vh - 198px);min-height:520px;overflow:hidden}
 .topo-panel:fullscreen{height:100vh;border:0;border-radius:0;background:var(--bg)}
 .topo-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;border-bottom:1px solid var(--border)}
 .topo-search{position:relative;display:flex;align-items:center;width:240px}
@@ -314,6 +314,48 @@ button.chip .ico{width:14px;height:14px}
 button.chip>i{font-style:normal;color:var(--text-3);font-size:12px}
 button.chip[aria-pressed="false"]{color:var(--text-3);border-style:dashed;text-decoration:line-through}
 button.chip[aria-pressed="false"] .ico{opacity:.5}
+.topo-chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;flex:1 0 100%;order:5;min-width:0}
+.topo-chiprow>.topo-chips{flex:0 1 auto;order:0}
+.topo-kinds{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.topo-segment{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2)}
+.topo-segment>select{min-height:32px;max-width:260px;font-size:12.5px}
+/* Link kinds (TZ 6.1): the line style says the kind, never the colour alone - solid = confirmed physical, long dashes = logical, dots = estimated. */
+.lk-sample{display:inline-block;flex:none;width:22px;height:0;border-top:2px solid var(--ok);vertical-align:middle}
+.lk-sample.lk-physical{border-top:3px solid var(--ok)}
+.lk-sample.lk-logical{border-top:2px dashed var(--accent-hover)}
+.lk-sample.lk-estimated{border-top:2px dotted var(--warn)}
+.lk-sample.lk-unknown{border-top:2px solid transparent;background:repeating-linear-gradient(90deg,var(--text-3) 0 1px,transparent 1px 4px);height:2px;border:0}
+button.chip.lk-chip>i.lk-sample{color:inherit}
+.topo-evidence{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:1}
+.topo-evidence path{fill:none;stroke-linecap:round;transition:opacity var(--normal) ease,stroke-width var(--normal) ease}
+.topo-evidence path.lk-physical{stroke:var(--ok);stroke-width:3}
+.topo-evidence path.lk-logical{stroke:var(--accent-hover);stroke-width:2;stroke-dasharray:10 6}
+.topo-evidence path.lk-estimated{stroke:var(--warn);stroke-width:2;stroke-dasharray:1 6}
+.topo-evidence path.is-related{stroke-width:4}
+.has-selection .topo-evidence path:not(.is-related){opacity:.3}
+.topo-world button.topo-node,.topo-world .topo-source{z-index:2}
+.topo-group>header .topo-cert{font-size:12px;color:var(--text-3);margin-left:4px}
+.topo-legend .lk-legend{display:inline-flex;align-items:center;gap:7px}
+.lk-badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.topo-links-panel,.topo-matrix-panel{margin-top:16px}
+.topo-kind-help{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:4px;font-size:12.5px;color:var(--text-2)}
+.topo-kind-help .lk-badge{min-width:158px;color:var(--text)}
+.topo-matrix-panel .data-table td:nth-child(-n+2){min-width:96px}
+.topo-more{margin:10px 0 0;display:flex;align-items:center;gap:12px}
+.topo-limits,.topo-matrix-note{margin:12px 0 0;padding-left:18px;font-size:12.5px}
+.software-sources{margin:8px 0 14px}
+.software-sources .mono{font-size:12px}
+#deviceSoftware .runtime-toolbar{margin-top:6px}
+button.topo-link-device{min-height:24px;padding:0 4px;border:0;background:transparent;color:var(--accent-hover);font-size:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px;white-space:normal}
+button.topo-link-device:hover{color:var(--text)}
+.status-badge.is-observed{background:var(--accent-soft);color:var(--accent-text)}
+.topo-reasons{margin:0;padding-left:16px}
+.topo-conf{display:inline-block;padding:0 6px;border:1px solid var(--border-strong);border-radius:999px;font-size:12px;color:var(--text-2);white-space:nowrap}
+.topo-conf.conf-confirmed{border-color:var(--ok);color:var(--text)}
+.topo-conf.conf-tentative,.topo-conf.conf-unknown{border-style:dashed}
+.topo-info{max-height:calc(100% - 24px);overflow:auto}
+.topo-info .lk-badge{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.topo-info .topo-conf{white-space:normal;overflow-wrap:anywhere}
 .topo-tools{display:flex;align-items:center;gap:2px;margin-left:auto}
 .topo-tools>span{min-width:44px;text-align:center;font-size:12.5px;color:var(--text-2)}
 .topo-canvas{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;background-color:var(--bg);background-image:radial-gradient(var(--border-strong) 1px,transparent 1px);background-size:22px 22px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -352,6 +394,7 @@ button.topo-node.t-printer{border-left-color:var(--warn)}
 button.topo-node.t-other{border-left-color:var(--border-hover);border-style:dashed;border-left-style:solid}
 button.topo-node.is-selected{border-color:var(--accent-hover);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface-2)}
 .is-searching button.topo-node:not(.is-match){opacity:.25}
+button.topo-node.is-linked{outline:2px dashed var(--accent-hover);outline-offset:2px}
 button.topo-node.is-match{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan-soft)}
 .topo-dot{flex:none;width:8px;height:8px;border-radius:50%;background:transparent;border:1.5px solid var(--neutral)}
 .topo-dot.ok{background:var(--ok);border-color:var(--ok)}
@@ -365,6 +408,7 @@ button.topo-node.is-match{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cy
 .topo-info dl{margin:0 0 12px}
 .topo-info dl>div{display:grid;grid-template-columns:96px minmax(0,1fr);grid-column-gap:10px;column-gap:10px;padding:5px 0;border-top:1px solid var(--border);font-size:12.5px}
 .topo-info dt{color:var(--text-3)}
+.topo-info dl>div.topo-wide{grid-template-columns:minmax(0,1fr);row-gap:4px}
 .topo-info dd{margin:0;overflow-wrap:anywhere}
 .topo-info>button{width:100%}
 .topo-empty{position:absolute;left:0;right:0;top:45%;text-align:center;color:var(--text-3)}
@@ -519,3 +563,11 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-chart-legend li{display:flex;align-items:center;gap:8px;min-height:24px}
 .runtime-nowrap{white-space:nowrap}
 .runtime-plain-list{list-style:none;padding-left:0}
+
+/* LAN-06: the port column of the certificate table keeps "8443/tcp" on one line. */
+.cert-port { white-space: nowrap; }
+
+.service-link{display:inline-flex;align-items:center;min-height:24px;min-width:24px}
+.runtime-results{display:flex;flex-wrap:wrap;gap:4px 14px}
+.runtime-results>span{white-space:nowrap;color:var(--text-2)}
+.runtime-results b{color:var(--text);font-weight:600}

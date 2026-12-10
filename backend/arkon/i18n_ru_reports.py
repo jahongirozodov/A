@@ -83,6 +83,7 @@ RU = {
     "Ochiq va himoyalangan (joriy daraja): {0}": "Открытые и защищённые (текущий уровень): {0}",
     "Oflayn dalil": "Офлайн-доказательство",
     "Oflayn konfiguratsiya dalilidan tarmoq topologiyasi shakllanmaydi.": "Топология сети по офлайн-доказательству конфигурации не формируется.",
+    "Saqlangan audit natijasi shikastlangan: topologiyani hisoblab bo‘lmadi.": "Сохранённый результат аудита повреждён: топологию вычислить не удалось.",
     "Operator tanlovi bo‘yicha bu bo‘limlar hisobotga kiritilmagan: {0}.": "По выбору оператора в отчёт не включены разделы: {0}.",
     "PDF/PNG uchun Unicode TTF shrift topilmadi. OpenSans-Regular.ttf faylini assets/fonts ga qo‘ying.": "Не найден шрифт Unicode TTF для PDF/PNG. Поместите файл OpenSans-Regular.ttf в assets/fonts.",
     "Qamrov va cheklovlar": "Охват и ограничения",

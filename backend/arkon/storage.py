@@ -48,10 +48,11 @@ SECRET_FIELDS = {"password", "privateKey", "privateKeyPassword", "privateKeyPass
 # riskasset / mitigation / reassessment (RISK-03/05/06/16) are workflow-layer records: they sit next to the finding workflow and are never part of an audit snapshot.
 # policyversion (SET-09), exception (SET-12) and legalhold (SET-19) are workflow-layer records of the same kind: they never become part of an audit snapshot.
 # asset (SET-17) holds the organisation's report logo; like the others it is encrypted and part of the portable backup.
+# assetprofile (LAN-06) holds the owner and location an operator wrote on one inventory card; it is workflow-layer, encrypted, in the portable backup, never in a snapshot.
 # normversion (REP-13/14) keeps every saved version of the normative catalogue. reportcopy/reportblob/reportjob/reportapproval/reportexport (REP-01/16/20)
 # keep the immutable copies of generated reports, the automatic-report outcome of an audit, and who approved or exported which version; none is part of a snapshot.
 COLLECTIONS = {"settings", "runs", "vault", "users", "workflow", "riskasset", "mitigation", "reassessment", "policyversion", "exception", "legalhold", "asset",
-               "normversion", "reportcopy", "reportblob", "reportjob", "reportapproval", "reportexport"}
+               "assetprofile", "normversion", "reportcopy", "reportblob", "reportjob", "reportapproval", "reportexport"}
 COMPOSITE_COLLECTIONS = {"workflow", "riskasset", "mitigation", "reassessment"}
 # A Domain Admin password that is not saved to the vault (the default) is kept in memory only, for at most this long.
 SESSION_SECRET_SECONDS = 3600
@@ -1380,6 +1381,20 @@ class Store:
                                                                        "internetFacing": (value["internetFacing"] or {}).get("value")})
             return value
 
+    def set_asset_profile(self, asset_id, patch, actor="system"):
+        """LAN-06: owner and location of one inventory asset, written by an operator. Audit-logged; never touches a stored audit."""
+        from .asset_profiles import PROFILE_LIMIT, apply_patch
+        from .risk_inputs import validate_asset_key
+        asset_id = validate_asset_key("device", asset_id)
+        with self._lock, self._db:
+            old = self._get("assetprofile", asset_id)
+            if old is None and len(self._all("assetprofile")) >= PROFILE_LIMIT:
+                raise ValueError("Aktiv kartalari soni operatsion chegaradan oshdi.")
+            value = apply_patch(old, asset_id, patch, str(actor)[:128], utcnow())
+            self._put("assetprofile", asset_id, value)
+            self._append(actor, "inventory.profile.updated", asset_id, {"fields": sorted(patch)})
+            return value
+
     def list_mitigations(self):
         with self._lock:
             return sorted(self._all("mitigation"), key=lambda item: (str(item.get("createdAt")), str(item.get("id"))), reverse=True)
@@ -1464,6 +1479,8 @@ class Store:
 
     def get_inventory(self):
         from .configuration_evidence import is_configuration_snapshot
+        from .asset_profiles import card_view
+        from .device_classification import classify
         from .scope import address_in_scope
         with self._lock:
             runs = sorted(self._all("runs"), key=lambda item: item.get("finishedAt") or item.get("startedAt") or "")
@@ -1540,6 +1557,14 @@ class Store:
                 asset["lifecycle"] = "missing"
                 asset["history"] = (asset["history"] + [{"auditId": run["auditId"], "at": at, "state": "missing", "source": "network"}])[-200:]
                 asset["observationNote"] = "So‘nggi tegishli auditda javob kuzatilmadi; qurilma o‘chirilganligi isbotlanmagan."
+        with self._lock:
+            profiles = {item.get("assetId"): item for item in self._all("assetprofile")}
+            criticality = {item.get("key"): item.get("criticality") for item in self._all("riskasset") if item.get("kind") == "device"}
+        for asset in assets.values():
+            if not isinstance(asset.get("classification"), dict):  # an audit made before LAN-05 stored none: derive it from the stored evidence, marked as computed now
+                asset["classification"] = {**classify(asset), "computedOnRead": True}
+            # LAN-06: what the operator wrote on the card (owner, location) and the device-level criticality they set; the audit evidence itself is untouched.
+            asset["profile"] = {**card_view(profiles.get(asset["id"]), asset), "criticality": criticality.get(asset["id"])}
         return sorted(assets.values(), key=lambda item: (ipaddress.ip_address(item["ip"]).version, int(ipaddress.ip_address(item["ip"])), item["id"]))
 
     def prune_runs(self, days, actor="administrator"):

@@ -72,7 +72,7 @@ p{margin:0}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;clip:rect(0,0,0,0);overflow:hidden;white-space:nowrap;border:0}
 .ico{display:inline-block;width:18px;height:18px;vertical-align:middle;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .muted{color:var(--text-2)}.green{color:var(--ok-text)}
-.mono{font-family:var(--mono);font-size:.93em;letter-spacing:-.01em;font-feature-settings:normal}
+.mono{font-family:var(--mono);font-size:max(.93em,12px);letter-spacing:-.01em;font-feature-settings:normal}
 ::selection{color:var(--on-accent);background:var(--accent)}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
@@ -1253,7 +1253,7 @@ button.row-link>span{overflow-wrap:anywhere}
 .auth-lead{margin:0 0 20px;color:var(--text-2);font-size:14px}
 
 /* ---- v3: topology map */
-.detail>.panel.topo-panel{display:flex;flex-direction:column;padding:0;margin-bottom:0;height:calc(100vh - 198px);min-height:440px;overflow:hidden}
+.detail>.panel.topo-panel{display:flex;flex-direction:column;padding:0;margin-bottom:0;height:calc(100vh - 198px);min-height:520px;overflow:hidden}
 .topo-panel:fullscreen{height:100vh;border:0;border-radius:0;background:var(--bg)}
 .topo-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;border-bottom:1px solid var(--border)}
 .topo-search{position:relative;display:flex;align-items:center;width:240px}
@@ -1269,6 +1269,48 @@ button.chip .ico{width:14px;height:14px}
 button.chip>i{font-style:normal;color:var(--text-3);font-size:12px}
 button.chip[aria-pressed="false"]{color:var(--text-3);border-style:dashed;text-decoration:line-through}
 button.chip[aria-pressed="false"] .ico{opacity:.5}
+.topo-chiprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;flex:1 0 100%;order:5;min-width:0}
+.topo-chiprow>.topo-chips{flex:0 1 auto;order:0}
+.topo-kinds{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.topo-segment{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2)}
+.topo-segment>select{min-height:32px;max-width:260px;font-size:12.5px}
+/* Link kinds (TZ 6.1): the line style says the kind, never the colour alone - solid = confirmed physical, long dashes = logical, dots = estimated. */
+.lk-sample{display:inline-block;flex:none;width:22px;height:0;border-top:2px solid var(--ok);vertical-align:middle}
+.lk-sample.lk-physical{border-top:3px solid var(--ok)}
+.lk-sample.lk-logical{border-top:2px dashed var(--accent-hover)}
+.lk-sample.lk-estimated{border-top:2px dotted var(--warn)}
+.lk-sample.lk-unknown{border-top:2px solid transparent;background:repeating-linear-gradient(90deg,var(--text-3) 0 1px,transparent 1px 4px);height:2px;border:0}
+button.chip.lk-chip>i.lk-sample{color:inherit}
+.topo-evidence{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:1}
+.topo-evidence path{fill:none;stroke-linecap:round;transition:opacity var(--normal) ease,stroke-width var(--normal) ease}
+.topo-evidence path.lk-physical{stroke:var(--ok);stroke-width:3}
+.topo-evidence path.lk-logical{stroke:var(--accent-hover);stroke-width:2;stroke-dasharray:10 6}
+.topo-evidence path.lk-estimated{stroke:var(--warn);stroke-width:2;stroke-dasharray:1 6}
+.topo-evidence path.is-related{stroke-width:4}
+.has-selection .topo-evidence path:not(.is-related){opacity:.3}
+.topo-world button.topo-node,.topo-world .topo-source{z-index:2}
+.topo-group>header .topo-cert{font-size:12px;color:var(--text-3);margin-left:4px}
+.topo-legend .lk-legend{display:inline-flex;align-items:center;gap:7px}
+.lk-badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.topo-links-panel,.topo-matrix-panel{margin-top:16px}
+.topo-kind-help{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:4px;font-size:12.5px;color:var(--text-2)}
+.topo-kind-help .lk-badge{min-width:158px;color:var(--text)}
+.topo-matrix-panel .data-table td:nth-child(-n+2){min-width:96px}
+.topo-more{margin:10px 0 0;display:flex;align-items:center;gap:12px}
+.topo-limits,.topo-matrix-note{margin:12px 0 0;padding-left:18px;font-size:12.5px}
+.software-sources{margin:8px 0 14px}
+.software-sources .mono{font-size:12px}
+#deviceSoftware .runtime-toolbar{margin-top:6px}
+button.topo-link-device{min-height:24px;padding:0 4px;border:0;background:transparent;color:var(--accent-hover);font-size:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px;white-space:normal}
+button.topo-link-device:hover{color:var(--text)}
+.status-badge.is-observed{background:var(--accent-soft);color:var(--accent-text)}
+.topo-reasons{margin:0;padding-left:16px}
+.topo-conf{display:inline-block;padding:0 6px;border:1px solid var(--border-strong);border-radius:999px;font-size:12px;color:var(--text-2);white-space:nowrap}
+.topo-conf.conf-confirmed{border-color:var(--ok);color:var(--text)}
+.topo-conf.conf-tentative,.topo-conf.conf-unknown{border-style:dashed}
+.topo-info{max-height:calc(100% - 24px);overflow:auto}
+.topo-info .lk-badge{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.topo-info .topo-conf{white-space:normal;overflow-wrap:anywhere}
 .topo-tools{display:flex;align-items:center;gap:2px;margin-left:auto}
 .topo-tools>span{min-width:44px;text-align:center;font-size:12.5px;color:var(--text-2)}
 .topo-canvas{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;background-color:var(--bg);background-image:radial-gradient(var(--border-strong) 1px,transparent 1px);background-size:22px 22px;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -1307,6 +1349,7 @@ button.topo-node.t-printer{border-left-color:var(--warn)}
 button.topo-node.t-other{border-left-color:var(--border-hover);border-style:dashed;border-left-style:solid}
 button.topo-node.is-selected{border-color:var(--accent-hover);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface-2)}
 .is-searching button.topo-node:not(.is-match){opacity:.25}
+button.topo-node.is-linked{outline:2px dashed var(--accent-hover);outline-offset:2px}
 button.topo-node.is-match{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan-soft)}
 .topo-dot{flex:none;width:8px;height:8px;border-radius:50%;background:transparent;border:1.5px solid var(--neutral)}
 .topo-dot.ok{background:var(--ok);border-color:var(--ok)}
@@ -1320,6 +1363,7 @@ button.topo-node.is-match{border-color:var(--cyan);box-shadow:0 0 0 2px var(--cy
 .topo-info dl{margin:0 0 12px}
 .topo-info dl>div{display:grid;grid-template-columns:96px minmax(0,1fr);grid-column-gap:10px;column-gap:10px;padding:5px 0;border-top:1px solid var(--border);font-size:12.5px}
 .topo-info dt{color:var(--text-3)}
+.topo-info dl>div.topo-wide{grid-template-columns:minmax(0,1fr);row-gap:4px}
 .topo-info dd{margin:0;overflow-wrap:anywhere}
 .topo-info>button{width:100%}
 .topo-empty{position:absolute;left:0;right:0;top:45%;text-align:center;color:var(--text-3)}
@@ -1474,6 +1518,14 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-chart-legend li{display:flex;align-items:center;gap:8px;min-height:24px}
 .runtime-nowrap{white-space:nowrap}
 .runtime-plain-list{list-style:none;padding-left:0}
+
+/* LAN-06: the port column of the certificate table keeps "8443/tcp" on one line. */
+.cert-port { white-space: nowrap; }
+
+.service-link{display:inline-flex;align-items:center;min-height:24px;min-width:24px}
+.runtime-results{display:flex;flex-wrap:wrap;gap:4px 14px}
+.runtime-results>span{white-space:nowrap;color:var(--text-2)}
+.runtime-results b{color:var(--text);font-weight:600}
 </style>
   <script type="text/plain" id="font-license">Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -1804,6 +1856,7 @@ License: Apache-2.0
       <button data-page="history" onclick="navigate('history')" data-tip="Auditlar"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="8" y="1.5" width="8" height="5" rx="1.5"/><path d="M8 11h8M8 15h8M8 19h5"/></svg><span>Auditlar</span></button>
       <button data-page="findings" onclick="navigate('findings')" data-tip="Topilmalar"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.5a2 2 0 0 1 3.4 0l8.2 16A1.7 1.7 0 0 1 20.4 22H3.6a1.7 1.7 0 0 1-1.5-2.5Z"/><path d="M12 9v5m0 3v.2"/></svg><span>Topilmalar</span></button>
       <button data-page="compliance" onclick="navigate('compliance')" data-tip="Muvofiqlik"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c2 3 6 4 9 4v7c0 5-7 8-9 9-2-1-9-4-9-9V6c3 0 7-1 9-4Z"/><path d="m7.5 12 3 3 6-6"/></svg><span>Muvofiqlik</span></button>
+      <button data-page="directions" onclick="navigate('directions')" data-tip="Yo‘nalishlar"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-9 10 9 5 9-5M3 17l9 5 9-5"/></svg><span>Yo‘nalishlar</span></button>
       <span class="nav-label">Tarmoq</span>
       <button data-page="devices" onclick="showDeviceGroup('')" data-tip="Qurilmalar"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="13" rx="1.4"/><path d="M12 17v4M7 21h10"/></svg><span>Qurilmalar</span></button>
       <button data-page="topology" onclick="navigate('topology')" data-tip="Topologiya"><svg class="ico " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="3" r="2.5"/><circle cx="3" cy="17" r="2.5"/><circle cx="21" cy="17" r="2.5"/><path d="m10.7 5.2-6.3 9.5M13.3 5.2l6.3 9.5M6 18h12"/></svg><span>Topologiya</span></button>
@@ -5659,7 +5712,154 @@ License: Apache-2.0
 "Barchasi ({0})": "Все ({0})",
 "Qo‘llanilmaydi ({0})": "Не применяется ({0})",
 "Shu kompyuterdagi tarmoqlar. Bosilsa «{0}» maydoniga yoziladi; audit o‘zi boshlanmaydi.": "Сети на этом компьютере. По нажатию записываются в поле «{0}»; аудит сам не начинается.",
-"Shu kompyuterdagi tarmoqlar. Bosilsa maydoniga yoziladi; audit o‘zi boshlanmaydi.": "Сети на этом компьютере. По нажатию записываются в нужное поле; аудит сам не начинается."
+"Shu kompyuterdagi tarmoqlar. Bosilsa maydoniga yoziladi; audit o‘zi boshlanmaydi.": "Сети на этом компьютере. По нажатию записываются в нужное поле; аудит сам не начинается.",
+"Barcha segmentlar": "Все сегменты",
+"Bog‘lanish turi bo‘yicha filtr": "Фильтр по типу связи",
+"Bu auditda bog‘lanish dalili o‘qilmagan. Bog‘lanish LLDP/CDP jadvali (SNMPv3), NVR kanallari, marshrut jadvali yoki import qilingan bog‘lanishlar bo‘lsa ko‘rinadi.": "В этом аудите данные о связях не считаны. Связи появятся, если есть таблица LLDP/CDP (SNMPv3), каналы NVR, таблица маршрутов или импортированные связи.",
+"Dalili bor bog‘lanish yo‘q (ma’lum emas).": "Связей, подтверждённых данными, нет (неизвестно).",
+"Faqat auditda o‘qilgan dalilga tayangan bog‘lanishlar. Ro‘yxatda yo‘q juftlik «ulanmagan» degani emas: u shunchaki ma’lum emas.": "Только связи, основанные на данных, считанных в аудите. Пара, которой нет в списке, не значит «не соединена»: это просто неизвестно.",
+"Faqat bir tomon e’lon qilgan yoki import fayli ko‘rsatgan: da’vo, fakt emas. Xaritada nuqtali chiziq.": "Объявила только одна сторона или указал файл импорта: это утверждение, а не факт. На карте точечная линия.",
+"Ikkala qurilma ham bir-birini LLDP yoki CDP orqali e’lon qilgan. Xaritada qalin uzluksiz chiziq.": "Оба устройства объявили друг друга соседями через LLDP или CDP. На карте толстая сплошная линия.",
+"Import fayli": "Файл импорта",
+"Marshrut yoki NVR kanali asosida. Xaritada uzun uzilishli chiziq.": "На основе маршрута или канала NVR. На карте длинная пунктирная линия.",
+"Qayerdan": "Откуда",
+"Qayerga": "Куда",
+"Qo‘shni nomi auditdagi birorta qurilmaga aniq mos kelmadi. Xaritada chizilmaydi, faqat ro‘yxatda.": "Имя соседа точно не совпало ни с одним устройством аудита. На карте не рисуется, только в списке.",
+"Segment": "Сегмент",
+"Siyosatda zonalar bor, lekin taqiqlangan yo‘nalish ko‘rsatilmagan. Matritsada ko‘rsatiladigan narsa yo‘q.": "В политике есть зоны, но запрещённые направления не указаны. Показывать в матрице нечего.",
+"Tanlangan filtrga mos bog‘lanish yo‘q.": "Нет связей, подходящих под выбранный фильтр.",
+"Tashkilot siyosatida zonalar belgilanmagan, shuning uchun zonalararo matritsa tuzilmadi. Zonalar Sozlamalardagi «Segmentatsiya zonalari» maydonida kiritiladi.": "В политике организации зоны не заданы, поэтому межзоновая матрица не построена. Зоны вводятся в поле «Зоны сегментации» в Настройках.",
+"Tashkilot siyosatidagi taqiqlangan yo‘nalishlar va bu audit nuqtasidan kuzatilgan natija.": "Запрещённые направления из политики организации и результат, наблюдавшийся с этой точки аудита.",
+"Tasnif": "Классификация",
+"VLAN nomlari": "Имена VLAN",
+"{0} / {1} ko‘rsatilmoqda.": "Показано {0} из {1}.",
+"Yana {0} ta ko‘rsatish": "Показать ещё {0}",
+"Bog‘lanishlar yuklanmoqda…": "Связи загружаются…",
+"Bog‘lanishlar va zonalararo matritsa yuklanmadi: {0}": "Не удалось загрузить связи и межзоновую матрицу: {0}",
+"Chiziq faqat auditda o‘qilgan dalili bor bog‘lanishni bildiradi. Chiziq yo‘q joy «ulanmagan» degani emas: u ma’lum emas.": "Линия означает только связь, подтверждённую данными аудита. Отсутствие линии не значит «не соединено»: это неизвестно.",
+"Noma’lum xato": "Неизвестная ошибка",
+"adapter subneti": "подсеть адаптера",
+"siyosat zonasi": "зона политики",
+"{0} · tasdiqlangan · {1}": "{0} · подтверждённый · {1}",
+"{0} · siyosat · {1}": "{0} · политика · {1}",
+"{0} · taxminiy · {1}": "{0} · оценочный · {1}",
+"adapter subneti, siyosat zonasi yoki taxminiy prefiks (VLAN emas)": "подсеть адаптера, зона политики или оценочный префикс (не VLAN)",
+"Mantiqiy guruh: adapter subneti, siyosat zonasi yoki taxminiy prefiks (VLAN emas)": "Логическая группа: подсеть адаптера, зона политики или оценочный префикс (не VLAN)",
+"Audit kompyuterining marshrut jadvali": "Таблица маршрутов компьютера аудита",
+"Audit nuqtasidan javob olingan.": "Получен ответ от точки аудита.",
+"Bog‘lanishlar": "Связи",
+"Aniqlangan tur": "Определённый тип",
+"«Turi» haqida": "О поле «Тип»",
+"Yuqoridagi to‘rtta son butun audit bo‘yicha. Jadval va «Natija bo‘yicha» sonlari tanlangan yo‘nalish bilan cheklangan.": "Четыре числа выше относятся ко всему аудиту. Таблица и числа в списке «По результату» ограничены выбранным направлением.",
+"Yuqoridagi «Turi» yozuvda saqlangan qiymat; ARKON uni dalil asosidagi tasnif deb hisoblamaydi.": "Поле «Тип» выше — значение, сохранённое в записи; ARKON не считает его классификацией на основе данных.",
+"Hisoblash": "Расчёт",
+"Ko‘rish paytida saqlangan dalildan hisoblandi; audit natijasi o‘zgarmagan.": "Рассчитано при просмотре по сохранённым данным; результат аудита не изменён.",
+"Qurilma tasnifi": "Классификация устройства",
+"Inventar o‘zgarishlari yuklanmoqda…": "Загрузка изменений инвентаря…",
+"Inventar o‘zgarishlarini yuklab bo‘lmadi:": "Не удалось загрузить изменения инвентаря:",
+"Inventar o‘zgarishlari": "Изменения инвентаря",
+"Jonli auditlar orasida o‘zgarish kuzatilmadi.": "Между живыми аудитами изменений не замечено.",
+"Jonli auditlar orasidagi farq. Ko‘rsatilgan narsa faqat kuzatilgan farq; sababi aytilmaydi.": "Разница между живыми аудитами. Показано только наблюдавшееся различие; причина не указывается.",
+"O‘zgarish turi bo‘yicha filtr": "Фильтр по виду изменения",
+"Tanlangan filtrga mos o‘zgarish yo‘q.": "Нет изменений, подходящих под выбранный фильтр.",
+"Taqqoslash uchun kamida ikkita jonli audit kerak. Hozircha o‘zgarish ko‘rsatilmaydi.": "Для сравнения нужно не менее двух живых аудитов. Пока изменения не показываются.",
+"Bu qurilma oxirgi audit topologiyasida topilmadi.": "Это устройство не найдено в топологии последнего аудита.",
+"Interfeyslar": "Интерфейсы",
+"Mas’ul va joy saqlandi.": "Ответственный и местонахождение сохранены.",
+"O‘zgarish yo‘q: avval mas’ul yoki joy qiymatini o‘zgartiring.": "Изменений нет: сначала измените значение ответственного или местонахождения.",
+"Segment ma’lumotini yuklab bo‘lmadi:": "Не удалось загрузить данные о сегменте:",
+"Segment va bog‘lanishlar yuklanmoqda…": "Загрузка сегмента и связей…",
+"Sertifikatlar": "Сертификаты",
+"Tarmoq joylashuvi": "Положение в сети",
+"Amal qilish": "Срок действия",
+"Beruvchi": "Издатель",
+"Bo‘sh qoldirilsa, operator qiymati o‘chadi.": "Если оставить поле пустым, значение оператора будет удалено.",
+"Dalildagi qiymat:": "Значение из доказательств:",
+"Faqat kuzatildi: ulanishdan keyin hech narsa yuborilmagan.": "Только наблюдение: после соединения ничего не отправлялось.",
+"Hali kuchga kirmagan": "Ещё не вступил в силу",
+"Interfeys": "Интерфейс",
+"Interfeys ro‘yxati o‘qilmagan: u faqat SNMP orqali o‘qilgan qurilmalar uchun mavjud. Qurilmaning manzili va MAC «Tarmoq» bo‘limida.": "Список интерфейсов не прочитан: он есть только у устройств, прочитанных по SNMP. Адрес и MAC устройства — в разделе «Сеть».",
+"Joy": "Местонахождение",
+"Kiritilmagan": "Не указано",
+"Mas’ul va joylashuv": "Ответственный и местонахождение",
+"Qurilma darajasida belgilanmagan (guruh va qiymatni «Xavf» yorlig‘idan qarang)": "На уровне устройства не задана (группу и значение смотрите на вкладке «Риск»)",
+"Sertifikat kuzatilmagan: TLS xizmati topilmagan yoki sertifikat o‘qilmadi.": "Сертификат не наблюдался: TLS-служба не найдена или сертификат не прочитан.",
+"Sertifikat muddati yaroqsiz": "Срок действия сертификата недействителен",
+"Sertifikat tekshiruvdan o‘tmadi": "Сертификат не прошёл проверку",
+"Sertifikatdagi nom manzilga mos emas": "Имя в сертификате не соответствует адресу",
+"Xona, shkaf yoki filial": "Комната, шкаф или филиал",
+"Zanjir ishonchli emas": "Цепочка не является доверенной",
+"Zanjir tekshiruvi natijasi noma’lum": "Результат проверки цепочки неизвестен",
+"Zanjir va nom tasdiqlangan": "Цепочка и имя подтверждены",
+"dalildan (import yoki audit)": "из доказательств (импорт или аудит)",
+"operator kiritgan": "ввёл оператор",
+"Yana {0} kun": "Ещё {0} дн.",
+"tasdiqlangan": "подтверждено",
+"siyosat": "политика",
+"taxminiy": "предположительно",
+"Muallif va sana avtomatik yoziladi.": "Автор и дата записываются автоматически.",
+"Sertifikat": "Сертификат",
+"Beruvchi:": "Издатель:",
+"(ro‘yxat cheklangan)": "(список ограничен)",
+"Aniqlanmagan yoki takroriy bog‘lanishlar": "Нераспознанные или повторяющиеся связи",
+"Faylda ko‘rsatilgan bog‘lanishlar": "Связи, указанные в файле",
+"Get-ADComputer va DHCP ijaralari CSV fayllari tanib olinadi; JSON dagi «links» ro‘yxati xaritada faqat taxminiy bog‘lanish bo‘ladi. Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.": "Файлы CSV Get-ADComputer и аренд DHCP распознаются; список «links» в JSON попадает на карту только как предположительные связи. JSON-доказательства конфигурации платформы и устройства хранятся в истории аудита.",
+"Tanilgan fayl turi": "Распознанный тип файла",
+"Xaritaga qo‘yilgan bog‘lanishlar": "Связи, нанесённые на карту",
+"Audit yo‘nalishlari": "Направления аудита",
+"Auditlarni ochish": "Открыть аудиты",
+"Barcha yo‘nalishlar": "Все направления",
+"Natijalar audit tanlangandan keyin yo‘nalish bo‘yicha ko‘rsatiladi.": "Результаты по направлениям показываются после выбора аудита.",
+"Yo‘nalish bo‘yicha": "По направлению",
+"Yo‘nalishlar": "Направления",
+"Yo‘nalishlar bo‘yicha natija yuklanmoqda…": "Результаты по направлениям загружаются…",
+"Yo‘nalishlar bo‘yicha natijani ko‘rish uchun avval audit o‘tkazing yoki Auditlar sahifasidan birini tanlang.": "Чтобы увидеть результаты по направлениям, сначала проведите аудит или выберите один из списка на странице «Аудиты».",
+"Yo‘nalishlar bo‘yicha natijani olib bo‘lmadi:": "Не удалось получить результаты по направлениям:",
+"· natijalar yo‘nalish bo‘yicha": "· результаты по направлениям",
+"Bajarilgan kodlar": "Выполненные коды",
+"Barcha yo‘nalishlar bo‘yicha natijalar bor va sabab yozilmagan.": "По всем направлениям есть результаты, причины не записаны.",
+"Bu import qilingan natija: ARKON uni jonli tekshirmagan.": "Это импортированный результат: ARKON не проверял его вживую.",
+"Bu yo‘nalish bo‘yicha natija yo‘q: u tekshirilmagan. Bu «mos» degani emas.": "По этому направлению результата нет: оно не проверено. Это не означает «соответствует».",
+"Import: jonli emas": "Импорт: не вживую",
+"Kerak:": "Нужно:",
+"Natija bor": "Есть результат",
+"Natija yo‘q": "Нет результата",
+"Natijalarni ko‘rish": "Открыть результаты",
+"Natijalarni ko‘rish:": "Открыть результаты:",
+"Natijalarni ko‘rish: {0}": "Открыть результаты: {0}",
+"{0}: {1} ta natija": "{0}: результатов {1}",
+"({0} ta)": "({0} шт.)",
+"Nima uchun to‘liq tekshirilmadi": "Почему проверка неполная",
+"Qamrov — bajarilgan tekshiruvlar ulushi. Muvofiqlik — faqat «mos» yoki «mos emas» aniq bo‘lganlardan hisoblanadi. Ikkalasi alohida.": "Охват — доля выполненных проверок. Соответствие считается только из тех, где «соответствует» или «не соответствует» известно точно. Это отдельные показатели.",
+"Sabablar tekshiruvlarning o‘zi yozgan matndan olingan; yangi sabab o‘ylab topilmaydi.": "Причины взяты из текста самих проверок; новые причины не придумываются.",
+"Tekshirilmagan natijalarning eng ko‘p uchragan sabablari:": "Самые частые причины непроверенных результатов:",
+"Yo‘nalishlar bo‘yicha natija": "Результат по направлениям",
+"Yo‘nalishlar ro‘yxati bo‘sh.": "Список направлений пуст.",
+"Dasturlar": "Программы",
+"Dasturlar ro‘yxati saqlangan auditga bog‘liq; bu qurilma uchun audit aniqlanmadi.": "Список программ связан с сохранённым аудитом; для этого устройства аудит не определён.",
+"Dasturlar ro‘yxati yuklanmoqda…": "Список программ загружается…",
+"Dasturlar ro‘yxatini yuklab bo‘lmadi:": "Не удалось загрузить список программ:",
+"32-bit": "32-бит",
+"64-bit": "64-бит",
+"Nashriyotchi": "Издатель",
+"Razryad": "Разрядность",
+"Bu qurilma uchun dasturlar ro‘yxati o‘qilmagan: Windows hisobi (WinRM) yoki Linux SSH hisobi bilan o‘qilmagan yoki qurilma shunday turdagi emas. Ro‘yxat yo‘qligi dasturlar yo‘qligini bildirmaydi.": "Список программ для этого устройства не прочитан: он не читался через учётную запись Windows (WinRM) или Linux SSH, либо устройство не такого типа. Отсутствие списка не означает отсутствия программ.",
+"Dastur qidirish": "Поиск программы",
+"Dasturlar ro‘yxati olinmadi. Ro‘yxat yo‘qligi dasturlar yo‘qligini bildirmaydi.": "Список программ не получен. Отсутствие списка не означает отсутствия программ.",
+"Ko‘rsatish uchun dastur qatori yo‘q.": "Нет строк программ для показа.",
+"Nomi, versiyasi yoki nashriyotchisi": "Название, версия или издатель",
+"Qidiruvga mos dastur topilmadi.": "Программ, подходящих под поиск, не найдено.",
+"Qisman o‘qildi": "Прочитано частично",
+"To‘liq o‘qildi": "Прочитано полностью",
+"Taalluqli emas": "Не применимо",
+"Yaroqsiz dalil": "Недействительное доказательство",
+"{0} ta dastur to‘liq o‘qildi.": "Программ прочитано полностью: {0}.",
+"{0} ta dastur qatori ko‘rsatilmoqda; ro‘yxat to‘liq emas, qolgan dasturlar noma’lum.": "Показано строк программ: {0}; список неполный, остальные программы неизвестны.",
+"Ko‘rinish {0} qatorgacha cheklangan; qolganlari bu yerda ko‘rsatilmaydi.": "Вид ограничен {0} строками; остальные здесь не показываются.",
+"Takrorlangan qatorlar bir marta ko‘rsatilgan (jami {0} ta takror).": "Повторяющиеся строки показаны один раз (всего повторов: {0}).",
+"Ro‘yxatda {0} marta uchradi; bir marta ko‘rsatildi.": "Встретилась в списке {0} раз; показана один раз.",
+"{0} qator o‘qildi": "прочитано строк: {0}",
+"Dalil:": "Доказательство:"
 }/*CATALOG-END*/;
   if (root.ARKONI18N) root.ARKONI18N.register('ru', CATALOGUE, 'ui');
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -8541,6 +8741,602 @@ function toggleFullscreen(){
                        initialOptions: initialOptions, stateCounts: stateCounts, STATE_ORDER: STATE_ORDER, STATE_LABELS: STATE_LABELS, PREVIEW_MARKING: PREVIEW_MARKING};
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>/* ARKON Desktop: the evidenced links, segments and zone matrix of the Topology page (TZ 6.1).
+ *
+ * Pure functions: they take the plain answer of ``GET /api/audits/{id}/topology`` and the small helper set of desktop-runtime.js (esc, button, attr, table, ...)
+ * and return HTML text or plain objects. There is no DOM access, no network and no timer here; desktop-runtime.js loads the view, places the nodes and binds
+ * the events. tests/topology-panels.test.mjs covers this file. Written in the same plain ES5 style as the rest of the interface code.
+ *
+ * Nothing here invents a link or a number. A link is drawn only when the server listed it with its evidence; "no link" is shown as "not known", never as
+ * "not connected". The four kinds are kept apart in the line style (solid / dashed / dotted / not drawn) and in words, so colour is never the only signal. */
+(function (root) {
+  'use strict';
+
+  var KINDS = ['physical', 'logical', 'estimated', 'unknown'];
+  var KIND_LABELS = {physical: 'Tasdiqlangan fizik', logical: 'Mantiqiy', estimated: 'Taxminiy', unknown: 'Noma’lum'};
+  var KIND_HELP = {
+    physical: 'Ikkala qurilma ham bir-birini LLDP yoki CDP orqali e’lon qilgan. Xaritada qalin uzluksiz chiziq.',
+    logical: 'Marshrut yoki NVR kanali asosida. Xaritada uzun uzilishli chiziq.',
+    estimated: 'Faqat bir tomon e’lon qilgan yoki import fayli ko‘rsatgan: da’vo, fakt emas. Xaritada nuqtali chiziq.',
+    unknown: 'Qo‘shni nomi auditdagi birorta qurilmaga aniq mos kelmadi. Xaritada chizilmaydi, faqat ro‘yxatda.'
+  };
+  var CERTAINTY_LABELS = {confirmed: 'tasdiqlangan', policy: 'siyosat', estimated: 'taxminiy'};
+  var STATE_LABELS = {violation: 'Zid', observed_clean: 'Ochiq kuzatilmadi', not_checked: 'Tekshirilmagan', out_of_scope: 'Qamrovdan tashqari'};
+  // "Not observed open" is a neutral blue, never the green of a pass: one vantage point cannot prove a direction blocked.
+  var STATE_BADGE = {violation: 'paused', observed_clean: 'is-observed', not_checked: 'stopped', out_of_scope: 'stopped'};
+  var PAGE = 50;
+
+  function arr(value) { return Array.isArray(value) ? value : []; }
+  function dateTimeUtc(value) { return value ? String(value).slice(0, 16).replace('T', ' ') : '—'; }
+  function short(hash) { return hash ? String(hash).slice(0, 12) : ''; }
+  function kindOf(link) { return KINDS.indexOf(link && link.kind) === -1 ? 'unknown' : link.kind; }
+
+  // ---- pure logic (no markup) -------------------------------------------------------------------------------------------
+
+  /** The nodes of a view by id: the audited devices, the unresolved neighbour texts and the audit computer. */
+  function nodeIndex(view) {
+    var index = {};
+    arr(view && view.unresolved).forEach(function (node) { if (node && node.id) index[node.id] = node; });
+    arr(view && view.nodes).forEach(function (node) { if (node && node.id) index[node.id] = node; });
+    if (view && view.observer) index.observer = view.observer;
+    return index;
+  }
+
+  /** A readable name of one end of a link. Device text is untrusted data: the caller escapes it. */
+  function endpointName(index, id) {
+    var node = index[id];
+    if (!node) return String(id == null ? '' : id);
+    if (node.kind === 'observer') return 'Audit kompyuteri';
+    if (node.kind === 'unresolved') return node.name + ' (auditda yo‘q)';
+    return node.name && node.name !== node.ip ? node.name + ' (' + node.ip + ')' : String(node.ip || node.name || id);
+  }
+
+  /** How many links of each kind the view holds (only what the server listed). */
+  function kindCounts(view) {
+    var counts = {physical: 0, logical: 0, estimated: 0, unknown: 0};
+    arr(view && view.links).forEach(function (link) { counts[kindOf(link)] += 1; });
+    return counts;
+  }
+
+  /** The links that pass the filters: kind not switched off, and both ends visible. ``visible`` is a map of device ids on the map, or null for all.
+   *  The audit computer is always visible; an unresolved neighbour is visible when the device that named it is. */
+  function selectLinks(view, hidden, visible) {
+    var off = hidden || {};
+    function shown(id, other) {
+      if (id === 'observer') return true;
+      if (typeof id === 'string' && id.indexOf('unresolved:') === 0) return !visible || !!visible[other];
+      return !visible || !!visible[id];
+    }
+    return arr(view && view.links).filter(function (link) {
+      return !off[kindOf(link)] && shown(link.a, link.b) && shown(link.b, link.a);
+    });
+  }
+
+  /** The map group of a device when the grouping is "by subnet": the first segment the server placed it in (confirmed adapter subnet, then organization
+   *  zone, then the estimated /24 prefix). A device with no segment keeps the "other addresses" group. */
+  function segmentOf(view, node) {
+    var ids = arr(node && node.segmentIds), segments = arr(view && view.segments);
+    for (var i = 0; i < ids.length; i += 1) {
+      var found = segments.filter(function (segment) { return segment.id === ids[i]; })[0];
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /** ``{deviceId: true}`` for the devices of one segment, or null for "all segments". */
+  function segmentMembers(view, segmentId) {
+    if (!segmentId) return null;
+    var found = arr(view && view.segments).filter(function (segment) { return segment.id === segmentId; })[0];
+    var members = {};
+    if (found) arr(found.deviceIds).forEach(function (id) { members[id] = true; });
+    return members;
+  }
+
+  /** The links one node takes part in (as either end), with the name of the other end. */
+  function linksOf(view, nodeId) {
+    var index = nodeIndex(view);
+    return arr(view && view.links).filter(function (link) { return link.a === nodeId || link.b === nodeId; }).map(function (link) {
+      var other = link.a === nodeId ? link.b : link.a;
+      return {kind: kindOf(link), basis: link.basis, other: other, otherName: endpointName(index, other), link: link};
+    });
+  }
+
+  /** A path between two points of the map: a curve that rises clear of the nodes between, so a link of two neighbouring nodes is not hidden behind them. */
+  function curve(from, to) {
+    var dx = to.x - from.x, dy = to.y - from.y, length = Math.sqrt(dx * dx + dy * dy) || 1;
+    var bend = length < 300 ? 64 : Math.min(90, length * 0.2), cx = (from.x + to.x) / 2 - dy / length * bend, cy = (from.y + to.y) / 2 + dx / length * bend;
+    return 'M' + from.x.toFixed(1) + ' ' + from.y.toFixed(1) + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + to.x.toFixed(1) + ' ' + to.y.toFixed(1);
+  }
+
+  /** The drawable links: ``[{id, kind, d}]``. A link is skipped when an end has no place on the map (an unresolved neighbour, a hidden device) or when
+   *  the kind is ``unknown`` (it is listed, never drawn). ``positions`` maps a node id to the centre ``{x, y}`` the page gave it. */
+  function linkPaths(view, hidden, visible, positions) {
+    return selectLinks(view, hidden, visible).filter(function (link) {
+      return kindOf(link) !== 'unknown' && positions[link.a] && positions[link.b];
+    }).map(function (link) { return {id: link.id, kind: kindOf(link), a: link.a, b: link.b, d: curve(positions[link.a], positions[link.b])}; });
+  }
+
+  // ---- markup -----------------------------------------------------------------------------------------------------------
+
+  function create(h) {
+    var esc = h.esc, button = h.button, attr = h.attr;
+    // The interface shows time in the audit office's zone (DD.MM.YYYY HH:MM); without the interface's formatter the stored UTC text is cut instead.
+    var dateTime = typeof h.date === 'function' ? function (value) { return value ? h.date(value) : '—'; } : dateTimeUtc;
+    function sorted(rows, getters) { return typeof h.sortRows === 'function' ? h.sortRows(rows, getters) : rows; }
+
+    /** The segment filter of the toolbar: a labelled select. The certainty of each segment is said in words. */
+    function segmentSelect(view, selected) {
+      var segments = arr(view && view.segments).filter(function (segment) { return segment.deviceCount > 0; });
+      if (!segments.length) return '';
+      return '<label class="topo-segment"><span>Segment</span><select id="topoSegment" data-topo-segment><option value="">Barcha segmentlar</option>' + segments.map(function (segment) {
+        return '<option value="' + esc(segment.id) + '"' + (segment.id === selected ? ' selected' : '') + '>' + esc(segment.label) + ' · ' + esc(CERTAINTY_LABELS[segment.certainty] || '') + ' · ' + segment.deviceCount + '</option>';
+      }).join('') + '</select></label>';
+    }
+
+    /** The four link-kind filter chips with the counts the server listed. A chip is a toggle (``aria-pressed``). */
+    function kindChips(view, hidden) {
+      var counts = kindCounts(view);
+      return '<div class="topo-kinds" role="group" aria-label="Bog‘lanish turi bo‘yicha filtr">' + KINDS.map(function (kind) {
+        var off = !!(hidden && hidden[kind]);
+        return button('<i class="lk-sample lk-' + kind + '" aria-hidden="true"></i>' + esc(KIND_LABELS[kind]) + '<i>' + counts[kind] + '</i>', 'topo-link-kind', attr('kind', kind) + attr('focus-key', 'topo-kind-' + kind) + ' aria-pressed="' + String(!off) + '"', ['chip', 'lk-chip', 'lk-' + kind].join(' '));
+      }).join('') + '</div>';
+    }
+
+    function evidenceCell(link) {
+      var refs = arr(link.evidence), first = refs[0];
+      if (!first) return '<span class="runtime-muted">—</span>';
+      var label = first.checkId ? '<span class="mono">' + esc(first.checkId) + '</span>' + (first.sha256 ? ' <span class="mono" title="SHA-256">' + esc(short(first.sha256)) + '</span>' : '') :
+        first.source === 'preflight' ? 'Audit kompyuterining marshrut jadvali' : first.source === 'import' ? 'Import fayli' : '—';
+      return label + (first.observedAt ? '<br><span class="runtime-muted">' + esc(dateTime(first.observedAt)) + '</span>' : '') + (refs.length > 1 ? ' <span class="runtime-muted">+' + (refs.length - 1) + '</span>' : '');
+    }
+
+    function deviceButton(index, id) {
+      var node = index[id];
+      var name = esc(endpointName(index, id));
+      if (!node || node.kind !== 'device') return '<span>' + name + '</span>';
+      return button(name, 'topo-select', attr('id', id), 'topo-link-device');
+    }
+
+    /** The table of the evidenced links. ``options`` = {hidden, visible, limit}; an honest empty text says "not known" rather than "not connected". */
+    function linksPanel(view, options) {
+      var opts = options || {}, index = nodeIndex(view), all = arr(view && view.links);
+      var rows = selectLinks(view, opts.hidden, opts.visible);
+      var getters = {
+        kind: function (link) { return KINDS.indexOf(kindOf(link)); },
+        a: function (link) { return endpointName(index, link.a).toLowerCase(); },
+        b: function (link) { return endpointName(index, link.b).toLowerCase(); },
+        basis: function (link) { return link.basisText || ''; }
+      };
+      rows = sorted(rows, getters);
+      var limit = Math.max(PAGE, opts.limit || PAGE), shown = rows.slice(0, limit);
+      var headers = [['Tur', 'kind'], ['Qurilma A', 'a'], 'Port A', ['Qurilma B', 'b'], 'Port B', ['Asos', 'basis'], 'Dalil'];
+      var body = shown.map(function (link) {
+        var kind = kindOf(link);
+        return ['<span class="lk-badge lk-' + kind + '"><i class="lk-sample lk-' + kind + '" aria-hidden="true"></i>' + esc(KIND_LABELS[kind]) + '</span>' + (link.directed ? '<br><span class="runtime-muted">A → B</span>' : ''),
+          deviceButton(index, link.a), esc(link.portA || '—'), deviceButton(index, link.b), esc(link.portB || '—'), esc(link.basisText || ''), evidenceCell(link)];
+      });
+      var empty = !all.length ? 'Bu auditda bog‘lanish dalili o‘qilmagan. Bog‘lanish LLDP/CDP jadvali (SNMPv3), NVR kanallari, marshrut jadvali yoki import qilingan bog‘lanishlar bo‘lsa ko‘rinadi.' :
+        'Tanlangan filtrga mos bog‘lanish yo‘q.';
+      var more = rows.length > shown.length ? '<p class="runtime-muted topo-more">' + shown.length + ' / ' + rows.length + ' ko‘rsatilmoqda. ' + button('Yana ' + Math.min(PAGE, rows.length - shown.length) + ' ta ko‘rsatish', 'topo-more', '', 'secondary') + '</p>' : '';
+      return '<section class="panel topo-links-panel" id="topoLinks"><div class="runtime-section-head"><div><h2>Dalili bor bog‘lanishlar</h2>' +
+        '<p>Faqat auditda o‘qilgan dalilga tayangan bog‘lanishlar. Ro‘yxatda yo‘q juftlik «ulanmagan» degani emas: u shunchaki ma’lum emas.</p></div></div>' +
+        '<ul class="topo-kind-help">' + KINDS.map(function (kind) { return '<li><span class="lk-badge lk-' + kind + '"><i class="lk-sample lk-' + kind + '" aria-hidden="true"></i>' + esc(KIND_LABELS[kind]) + '</span> ' + esc(KIND_HELP[kind]) + '</li>'; }).join('') + '</ul>' +
+        h.table(headers, body, empty) + more + limitsNote(view) + '</section>';
+    }
+
+    /** The zone matrix: the organization's forbidden directions against what this audit computer observed. "Compliant" and "blocked" are never given. */
+    function matrixPanel(view) {
+      var matrix = (view && view.matrix) || {}, cells = arr(matrix.cells);
+      var note = [matrix.compliant, matrix.blocked].filter(function (item) { return item && item.reason; }).map(function (item) { return '<li>' + esc(item.reason) + '</li>'; }).join('');
+      var body;
+      if (!matrix.defined) {
+        body = '<p class="runtime-muted">Tashkilot siyosatida zonalar belgilanmagan, shuning uchun zonalararo matritsa tuzilmadi. Zonalar Sozlamalardagi «Segmentatsiya zonalari» maydonida kiritiladi.</p>';
+      } else if (!cells.length) {
+        body = '<p class="runtime-muted">Siyosatda zonalar bor, lekin taqiqlangan yo‘nalish ko‘rsatilmagan. Matritsada ko‘rsatiladigan narsa yo‘q.</p>';
+      } else {
+        body = h.table(['Qayerdan', 'Qayerga', 'Port', 'Holat', 'Sabab'], cells.map(function (cell) {
+          return ['<span translate="no">' + esc(cell.from) + '</span>', '<span translate="no">' + esc(cell.to) + '</span>', '<span class="mono">' + esc(cell.service) + '</span>' + (cell.serviceHint ? ' <span class="runtime-muted">' + esc(cell.serviceHint) + '</span>' : ''),
+            '<span class="status-badge ' + (STATE_BADGE[cell.state] || 'stopped') + '">' + esc(STATE_LABELS[cell.state] || cell.state) + '</span>', esc(cell.reason || '')];
+        }), 'Yozuv topilmadi.');
+      }
+      return '<section class="panel topo-matrix-panel" id="topoMatrix"><div class="runtime-section-head"><div><h2>Zonalararo matritsa (taqiqlangan portlar)</h2>' +
+        '<p>Tashkilot siyosatidagi taqiqlangan yo‘nalishlar va bu audit nuqtasidan kuzatilgan natija.</p></div></div>' + body + (note ? '<ul class="runtime-muted topo-matrix-note">' + note + '</ul>' : '') + '</section>';
+    }
+
+    /** What the server says it cannot know, as the footer note of the links panel. */
+    function limitsNote(view) {
+      var items = arr(view && view.limits);
+      return items.length ? '<ul class="runtime-muted topo-limits">' + items.map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>' : '';
+    }
+
+    /** The links and VLAN rows of a device (shared by the map card and the inventory card). */
+    function linkRows(view, node) {
+      var rows = '';
+      var links = linksOf(view, node.id);
+      rows += '<div class="topo-wide"><dt>Bog‘lanishlar</dt><dd>' + (links.length ? '<ul class="topo-reasons">' + links.map(function (item) {
+        return '<li><span class="lk-badge lk-' + item.kind + '"><i class="lk-sample lk-' + item.kind + '" aria-hidden="true"></i>' + esc(KIND_LABELS[item.kind]) + '</span> ' + esc(item.otherName) + '</li>';
+      }).join('') + '</ul>' : 'Dalili bor bog‘lanish yo‘q (ma’lum emas).') + '</dd></div>';
+      if (arr(node.vlans).length) {
+        rows += '<div><dt>VLAN nomlari</dt><dd>' + arr(node.vlans).slice(0, 12).map(function (vlan) { return esc(vlan.id + (vlan.name ? ' ' + vlan.name : '')); }).join(', ') + '</dd></div>';
+      }
+      return rows;
+    }
+
+    /** "Tarmoq joylashuvi" of the inventory card: the segment the server placed the device in (with how sure that is), its evidenced links and VLAN names. */
+    function placementRows(view, node) {
+      if (!node) return '';
+      var segment = segmentOf(view, node), rows = '';
+      rows += '<div><dt>Segment</dt><dd>' + (segment ? '<span translate="no">' + esc(segment.label) + '</span> <span class="runtime-muted"><span aria-hidden="true">· </span><span>' + esc(CERTAINTY_LABELS[segment.certainty] || '') + '</span></span>' : 'Aniqlanmagan') + '</dd></div>';
+      return rows + linkRows(view, node);
+    }
+
+    /** The rows the selection card adds to its list: the classification with its confidence and reasons, then the links of the device. */
+    function cardRows(view, node) {
+      if (!node) return '';
+      var rows = '';
+      if (node.roleLabel) {
+        rows += '<div><dt>Tasnif</dt><dd>' + esc(node.roleLabel) + (node.confidenceLabel && node.confidence !== 'unknown' ? ' <span class="topo-conf conf-' + esc(node.confidence) + '">' + esc(node.confidenceLabel) + '</span>' : '') + '</dd></div>';
+      }
+      var reasons = arr(node.reasons);
+      if (reasons.length) rows += '<div><dt>Sabab</dt><dd><ul class="topo-reasons">' + reasons.map(function (reason) { return '<li>' + esc(reason) + '</li>'; }).join('') + '</ul></dd></div>';
+      // The stored «Turi» above the card is a value kept on the record (an import or an operator wrote it); it is not an evidence-based class while the class is unknown.
+      var stored = typeof node.type === 'string' && node.type && node.type !== 'Noma’lum' && node.type !== 'Boshqa';
+      if (node.role === 'unknown' && stored) rows += '<div><dt>«Turi» haqida</dt><dd>Yuqoridagi «Turi» yozuvda saqlangan qiymat; ARKON uni dalil asosidagi tasnif deb hisoblamaydi.</dd></div>';
+      rows += linkRows(view, node);
+      return rows;
+    }
+
+    return {segmentSelect: segmentSelect, kindChips: kindChips, linksPanel: linksPanel, matrixPanel: matrixPanel, limitsNote: limitsNote, cardRows: cardRows, placementRows: placementRows};
+  }
+
+  root.ARKONTopology = {create: create, nodeIndex: nodeIndex, endpointName: endpointName, kindCounts: kindCounts, selectLinks: selectLinks, segmentOf: segmentOf, segmentMembers: segmentMembers,
+                        linksOf: linksOf, linkPaths: linkPaths, curve: curve, KINDS: KINDS, KIND_LABELS: KIND_LABELS, PAGE: PAGE};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* ARKON Desktop: the inventory change view (LAN-07), the inventory card parts (LAN-06) and the "show more" footer of long inventory tables (TZ 21).
+ *
+ * Pure functions: they take the plain answer of ``GET /api/inventory/changes`` and the small helper set of desktop-runtime.js (esc, button, attr, table, ...)
+ * and return HTML text or plain objects. There is no DOM access, no network and no timer here; desktop-runtime.js loads the data and binds the events.
+ * tests/inventory-panels.test.mjs covers this file. Nothing here invents a change: every row is shown as the server returned it, with its own reason. */
+(function (root) {
+  'use strict';
+
+  var PAGE = 50;
+  var KIND_BADGE = {new_asset: 'running', reappeared: 'running', not_observed: 'stopped', ip_changed: 'paused', mac_on_several_addresses: 'paused',
+                    service_opened: 'paused', service_closed: 'is-observed', version_changed: 'is-observed'};
+
+  function arr(value) { return Array.isArray(value) ? value : []; }
+  function dateTimeUtc(value) { return value ? String(value).slice(0, 16).replace('T', ' ') : '—'; }
+  function short(hash) { return hash ? String(hash).slice(0, 12) : ''; }
+
+  /** The rows that pass the kind filter (``hidden`` maps a kind to true when its chip is off). */
+  function visibleRows(view, hidden) {
+    var off = hidden || {};
+    return arr(view && view.rows).filter(function (row) { return row && typeof row === 'object' && !off[row.kind]; });
+  }
+
+  /** The one-line detail of a row: what differs, in the words of the evidence. Device and value texts are data: the caller escapes them. */
+  function detailText(row) {
+    var d = row.details || {};
+    if (row.kind === 'service_opened' || row.kind === 'service_closed') return d.service || '';
+    if (row.kind === 'version_changed') return (d.subject === 'os' ? 'OS' : d.subject || '') + ': ' + (d.before || '—') + ' → ' + (d.after || '—');
+    if (row.kind === 'ip_changed' || row.kind === 'mac_on_several_addresses') return (d.fromIp || '—') + ' → ' + (d.toIp || '—') + ' · ' + (d.mac || '');
+    return '';
+  }
+
+  /** "Show more" footer of a table cut at ``shown`` rows out of ``total``. Empty when everything is shown. */
+  function more(h, shown, total, action, step) {
+    if (shown >= total) return '';
+    var next = Math.min(step || PAGE, total - shown);
+    return '<p class="runtime-muted topo-more">' + shown + ' / ' + total + ' ko‘rsatilmoqda. ' + h.button('Yana ' + next + ' ta ko‘rsatish', action, '', 'secondary') + '</p>';
+  }
+
+  var CHAIN = {untrusted_chain: 'Zanjir ishonchli emas', hostname_mismatch: 'Sertifikatdagi nom manzilga mos emas', validity_period: 'Sertifikat muddati yaroqsiz',
+               validation_failed: 'Sertifikat tekshiruvdan o‘tmadi'};
+  var SOURCE_NOTE = {operator: 'operator kiritgan', evidence: 'dalildan (import yoki audit)'};
+
+  /** One row per observed TLS certificate of a device's services. Nothing is guessed: a missing field stays empty and the chain state is the one the probe recorded. */
+  function certificateRows(services) {
+    var rows = [];
+    arr(services).forEach(function (service) {
+      var tls = service && typeof service.tls === 'object' && service.tls ? service.tls : null;
+      var cert = tls && typeof tls.certificate === 'object' && tls.certificate ? tls.certificate : null;
+      if (!cert) return;
+      var chain = tls.verified === true ? 'Zanjir va nom tasdiqlangan' : (tls.validationError ? (CHAIN[tls.validationError] || CHAIN.validation_failed) : 'Zanjir tekshiruvi natijasi noma’lum');
+      var validity = cert.expired === true ? 'Muddati tugagan' : cert.notYetValid === true ? 'Hali kuchga kirmagan' : typeof cert.daysRemaining === 'number' ? 'Yana ' + cert.daysRemaining + ' kun' : '';
+      rows.push({port: String(service.port || '') + '/' + String(service.transport || 'tcp'), subject: cert.subject || '', issuer: cert.issuer || '',
+                 from: String(cert.notBefore || '').slice(0, 10), to: String(cert.notAfter || '').slice(0, 10), chain: chain, validity: validity,
+                 observedOnly: tls.certificateObservationOnly === true, fingerprint: cert.sha256Fingerprint || ''});
+    });
+    return rows;
+  }
+
+  /** The SNMP interface rows a device answered with (read-only IF-MIB), as plain objects. */
+  function interfaceRows(hardware) {
+    return arr(hardware && hardware.snmpInterfaces).filter(function (row) { return row && typeof row === 'object'; }).map(function (row) {
+      return {name: String(row.ifName || (row.ifIndex != null ? '#' + row.ifIndex : '')), speed: typeof row.ifHighSpeedMbps === 'number' ? String(row.ifHighSpeedMbps) : '', alias: String(row.ifAlias || '')};
+    });
+  }
+
+  /** The rows of the «Qurilma tasnifi» group of the device card (LAN-05): label with confidence word, the reasons, and, while the evidence-based class is still unknown,
+   *  a line saying that the plain «Turi» row is the value stored on the record and not a classification. */
+  function classificationRows(device) {
+    var cls = device && typeof device.classification === 'object' && device.classification ? device.classification : null;
+    if (!cls || !cls.label) return [];
+    var level = cls.confidence && cls.confidence !== 'unknown' && cls.confidenceLabel ? ' · ' + cls.confidenceLabel : '';
+    var stored = typeof device.type === 'string' && device.type && device.type !== 'Noma’lum' && device.type !== 'Boshqa';
+    return [['Aniqlangan tur', cls.label + level], ['Sabab', arr(cls.reasons).join(' ')],
+            ['«Turi» haqida', cls.role === 'unknown' && stored ? 'Yuqoridagi «Turi» yozuvda saqlangan qiymat; ARKON uni dalil asosidagi tasnif deb hisoblamaydi.' : ''],
+            ['Hisoblash', cls.computedOnRead ? 'Ko‘rish paytida saqlangan dalildan hisoblandi; audit natijasi o‘zgarmagan.' : '']];
+  }
+
+  var SOFTWARE_STATE = {read: ['To‘liq o‘qildi', 'running'], partial: ['Qisman o‘qildi', 'paused'], not_read: ['O‘qilmadi', 'stopped'],
+                        not_applicable: ['Taalluqli emas', 'is-observed'], invalid: ['Yaroqsiz dalil', 'stopped']};
+  var SOFTWARE_PAGE = 100;
+
+  /** The software rows that match the search text (name, version or publisher; case-insensitive). The list itself is never changed. */
+  function softwareRows(view, query) {
+    var rows = arr(view && view.items).filter(function (row) { return row && typeof row === 'object' && typeof row.name === 'string'; });
+    var needle = String(query || '').trim().toLowerCase();
+    if (!needle) return rows;
+    return rows.filter(function (row) { return [row.name, row.version, row.publisher].some(function (value) { return typeof value === 'string' && value.toLowerCase().indexOf(needle) >= 0; }); });
+  }
+
+  function archText(value) { return value === '64' ? '64-bit' : value === '32' ? '32-bit' : '—'; }
+
+  function create(h) {
+    var esc = h.esc, button = h.button, attr = h.attr;
+    // The interface shows time in the audit office's zone (DD.MM.YYYY HH:MM); without the interface's formatter the stored UTC text is cut instead.
+    var dateTime = typeof h.date === 'function' ? function (value) { return value ? h.date(value) : '—'; } : dateTimeUtc;
+
+    function provenance(entry) {
+      if (!entry || !entry.value) return '<span class="runtime-muted">Kiritilmagan</span>';
+      var note = SOURCE_NOTE[entry.source] || '';
+      // The author and the date are data: they stay as they are in every language.
+      var who = entry.source === 'operator' && (entry.by || entry.at) ? '<span translate="no">: ' + esc((entry.by || '') + (entry.by && entry.at ? ', ' : '') + (entry.at ? dateTime(entry.at) : '')) + '</span>' : '';
+      return '<span translate="no">' + esc(entry.value) + '</span>' + (note ? ' <span class="runtime-muted"><span aria-hidden="true">· </span><span>' + esc(note) + '</span>' + who + '</span>' : '') +
+        (entry.evidenceValue ? '<br><span class="runtime-muted">Dalildagi qiymat: <span translate="no">' + esc(entry.evidenceValue) + '</span></span>' : '');
+    }
+
+    /** "Mas’ul va joylashuv" of the inventory card: who is responsible, where the device is, and the criticality set on the device. The form is for writers only. */
+    function profileGroup(profile, assetId, canWrite) {
+      var p = profile && typeof profile === 'object' ? profile : null;
+      if (!p) return '';
+      var level = p.criticality && p.criticality.level ? esc(p.criticality.name || ('Daraja ' + p.criticality.level)) + ' <span class="runtime-muted" translate="no">· ' + esc((p.criticality.by || '') + (p.criticality.at ? ', ' + dateTime(p.criticality.at) : '')) + '</span>' :
+        '<span class="runtime-muted">Qurilma darajasida belgilanmagan (guruh va qiymatni «Xavf» yorlig‘idan qarang)</span>';
+      var rows = '<dl class="kv"><div><dt>Mas’ul</dt><dd>' + provenance(p.owner) + '</dd></div><div><dt>Joy</dt><dd>' + provenance(p.location) + '</dd></div><div><dt>Muhimlik</dt><dd>' + level + '</dd></div></dl>';
+      var form = canWrite ? '<form data-real-form="asset-profile"' + attr('asset-id', assetId) + '><div class="runtime-form-grid">' +
+        h.field('Mas’ul', 'assetOwner', h.input('assetOwner', p.owner && p.owner.source === 'operator' ? p.owner.value : '', ' maxlength="120" autocomplete="off" placeholder="F.I.Sh. yoki bo‘lim"'), 'Bo‘sh qoldirilsa, operator qiymati o‘chadi.') +
+        h.field('Joy', 'assetLocation', h.input('assetLocation', p.location && p.location.source === 'operator' ? p.location.value : '', ' maxlength="120" autocomplete="off" placeholder="Xona, shkaf yoki filial"'), 'Muallif va sana avtomatik yoziladi.') +
+        '</div><p class="form-error" role="alert" hidden></p><div class="buttons"><button type="submit" class="primary">Saqlash</button></div></form>' : '';
+      return '<section class="kv-group" id="assetProfile"><h3>Mas’ul va joylashuv</h3>' + rows + form + '</section>';
+    }
+
+    /** The interface table of the card; an honest note when the device was not read over SNMP. */
+    function interfacePanel(hardware) {
+      var rows = interfaceRows(hardware);
+      if (!rows.length) return '<p class="runtime-muted">Interfeys ro‘yxati o‘qilmagan: u faqat SNMP orqali o‘qilgan qurilmalar uchun mavjud. Qurilmaning manzili va MAC «Tarmoq» bo‘limida.</p>';
+      return h.table(['Interfeys', 'Tezlik (Mbit/s)', 'Izoh'], rows.map(function (row) { return ['<span class="mono">' + esc(row.name) + '</span>', esc(row.speed || '—'), esc(row.alias || '—')]; }), '');
+    }
+
+    /** TLS certificates seen on the device's services. Only the public certificate was observed; no credential or application data was sent. */
+    function certificatePanel(services) {
+      var rows = certificateRows(services);
+      if (!rows.length) return '<p class="runtime-muted">Sertifikat kuzatilmagan: TLS xizmati topilmagan yoki sertifikat o‘qilmadi.</p>';
+      return h.table(['Port', 'Sertifikat', 'Amal qilish', 'Holat'], rows.map(function (row) {
+        return ['<span class="mono cert-port">' + esc(row.port) + '</span>',
+          '<span translate="no">' + esc(row.subject || '—') + '</span><br><span class="runtime-muted">Beruvchi:</span> <span translate="no">' + esc(row.issuer || '—') + '</span><br><span class="runtime-muted">SHA-256:</span> <span class="mono" title="SHA-256">' + esc(short(row.fingerprint)) + '</span>',
+          esc(row.from + ' — ' + row.to) + (row.validity ? '<br><span class="runtime-muted">' + esc(row.validity) + '</span>' : ''),
+          esc(row.chain) + (row.observedOnly ? '<br><span class="runtime-muted">Faqat kuzatildi: ulanishdan keyin hech narsa yuborilmagan.</span>' : '')];
+      }), '');
+    }
+
+    function kindChips(view, hidden) {
+      var counts = (view && view.counts) || {};
+      return '<div class="topo-kinds" role="group" aria-label="O‘zgarish turi bo‘yicha filtr">' + arr(view && view.kinds).map(function (item) {
+        var off = !!(hidden && hidden[item.kind]);
+        return button(esc(item.label) + '<i>' + (counts[item.kind] || 0) + '</i>', 'change-kind', attr('kind', item.kind) + attr('focus-key', 'change-kind-' + item.kind) + ' aria-pressed="' + String(!off) + '"', 'chip');
+      }).join('') + '</div>';
+    }
+
+    function evidenceCell(row) {
+      var refs = arr(row.evidence);
+      var from = row.fromAuditId ? '<span class="runtime-muted">' + esc(row.fromAuditId) + ' → ' + esc(row.auditId || '') + '</span>' : '<span class="runtime-muted">' + esc(row.auditId || '') + '</span>';
+      return from + (refs.length && refs[0].sha256 ? '<br><span class="mono" title="SHA-256">' + esc(short(refs[0].sha256)) + '</span>' : '');
+    }
+
+    /** The detail cell: what differs; a MAC after the addresses goes on its own line so it is never cut in the middle. */
+    function detailCell(row) {
+      var parts = detailText(row).split(' · ');
+      return esc(parts[0]) + (parts.length > 1 && parts[1] ? '<br><span class="mono">' + esc(parts.slice(1).join(' · ')) + '</span>' : '');
+    }
+
+    /** The change table of the Devices page: counts per kind, a filter, the rows with their reasons, and what the comparison does not do. */
+    function changesPanel(view, options) {
+      var opts = options || {};
+      if (!view) return '';
+      var all = arr(view.rows), rows = visibleRows(view, opts.hidden), limit = Math.max(PAGE, opts.limit || PAGE), shown = rows.slice(0, limit);
+      var empty = !all.length ? (arr(view.audits).length < 2 ? 'Taqqoslash uchun kamida ikkita jonli audit kerak. Hozircha o‘zgarish ko‘rsatilmaydi.' : 'Jonli auditlar orasida o‘zgarish kuzatilmadi.') : 'Tanlangan filtrga mos o‘zgarish yo‘q.';
+      var body = shown.map(function (row) {
+        return ['<span class="num">' + esc(dateTime(row.at)) + '</span>', '<span class="status-badge ' + (KIND_BADGE[row.kind] || 'stopped') + '">' + esc(row.label) + '</span>',
+          (row.name && row.name !== row.ip ? esc(row.name) + ' ' : '') + '<span class="mono">' + esc(row.ip || '—') + '</span>', detailCell(row), esc(row.reason || ''), evidenceCell(row)];
+      });
+      return '<section class="panel" id="inventoryChanges"><div class="runtime-section-head"><div><h2>Inventar o‘zgarishlari</h2>' +
+        '<p>Jonli auditlar orasidagi farq. Ko‘rsatilgan narsa faqat kuzatilgan farq; sababi aytilmaydi.</p></div></div>' + kindChips(view, opts.hidden) +
+        h.table(['Vaqt', 'Tur', 'Qurilma', 'Tafsilot', 'Asos', 'Dalil'], body, empty) + more(h, shown.length, rows.length, 'change-more') +
+        '<ul class="runtime-muted topo-limits">' + arr(view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul></section>';
+    }
+
+    /** One line per read source of the software list: what was read, how far, and the reason when it was not (or not all). */
+    function softwareSources(view) {
+      var sources = arr(view && view.sources).filter(function (source) { return source && typeof source === 'object'; });
+      if (!sources.length) return '';
+      return '<ul class="topo-limits software-sources">' + sources.map(function (source) {
+        var state = SOFTWARE_STATE[source.state] || SOFTWARE_STATE.invalid, proof = source.evidence && typeof source.evidence === 'object' ? source.evidence : null;
+        return '<li><span class="status-badge ' + state[1] + '">' + esc(state[0]) + '</span> <b>' + esc(source.label || '') + '</b>' +
+          (typeof source.rows === 'number' && source.state !== 'not_applicable' ? ' <span class="runtime-muted"><span aria-hidden="true">· </span><span>' + source.rows + ' qator o‘qildi</span></span>' : '') +
+          (source.reason ? '<br><span class="runtime-muted">' + esc(source.reason) + '</span>' : '') +
+          (proof && proof.sha256 ? '<br><span class="runtime-muted">Dalil: <span class="mono" translate="no">' + esc(proof.checkId || '') + '</span> · SHA-256 <span class="mono" title="SHA-256">' + esc(short(proof.sha256)) + '</span>' + (proof.observedAt ? ' · ' + esc(dateTime(proof.observedAt)) : '') + '</span>' : '') + '</li>';
+      }).join('') + '</ul>';
+    }
+
+    /** The searchable table of the list with its "show more" footer. ``opts``: ``query``, ``limit``. */
+    function softwareList(view, options) {
+      var opts = options || {}, all = softwareRows(view, ''), rows = softwareRows(view, opts.query), limit = Math.max(SOFTWARE_PAGE, opts.limit || SOFTWARE_PAGE), shown = rows.slice(0, limit);
+      var empty = !all.length ? 'Ko‘rsatish uchun dastur qatori yo‘q.' : 'Qidiruvga mos dastur topilmadi.';
+      return h.table(['Nomi', 'Versiya', 'Nashriyotchi', 'Razryad', 'Manba'], shown.map(function (row) {
+        var repeats = typeof row.repeats === 'number' && row.repeats > 0 ? '<br><span class="runtime-muted">Ro‘yxatda ' + (row.repeats + 1) + ' marta uchradi; bir marta ko‘rsatildi.</span>' : '';
+        return ['<span translate="no">' + esc(row.name) + '</span>' + repeats, row.version ? '<span class="mono" translate="no">' + esc(row.version) + '</span>' : '<span class="runtime-muted">Noma’lum</span>',
+          row.publisher ? '<span translate="no">' + esc(row.publisher) + '</span>' : '<span class="runtime-muted">Noma’lum</span>', esc(archText(row.arch)), '<span class="mono" translate="no">' + esc(row.origin || '') + '</span>'];
+      }), empty) + more(h, shown.length, rows.length, 'software-more', SOFTWARE_PAGE);
+    }
+
+    /** The "Dasturlar" tab of a device: sources with their state, what the list leaves out, a search field and the table. No verdict is drawn from the list. */
+    function softwarePanel(view, options) {
+      var opts = options || {};
+      if (!view || typeof view !== 'object' || !arr(view.sources).length) {
+        return '<p class="runtime-muted">Bu qurilma uchun dasturlar ro‘yxati o‘qilmagan: Windows hisobi (WinRM) yoki Linux SSH hisobi bilan o‘qilmagan yoki qurilma shunday turdagi emas. Ro‘yxat yo‘qligi dasturlar yo‘qligini bildirmaydi.</p>' +
+          '<ul class="runtime-muted topo-limits">' + arr(view && view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>';
+      }
+      var total = typeof view.total === 'number' ? view.total : softwareRows(view, '').length, listed = softwareRows(view, '').length;
+      var headline = !listed ? 'Dasturlar ro‘yxati olinmadi. Ro‘yxat yo‘qligi dasturlar yo‘qligini bildirmaydi.' : view.complete ? total + ' ta dastur to‘liq o‘qildi.' : total + ' ta dastur qatori ko‘rsatilmoqda; ro‘yxat to‘liq emas, qolgan dasturlar noma’lum.';
+      var cut = view.viewLimited ? '<p class="runtime-muted">Ko‘rinish ' + listed + ' qatorgacha cheklangan; qolganlari bu yerda ko‘rsatilmaydi.</p>' : '';
+      var repeated = view.repeated > 0 ? '<p class="runtime-muted">Takrorlangan qatorlar bir marta ko‘rsatilgan (jami ' + view.repeated + ' ta takror).</p>' : '';
+      return '<p><b>' + esc(headline) + '</b></p>' + softwareSources(view) + cut + repeated +
+        '<div class="runtime-toolbar">' + h.field('Dastur qidirish', 'softwareQuery', h.input('softwareQuery', opts.query || '', ' type="search" maxlength="150" autocomplete="off" placeholder="Nomi, versiyasi yoki nashriyotchisi" data-real-input="software-query"')) + '</div>' +
+        '<div id="softwareList">' + softwareList(view, opts) + '</div>' +
+        '<ul class="runtime-muted topo-limits">' + arr(view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>';
+    }
+
+    return {changesPanel: changesPanel, kindChips: kindChips, softwarePanel: softwarePanel, softwareList: softwareList, profileGroup: profileGroup, interfacePanel: interfacePanel, certificatePanel: certificatePanel, more: function (shown, total, action, step) { return more(h, shown, total, action, step); }};
+  }
+
+  root.ARKONInventory = {create: create, visibleRows: visibleRows, detailText: detailText, certificateRows: certificateRows, classificationRows: classificationRows, interfaceRows: interfaceRows, softwareRows: softwareRows, SOFTWARE_PAGE: SOFTWARE_PAGE, PAGE: PAGE};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* ARKON Desktop: the audit directions page (TZ 21.1 «Audit yo‘nalishlari»).
+ *
+ * Pure functions: they take the plain answer of ``GET /api/audits/{id}/directions`` and the small helper set of desktop-runtime.js (esc, button, attr, table, ...)
+ * and return HTML text or plain values. There is no DOM access, no network and no timer here; desktop-runtime.js loads the view and binds the events.
+ * tests/direction-panels.test.mjs covers this file, backend/tests/test_directions.py checks that the code table below is the one the server uses.
+ *
+ * Nothing here invents a number. Coverage (what was executed) and compliance (what has a known verdict) are shown apart exactly as the server calculated
+ * them; a direction with no result is shown as "not checked", never as compliant, and an absent percentage is a dash, not 0 or 100. */
+(function (root) {
+  'use strict';
+
+  /* The catalogue prefixes of every direction. The same table is in backend/arkon/directions.py; a test compares them. */
+  var DIRECTION_MAP = /*DIRECTION-MAP-START*/{"ad":["AD"],"windows":["WIN"],"linux":["LNX"],"endpoint_protection":["WIN-06","WIN-07","WIN-08","WIN-09"],"camera":["CAM"],"network":["NET"],"printer_iot":["PRN","IOT"],"web":["WEB"]}/*DIRECTION-MAP-END*/;
+  var CODE = /^([A-Z]+)-(\d{2,3})$/;
+  var STATE_BADGE = {has_results: 'is-observed', no_results: 'stopped', imported: 'stopped'};
+  var STATE_TEXT = {has_results: 'Natija bor', no_results: 'Natija yo‘q', imported: 'Import: jonli emas'};
+
+  function arr(value) { return Array.isArray(value) ? value : []; }
+  function num(value) { return typeof value === 'number' && isFinite(value) ? value : 0; }
+  function percent(value) { return typeof value === 'number' && isFinite(value) ? String(value).replace(/\.0$/, '') + '%' : '—'; }
+
+  /** The direction key of a check id, or '' for a raw read record and anything that is not a catalogue code. Mirrors ``directions._group``. */
+  function directionOf(identifier) {
+    if (typeof identifier !== 'string') return '';
+    var match = CODE.exec(identifier);
+    if (!match) return '';
+    var keys = Object.keys(DIRECTION_MAP);
+    for (var i = 0; i < keys.length; i += 1) if (DIRECTION_MAP[keys[i]].indexOf(identifier) !== -1) return keys[i];
+    for (var j = 0; j < keys.length; j += 1) {
+      if (keys[j] !== 'endpoint_protection' && DIRECTION_MAP[keys[j]].indexOf(match[1]) !== -1) return keys[j];
+    }
+    return '';
+  }
+
+  /** The directions of a view that have a plain object shape, in the order the server gave them. */
+  function rows(view) { return arr(view && view.directions).filter(function (row) { return row && typeof row === 'object' && typeof row.key === 'string'; }); }
+
+  /** How many executed codes out of how many catalogue codes, in words. The catalogue number is left out when the server did not give it. */
+  function codesText(row) {
+    var done = num(row.codesExecuted), all = row.catalogCodes;
+    return typeof all === 'number' ? done + ' / ' + all : String(done);
+  }
+
+  function create(h) {
+    var esc = h.esc, button = h.button, attr = h.attr;
+
+    function nameCell(row) {
+      var state = STATE_TEXT[row.state] ? row.state : 'no_results';
+      return '<strong>' + esc(row.label) + '</strong> <span class="status-badge ' + STATE_BADGE[state] + '">' + esc(STATE_TEXT[state]) + '</span>' +
+        '<small class="runtime-cell-note">' + esc(row.section || '') + '</small>';
+    }
+
+    function openCell(row) {
+      if (!num(row.results)) return '<span class="runtime-muted">—</span>';
+      return button('Natijalarni ko‘rish', 'direction-open', attr('key', row.key) + attr('focus-key', 'direction-open-' + row.key) + ' aria-label="' + esc('Natijalarni ko‘rish: ' + row.label) + '"', 'secondary');
+    }
+
+    /** The four result counts of one direction in one cell: compliant, non-compliant, observed only, not checked. Counts the server gave, nothing derived here. */
+    function resultsCell(row) {
+      return '<div class="runtime-results"><span>Mos <b class="num">' + num(row.compliant) + '</b></span><span>Mos emas <b class="num">' + num(row.failed) + '</b></span>' +
+        '<span>Kuzatuv <b class="num">' + num(row.observed) + '</b></span><span>Tekshirilmagan <b class="num">' + num(row.notChecked) + '</b></span></div>';
+    }
+
+    function table(view) {
+      var list = rows(view);
+      return h.table(['Yo‘nalish', 'Qurilma', 'Natijalar', 'Qamrov', 'Muvofiqlik', 'Bajarilgan kodlar', 'Amal'], list.map(function (row) {
+        return [nameCell(row), '<span class="num">' + num(row.devices) + '</span>', resultsCell(row),
+          '<span class="num">' + esc(percent(row.coveragePercent)) + '</span>', '<span class="num">' + esc(percent(row.compliancePercent)) + '</span>',
+          '<span class="num">' + esc(codesText(row)) + '</span>', openCell(row)];
+      }), 'Yo‘nalishlar ro‘yxati bo‘sh.');
+    }
+
+    /** Why a direction is not (fully) checked: the reasons the checks recorded, and what a read of the direction needs. Only directions with something to say are listed. */
+    function notes(view) {
+      var items = rows(view).filter(function (row) { return row.state === 'no_results' || arr(row.reasons).length || (row.state === 'imported'); });
+      if (!items.length) return '<p class="runtime-muted">Barcha yo‘nalishlar bo‘yicha natijalar bor va sabab yozilmagan.</p>';
+      return '<div class="runtime-direction-notes">' + items.map(function (row) {
+        var why = row.state === 'no_results' ? '<p>Bu yo‘nalish bo‘yicha natija yo‘q: u tekshirilmagan. Bu «mos» degani emas.</p>' :
+          row.state === 'imported' ? '<p>Bu import qilingan natija: ARKON uni jonli tekshirmagan.</p>' : '';
+        var reasons = arr(row.reasons).map(function (reason) { return '<li>' + esc(reason.text) + ' <span class="runtime-muted">(' + num(reason.count) + ' ta)</span></li>'; }).join('');
+        return '<section class="kv-group"><h3>' + esc(row.label) + '</h3>' + why + (reasons ? '<p class="runtime-muted">Tekshirilmagan natijalarning eng ko‘p uchragan sabablari:</p><ul>' + reasons + '</ul>' : '') +
+          (row.state === 'has_results' ? '' : '<p class="runtime-muted"><span>Kerak:</span> <span>' + esc(row.needs || '') + '</span></p>') + '</section>';
+      }).join('') + '</div>';
+    }
+
+    function limits(view) {
+      return '<ul class="runtime-muted topo-limits">' + arr(view && view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>';
+    }
+
+    /** The whole page body for one loaded view. */
+    function panel(view) {
+      return '<section class="panel" id="directionsPanel"><div class="runtime-section-head"><div><h2>Yo‘nalishlar bo‘yicha natija</h2>' +
+        '<p>Qamrov — bajarilgan tekshiruvlar ulushi. Muvofiqlik — faqat «mos» yoki «mos emas» aniq bo‘lganlardan hisoblanadi. Ikkalasi alohida.</p></div></div>' +
+        table(view) + limits(view) + '</section>' +
+        '<section class="panel" id="directionNotes"><div class="runtime-section-head"><div><h2>Nima uchun to‘liq tekshirilmadi</h2>' +
+        '<p>Sabablar tekshiruvlarning o‘zi yozgan matndan olingan; yangi sabab o‘ylab topilmaydi.</p></div></div>' + notes(view) + '</section>';
+    }
+
+    /** How many check rows fall in each result group (``failed``, ``pass``, ``na``, ``other``) among the rows of the chosen direction, or among all rows when no direction is chosen.
+     *  ``groupOf`` maps a row to its group; a group it does not know counts as ``other``. These are the numbers the "Result" filter of the compliance page shows, so each
+     *  choice says how many rows the table beneath it would list. */
+    function resultCounts(checks, direction, groupOf) {
+      var counts = {all: 0, failed: 0, other: 0, pass: 0, na: 0};
+      arr(checks).forEach(function (check) {
+        if (!check || typeof check !== 'object' || (direction && directionOf(check.id) !== direction)) return;
+        var group = groupOf(check);
+        counts.all += 1;
+        counts[Object.prototype.hasOwnProperty.call(counts, group) && group !== 'all' ? group : 'other'] += 1;
+      });
+      return counts;
+    }
+
+    /** The options of the "Direction" filter of the compliance page: only the directions that have results, with how many results each has. */
+    function filterOptions(view) {
+      return rows(view).filter(function (row) { return num(row.results) > 0; }).map(function (row) { return [row.key, row.label + ': ' + num(row.results) + ' ta natija']; });
+    }
+
+    return {panel: panel, table: table, notes: notes, filterOptions: filterOptions, resultCounts: resultCounts};
+  }
+
+  root.ARKONDirections = {create: create, directionOf: directionOf, rows: rows, codesText: codesText, percent: percent, DIRECTION_MAP: DIRECTION_MAP};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script>/* Real local desktop runtime. Activated only by a verified same-origin bootstrap. */
 (function (host) {
   'use strict';
@@ -8550,11 +9346,11 @@ function toggleFullscreen(){
     enabled: false, connected: false, authenticated: false, setupRequired: false,
     version: '', user: null, capabilities: {}, page: 'home', settingsTab: 'general',
     settings: {}, audits: [], activeId: null, selectedId: null, snapshot: null, latest: null,
-    inventory: [], inventoryVersion: 0, findings: [], vault: [], users: [], logs: [], logIntegrity: null,
+    inventory: [], inventoryVersion: 0, inventoryLimit: 100, findings: [], vault: [], users: [], logs: [], logIntegrity: null,
     license: null, knowledge: null, nuclei: null, knowledgeSearch: null, policy: null, compliance: null, catalog: null,
     generalOptions: null, interfaces: null, reportTemplate: null, retention: null, retentionPlan: null, retentionState: {}, versions: null, baselines: null,
     riskSettings: null, softwareLists: null, exceptions: null, noticed: {},
-    reportOpts: null, reportOptionsOpen: false, reportAuditId: '', reportData: {}, reportHistory: {}, reportLoading: {}, reportSigning: null, normVersions: null, complianceViews: {}, complianceChosen: '',
+    reportOpts: null, reportOptionsOpen: false, reportAuditId: '', reportData: {}, reportHistory: {}, reportLoading: {}, reportSigning: null, normVersions: null, complianceViews: {}, complianceChosen: '', directionViews: {}, checkDirection: '',
     query: '', logLimit: 50, checkFilter: '', catalogQuery: '', catalogStatus: '', category: '', severity: '', findingStatus: '', errors: {},
     reportType: 'technical', pollTimer: null, pollBusy: false, loadToken: 0,
     returnFocus: null, sort: {}, authBusy: false, bootBusy: false, bootError: '', lastRefresh: null, lastActivitySent: 0
@@ -8576,7 +9372,7 @@ function toggleFullscreen(){
   var windowsNeighborSource = 'Windows qo‘shnilar jadvali';
   var checkNames = {observed: 'Kuzatuv', finding: 'Talabga mos emas', failed: 'Talabga mos emas', fail: 'Talabga mos emas', non_compliant: 'Talabga mos emas', not_checked: 'Tekshirilmagan', tentative: 'Taxminiy', permission_denied: 'Ruxsat yetarli emas', unreachable: 'Javob olinmadi', not_applicable: 'Qo‘llanilmaydi', error: 'Xatolik', pass: 'Talabga mos', compliant: 'Talabga mos', passed: 'Talabga mos'};
   var categories = [['', 'Barcha turlar'], ['server', 'Serverlar'], ['workstation', 'Ishchi stansiyalar'], ['network', 'Tarmoq qurilmalari'], ['camera', 'Kamera / NVR'], ['printer', 'Printer / IoT'], ['other', 'Turi aniqlanmagan']];
-  var pageTitles = {home: 'Bosh sahifa', history: 'Auditlar', audit: 'Audit', devices: 'Qurilmalar', findings: 'Topilmalar', topology: 'Topologiya', compliance: 'Muvofiqlik', reports: 'Hisobotlar', settings: 'Sozlamalar'};
+  var pageTitles = {home: 'Bosh sahifa', history: 'Auditlar', audit: 'Audit', devices: 'Qurilmalar', findings: 'Topilmalar', topology: 'Topologiya', compliance: 'Muvofiqlik', directions: 'Yo‘nalishlar', reports: 'Hisobotlar', settings: 'Sozlamalar'};
   var categoryIcons = {server: 'server', network: 'router', camera: 'camera', printer: 'printer', workstation: 'devices', other: 'devices'};
   var severityList = [['Kritik', 'critical'], ['Yuqori', 'high'], ['O‘rta', 'medium'], ['Past', 'low']];
   var reportTypes = [['management', 'Rahbariyat uchun'], ['technical', 'Texnik'], ['inventory', 'Inventar'], ['compliance', 'Muvofiqlik'], ['comparison', 'Taqqoslash'], ['action_plan', 'Chora-tadbirlar'], ['risk_register', 'Xavf registri']];
@@ -8745,8 +9541,39 @@ function toggleFullscreen(){
   // Reports and normative documents REP-01 ... REP-20: pure markup and logic in src/report-panels.js.
   var RP = host.ARKONReports;
   var rpanels = RP.create({esc: esc, field: field, input: input, select: select, textarea: textarea, group: group, banner: banner, button: button, attr: attr, table: table, glyph: glyph, formError: formError, formButtons: formButtons});
+  // Topology links, segments and the zone matrix (TZ 6.1): pure markup and logic in src/topology-panels.js.
+  var TP = host.ARKONTopology;
+  var tpanels = TP.create({esc: esc, button: button, attr: attr, table: table, glyph: glyph, sortRows: sortRows, date: date});
+  // Inventory changes (LAN-07) and the long-table footer: pure markup in src/inventory-panels.js.
+  var IPN = host.ARKONInventory;
+  var ipanels = IPN.create({esc: esc, button: button, attr: attr, table: table, glyph: glyph, field: field, input: input, date: date});
+  // Audit directions (TZ 21.1): pure markup in src/direction-panels.js.
+  var DP = host.ARKONDirections;
+  var dpanels = DP.create({esc: esc, button: button, attr: attr, table: table});
+  var changes = {view: null, key: '', error: '', loading: false, hidden: {}, limit: 50};
+  // The change view is derived from the stored audits again whenever the inventory changes (a new audit, an import, a discovery).
+  function changesKey() { return S.inventoryVersion + '|' + S.inventory.length + '|' + S.inventory.reduce(function (latest, d) { var at = String(d.lastSeen || ''); return at > latest ? at : latest; }, ''); }
+  async function loadInventoryChanges() {
+    var key = changesKey();
+    if (changes.loading || changes.key === key) return;
+    changes.loading = true; changes.error = '';
+    try {
+      var view = await api.get('/api/inventory/changes');
+      changes.view = view; changes.key = key;
+    } catch (error) {
+      changes.view = null; changes.key = key; changes.error = error && error.message ? error.message : 'Noma’lum xato';
+    }
+    changes.loading = false;
+    if (S.page === 'devices') preserveRender();
+  }
+  function changesSection() {
+    loadInventoryChanges();
+    if (changes.error) return '<section class="panel" id="inventoryChanges">' + banner('Inventar o‘zgarishlarini yuklab bo‘lmadi: ' + changes.error, 'error') + button('Qayta urinish', 'change-reload', '', 'secondary') + '</section>';
+    if (!changes.view) return '<section class="panel" id="inventoryChanges"><p class="runtime-muted" role="status">Inventar o‘zgarishlari yuklanmoqda…</p></section>';
+    return ipanels.changesPanel(changes.view, {hidden: changes.hidden, limit: changes.limit});
+  }
   function formValues(form) { var values = {}; new FormData(form).forEach(function (value, key) { values[key] = value; }); return values; }
-  var pageAreas = {audit: 'Audit', history: 'Audit', findings: 'Audit', compliance: 'Audit', devices: 'Tarmoq', topology: 'Tarmoq', reports: 'Natija', settings: 'Tizim'};
+  var pageAreas = {audit: 'Audit', history: 'Audit', findings: 'Audit', compliance: 'Audit', directions: 'Audit', devices: 'Tarmoq', topology: 'Tarmoq', reports: 'Natija', settings: 'Tizim'};
   function pageHeader(title, subtitle, actions) { var area = pageAreas[S.page]; return '<header class="detail-head"><div>' + (area ? '<div class="detail-eyebrow">// ' + esc(area) + '</div>' : '') + '<h1 tabindex="-1">' + esc(title) + '</h1><p>' + esc(subtitle) + '</p></div><div class="runtime-head-actions">' + (actions || '') + '</div></header>' + staleBanner(); }
   function allChecks(snapshot) { return snapshot ? (snapshot.devices || []).flatMap(function (d) { return (d.checks || []).map(function (c) { return Object.assign({}, c, {device: d.name || d.ip, ip: d.ip, deviceId: d.id}); }); }) : []; }
   function checkTotals(snapshot) { var rows = allChecks(snapshot); var passed = rows.filter(function (c) { return ['pass', 'passed', 'compliant'].includes(c.outcome || c.status); }).length; var failed = rows.filter(function (c) { return ['finding', 'fail', 'failed', 'non_compliant'].includes(c.outcome || c.status); }).length; var notApplicable = rows.filter(function (c) { return (c.outcome || c.status) === 'not_applicable'; }).length; return {rows: rows, passed: passed, failed: failed, unknown: rows.length - passed - failed - notApplicable, notApplicable: notApplicable, percent: passed + failed ? Math.round(passed / (passed + failed) * 100) : null}; }
@@ -9161,11 +9988,11 @@ function toggleFullscreen(){
           glyph(discovery.error ? 'warning' : 'info') + '<span>' + esc(discovery.message + detail) + '</span></div>';
       }
     }
-    var hidden = hiddenColumns();
+    var hidden = hiddenColumns(), inventoryShown = rows.slice(0, Math.max(100, S.inventoryLimit || 100));
     var columnMenu = '<details class="menu column-menu"><summary>' + glyph('columns') + 'Ustunlar</summary><div class="menu-pop">' + inventoryColumns.map(function (pair) {
       return '<label><input type="checkbox" data-real-change="column" value="' + pair[0] + '"' + (hidden.indexOf(pair[0]) === -1 ? ' checked' : '') + '>' + esc(pair[1]) + '</label>';
     }).join('') + '</div></details>';
-    el('detail').innerHTML = pageHeader('Qurilmalar', S.inventory.length + ' ta qurilma. Qatorni bosib tafsilotni oching; yangilari audit yoki fayl importi bilan qo‘shiladi.', actions) + notice + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section id="inventoryPanel" class="panel table-panel ' + hidden.map(function (item) { return 'hide-' + item; }).join(' ') + '"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + filterSummary(rows.length, S.inventory.length, S.query || S.category) + columnMenu + '</div>' + table([['Qurilma', 'name'], ['IP manzil', 'ip'], ['Turi', 'type'], ['MAC / ishlab chiqaruvchi', 'mac'], ['Tekshiruv / manba', 'source'], ['Inventar holati', 'state'], ['Oxirgi kuzatuv', 'seen']], rows.map(function (d) {
+    el('detail').innerHTML = pageHeader('Qurilmalar', S.inventory.length + ' ta qurilma. Qatorni bosib tafsilotni oching; yangilari audit yoki fayl importi bilan qo‘shiladi.', actions) + notice + (S.errors.inventory ? banner(S.errors.inventory, 'error') : '') + '<section id="inventoryPanel" class="panel table-panel ' + hidden.map(function (item) { return 'hide-' + item; }).join(' ') + '"><div class="toolbar runtime-toolbar">' + field('Qidirish', 'inventoryQuery', input('inventoryQuery', S.query, ' type="search" placeholder="Nom, IP, MAC yoki ishlab chiqaruvchi" data-real-input="query"')) + field('Qurilma turi', 'inventoryCategory', select('inventoryCategory', categories, S.category, ' data-real-change="category"')) + filterSummary(rows.length, S.inventory.length, S.query || S.category) + columnMenu + '</div>' + table([['Qurilma', 'name'], ['IP manzil', 'ip'], ['Turi', 'type'], ['MAC / ishlab chiqaruvchi', 'mac'], ['Tekshiruv / manba', 'source'], ['Inventar holati', 'state'], ['Oxirgi kuzatuv', 'seen']], inventoryShown.map(function (d) {
       var mac = d.identityBasis === 'ip_only' ? identityNames.ip_only : d.mac || '—';
       return [
         button(glyph(categoryIcons[d.category] || 'devices') + '<span>' + esc(d.name || d.ip) + '</span>', 'inventory-device', attr('id', d.id || d.ip), 'row-link'),
@@ -9176,7 +10003,7 @@ function toggleFullscreen(){
         esc(lifecycleNames[d.lifecycle || d.inventoryStatus] || d.lifecycle || 'Kuzatilgan'),
         '<span class="num">' + esc(date(d.lastSeen || d.observedAt)) + '</span>'
       ];
-    }), S.inventory.length ? 'Filtrga mos qurilma topilmadi.' : 'Kuzatilgan qurilmalar shu yerda saqlanadi.') + '</section>';
+    }), S.inventory.length ? 'Filtrga mos qurilma topilmadi.' : 'Kuzatilgan qurilmalar shu yerda saqlanadi.') + ipanels.more(inventoryShown.length, rows.length, 'inventory-more', 100) + '</section>' + changesSection();
   }
   function renderFindings() {
     var selectedSeverity = severityList.find(function (pair) { return pair[0] === S.severity; });
@@ -9220,9 +10047,24 @@ function toggleFullscreen(){
 
   // The map draws only what the audit recorded: which addresses answered the audit point.
   // Groups are a display aid; no cable, switch port or route is drawn.
-  var topo = {x: 0, y: 0, k: 1, group: 'type', hidden: {}, query: '', selected: '', fitted: '', width: 0, height: 0, drag: null};
+  var topo = {x: 0, y: 0, k: 1, group: 'type', hidden: {}, query: '', selected: '', fitted: '', width: 0, height: 0, drag: null, view: null, viewKey: '', viewError: '', segment: '', hiddenKinds: {}, linkLimit: 50};
   function topoDevices(snapshot) { return snapshot ? snapshot.devices.filter(function (d) { return d.responsive !== false && d.status !== 'unreachable' && d.status !== 'waiting'; }) : []; }
   function topoPrefix(ip) { var parts = String(ip || '').split('.'); return parts.length === 4 ? parts.slice(0, 3).join('.') + '.0/24' : 'Boshqa manzillar'; }
+  // The evidenced links, segments and zone matrix of the open audit come from the server once per audit (GET /api/audits/{id}/topology); nothing is drawn from them before they arrive.
+  function topoViewReady(snapshot) { return !!(topo.view && snapshot && topo.viewKey === String(runId(snapshot))); }
+  async function loadTopologyView(snapshot) {
+    var key = String(runId(snapshot));
+    if (!snapshot || !snapshot.auditId || topo.viewKey === key) return;
+    topo.viewKey = key; topo.view = null; topo.viewError = ''; topo.segment = ''; topo.linkLimit = 50;
+    try {
+      var view = await api.get('/api/audits/' + enc(snapshot.auditId) + '/topology');
+      if (topo.viewKey === key) topo.view = view;
+    } catch (error) {
+      if (topo.viewKey === key) topo.viewError = error && error.message ? error.message : 'Noma’lum xato';
+    }
+    if (S.page === 'topology' && topo.viewKey === key) preserveRender();
+  }
+  function topoViewNode(id) { return topo.view ? list(topo.view.nodes).find(function (node) { return String(node.id) === String(id); }) : null; }
   function topoMatches(d) { var q = topo.query.trim().toLocaleLowerCase(); return !q || [d.name, d.ip, d.type, d.mac, d.vendor].join(' ').toLocaleLowerCase().includes(q); }
   function applyTopology(animate) {
     var canvas = el('topoCanvas'), world = el('topoWorld'); if (!canvas || !world) return;
@@ -9233,7 +10075,10 @@ function toggleFullscreen(){
     var selected = devices.find(function (d) { return String(d.id) === topo.selected; });
     world.classList.toggle('is-searching', searching); world.classList.toggle('has-selection', !!selected);
     var selectedGroup = '';
+    var linkedIds = {};
+    if (selected && topoViewReady(snapshot)) TP.linksOf(topo.view, String(selected.id)).forEach(function (item) { linkedIds[item.other] = true; });
     world.querySelectorAll('.topo-node').forEach(function (node) {
+      node.classList.toggle('is-linked', !!linkedIds[node.dataset.id]);
       var device = devices.find(function (d) { return String(d.id) === node.dataset.id; });
       var hit = searching && device && topoMatches(device); if (hit) matches += 1;
       node.classList.toggle('is-match', !!hit);
@@ -9242,11 +10087,12 @@ function toggleFullscreen(){
       if (on) selectedGroup = node.dataset.group;
     });
     world.querySelectorAll('[data-topo-group]').forEach(function (node) { node.classList.toggle('is-related', !!selectedGroup && node.dataset.topoGroup === selectedGroup); });
+    world.querySelectorAll('.topo-evidence path').forEach(function (node) { node.classList.toggle('is-related', !!selected && (node.dataset.a === topo.selected || node.dataset.b === topo.selected)); });
     text('topoMatches', searching ? matches + ' ta mos' : '');
-    var info = el('topoInfo');
+    var info = el('topoInfo'), viewNode = selected && topoViewReady(snapshot) ? topoViewNode(selected.id) : null;
     if (info) {
       info.hidden = !selected;
-      info.innerHTML = selected ? '<header>' + glyph(categoryIcons[selected.category] || 'devices') + '<div><strong>' + esc(selected.name || selected.ip) + '</strong><span class="mono">' + esc(selected.ip || '—') + '</span></div>' + button(glyph('close'), 'topo-select', attr('id', '') + ' aria-label="Tanlovni bekor qilish"', 'icon-button') + '</header><dl><div><dt>Turi</dt><dd>' + esc(selected.type || 'Noma’lum') + '</dd></div><div><dt>Holat</dt><dd>' + status(selected.status, deviceNames) + '</dd></div><div><dt>MAC</dt><dd class="mono">' + esc(selected.mac || '—') + '</dd></div><div><dt>Ochiq xizmatlar</dt><dd class="mono">' + esc(list(selected.services).map(function (item) { return item.port + '/' + (item.transport || 'tcp'); }).join(', ') || '—') + '</dd></div><div><dt>Aloqa asosi</dt><dd>Audit nuqtasidan javob olingan. Fizik ulanish aniqlanmagan.</dd></div></dl>' + button('Tafsilotni ochish' + glyph('arrow'), 'snapshot-device', attr('id', selected.id), 'primary') : '';
+      info.innerHTML = selected ? '<header>' + glyph(categoryIcons[selected.category] || 'devices') + '<div><strong>' + esc(selected.name || selected.ip) + '</strong><span class="mono">' + esc(selected.ip || '—') + '</span></div>' + button(glyph('close'), 'topo-select', attr('id', '') + ' aria-label="Tanlovni bekor qilish"', 'icon-button') + '</header><dl><div><dt>Turi</dt><dd>' + esc(selected.type || 'Noma’lum') + '</dd></div><div><dt>Holat</dt><dd>' + status(selected.status, deviceNames) + '</dd></div><div><dt>MAC</dt><dd class="mono">' + esc(selected.mac || '—') + '</dd></div><div><dt>Ochiq xizmatlar</dt><dd class="mono">' + esc(list(selected.services).map(function (item) { return item.port + '/' + (item.transport || 'tcp'); }).join(', ') || '—') + '</dd></div><div><dt>Aloqa asosi</dt><dd>' + (viewNode ? 'Audit nuqtasidan javob olingan.' : 'Audit nuqtasidan javob olingan. Fizik ulanish aniqlanmagan.') + '</dd></div>' + (viewNode ? tpanels.cardRows(topo.view, viewNode) : '') + '</dl>' + button('Tafsilotni ochish' + glyph('arrow'), 'snapshot-device', attr('id', selected.id), 'primary') : '';
     }
   }
   function fitTopology(animate) {
@@ -9265,6 +10111,12 @@ function toggleFullscreen(){
     topo.x = cx - (cx - topo.x) * ratio; topo.y = cy - (cy - topo.y) * ratio; topo.k = next;
     applyTopology(animate);
   }
+  // Under the map: the evidenced links table and the zone matrix, or an honest line while they load / when they could not be loaded.
+  function topologyDetails(snapshot, ready, visibleIds) {
+    if (ready) return tpanels.linksPanel(topo.view, {hidden: topo.hiddenKinds, visible: visibleIds, limit: topo.linkLimit}) + tpanels.matrixPanel(topo.view);
+    if (topo.viewError) return '<section class="panel topo-links-panel">' + banner('Bog‘lanishlar va zonalararo matritsa yuklanmadi: ' + topo.viewError, 'error') + button('Qayta urinish', 'topo-reload', '', 'secondary') + '</section>';
+    return '<section class="panel topo-links-panel"><p class="runtime-muted" role="status">Bog‘lanishlar yuklanmoqda…</p></section>';
+  }
   function renderTopology() {
     var snapshot = S.snapshot || S.latest;
     if (offlineEvidenceLabel(snapshot)) {
@@ -9282,12 +10134,27 @@ function toggleFullscreen(){
     }
     var typed = categories.slice(1);
     var present = typed.filter(function (pair) { return devices.some(function (d) { return (d.category || 'other') === pair[0]; }); });
-    var visible = devices.filter(function (d) { return !topo.hidden[d.category || 'other']; });
+    loadTopologyView(snapshot);
+    var ready = topoViewReady(snapshot);
+    if (ready && topo.segment && !list(topo.view.segments).some(function (segment) { return segment.id === topo.segment; })) topo.segment = '';
+    var inSegment = ready ? TP.segmentMembers(topo.view, topo.segment) : null;
+    var visible = devices.filter(function (d) { return !topo.hidden[d.category || 'other'] && (!inSegment || inSegment[d.id]); });
+    var visibleIds = {};
+    visible.forEach(function (d) { visibleIds[d.id] = true; });
     var groups = [];
     if (topo.group === 'subnet') {
-      var bySubnet = {};
-      visible.forEach(function (d) { var key = topoPrefix(d.ip); (bySubnet[key] = bySubnet[key] || []).push(d); });
-      groups = Object.keys(bySubnet).sort(function (a, b) { return ipKey(a.split('/')[0]) - ipKey(b.split('/')[0]); }).map(function (key) { return {key: key, label: key, icon: 'network', mono: true, devices: bySubnet[key]}; });
+      // With the server's view the groups are the segments it placed each device in (confirmed adapter subnet, organization zone, or the estimated /24 prefix); without it, the /24 prefix.
+      var bySubnet = {}, segmentOf = {};
+      visible.forEach(function (d) {
+        var found = ready ? TP.segmentOf(topo.view, topoViewNode(d.id)) : null, key = found ? found.id : topoPrefix(d.ip);
+        if (found) segmentOf[key] = found;
+        (bySubnet[key] = bySubnet[key] || []).push(d);
+      });
+      var groupOrder = function (key) { var found = segmentOf[key], first = found && list(found.cidrs)[0]; return ipKey(String(first || found && found.label || key).split('/')[0]); };
+      groups = Object.keys(bySubnet).sort(function (a, b) { return groupOrder(a) - groupOrder(b); }).map(function (key) {
+        var found = segmentOf[key];
+        return {key: key, label: found ? found.label : key, icon: 'network', mono: !found || found.kind !== 'zone', note: found ? ({confirmed: 'adapter subneti', policy: 'siyosat zonasi', estimated: 'taxminiy'}[found.certainty] || '') : 'taxminiy', devices: bySubnet[key]};
+      });
     } else {
       groups = typed.map(function (pair) { return {key: pair[0], label: pair[1], icon: categoryIcons[pair[0]] || 'devices', devices: visible.filter(function (d) { return (d.category || 'other') === pair[0]; })}; }).filter(function (group) { return group.devices.length; });
     }
@@ -9296,7 +10163,7 @@ function toggleFullscreen(){
     // Enough columns to use the canvas width at a readable zoom, never more than the largest group needs.
     var room = ((el('detail').clientWidth || 1040) - 60) / 0.85 - groupX - padX * 2;
     var columns = Math.max(2, Math.min(largest, 12, Math.floor((room + gap) / (nodeW + gap))));
-    var groupW = padX * 2 + columns * nodeW + (columns - 1) * gap, y = 0, links = '', markup = '';
+    var groupW = padX * 2 + columns * nodeW + (columns - 1) * gap, y = 0, links = '', markup = '', positions = {};
     groups.forEach(function (group) {
       group.devices.sort(function (a, b) { return ipKey(a.ip) - ipKey(b.ip); });
       var rowCount = Math.ceil(group.devices.length / columns);
@@ -9306,21 +10173,24 @@ function toggleFullscreen(){
     groups.forEach(function (group) {
       var from = sourceY + sourceH / 2, to = group.y + headH / 2, mid = sourceW + 36;
       links += '<path data-topo-group="' + esc(group.key) + '" d="M' + sourceW + ' ' + from.toFixed(1) + ' C' + mid + ' ' + from.toFixed(1) + ',' + mid + ' ' + to.toFixed(1) + ',' + groupX + ' ' + to.toFixed(1) + '"/>';
-      markup += '<section class="topo-group" data-topo-group="' + esc(group.key) + '" style="left:' + groupX + 'px;top:' + group.y + 'px;width:' + groupW + 'px;height:' + group.h + 'px"><header>' + glyph(group.icon) + '<strong' + (group.mono ? ' class="mono"' : '') + '>' + esc(group.label) + '</strong><span>' + group.devices.length + '</span></header>' + group.devices.map(function (d, index) {
+      markup += '<section class="topo-group" data-topo-group="' + esc(group.key) + '" style="left:' + groupX + 'px;top:' + group.y + 'px;width:' + groupW + 'px;height:' + group.h + 'px"><header>' + glyph(group.icon) + '<strong' + (group.mono ? ' class="mono"' : '') + '>' + esc(group.label) + '</strong>' + (group.note ? '<small class="topo-cert">' + esc(group.note) + '</small>' : '') + '<span>' + group.devices.length + '</span></header>' + group.devices.map(function (d, index) {
         var category = d.category || 'other';
+        positions[d.id] = {x: groupX + padX + (index % columns) * (nodeW + gap) + nodeW / 2, y: group.y + headH + Math.floor(index / columns) * (nodeH + gap) + nodeH / 2};
         var tone = ['checked', 'complete'].indexOf(d.status) !== -1 ? 'ok' : ['limited', 'permission_denied'].indexOf(d.status) !== -1 ? 'warn' : 'idle';
         return '<button type="button" class="topo-node t-' + esc(category) + '" data-real-action="topo-select" data-group="' + esc(group.key) + '"' + attr('id', d.id) + ' aria-pressed="false" title="' + esc((d.name || d.ip) + ' · ' + (deviceNames[d.status] || d.status || '')) + '" style="left:' + (padX + (index % columns) * (nodeW + gap)) + 'px;top:' + (headH + Math.floor(index / columns) * (nodeH + gap)) + 'px;width:' + nodeW + 'px;height:' + nodeH + 'px">' + glyph(categoryIcons[category] || 'devices') + '<span><strong>' + esc(d.name || d.ip) + '</strong><small class="mono">' + esc(d.ip || '') + '</small></span><i class="topo-dot ' + tone + '" aria-hidden="true"></i></button>';
       }).join('') + '</section>';
     });
     topo.width = groupX + groupW; topo.height = height;
+    positions.observer = {x: sourceW / 2, y: sourceY + sourceH / 2};
+    var evidence = ready ? TP.linkPaths(topo.view, topo.hiddenKinds, visibleIds, positions).map(function (item) { return '<path class="lk-' + item.kind + '" data-a="' + esc(item.a) + '" data-b="' + esc(item.b) + '" d="' + item.d + '"/>'; }).join('') : '';
     if (topo.selected && !visible.some(function (d) { return String(d.id) === topo.selected; })) topo.selected = '';
     var chips = present.map(function (pair) {
       var off = !!topo.hidden[pair[0]];
       return button(glyph(categoryIcons[pair[0]] || 'devices') + esc(pair[1]) + '<i>' + devices.filter(function (d) { return (d.category || 'other') === pair[0]; }).length + '</i>', 'topo-filter', attr('category', pair[0]) + ' aria-pressed="' + String(!off) + '"', 'chip t-' + pair[0]);
     }).join('');
     var seg = function (key, label) { return button(label, 'topo-group', attr('group', key) + attr('focus-key', 'topo-group-' + key) + ' aria-pressed="' + String(topo.group === key) + '"'); };
-    el('detail').innerHTML = head + '<section class="panel topo-panel" id="topoPanel"><div class="topo-bar"><div class="topo-search">' + glyph('search') + '<input id="topoSearch" type="search" aria-label="Xaritada qidirish" placeholder="Nom, IP yoki MAC" value="' + esc(topo.query) + '" data-topo-input><span id="topoMatches" class="num" data-i18n-ctx="search"></span></div><div class="segmented" role="group" aria-label="Guruhlash">' + seg('type', 'Turi bo‘yicha') + seg('subnet', 'Quyi tarmoq bo‘yicha') + '</div><div class="topo-chips" role="group" aria-label="Tur bo‘yicha filtr">' + chips + '</div><div class="topo-tools">' + button(glyph('minus'), 'topo-zoom', attr('dir', 'out') + ' aria-label="Kichraytirish" data-tip="Kichraytirish"', 'icon-button') + '<span id="topoZoom" class="num">100%</span>' + button(glyph('plus'), 'topo-zoom', attr('dir', 'in') + ' aria-label="Kattalashtirish" data-tip="Kattalashtirish"', 'icon-button') + button(glyph('fit'), 'topo-fit', ' aria-label="Ekranga moslash" data-tip="Ekranga moslash"', 'icon-button') + button(glyph('expand'), 'topo-fullscreen', ' aria-label="To‘liq ekran" data-tip="To‘liq ekran"', 'icon-button') + '</div></div><div class="topo-canvas" id="topoCanvas" tabindex="0" aria-label="Kuzatilgan qurilmalar xaritasi. Surish uchun torting, masshtab uchun g‘ildirakdan foydalaning."><div class="topo-world" id="topoWorld" style="width:' + topo.width + 'px;height:' + height + 'px"><svg class="topo-links" width="' + topo.width + '" height="' + height + '" aria-hidden="true">' + links + '</svg><div class="topo-source" style="left:0;top:' + sourceY.toFixed(1) + 'px;width:' + sourceW + 'px;height:' + sourceH + 'px">' + glyph(snapshot.source === 'import' ? 'file' : 'shield') + '<div><small>' + (snapshot.source === 'import' ? 'Import manbasi' : 'Audit nuqtasi') + '</small><strong>' + esc(sourceLabel(snapshot)) + '</strong><span class="mono">' + esc(shortScope(snapshot.scope)) + '</span></div></div>' + markup + '</div><aside class="topo-info" id="topoInfo" hidden></aside>' + (visible.length ? '' : '<p class="topo-empty">Barcha turlar yashirilgan. Filtrdan kamida bitta turni yoqing.</p>') + '</div><footer class="topo-legend"><span><i class="lg-line"></i>Mantiqiy guruh: ' + (topo.group === 'subnet' ? 'manzil prefiksi (VLAN emas)' : 'qurilma turi') + '</span><span><i class="topo-dot ok"></i>Tekshirilgan</span><span><i class="topo-dot warn"></i>Cheklangan</span><span><i class="topo-dot idle"></i>Faqat kuzatilgan</span><span class="lg-note">' + glyph('info') + 'Fizik kabel, switch porti va marshrut tasdiqlanmagan — chizilmaydi.</span></footer></section>';
-    var layoutKey = runId(snapshot) + '|' + topo.group + '|' + Object.keys(topo.hidden).filter(function (key) { return topo.hidden[key]; }).join(',') + '|' + devices.length;
+    el('detail').innerHTML = head + '<section class="panel topo-panel" id="topoPanel"><div class="topo-bar"><div class="topo-search">' + glyph('search') + '<input id="topoSearch" type="search" aria-label="Xaritada qidirish" placeholder="Nom, IP yoki MAC" value="' + esc(topo.query) + '" data-topo-input><span id="topoMatches" class="num" data-i18n-ctx="search"></span></div><div class="segmented" role="group" aria-label="Guruhlash">' + seg('type', 'Turi bo‘yicha') + seg('subnet', 'Quyi tarmoq bo‘yicha') + '</div><div class="topo-chiprow"><div class="topo-chips" role="group" aria-label="Tur bo‘yicha filtr">' + chips + '</div>' + (ready ? tpanels.kindChips(topo.view, topo.hiddenKinds) + tpanels.segmentSelect(topo.view, topo.segment) : '') + '</div><div class="topo-tools">' + button(glyph('minus'), 'topo-zoom', attr('dir', 'out') + ' aria-label="Kichraytirish" data-tip="Kichraytirish"', 'icon-button') + '<span id="topoZoom" class="num">100%</span>' + button(glyph('plus'), 'topo-zoom', attr('dir', 'in') + ' aria-label="Kattalashtirish" data-tip="Kattalashtirish"', 'icon-button') + button(glyph('fit'), 'topo-fit', ' aria-label="Ekranga moslash" data-tip="Ekranga moslash"', 'icon-button') + button(glyph('expand'), 'topo-fullscreen', ' aria-label="To‘liq ekran" data-tip="To‘liq ekran"', 'icon-button') + '</div></div><div class="topo-canvas" id="topoCanvas" tabindex="0" aria-label="Kuzatilgan qurilmalar xaritasi. Surish uchun torting, masshtab uchun g‘ildirakdan foydalaning."><div class="topo-world" id="topoWorld" style="width:' + topo.width + 'px;height:' + height + 'px"><svg class="topo-links" width="' + topo.width + '" height="' + height + '" aria-hidden="true">' + links + '</svg><svg class="topo-evidence" width="' + topo.width + '" height="' + height + '" aria-hidden="true">' + evidence + '</svg><div class="topo-source" style="left:0;top:' + sourceY.toFixed(1) + 'px;width:' + sourceW + 'px;height:' + sourceH + 'px">' + glyph(snapshot.source === 'import' ? 'file' : 'shield') + '<div><small>' + (snapshot.source === 'import' ? 'Import manbasi' : 'Audit nuqtasi') + '</small><strong>' + esc(sourceLabel(snapshot)) + '</strong><span class="mono">' + esc(shortScope(snapshot.scope)) + '</span></div></div>' + markup + '</div><aside class="topo-info" id="topoInfo" hidden></aside>' + (visible.length ? '' : '<p class="topo-empty">Barcha turlar yashirilgan. Filtrdan kamida bitta turni yoqing.</p>') + '</div><footer class="topo-legend"><span><i class="lg-line"></i>Mantiqiy guruh: ' + (topo.group === 'subnet' ? (ready ? 'adapter subneti, siyosat zonasi yoki taxminiy prefiks (VLAN emas)' : 'manzil prefiksi (VLAN emas)') : 'qurilma turi') + '</span><span><i class="topo-dot ok"></i>Tekshirilgan</span><span><i class="topo-dot warn"></i>Cheklangan</span><span><i class="topo-dot idle"></i>Faqat kuzatilgan</span><span class="lg-note">' + glyph('info') + (ready ? 'Chiziq faqat auditda o‘qilgan dalili bor bog‘lanishni bildiradi. Chiziq yo‘q joy «ulanmagan» degani emas: u ma’lum emas.' : 'Fizik kabel, switch porti va marshrut tasdiqlanmagan — chizilmaydi.') + '</span></footer></section>' + topologyDetails(snapshot, ready, visibleIds);
+    var layoutKey = runId(snapshot) + '|' + topo.group + '|' + Object.keys(topo.hidden).filter(function (key) { return topo.hidden[key]; }).join(',') + '|' + devices.length + '|' + (ready ? 'v' : '') + '|' + topo.segment;
     if (topo.fitted !== layoutKey) { topo.fitted = layoutKey; fitTopology(false); } else applyTopology(false);
   }
   function bindTopology() {
@@ -9355,6 +10225,10 @@ function toggleFullscreen(){
       if (!event.target.matches || !event.target.matches('[data-topo-input]')) return;
       topo.query = event.target.value.slice(0, 80); applyTopology(false);
     });
+    document.addEventListener('change', function (event) {
+      if (!event.target.matches || !event.target.matches('[data-topo-segment]')) return;
+      topo.segment = event.target.value.slice(0, 200); preserveRender();
+    });
     document.addEventListener('keydown', function (event) {
       if (event.target.id !== 'topoCanvas') return;
       var step = 60, handled = true;
@@ -9372,8 +10246,10 @@ function toggleFullscreen(){
   function renderCompliance() {
     var snapshot = S.snapshot || S.latest, totals = checkTotals(snapshot);
     var groupRank = {failed: 0, other: 1, pass: 2, na: 3};
-    var shownChecks = totals.rows.filter(function (c) { return !S.checkFilter || checkGroup(c) === S.checkFilter; }).map(function (c, index) { return [groupRank[checkGroup(c)], index, c]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (item) { return item[2]; });
-    el('detail').innerHTML = pageHeader('Muvofiqlik', snapshot ? snapshot.scope + ' · faqat dalil bilan baholangan tekshiruvlar' : 'Dalil mavjud bo‘lmaguncha muvofiqlik foizi hisoblanmaydi.', button('Auditni tanlash', 'page', attr('page', 'history'))) + '<div class="runtime-stat-row"><div><span>Talabga mos</span><strong>' + totals.passed + '</strong></div><div><span>Talabga mos emas</span><strong>' + totals.failed + '</strong></div><div><span>Baholanmagan / kuzatuv</span><strong>' + totals.unknown + '</strong></div><div><span>Baholanganlar bo‘yicha</span><strong>' + (totals.percent == null ? '—' : totals.percent + '%') + '</strong></div></div>' + banner('Portning ochiqligi va oddiy kuzatuv muvofiqlik bahosi emas. Foiz faqat «Talabga mos» va «Talabga mos emas» natijalaridan hisoblanadi. Qo‘llanilmaydigan tekshiruvlar: ' + totals.notApplicable + ' ta.') + '<p class="runtime-muted runtime-guide"><strong>Qanday o‘qiladi:</strong> «Talabga mos» — tekshiruv o‘tdi; «Talabga mos emas» — kamchilik topildi; «Baholanmagan» — tekshirib bo‘lmadi yoki faqat kuzatuv qilindi. Birinchi bo‘lib kamchiliklar ko‘rsatiladi.</p><section class="panel"><div class="runtime-section-head"><h2>Tekshiruv dalillari</h2>' + (totals.rows.length ? '<div class="runtime-head-actions">' + field('Natija bo‘yicha', 'checkFilter', select('checkFilter', [['', 'Barchasi (' + totals.rows.length + ')'], ['failed', 'Talabga mos emas (' + totals.failed + ')'], ['other', 'Baholanmagan / kuzatuv (' + totals.unknown + ')'], ['pass', 'Talabga mos (' + totals.passed + ')']].concat(totals.notApplicable || S.checkFilter === 'na' ? [['na', 'Qo‘llanilmaydi (' + totals.notApplicable + ')']] : []), S.checkFilter, ' data-real-change="check-filter"')) + '</div>' : '') + '</div>' + table(['Qurilma / IP', 'Tekshiruv', 'Natija', 'Dalil / cheklov'], shownChecks.map(function (c) { return [esc(c.device) + (c.ip && c.ip !== c.device ? '<small class="runtime-cell-note">' + esc(c.ip) + '</small>' : ''), esc(c.title || c.name || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)]; }), S.checkFilter ? 'Tanlangan natijaga mos yozuv yo‘q.' : 'Baholash yozuvlari yo‘q. Kerakli ruxsat va qo‘llab-quvvatlanadigan tekshiruvlar bilan audit o‘tkazing.') + '</section>';
+    var shownChecks = totals.rows.filter(function (c) { return (!S.checkFilter || checkGroup(c) === S.checkFilter) && (!S.checkDirection || DP.directionOf(c.id) === S.checkDirection); }).map(function (c, index) { return [groupRank[checkGroup(c)], index, c]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (item) { return item[2]; });
+    // The counts of the «Natija bo‘yicha» choices follow the direction filter, so each choice says how many rows the table would show.
+    var scoped = dpanels.resultCounts(totals.rows, S.checkDirection, checkGroup);
+    el('detail').innerHTML = pageHeader('Muvofiqlik', snapshot ? snapshot.scope + ' · faqat dalil bilan baholangan tekshiruvlar' : 'Dalil mavjud bo‘lmaguncha muvofiqlik foizi hisoblanmaydi.', button('Auditni tanlash', 'page', attr('page', 'history'))) + '<div class="runtime-stat-row"><div><span>Talabga mos</span><strong>' + totals.passed + '</strong></div><div><span>Talabga mos emas</span><strong>' + totals.failed + '</strong></div><div><span>Baholanmagan / kuzatuv</span><strong>' + totals.unknown + '</strong></div><div><span>Baholanganlar bo‘yicha</span><strong>' + (totals.percent == null ? '—' : totals.percent + '%') + '</strong></div></div>' + banner('Portning ochiqligi va oddiy kuzatuv muvofiqlik bahosi emas. Foiz faqat «Talabga mos» va «Talabga mos emas» natijalaridan hisoblanadi. Qo‘llanilmaydigan tekshiruvlar: ' + totals.notApplicable + ' ta.') + '<p class="runtime-muted runtime-guide"><strong>Qanday o‘qiladi:</strong> «Talabga mos» — tekshiruv o‘tdi; «Talabga mos emas» — kamchilik topildi; «Baholanmagan» — tekshirib bo‘lmadi yoki faqat kuzatuv qilindi. Birinchi bo‘lib kamchiliklar ko‘rsatiladi.</p>' + (S.checkDirection ? '<p class="runtime-muted runtime-guide" role="status">Yuqoridagi to‘rtta son butun audit bo‘yicha. Jadval va «Natija bo‘yicha» sonlari tanlangan yo‘nalish bilan cheklangan.</p>' : '') + '<section class="panel"><div class="runtime-section-head"><h2>Tekshiruv dalillari</h2>' + (totals.rows.length ? '<div class="runtime-head-actions">' + directionFilter() + field('Natija bo‘yicha', 'checkFilter', select('checkFilter', [['', 'Barchasi (' + scoped.all + ')'], ['failed', 'Talabga mos emas (' + scoped.failed + ')'], ['other', 'Baholanmagan / kuzatuv (' + scoped.other + ')'], ['pass', 'Talabga mos (' + scoped.pass + ')']].concat(scoped.na || S.checkFilter === 'na' ? [['na', 'Qo‘llanilmaydi (' + scoped.na + ')']] : []), S.checkFilter, ' data-real-change="check-filter"')) + '</div>' : '') + '</div>' + table(['Qurilma / IP', 'Tekshiruv', 'Natija', 'Dalil / cheklov'], shownChecks.map(function (c) { return [esc(c.device) + (c.ip && c.ip !== c.device ? '<small class="runtime-cell-note">' + esc(c.ip) + '</small>' : ''), esc(c.title || c.name || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)]; }), S.checkFilter ? 'Tanlangan natijaga mos yozuv yo‘q.' : 'Baholash yozuvlari yo‘q. Kerakli ruxsat va qo‘llab-quvvatlanadigan tekshiruvlar bilan audit o‘tkazing.') + '</section>';
     if (snapshot) {
       var view = S.complianceViews[complianceKey(runId(snapshot))];
       if (view && view.failed) el('detail').innerHTML += '<section class="panel">' + banner('Normativ natijani olib bo‘lmadi: ' + view.error, 'error') + '</section>';
@@ -9384,6 +10260,10 @@ function toggleFullscreen(){
       } else if (!view) el('detail').innerHTML += '<section class="panel"><h2>Normativ hujjatlar bo‘yicha muvofiqlik</h2><p class="runtime-muted">Yuklanmoqda…</p></section>';
       else el('detail').innerHTML += rpanels.complianceView(view, {versions: list(S.normVersions && S.normVersions.items), chosen: S.complianceChosen});
     }
+  }
+  function directionFilter() {
+    var options = dpanels.filterOptions(directionView());
+    return options.length || S.checkDirection ? field('Yo‘nalish bo‘yicha', 'checkDirection', select('checkDirection', [['', 'Barcha yo‘nalishlar']].concat(options), S.checkDirection, ' data-real-change="check-direction"')) : '';
   }
   function complianceKey(id) { return id + '|' + (S.complianceChosen || ''); }
   // REP-05/15: the four-state result of the selected audit against the normative catalogue it was judged with (or another stored version).
@@ -9399,6 +10279,31 @@ function toggleFullscreen(){
     } catch (error) { S.complianceViews[key] = {failed: true, error: error.message}; }
     if (S.authenticated && S.page === 'compliance') preserveRender();
   }
+
+  // TZ 21.1: the results of the open audit grouped by audit direction come from the server (GET /api/audits/{id}/directions); a finished audit is asked once.
+  async function loadDirections(force) {
+    var snapshot = S.snapshot || S.latest, id = snapshot && runId(snapshot);
+    if (!id) return;
+    var key = String(id), entry = S.directionViews[key];
+    if (entry && (entry.loading || (!force && !entry.error && !isActive(snapshot)))) return;
+    S.directionViews[key] = {view: entry && entry.view || null, error: '', loading: true};
+    try {
+      S.directionViews[key] = {view: await api.get('/api/audits/' + enc(id) + '/directions'), error: '', loading: false};
+    } catch (error) {
+      S.directionViews[key] = {view: null, error: error && error.message ? error.message : 'Noma’lum xato', loading: false};
+    }
+    if (S.authenticated && (S.page === 'directions' || S.page === 'compliance')) preserveRender();
+  }
+  function renderDirections() {
+    var snapshot = S.snapshot || S.latest;
+    var head = pageHeader('Audit yo‘nalishlari', snapshot ? snapshot.scope + ' · natijalar yo‘nalish bo‘yicha' : 'Natijalar audit tanlangandan keyin yo‘nalish bo‘yicha ko‘rsatiladi.', button('Auditni tanlash', 'page', attr('page', 'history')));
+    if (!snapshot) { el('detail').innerHTML = head + '<section class="panel">' + empty('Audit tanlanmagan', 'Yo‘nalishlar bo‘yicha natijani ko‘rish uchun avval audit o‘tkazing yoki Auditlar sahifasidan birini tanlang.', button('Auditlarni ochish', 'page', attr('page', 'history'))) + '</section>'; return; }
+    var entry = S.directionViews[String(runId(snapshot))];
+    var body = !entry || (entry.loading && !entry.view) ? '<section class="panel"><p class="runtime-muted" role="status">Yo‘nalishlar bo‘yicha natija yuklanmoqda…</p></section>' :
+      entry.error ? '<section class="panel">' + banner('Yo‘nalishlar bo‘yicha natijani olib bo‘lmadi: ' + entry.error, 'error') + button('Qayta urinish', 'direction-reload', '', 'secondary') + '</section>' : dpanels.panel(entry.view);
+    el('detail').innerHTML = head + body;
+  }
+  function directionView() { var snapshot = S.snapshot || S.latest, entry = snapshot && S.directionViews[String(runId(snapshot))]; return entry && entry.view || null; }
 
   // SET-17: the report template's default formats. The first available one is preselected; with several, one button downloads all of them.
   function templateDefaults(id) {
@@ -10325,7 +11230,7 @@ function toggleFullscreen(){
       node.classList.toggle('active', active);
       if (active) node.setAttribute('aria-current', 'page'); else node.removeAttribute('aria-current');
     });
-    var renderers = {home: renderHome, history: renderHistory, audit: renderAudit, devices: renderDevices, findings: renderFindings, topology: renderTopology, compliance: renderCompliance, reports: renderReports, settings: renderSettings};
+    var renderers = {home: renderHome, history: renderHistory, audit: renderAudit, devices: renderDevices, findings: renderFindings, topology: renderTopology, compliance: renderCompliance, directions: renderDirections, reports: renderReports, settings: renderSettings};
     (renderers[S.page] || renderHome)();
     decorateForms(detail);
     text('crumb', pageTitles[S.page] || '');
@@ -10337,14 +11242,14 @@ function toggleFullscreen(){
     if (!S.authenticated) { showAuth(); return; }
     S.loadToken += 1;
     if (page === 'risk') page = 'findings';
-    if (!['home', 'history', 'audit', 'devices', 'findings', 'topology', 'compliance', 'reports', 'settings'].includes(page)) page = 'home';
+    if (!['home', 'history', 'audit', 'devices', 'findings', 'topology', 'compliance', 'directions', 'reports', 'settings'].includes(page)) page = 'home';
     var changed = S.page !== page;
     if (changed && S.page === 'devices') {
       stopDiscovery(true);
       if (el('inventoryDiscoveryScope')) closeDialog();
     }
     S.page = page;
-    if (changed) { S.query = ''; S.category = ''; S.severity = ''; S.findingStatus = ''; }
+    if (changed) { S.query = ''; S.category = ''; S.severity = ''; S.findingStatus = ''; if (page !== 'compliance') S.checkDirection = ''; }
     if (riskSeverity) { S.severity = riskSeverity; S.findingStatus = 'active'; }
     if (changed) {
       composingQuery = null;
@@ -10354,7 +11259,8 @@ function toggleFullscreen(){
     } else preserveRender();
     if (page === 'settings') await loadSettingsTab(S.settingsTab);
     if (page === 'reports') await loadReportPage();
-    if (page === 'compliance') await loadComplianceView();
+    if (page === 'compliance') { await Promise.all([loadComplianceView(), loadDirections()]); }
+    if (page === 'directions') await loadDirections();
   }
   function isCurrentDetail(token) { return S.authenticated && token === S.loadToken; }
   async function requestDetailSnapshot(id, token) {
@@ -10816,6 +11722,27 @@ function toggleFullscreen(){
       adSecurityHtml(model.security, section, cut, yes) +
       section('AD nazoratlari', table(['Kod', 'Holat', 'Natija'], model.controls.map(function (row) { return ['<strong>' + esc(row.id) + '</strong><small class="runtime-cell-note">' + esc(row.title) + '</small>', status(row.outcome, checkNames), '<div class="runtime-inline-evidence">' + esc(row.reason) + '</div>']; }), 'AD nazoratlari qayd etilmagan.'));
   }
+  // ---- The device dialog: installed software (TZ 20 software_inventory, TZ 21.1 dasturlar) ----
+  var softwareState = {view: null, query: '', limit: IPN.SOFTWARE_PAGE};
+  function softwareShell(d, auditId) {
+    var audit = auditId || d.lastAuditId || '';
+    if (!audit) return '<p class="runtime-muted">Dasturlar ro‘yxati saqlangan auditga bog‘liq; bu qurilma uchun audit aniqlanmadi.</p>';
+    return '<div id="deviceSoftware" class="runtime-muted" data-audit-id="' + esc(audit) + '" data-device-id="' + esc(d.lastDeviceId || d.id || '') + '">Dasturlar ro‘yxati yuklanmoqda…</div>';
+  }
+  function updateSoftwareList() { var box = el('softwareList'); if (box) box.innerHTML = ipanels.softwareList(softwareState.view, {query: softwareState.query, limit: softwareState.limit}); }
+  async function loadDeviceSoftware() {
+    var box = el('deviceSoftware');
+    if (!box || box.dataset.loaded) return;
+    box.dataset.loaded = '1';
+    try {
+      var view = await api.get('/api/audits/' + enc(box.dataset.auditId) + '/devices/' + enc(box.dataset.deviceId) + '/software');
+      if (!el('deviceSoftware')) return;
+      softwareState = {view: view, query: '', limit: IPN.SOFTWARE_PAGE};
+      box.className = '';
+      box.innerHTML = ipanels.softwarePanel(view, {query: '', limit: softwareState.limit});
+    } catch (error) { if (el('deviceSoftware')) { box.className = 'runtime-muted'; box.textContent = 'Dasturlar ro‘yxatini yuklab bo‘lmadi: ' + error.message; delete box.dataset.loaded; } }
+  }
+
   // ---- Risk (RISK-01…16) and connection (CON-02…09) panels.
   // The browser only shows what the server stored or computed. It never scores, guesses a criticality or fills a gap in a chart.
   var riskCache = {register: null, model: null};
@@ -11298,12 +12225,18 @@ function toggleFullscreen(){
     }
   }
 
+  // LAN-05: what the classification rules concluded from the evidence, with the level and the reasons. An unknown result says so and gives no type.
+  function classificationGroup(d, group) {
+    var rows = IPN.classificationRows(d);
+    return rows.length ? group('Qurilma tasnifi', rows) : '';
+  }
   function showDevice(device, auditId, trigger) {
     if (!device) { notify('Qurilma topilmadi. Ro‘yxatni yangilang.'); return; }
     var d = device;
     var checks = list(d.checks), offlineEvidence = offlineEvidenceLabel(d);
     var neighbor = isWindowsNeighbor(d) ? d.provenance : null;
     var hardware = d.inventory || {};
+    var cardable = !offlineEvidence && !neighbor;
     var actions = button('Yopish', 'close');
     if (d.earlierEvidence && d.earlierEvidence.auditId && d.earlierEvidence.deviceId) {
       actions += button('Oldingi dalil', 'earlier-device-evidence', attr('audit-id', d.earlierEvidence.auditId) + attr('device-id', d.earlierEvidence.deviceId));
@@ -11318,13 +12251,17 @@ function toggleFullscreen(){
     };
     var overview = (d.coverageReason ? banner(d.coverageReason) : '') +
       group('Umumiy', [['Nomi', d.name || '—'], ['Turi', d.type || 'Noma’lum'], ['Ishlab chiqaruvchi', d.vendor || 'Aniqlanmagan'], ['Model', d.model || hardware.model], ['Manba', sourceLabel(d)]]) +
+      classificationGroup(d, group) +
       group('Tarmoq', [['IP manzil', d.ip || '—', true], ['MAC manzil', d.mac || 'Aniqlanmagan', !!d.mac], ['Yozuv asosi', d.identityBasis === 'ip_only' || d.identityBasis === 'ip_mac' ? identityNames[d.identityBasis] : ''], ['Qo‘shni kesh holati', neighbor && neighbor.neighborState], ['Interfeys indeksi', neighbor && neighbor.interfaceIndex != null ? String(neighbor.interfaceIndex) : '', true]]) +
+      (cardable && d.profile ? ipanels.profileGroup(d.profile, d.id, canWrite()) : '') +
+      (cardable && d.id && d.lastAuditId ? '<section class="kv-group" id="assetPlacement"' + attr('audit-id', d.lastAuditId) + attr('device-id', d.lastDeviceId || d.id) + '><h3>Tarmoq joylashuvi</h3><p class="runtime-muted" role="status">Segment va bog‘lanishlar yuklanmoqda…</p></section>' : '') +
+      (cardable ? '<section class="kv-group"><h3>Interfeyslar</h3>' + ipanels.interfacePanel(hardware) + '</section>' : '') +
       group('Operatsion tizim', [['Tizim', str(d.os, 'Aniqlanmagan')], ['SNMP sysObjectID', hardware.snmpSystem && hardware.snmpSystem.sysObjectID, true]]) +
       group('Kuzatuv', [['Birinchi kuzatuv', d.firstSeen ? date(d.firstSeen) : ''], ['Oxirgi kuzatuv', d.lastSeen ? date(d.lastSeen) : ''], ['Ochiq xizmatlar', offlineEvidence ? '' : String(services.length)], ['Tekshiruvlar', String(checks.length)], ['Topilmalar', String(findingRows.length)]]);
     var servicesPanel = table(['Port', 'Xizmat', 'Dalil'], services.map(function (service) {
       var url = safeServiceUrl(service.url);
       return ['<span class="mono">' + esc(service.port + '/' + (service.transport || 'tcp')) + '</span>', (url ? '<a class="service-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(service.name || 'Veb xizmat') + '</a>' : esc(service.name || 'Noma’lum')) + '<small class="runtime-cell-note">' + (service.protocolConfirmed ? 'Protokol kuzatilgan' : 'Port bo‘yicha taxmin') + '</small>', '<div class="runtime-inline-evidence">' + esc(str(service.evidence)) + '</div>'];
-    }), 'Ochiq xizmat qayd etilmagan.');
+    }), 'Ochiq xizmat qayd etilmagan.') + '<h3 class="runtime-subhead">Sertifikatlar</h3>' + ipanels.certificatePanel(services);
     var checksPanel = offlineEvidence
       ? (checks.length ? '<dl class="runtime-kv">' + checks.map(function (c) { return '<div><dt>' + esc(c.title || c.id) + '</dt><dd>' + checkEvidence(c) + '</dd></div>'; }).join('') + '</dl>' : '<p class="runtime-muted">Konfiguratsiya nazorati qayd etilmagan.</p>')
       : table(['Tekshiruv', 'Holat', 'Dalil / sabab'], checks.map(function (c) { return [esc(c.title || c.id), status(c.outcome || c.status, checkNames), checkEvidence(c)]; }), 'Bu qurilma uchun tekshiruv dalili qayd etilmagan.');
@@ -11342,6 +12279,7 @@ function toggleFullscreen(){
     if (adModel) tabs.push(['directory', 'Active Directory', adModel.controls.length || null, adPanelHtml(adModel)]);
     if (advisories) tabs.push(['advisories', 'CVE nomzodlari', advisoryCount || null, advisories]);
     tabs.push(['findings', 'Topilmalar', findingRows.length, findingsPanel]);
+    if (!offlineEvidence && !neighbor) tabs.push(['software', 'Dasturlar', null, softwareShell(d, auditId)]);
     if (!neighbor) tabs.push(['risk', 'Xavf', null, deviceRiskShell(d, auditId)]);
     if (history.length) tabs.push(['history', 'Kuzatuv tarixi', history.length, table(['Vaqt', 'Holat', 'Manba'], history.slice().sort(function (a, b) { return new Date(b.at || 0) - new Date(a.at || 0); }).map(function (h) { return [esc(date(h.at)), esc(lifecycleNames[h.state] || h.state || '—'), esc(sourceLabel({source: h.source}))]; }), 'Kuzatuv tarixi yo‘q.') + '<details class="runtime-details"><summary>Xom ma’lumot</summary>' + evidence(d.history) + '</details>']);
     var html = '<div class="runtime-device-heading">' + glyph(categoryIcons[d.category] || 'devices') + '<div>' + (d.ip && d.ip !== (d.name || d.ip) ? '<strong class="mono">' + esc(d.ip) + '</strong>' : '') + '<span>' + esc(d.type || 'Noma’lum') + (d.vendor ? ' · ' + esc(d.vendor) : '') + '</span></div>' + deviceStatus(d) + '</div><div data-tabs class="device-tabs"><div class="tabs" role="tablist" aria-label="Qurilma bo‘limlari">' + tabs.map(function (tab, index) {
@@ -11349,6 +12287,35 @@ function toggleFullscreen(){
     }).join('') + '</div>' + tabs.map(function (tab, index) { return '<div class="tab-panel" role="tabpanel" data-tab-panel="' + tab[0] + '"' + (index === 0 ? '' : ' hidden') + '>' + tab[3] + '</div>'; }).join('') + '</div><div class="buttons drawer-actions">' + actions + '</div>';
     setDialog(d.name || d.ip || 'Qurilma', html, false, trigger);
     el('modal').classList.add('runtime-dialog-wide');
+    loadAssetPlacement();
+  }
+  // LAN-06: the segment and evidenced links of an inventory card come from the topology of the audit that last saw the device; one view is kept in memory.
+  var placementCache = {};
+  async function loadAssetPlacement() {
+    var box = el('assetPlacement');
+    if (!box || box.dataset.loaded) return;
+    box.dataset.loaded = '1';
+    var auditId = box.dataset.auditId, deviceId = box.dataset.deviceId, body;
+    try {
+      var view = placementCache[auditId];
+      if (!view) { view = await api.get('/api/audits/' + enc(auditId) + '/topology'); placementCache = {}; placementCache[auditId] = view; }
+      var node = list(view.nodes).find(function (item) { return String(item.id) === String(deviceId); });
+      body = node ? '<dl class="kv">' + tpanels.placementRows(view, node) + '</dl>' : '<p class="runtime-muted">Bu qurilma oxirgi audit topologiyasida topilmadi.</p>';
+    } catch (error) {
+      body = '<p class="runtime-muted">Segment ma’lumotini yuklab bo‘lmadi: ' + esc(error && error.message ? error.message : 'noma’lum xato') + '</p>';
+    }
+    if (el('assetPlacement') === box) box.innerHTML = '<h3>Tarmoq joylashuvi</h3>' + body;
+  }
+  async function saveAssetProfile(form) {
+    var owner = el('assetOwner'), location = el('assetLocation'), patch = {};
+    if (owner.value.trim() !== owner.defaultValue.trim()) patch.owner = owner.value.trim() || null;
+    if (location.value.trim() !== location.defaultValue.trim()) patch.location = location.value.trim() || null;
+    if (!Object.keys(patch).length) throw new Error('O‘zgarish yo‘q: avval mas’ul yoki joy qiymatini o‘zgartiring.');
+    var updated = await api.put('/api/inventory/' + enc(form.dataset.assetId) + '/profile', patch);
+    S.inventory = S.inventory.map(function (item) { return item.id === updated.id ? updated : item; });
+    var box = el('assetProfile');
+    if (box) { box.outerHTML = ipanels.profileGroup(updated.profile, updated.id, canWrite()); var again = el('assetOwner'); if (again) again.focus(); }
+    notify('Mas’ul va joy saqlandi.');
   }
   async function openEarlierDevice(node) {
     var token = ++S.loadToken;
@@ -11854,7 +12821,7 @@ function toggleFullscreen(){
     var formats = inventoryPage
       ? 'Windows qo‘shnilar keshi eksport qilingan CSV faylini tanlang. Nmap XML, boshqa CSV, JSON, XLSX va IP manzillari ro‘yxati (TXT) ham qabul qilinadi.'
       : 'Nmap XML, CSV, JSON, XLSX yoki IP manzillari ro‘yxati (TXT) faylini tanlang.';
-    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.arkupd,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], 'software-update': ['Dastur yangilanishini yuklash', '.arksw', 'Ishonchli nashriyotning imzolangan dastur paketini tanlang. Xizmat imzo, fayl xeshlari va versiyani tekshiradi; paket dastur qayta ishga tushganda qo‘llanadi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
+    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Get-ADComputer va DHCP ijaralari CSV fayllari tanib olinadi; JSON dagi «links» ro‘yxati xaritada faqat taxminiy bog‘lanish bo‘ladi. Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.arkupd,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], 'software-update': ['Dastur yangilanishini yuklash', '.arksw', 'Ishonchli nashriyotning imzolangan dastur paketini tanlang. Xizmat imzo, fayl xeshlari va versiyani tekshiradi; paket dastur qayta ishga tushganda qo‘llanadi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
     if (!meta) return;
     setDialog(meta[0], '<p>' + esc(meta[2]) + '</p><form data-real-form="file-import" data-import-type="' + esc(type) + '">' + field('Fayl', 'importFile', filePicker('importFile', meta[1]), 'Ruxsat etilgan turlar: ' + meta[1].replace(/,/g, ', ') + '.') + (type === 'audit' ? field('Manba doirasi · ixtiyoriy', 'importScope', input('importScope', '', ' maxlength="4096" placeholder="Faylda doira bo‘lmasa kiriting"')) : '') + formError() + formButtons('Tekshirib import qilish') + '</form>');
   }
@@ -12026,8 +12993,14 @@ function toggleFullscreen(){
     if (focus) focus.focus({preventScroll: true});
     await run;
   }
+  // LAN-08: links an import file declared. They are the operator's statement, drawn on the map as estimates only; the rest is counted, never guessed.
+  function importLinkRows(links) {
+    if (!links || typeof links !== 'object') return '';
+    return '<div><dt>Faylda ko‘rsatilgan bog‘lanishlar</dt><dd>' + esc(links.declared || 0) + '</dd></div><div><dt>Xaritaga qo‘yilgan bog‘lanishlar</dt><dd>' + esc(links.imported || 0) + '</dd></div>' +
+      '<div><dt>Aniqlanmagan yoki takroriy bog‘lanishlar</dt><dd>' + esc((links.unresolved || 0) + (links.duplicates || 0)) + (links.truncated ? ' (ro‘yxat cheklangan)' : '') + '</dd></div>';
+  }
   function showImportSummary(summary, fromInventory) {
-    setDialog('Import natijasi', '<dl class="runtime-kv"><div><dt>Fayldagi qatorlar</dt><dd>' + esc(summary.totalRows || 0) + '</dd></div><div><dt>Import qilingan</dt><dd>' + esc(summary.imported || 0) + '</dd></div><div><dt>Noto‘g‘ri qatorlar</dt><dd>' + esc(summary.invalid || 0) + '</dd></div><div><dt>Takroriy qatorlar</dt><dd>' + esc(summary.duplicates || 0) + '</dd></div><div><dt>Doiradan tashqari</dt><dd>' + esc(summary.outOfScope || 0) + '</dd></div></dl>' + (list(summary.errors).length ? table(['Qator', 'Sabab'], list(summary.errors).map(function (row) { return [esc(row.row), esc(row.reason)]; })) : '<p>Barcha qabul qilingan yozuvlar import manbasi bilan saqlandi.</p>') + (summary.errorsTruncated ? banner('Xatolar ro‘yxatining dastlabki qismi ko‘rsatilgan. To‘liq manba faylini tekshiring.') : '') + '<div class="buttons">' + button(fromInventory ? 'Inventarni ko‘rish' : 'Natijani ko‘rish', 'close', '', 'primary') + '</div>');
+    setDialog('Import natijasi', '<dl class="runtime-kv"><div><dt>Fayldagi qatorlar</dt><dd>' + esc(summary.totalRows || 0) + '</dd></div><div><dt>Import qilingan</dt><dd>' + esc(summary.imported || 0) + '</dd></div><div><dt>Noto‘g‘ri qatorlar</dt><dd>' + esc(summary.invalid || 0) + '</dd></div><div><dt>Takroriy qatorlar</dt><dd>' + esc(summary.duplicates || 0) + '</dd></div><div><dt>Doiradan tashqari</dt><dd>' + esc(summary.outOfScope || 0) + '</dd></div>' + (summary.kindLabel ? '<div><dt>Tanilgan fayl turi</dt><dd>' + esc(summary.kindLabel) + '</dd></div>' : '') + importLinkRows(summary.links) + '</dl>' + (list(summary.errors).length ? table(['Qator', 'Sabab'], list(summary.errors).map(function (row) { return [esc(row.row), esc(row.reason)]; })) : '<p>Barcha qabul qilingan yozuvlar import manbasi bilan saqlandi.</p>') + (summary.errorsTruncated ? banner('Xatolar ro‘yxatining dastlabki qismi ko‘rsatilgan. To‘liq manba faylini tekshiring.') : '') + '<div class="buttons">' + button(fromInventory ? 'Inventarni ko‘rish' : 'Natijani ko‘rish', 'close', '', 'primary') + '</div>');
   }
   function showHelp() {
     var zoomHelp = document.documentElement.dataset.windowFrame === 'native' ? '' :
@@ -12051,7 +13024,7 @@ function toggleFullscreen(){
     var data = node.dataset;
     if (data.focusKey) return 'key:' + data.focusKey;
     if (data.realAction) {
-      var values = ['realAction', 'id', 'auditId', 'deviceId', 'page', 'tab', 'scope', 'format', 'severity', 'category'];
+      var values = ['realAction', 'id', 'auditId', 'deviceId', 'page', 'tab', 'scope', 'format', 'severity', 'category', 'kind'];
       return 'action:' + JSON.stringify(values.map(function (name) { return data[name] || ''; }));
     }
     return node.matches('h1[tabindex]') ? 'heading' : '';
@@ -12119,6 +13092,8 @@ function toggleFullscreen(){
       case 'close': closeDialog(); break;
       case 'use-network': useNetwork(node); break;
       case 'page': closeDialog(); await navigate(node.dataset.page); break;
+      case 'direction-open': S.checkDirection = node.dataset.key || ''; S.checkFilter = ''; await navigate('compliance'); break;
+      case 'direction-reload': await loadDirections(true); break;
       case 'refresh': await refreshAction(); break;
       case 'risk-filter': await navigate('findings', node.dataset.riskSeverity); break;
       case 'clear-filters': clearFilters(); break;
@@ -12128,9 +13103,23 @@ function toggleFullscreen(){
         group.querySelectorAll('[data-real-action="tab"]').forEach(function (tab) { var on = tab === node; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
         group.querySelectorAll('[data-tab-panel]').forEach(function (panel) { panel.hidden = panel.dataset.tabPanel !== node.dataset.tab; });
         if (node.dataset.tab === 'risk') loadDeviceRisk();
+        if (node.dataset.tab === 'software') loadDeviceSoftware();
         break;
       }
-      case 'topo-select': topo.selected = topo.selected === node.dataset.id ? '' : node.dataset.id || ''; applyTopology(false); break;
+      case 'topo-select': {
+        topo.selected = topo.selected === node.dataset.id ? '' : node.dataset.id || ''; applyTopology(false);
+        var fromTable = node.closest && node.closest('#topoLinks'), mapPanel = el('topoPanel');
+        if (topo.selected && fromTable && mapPanel && mapPanel.scrollIntoView) mapPanel.scrollIntoView({block: 'start'});
+        break;
+      }
+      case 'software-more': softwareState.limit += IPN.SOFTWARE_PAGE; updateSoftwareList(); break;
+      case 'inventory-more': S.inventoryLimit = (S.inventoryLimit || 100) + 100; preserveRender(); break;
+      case 'change-kind': changes.hidden[node.dataset.kind] = !changes.hidden[node.dataset.kind]; preserveRender(); break;
+      case 'change-more': changes.limit += IPN.PAGE; preserveRender(); break;
+      case 'change-reload': changes.key = ''; preserveRender(); break;
+      case 'topo-link-kind': topo.hiddenKinds[node.dataset.kind] = !topo.hiddenKinds[node.dataset.kind]; preserveRender(); break;
+      case 'topo-more': topo.linkLimit += TP.PAGE; preserveRender(); break;
+      case 'topo-reload': topo.viewKey = ''; preserveRender(); break;
       case 'topo-zoom': zoomTopology(node.dataset.dir === 'in' ? 1.25 : 0.8, null, null, true); break;
       case 'topo-fit': fitTopology(true); break;
       case 'atlas-group': S.atlasGroup = node.dataset.mode; renderHome(); break;
@@ -12276,6 +13265,7 @@ function toggleFullscreen(){
       case 'nuclei': await saveNuclei(form); break;
       case 'retest': await retestFinding(form); break;
       case 'risk-asset': await saveRiskAsset(form); break;
+      case 'asset-profile': await saveAssetProfile(form); break;
       case 'risk-mitigation': await saveMitigation(form); break;
       case 'risk-revoke': await revokeMitigation(form); break;
       case 'risk-reassess': await submitReassess(form); break;
@@ -12416,7 +13406,9 @@ function toggleFullscreen(){
     });
     function updateQuery(node) {
       var kind = node.dataset.realInput;
-      if (!S.enabled || !node.isConnected || (kind !== 'query' && kind !== 'catalog-query')) return;
+      if (!S.enabled || !node.isConnected) return;
+      if (kind === 'software-query') { softwareState.query = node.value.slice(0, 150); softwareState.limit = IPN.SOFTWARE_PAGE; updateSoftwareList(); return; }
+      if (kind !== 'query' && kind !== 'catalog-query') return;
       var value = node.value.slice(0, 150), key = kind === 'query' ? 'query' : 'catalogQuery';
       if (S[key] === value) return;
       S[key] = value; if (key === 'catalogQuery') updateCatalogResults(); else preserveRender();
@@ -12441,6 +13433,7 @@ function toggleFullscreen(){
         case 'column': toggleColumn(node.value, node.checked); break;
         case 'severity': S.severity = node.value; preserveRender(); break;
         case 'check-filter': S.checkFilter = node.value; preserveRender(); break;
+        case 'check-direction': S.checkDirection = node.value; preserveRender(); break;
         case 'catalog-status': S.catalogStatus = node.value; updateCatalogResults(); break;
         case 'finding-status': S.findingStatus = node.value; preserveRender(); break;
         case 'report-opt': { reportOptions()[node.dataset.opt] = node.value; break; }
@@ -12529,8 +13522,10 @@ function toggleFullscreen(){
         if (!isActive(snapshot)) {
           announceFinished(snapshot);
           S.activeId = null; await refreshOverview();
+          delete S.directionViews[String(snapshot.auditId)];
+          if (S.page === 'directions' || S.page === 'compliance') loadDirections();
           if (S.page === 'audit') { host.ARKONAuditView.update(S.snapshot, auditOptions(S.snapshot)); applyRole(); }
-          else if (['home', 'history', 'devices', 'findings', 'compliance', 'topology'].includes(S.page)) preserveRender();
+          else if (['home', 'history', 'devices', 'findings', 'compliance', 'topology', 'directions'].includes(S.page)) preserveRender();
         }
       } else {
         await refreshOverview();

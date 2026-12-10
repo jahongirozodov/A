@@ -31,7 +31,7 @@
       },
       {
         "name": "arkon:inputs",
-        "value": "{\"package.json\": \"effe72186d2cdfa3f3e9b799c1f9c9ef24bf8884c525965b8dcff597fca95ec5\", \"requirements-bootstrap-windows.lock\": \"bcebc63bbc34dd7fb7e133fb7c4d40e337ce73815dbb96a8ef6717e05772cc63\", \"requirements-build-windows.lock\": \"4316e9fcbec890e8378dd0f90324631d94f3b0f8a91e2e32385b760c4e469f19\", \"requirements-native.txt\": \"f1cc39c07728cd5e0b0db9b4cc856cc8f4dfe2b2aed280f12daec187d14b8851\", \"requirements-windows.lock\": \"9ac5ea398c90167fc0c11e9e242ce7d388cc333603d12fbf834d9e913999f0b4\", \"requirements.txt\": \"582188b821f5ea6e53e0dc6c787c06a1128b52879cfcbe3e1158c5a2e54b57c2\", \"scripts/package_portable.py\": \"6c6eed9e0071a39bef3e9f3b7c4b8ca2c9593465d08edbec5ba077a6b730bfa1\"}"
+        "value": "{\"package.json\": \"4059d2fd5dde9edd19baa52b435667f7ddcd503e0018d45a8c6b6cc7085e9538\", \"requirements-bootstrap-windows.lock\": \"bcebc63bbc34dd7fb7e133fb7c4d40e337ce73815dbb96a8ef6717e05772cc63\", \"requirements-build-windows.lock\": \"4316e9fcbec890e8378dd0f90324631d94f3b0f8a91e2e32385b760c4e469f19\", \"requirements-native.txt\": \"f1cc39c07728cd5e0b0db9b4cc856cc8f4dfe2b2aed280f12daec187d14b8851\", \"requirements-windows.lock\": \"9ac5ea398c90167fc0c11e9e242ce7d388cc333603d12fbf834d9e913999f0b4\", \"requirements.txt\": \"582188b821f5ea6e53e0dc6c787c06a1128b52879cfcbe3e1158c5a2e54b57c2\", \"scripts/package_portable.py\": \"6c6eed9e0071a39bef3e9f3b7c4b8ca2c9593465d08edbec5ba077a6b730bfa1\"}"
       },
       {
         "name": "arkon:componentsWithoutLicence",

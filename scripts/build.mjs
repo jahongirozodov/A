@@ -46,7 +46,7 @@ for(const [w,file] of [[400,'Regular'],[600,'Semibold'],[700,'Bold']])css=css.re
 let html=read('src/index.template.html');
 for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,I18N:read('src/i18n.js'),I18N_RU:read('src/i18n-ru.js'),AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),ATLAS:read('src/atlas.js'),...atlasTokens,FONT_LICENSE:read('assets/fonts/Inter-LICENSE.txt')+'\n'+read('assets/fonts/JetBrainsMono-LICENSE.txt')+'\n'+read('assets/fonts/Rajdhani-LICENSE.txt')+'\n'+read('assets/fonts/OpenSans-LICENSE.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
 html=html.replace(/\{\{icon:([a-z]+)\}\}/g,(_,name)=>icon(name));
-html=html.replace('</body>','<script>'+read('src/backend-client.js')+'</script>\n<script>'+read('src/settings-panels.js')+'</script>\n<script>'+read('src/report-panels.js')+'</script>\n<script>'+read('src/desktop-runtime.js')+'</script>\n</body>');
+html=html.replace('</body>','<script>'+read('src/backend-client.js')+'</script>\n<script>'+read('src/settings-panels.js')+'</script>\n<script>'+read('src/report-panels.js')+'</script>\n<script>'+read('src/topology-panels.js')+'</script>\n<script>'+read('src/inventory-panels.js')+'</script>\n<script>'+read('src/direction-panels.js')+'</script>\n<script>'+read('src/desktop-runtime.js')+'</script>\n</body>');
 if(/\{\{[A-Za-z_:]+\}\}/.test(html))throw new Error('Unresolved build token');
 if(/<(?:script|link|img)[^>]+(?:src|href)=["']https?:\/\//.test(html))throw new Error('External runtime resource detected');
 fs.writeFileSync(path.join(root,'index.html'),html);

@@ -409,7 +409,9 @@ def _interpret_windows_records(ip: str, port: int, records: list) -> dict:
                 computer = rows[0]
                 result["inventory"]["hostname"] = computer.get("Name")
                 result["inventory"]["vendor"] = computer.get("Manufacturer")
-                result["inventory"]["category"] = "server" if computer.get("DomainRole", 0) in (2, 3, 4, 5) else "workstation"
+                role = computer.get("DomainRole")
+                if type(role) is int and 0 <= role <= 5:  # a missing or out-of-range role is unknown, never "workstation" (LAN-05)
+                    result["inventory"]["category"] = "server" if role in (2, 3, 4, 5) else "workstation"
 
         for field, identifier, title, finding_title, severity, recommendation in WINDOWS_CIM_CONTROLS.get(key, ()):
             control_outcome, control_proof, control_reason = outcome, proof, reason

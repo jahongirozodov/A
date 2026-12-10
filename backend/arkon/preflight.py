@@ -30,6 +30,34 @@ def read_default_route():
     return "absent"
 
 
+def read_default_gateway():
+    """The next hop address of the IPv4 default route of this computer, or None when the table gives no single answer.
+
+    Linux only (``/proc/net/route``); Windows has no reader here, so the address stays unknown there. Several default routes of the same best
+    metric (or an unreadable row) give None: no gateway is guessed. The address is a fact about this computer's routing table, not about the
+    gateway device: nothing is sent to it."""
+    try:
+        lines = _PROC_ROUTE.read_text(encoding="ascii", errors="replace").splitlines()[1:]
+    except OSError:
+        return None
+    best = {}
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 8 or parts[1] != "00000000" or parts[7] != "00000000":
+            continue
+        try:
+            flags, metric, gateway = int(parts[3], 16), int(parts[6]), int(parts[2], 16)
+        except ValueError:
+            continue
+        if flags & 0x3 != 0x3 or gateway == 0:  # up and a real gateway (an on-link default route has no next hop)
+            continue
+        best.setdefault(metric, set()).add(str(ipaddress.IPv4Address(int.from_bytes(gateway.to_bytes(4, "big"), "little"))))
+    if not best:
+        return None
+    lowest = best[min(best)]
+    return next(iter(lowest)) if len(lowest) == 1 else None
+
+
 def _adapters(interfaces):
     """Usable IPv4 adapters: up, with a routable (non-loopback, non-link-local) address."""
     result = []
@@ -45,7 +73,18 @@ def _adapters(interfaces):
     return result
 
 
-def build_preflight(plan, request, expiry, interfaces, default_route="unknown", now=None):
+def _gateway(value, default_route):
+    """The gateway address only when the route table said a default route is present and the value is one usable unicast IPv4 address."""
+    if default_route != "present" or not isinstance(value, str):
+        return None
+    try:
+        address = ipaddress.IPv4Address(value)
+    except ValueError:
+        return None
+    return None if address.is_unspecified or address.is_multicast or address.is_loopback or address.is_link_local or address.is_reserved else str(address)
+
+
+def build_preflight(plan, request, expiry, interfaces, default_route="unknown", now=None, default_gateway=None):
     now = now or datetime.now(timezone.utc)
     adapters = _adapters(interfaces)
     networks = [ipaddress.ip_network(item["network"]) for item in adapters]
@@ -74,7 +113,7 @@ def build_preflight(plan, request, expiry, interfaces, default_route="unknown", 
     if remaining < 10:
         warnings.append(f"Audit vakolati tugashiga {remaining} daqiqa qoldi; katta doira to‘liq tekshirilmasligi mumkin.")
     return {"status": "warnings" if warnings else "ready", "adapters": adapters[:16], "adapterCount": len(adapters),
-            "defaultRoute": default_route, "targets": counts,
+            "defaultRoute": default_route, "defaultGateway": _gateway(default_gateway, default_route), "targets": counts,
             "dns": {"hostnamesInScope": len(plan.hostnames), "resolvedBeforeAudit": len(plan.hostnames)},
             "scope": {"planned": len(plan.addresses), "excluded": plan.excluded_count, "exclusionRules": len(plan.exclusions)},
             "authorization": {"confirmed": True, "expiresAt": expiry.isoformat(), "minutesRemaining": remaining},

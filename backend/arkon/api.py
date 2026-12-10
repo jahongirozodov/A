@@ -27,7 +27,7 @@ from .safe_confirmation import confirmation_from_request, validate_permission
 from . import baselines as baseline_sets, diagnostics, egress, redaction, credential_probe, finding_exceptions, general_settings, i18n, license_state, netsource, policy_versions, report_template, retention, risk_settings, software_lists
 from . import normative, report_integrity
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
-from .configuration_evidence import configuration_snapshot_format
+from .configuration_evidence import configuration_snapshot_format, is_configuration_snapshot
 from .engine import AuditEngine
 from .imports import parse_import
 from .neighbor_correlation import read_neighbor_rows
@@ -51,6 +51,10 @@ from .vuln_records import apply_workflow, build_records
 from .vuln_web import web_services
 from .security import COOKIE, LocalBoundary, Sessions, attach_cookie
 from .storage import Store, utcnow
+from .directions import build_directions
+from .inventory_changes import build_changes
+from .software_inventory import device_software
+from .topology import build_topology
 from .windows_neighbors import NeighborTableError, read_windows_neighbors
 
 REPORT_TYPES = {"management", "technical", "inventory", "compliance", "comparison", "action_plan", "risk_register"}
@@ -528,6 +532,39 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         session_for(request)
         return context.snapshot(ident)
 
+    @app.get("/api/audits/{ident}/topology")
+    def audit_topology(ident: str, request: Request):
+        """TZ 6.1: segments, evidenced links and the zone matrix of one stored audit, derived on read; nothing is connected to and nothing is stored."""
+        session_for(request)
+        run = context.snapshot(ident)
+        if is_configuration_snapshot(run):
+            raise ValueError("Oflayn konfiguratsiya dalilidan tarmoq topologiyasi shakllanmaydi.")
+        try:
+            return build_topology(run)
+        except (TypeError, AttributeError, KeyError, ValueError, IndexError):  # a stored result that was damaged outside the application: say so instead of failing with a server error
+            raise ValueError("Saqlangan audit natijasi shikastlangan: topologiyani hisoblab bo‘lmadi.") from None
+
+    @app.get("/api/audits/{ident}/directions")
+    def audit_directions(ident: str, request: Request):
+        """TZ 21.1: the results of one stored audit grouped by audit direction (AD, Windows, Linux, antivirus/EDR, camera, network, printer/IoT, web); derived on read."""
+        session_for(request)
+        path = context.root / "docs" / "check-catalog.json"
+        try:
+            items = json.loads(path.read_text(encoding="utf-8")).get("items") if path.exists() else None
+        except (OSError, ValueError, AttributeError):
+            items = None
+        return build_directions(context.snapshot(ident), items)
+
+    @app.get("/api/audits/{ident}/devices/{device_id}/software")
+    def device_software_view(ident: str, device_id: str, request: Request):
+        """TZ 20/21.1: the programs and packages one device of a stored audit reported (registry read, dpkg or rpm), from stored evidence only; nothing is connected to."""
+        session_for(request)
+        run = context.snapshot(ident)
+        device = next((item for item in run.get("devices", []) if isinstance(item, dict) and item.get("id") == device_id), None)
+        if device is None:
+            raise KeyError("Qurilma bu auditda topilmadi.")
+        return device_software(device)
+
     @app.post("/api/audits/{ident}/control")
     async def control(ident: str, request: Request):
         session = session_for(request, roles={"admin", "auditor"}, write=True)
@@ -543,6 +580,24 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     def inventory(request: Request):
         session_for(request)
         return {"items": context.store.get_inventory()}
+
+    @app.get("/api/inventory/changes")
+    def inventory_changes(request: Request):
+        """LAN-07: what changed between live audits (new / not observed / reappeared assets, IP candidates, service and version changes), from stored evidence only."""
+        session_for(request)
+        runs = [run for run in context.store.list_runs(10000) if isinstance(run, dict) and run.get("source") == "network"]
+        return build_changes(runs, context.store.get_inventory())
+
+    @app.put("/api/inventory/{asset_id}/profile")
+    async def inventory_profile(asset_id: str, request: Request):
+        """LAN-06: the owner and location an operator writes on an inventory card. The asset must exist; stored audits are never changed."""
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        asset = next((item for item in context.store.get_inventory() if item.get("id") == asset_id), None)
+        if asset is None:
+            raise ValueError("Qurilma inventarda topilmadi: mas’ul va joy faqat audit ko‘rgan qurilmaga yoziladi.")
+        context.store.set_asset_profile(asset_id, payload, actor=session.user["username"])
+        return next(item for item in context.store.get_inventory() if item.get("id") == asset_id)
 
     @app.post("/api/inventory/discover")
     async def discover_inventory(request: Request):

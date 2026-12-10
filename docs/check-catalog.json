@@ -98,7 +98,7 @@
       "title": "Preflight: adapter, marshrut, DNS, qamrov va ruxsatni tekshirish.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Audit boshida adapter, standart marshrut (Linux), skopdagi manzillarning mahalliy/yo‘nalishli bo‘linishi, hostname aniqlanishi va vakolat muddati o‘qiladi (tarmoqqa so‘rovsiz). Windows marshrut jadvali va DNS server tekshiruvi ochiq."
+      "acceptanceNote": "Audit boshida adapter, standart marshrut (Linux), skopdagi manzillarning mahalliy/yo‘nalishli bo‘linishi, hostname aniqlanishi va vakolat muddati o‘qiladi (tarmoqqa so‘rovsiz). Windows marshrut jadvali va DNS server tekshiruvi ochiq; shu sabab band to‘liq emas. TZ 6.1/20/21 bo‘yicha batafsil holat: docs/TZ_6_20_21_STATUS.md."
     },
     {
       "id": "LAN-02",
@@ -112,35 +112,35 @@
       "title": "Jonli discovery; IP, hostname, MAC (mavjud bo‘lsa), ishlab chiqaruvchi, holat.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "Mahalliy qo‘shnilar jadvalidan MAC qurilma tekshirilgandan keyin bog‘lanadi (faqat bir xil segment; eskirgan yozuv ajratilmaydi). Ishlab chiqaruvchi nomi (OUI bazasi) va keng UDP aniqlash yo‘q."
+      "acceptanceNote": "Mahalliy qo‘shnilar jadvalidan MAC qurilma tekshirilgandan keyin bog‘lanadi (faqat bir xil segment; eskirgan yozuv ajratilmaydi). Ishlab chiqaruvchi nomi (OUI bazasi) yo‘q: ichiga kiritilgan jadval mavjud emas, uni internetdan olish taqiqlangan; keng UDP aniqlash real tarmoqsiz sinab bo‘lmaydi. MAC prefiksi qurilma turini belgilamaydi (tasnifda hisobga olinmaydi)."
     },
     {
       "id": "LAN-04",
       "title": "TCP/UDP xizmatlari, portlar, OS/firmware; HTTP/HTTPS manzili bosiladigan havola.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "TCP xizmatlari, portlar, banner/versiya, TLS sertifikat (inventar kartasida jadval) va HTTP/HTTPS bosiladigan havola bor (safeServiceUrl). UDP xizmatlari va qurilma firmware versiyasini aniqlash yo‘q (SNMP sysDescr matni karta va tasnifda dalil sifatida ko‘rinadi, firmware maydoni sifatida emas); shu sabab band to‘liq emas."
     },
     {
       "id": "LAN-06",
       "title": "Inventar kartasi: interfeyslar, segment, model, versiya, xizmat, sertifikat, mas’ul, joy, muhimlik, tarix va dalillar.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Inventar kartasi: interfeyslar (faqat SNMP o‘qilgan qurilmalarda), segment (topologiyadagi ishonch darajasi bilan; bog‘lanishlar va VLAN nomi dalil havolasi bilan), model/versiya/xizmat, TLS sertifikat jadvali, o‘rnatilgan dasturlar ro‘yxati (qurilma oynasidagi «Dasturlar» yorlig‘i: WIN-SOFTWARE va LIN-PACKAGES dalilidan, software_inventory.py; to‘liq emas ro‘yxat «to‘liq emas» deb ko‘rsatiladi), mas’ul va joy (operator kiritgan maydonlar: PUT /api/inventory/{id}/profile, asset_profiles.py, shifrlangan saqlash, audit jurnali, tarix, viewer uchun 403), muhimlik (riskasset), tarix va dalillar. Sinovlar: backend/tests/test_asset_profiles.py (16), backend/tests/test_software_inventory.py (30), tests/inventory-panels.test.mjs (26). Qolgan: SNMP bo‘lmagan qurilmalar uchun interfeyslar, ko‘p dalilli aktiv identifikatsiyasi (AD GUID/seriya), real qurilma bilan sinov; shu sabab band to‘liq emas."
     },
     {
       "id": "LAN-07",
       "title": "Inventar o‘zgarishlari: yangi/aniqlanmagan/qayta paydo bo‘lgan aktiv, IP, xizmat, versiya o‘zgarishlari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Yangi / aniqlanmagan / qayta paydo bo‘lgan aktiv (jonli auditlar tarixidan; birinchi jonli audit boshlang‘ich holat, o‘zgarish emas), bir MAC boshqa IP da ko‘rilsa «IP o‘zgargan bo‘lishi mumkin» nomzodi (yozuvlar birlashtirilmaydi), TCP xizmat ochilishi/yopilishi va xizmat/OS versiyasi o‘zgarishi: backend/arkon/inventory_changes.py, GET /api/inventory/changes, «O‘zgarishlar» ko‘rinishi. Timeout, javob bermagan qurilma, import, demo, qo‘shni suratlar va buzilgan kirish hech qachon o‘zgarish bo‘lmaydi; har qator ikki tomonning dalil SHA-256 bilan. Sinovlar: backend/tests/test_inventory_changes.py (21; portning ham ochiq, ham rad etilgan deb yozilgan qarama-qarshi xulosasi va boshqa usuldagi xulosa noma’lum hisoblanadi). Taqqoslanmaydi: o‘rnatilgan dasturlar ro‘yxati va UDP. Tasdiqlangan (validated) emas."
     },
     {
       "id": "LAN-08",
       "title": "Tashqi dalillarni import qilish: Nmap XML, Excel/CSV, AD, DHCP, firewall/switch, NVR eksporti va JSON.",
       "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Import: Nmap XML, Excel/CSV, JSON, Active Directory (Get-ADComputer CSV) va DHCP ijaralari CSV turi aniq tanib olinadi (importKind, kindLabel), qo‘shni jadvallari va JSON «links» ro‘yxati xaritada faqat «taxminiy» bog‘lanish bo‘ladi (importdan fizik bog‘lanish chiqmaydi); hajm cheklari, tanib bo‘lmaydigan ustunlar va IP siz MAC jadvali rad etiladi (DNS/ARP so‘rovi yuborilmaydi). Sinovlar: backend/tests/test_import_kinds.py (20), test_neighbor_import. Qolgan: firewall/switch/NVR vendor eksport formatlari namunasiz tasdiqlab bo‘lmaydi (umumiy CSV/JSON ustunlari orqali kiradi); shu sabab band to‘liq emas."
     },
     {
       "id": "LAN-09",
@@ -2210,9 +2210,9 @@
     {
       "id": "LAN-05",
       "title": "Qurilmalarni tasniflash: server, DC, endpoint, router, switch, firewall, AP, kamera, NVR, printer, NAS, virtualizatsiya, IT IoT, noma’lum.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Barcha 14 rol (domen kontrolleri, server, endpoint, tarmoq qurilmasi, router, switch, firewall, AP, kamera, NVR, printer, NAS, virtualizatsiya, IT IoT) va «noma’lum» backend/arkon/device_classification.py da; har bir natija ishonch darajasi (tasdiqlangan/ehtimol/taxminiy/noma’lum), sabab va muqobil bilan. Rol port, banner yoki MAC prefiksidan emas, faqat qurilmaning o‘z deklaratsiyasidan (Windows domen roli, LDAP rootDSE, SNMP sysServices/sysDescr, import da’vosi — importdan faqat «taxminiy») olinadi; ziddiyatli tasdiqlangan dalillar «noma’lum» bo‘lib qoladi. Sinovlar: backend/tests/test_device_classification.py (44: noma’lum, buzilgan/kesilgan kirish, ziddiyat, port/banner/MAC hech narsa hal qilmasligi, importning saqlanmasligi, ochiq loopback audit, snapshot o‘zgarmasligi; 14 rolning har biri saqlangan dalildan hosil bo‘lishi bitta jadval-sinovda (EveryRoleTests); firewall, AP, NAS, virtualizatsiya, router va switch sysDescr matnidan — har biri uchun ijobiy, salbiy (so‘z boshqa so‘z ichida yoki router-config-tool kabi murakkab nom), kuzatilmagan/import/matn bo‘lmagan kirish; NVR ONVIF qabul qilgich va yozuv xizmatlaridan «tasdiqlangan», faqat model nomidan «taxminiy», tekshirilmagan/kuzatilmagan/import/takroriy ONVIF o‘qishdan hech narsa; Windows DomainRole yo‘q yoki yaroqsiz bo‘lsa kategoriya berilmaydi), API/inventar/hisobot ulanishi test_topology va test_inventory_changes da. Cheklov: tasniflash aniqligi o‘lchanmagan (QA-07, haqiqiy qurilmalar kerak); hisobsiz oddiy tarmoq auditida ko‘p qurilma «noma’lum» bo‘lib qoladi (port va banner rol bermaydi); firewall, AP, NAS, virtualizatsiya (sysDescr orqali) va router/switch matni faqat qurilma yozgan matndan «taxminiy». Tasdiqlangan (validated) emas."
     }
   ],
   "applicationVersion": "2.0.0",

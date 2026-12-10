@@ -12,6 +12,8 @@ import io
 import ipaddress
 from html import escape
 
+from .topology import BASIS_TEXT, KIND_LABELS, endpoint_label
+
 CATEGORY_ORDER = ("server", "network", "workstation", "camera", "printer", "other")
 CATEGORY_LABELS = {"server": "Serverlar", "network": "Tarmoq qurilmalari", "workstation": "Ishchi stansiyalar", "camera": "Kameralar", "printer": "Printerlar", "other": "Boshqa / noma’lum"}
 STATUS = {"checked": ("To‘liq tekshirilgan", "#2fbf9b"), "limited": ("Cheklangan", "#e0b04a"), "unreachable": ("Javobsiz", "#e0735f")}
@@ -19,6 +21,9 @@ UNKNOWN_STATUS = "#8fa3b3"
 MAX_PNG_SIDE = 20000
 STYLES = {"title": (24, True, "#dfedf0"), "meta": (12, False, "#9fb4c3"), "ip": (16, True, "#d6f4ea"), "name": (13, False, "#c3d4de"), "group": (14, True, "#dfedf0"),
           "mark": (14, True, "#f1d48a"), "note": (12, False, "#b4c6d2")}
+# The drawn link kinds: «unknown» has no second end on the map, so it is only listed. Colour and dash tell the kinds apart; the list below the map names them too.
+LINK_STYLE = {"physical": ("#44b99c", False), "logical": ("#7aa7d6", True), "estimated": ("#e0b04a", True)}
+MAX_LISTED_LINKS = 40
 BACKGROUND, CARD, CARD_LINE, LINE = "#111e2b", "#1a2c3b", "#35505d", "#4d6b78"
 CARD_W, CARD_H, GAP, MARGIN = 258, 112, 24, 42
 
@@ -60,6 +65,8 @@ def build_scene(ctx) -> dict:
     translate = tr or (lambda value: value)
     devices = [item for item in ctx["devices"] if isinstance(item, dict)]
     run = ctx["snapshot"]
+    view = ctx.get("topology") if isinstance(ctx.get("topology"), dict) else None
+    links = [link for link in (view or {}).get("links", []) if isinstance(link, dict)]
     columns = _columns(len(devices))
     width = max(1200, 2 * MARGIN + columns * CARD_W + (columns - 1) * GAP)
     items = []
@@ -115,20 +122,36 @@ def build_scene(ctx) -> dict:
         x += 24 + 9 * len(label) + 28 if not tr else need + 28
     if tr and x + 50 + 7.4 * len(observer) > limit:
         row, x = row + 1, start
-    rect(MARGIN, y, width - 2 * MARGIN, 64 + row * 26, "#162636", CARD_LINE, 8)
+    link_kinds = [kind for kind in LINK_STYLE if any(link.get("kind") == kind for link in links)]
+    extra = 26 if link_kinds else 0  # a second legend row only when the map draws evidenced links; without links the drawing keeps its historical geometry
+    rect(MARGIN, y, width - 2 * MARGIN, 64 + row * 26 + extra, "#162636", CARD_LINE, 8)
     text(MARGIN + 14, y + 22, "Shartli belgilar", "group")
     for px, prow, label, color in placed:
         rect(px, y + 10 + prow * 26, 16, 16, color, None, 3)
         text(px + 24, y + 23 + prow * 26, label, "meta")
     line([(x, y + 18 + row * 26), (x + 40, y + 18 + row * 26)])
     text(x + 50, y + 23 + row * 26, "Auditor kuzatuvi (fizik ulanish emas)", "meta")
-    text(MARGIN + 14, y + 50 + row * 26, "Karta: IP, nomi, kuzatilgan portlar, tekshiruv holati. Qurilmalar orasidagi ulanishlar topilmagan va chizilmagan.", "note")
-    y += 84 + row * 26
+    if link_kinds:
+        lx = start
+        for kind in link_kinds:
+            color, dashed = LINK_STYLE[kind]
+            label = translate(KIND_LABELS[kind])
+            line([(lx, y + 18 + (row + 1) * 26), (lx + 40, y + 18 + (row + 1) * 26)], color, dashed)
+            text(lx + 50, y + 23 + (row + 1) * 26, KIND_LABELS[kind], "meta")
+            lx += 50 + (7.4 if tr else 9) * len(label) + 28
+        text(MARGIN + 14, y + 23 + (row + 1) * 26, "Bog‘lanishlar:", "group")
+        text(MARGIN + 14, y + 50 + row * 26 + extra, "Karta: IP, nomi, kuzatilgan portlar, tekshiruv holati. Qurilmalar orasida faqat dalili bor bog‘lanishlar chiziladi; ularning ro‘yxati pastda.", "note")
+    else:
+        text(MARGIN + 14, y + 50 + row * 26, "Karta: IP, nomi, kuzatilgan portlar, tekshiruv holati. Qurilmalar orasidagi ulanishlar topilmagan va chizilmagan.", "note")
+    y += 84 + row * 26 + extra
     observation = translate("Audit kuzatuv nuqtasi")
     box = max(220, round(36 + 10.5 * len(observation))) if tr else 220  # a longer translation widens its box; the Uzbek drawing keeps 220
     rect(width / 2 - box / 2, y, box, 44, "#205c57", "#44b99c", 8)
     text(width / 2, y + 28, "Audit kuzatuv nuqtasi", "ip", "middle")
     anchor_y = y + 44
+    observer_point = (width / 2, y + 22)
+    positions = {}
+    cards_at = len(items)
     y += 44 + 34
     groups = {key: sorted([item for item in devices if _group_of(item) == key], key=_ip_key) for key in CATEGORY_ORDER}
     for key in CATEGORY_ORDER:
@@ -142,6 +165,7 @@ def build_scene(ctx) -> dict:
             cx = MARGIN + (index % columns) * (CARD_W + GAP)
             cy = y + (index // columns) * (CARD_H + 18)
             label, color = STATUS.get(str(device.get("status")), (_text(device.get("status")) if device.get("status") else "Holat noma’lum", UNKNOWN_STATUS))
+            positions[str(device.get("id"))] = (cx + CARD_W / 2, cy + CARD_H / 2)
             rect(cx, cy, CARD_W, CARD_H, CARD, CARD_LINE, 8)
             rect(cx, cy + 8, 5, CARD_H - 16, color, None, 2)
             text(cx + 18, cy + 28, device.get("ip"), "ip", data=True)
@@ -152,6 +176,32 @@ def build_scene(ctx) -> dict:
     if not devices:
         text(MARGIN, y + 10, "Bu auditda kuzatilgan aktiv yo‘q.", "name")
         y += 40
+    if links:
+        # Lines are put under the cards (earlier in the item list): where one crosses a card the card hides it, so the list below is what states every link.
+        drawn = []
+        for link in links:
+            if link.get("kind") not in LINK_STYLE:
+                continue
+            ends = [observer_point if link.get("a") == "observer" else positions.get(str(link.get("a"))), observer_point if link.get("b") == "observer" else positions.get(str(link.get("b")))]
+            if all(ends):
+                color, dashed = LINK_STYLE[link["kind"]]
+                drawn.append(("line", ends, color, dashed))
+        items[cards_at:cards_at] = drawn
+        y += 8
+        text(MARGIN, y + 16, "Dalili bor bog‘lanishlar", "group")
+        y += 32
+        order = {kind: index for index, kind in enumerate(("physical", "logical", "estimated", "unknown"))}
+        for link in sorted(links, key=lambda item: (order.get(item.get("kind"), 9), str(item.get("a")), str(item.get("b"))))[:MAX_LISTED_LINKS]:
+            color = LINK_STYLE.get(link.get("kind"), (UNKNOWN_STATUS, True))[0]
+            rect(MARGIN, y + 3, 14, 14, color, None, 3)
+            ports = " · ".join(part for part in (link.get("portA"), link.get("portB")) if part)
+            text(MARGIN + 24, y + 16, f"{endpoint_label(view, link.get('a'), translate)} ↔ {endpoint_label(view, link.get('b'), translate)}" + (f" ({ports})" if ports else ""), "name", data=True)
+            text(MARGIN + 24, y + 34, f"{KIND_LABELS.get(link.get('kind'), '—')} · {link.get('basisText') or BASIS_TEXT.get(link.get('basis'), '—')}", "meta")
+            y += 44
+        if len(links) > MAX_LISTED_LINKS:
+            text(MARGIN, y + 16, f"… va yana {len(links) - MAX_LISTED_LINKS} ta bog‘lanish (audit JSON eksportida).", "note")
+            y += 28
+        y += 8
     text(MARGIN, y + 16, "Snapshot SHA-256: " + ctx["sha256"], "meta")
     if marking:
         text(MARGIN, y + 38, marking, "mark")
