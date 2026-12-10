@@ -2174,6 +2174,7 @@
 "Bo‘lim: Xavf dvigateli sozlamalari": "Раздел: Настройки механизма оценки риска",
 "Bu IP uchun mos doira ichidagi hisob tanlanmagan.": "Для этого IP не выбрана учётная запись, подходящая по области.",
 "Bu kompyuterda shaxsiy mavzu tanlangan (qorong‘i): u tashkilot tanlovidan ustun turadi.": "На этом компьютере выбрана личная тема (тёмная): она приоритетнее выбора организации.",
+"Bu kompyuterda shaxsiy mavzu tanlangan (yorug‘): u tashkilot tanlovidan ustun turadi.": "На этом компьютере выбрана личная тема (светлая): она приоритетнее выбора организации.",
 "Bu kompyuterning interfeyslari ({0})": "Интерфейсы этого компьютера ({0})",
 "Bu muddatdan eski EPSS qiymati ko‘rsatiladi, lekin ehtimolni belgilashda hisobga olinmaydi. ({0}–{1}, standart: {2})": "Значение EPSS старше этого срока показывается, но при определении вероятности не учитывается. ({0}–{1}, по умолчанию: {2})",
 "Bu natijadagi CVE bazasi: Oflayn CVE bazasi o‘rnatilmagan yoki bu natijada ishlatilmagan: zaifliklar (CVE) solishtirilmadi.": "База CVE этого результата: офлайн-база CVE не установлена или не использовалась в этом результате: сопоставление с уязвимостями (CVE) не выполнялось.",

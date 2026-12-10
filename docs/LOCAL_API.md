@@ -25,6 +25,10 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 
 Interfeys har so‘rovda `Accept-Language: uz` yoki `ru` yuboradi. Xato va holat xabarlari shu tilda qaytadi; sarlavha bo‘lmasa yoki tanilmasa sozlamadagi `language`, u ham bo‘lmasa o‘zbekcha olinadi. Saqlangan audit, snapshot va JSON maydon nomlari tilga bog‘liq emas, ular har doim o‘zbekcha manba holida qoladi; tarjima faqat javob va hisobot ko‘rsatilganda qilinadi. Katalogsiz matn o‘zbekcha qoladi. Batafsil: [I18N.md](I18N.md).
 
+## Noto‘g‘ri tuzilgan so‘rovlar (TZ 22)
+
+Hech bir yozuv yo‘li noto‘g‘ri tuzilgan so‘rovga `500` bermaydi; sabab o‘zbekcha (yoki `Accept-Language` bo‘yicha ruscha) xabar bilan `4xx` bo‘ladi (`backend/tests/test_input_robustness.py` barcha yozuv yo‘llarini 21 xil buzilgan tana bilan sinaydi). `ValueError` `400`, topilmagan obyekt `404`, holatga mos kelmaydigan amal `409`. JSON tana yaroqsiz bayt, UTF-8 xatosi yoki obyekt/ro‘yxat bo‘lmagan qiymat bo‘lsa `400` («JSON so‘rovi noto‘g‘ri.»); 64 darajadan chuqur o‘ralgan hujjat `400` («JSON so‘rovi juda chuqur o‘ralgan.»). Maydon turi noto‘g‘ri bo‘lsa (masalan, `scope` yoki `action` matn emas, saqlash muddati butun son emas, hisobot turi matn emas) ham `400`. `POST /api/import` buzilgan XLSX uchun «XLSX fayli o‘qilmadi.», buzilgan CSV uchun «CSV formati noto‘g‘ri.» bilan `400` qaytaradi; javobdagi `importSummary.unassignedFindings` bitta qurilmaga aniq bog‘lanmagani uchun import qilinmagan topilmalar sonini beradi (qurilma topilmagan yoki bir IP manzilda bir nechta qurilma bor), va shu haqda `limitations` ichida qator bo‘ladi.
+
 ## Endpointlar va vakolat
 
 | Endpoint | Amal | Vakolat |

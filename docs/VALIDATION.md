@@ -56,3 +56,25 @@ NiceGUI shell route integratsiyasi Windows oynasini yaratish chegarasini headles
 Database record tanasi shifrlangan, indeks metama’lumoti ochiq. Audit chain tashqi checkpoint yo‘qligida tail truncationni to‘liq aniqlamaydi. Logical/guruhlash topologiyasi real fizik LLDP/CDP xarita emas. Import va advisory candidate real scanner/patch tasdig‘ini almashtirmaydi. Hisobotning SHA-256si elektron imzo emas. To‘liq qolgan talablar `REQUIREMENTS_STATUS.md`da.
 
 Avvalgi dizayn CLI context so‘rovi avtomatik ruxsat tekshiruvida bloklangan edi; o‘sha blok chetlab o‘tilmadi. Tasdiqlangan lokal reference va mavjud render vositasi ishlatildi. Tashqi dizayn CLI gate o‘tdi degan da’vo yo‘q.
+
+## 2026-12-10: yakuniy regressiya (TZ 22, shu Linux muhiti)
+
+Muhit: Linux, Python 3.13 (venv), Node.js; Windows, real qurilma, toza VM, imzolash sertifikati va yuklama laboratoriyasi bu muhitda yo‘q. Quyidagilar shu kompyuterda bajarilgan buyruqlarning natijasi; ular qabul dalili emas.
+
+| Tekshiruv | Natija |
+|---|---|
+| `python -B -X utf8 scripts/dev.py test` (butun backend) | **3557 sinov, OK (7 o‘tkazib yuborilgan)**, 325 soniya; shundan oldingi bir xil to‘liq yurgizish ham yashil (3554) |
+| `node scripts/build.mjs`, `npm run check`, `npm test` | Yig‘ish muvaffaqiyatli, sintaksis tekshiruvi o‘tdi, **249/249** frontend sinovi |
+| `python scripts/check_requirements.py --source-docx <asl DOCX>` | 316 talab kodi va sarlavhasi DOCXga mos |
+| `python scripts/i18n_extract.py check` | fallback ro‘yxati joriy |
+| `python scripts/remaining_gaps.py --check` | `docs/REMAINING_GAPS.md` katalogdan hisoblangan raqamlar bilan mos |
+| Brauzer (Chromium): `v3.js` va `ux.js` | Ikkala mavzu, o‘zbek va rus tili, 1280×800, 1366×768 va torroq 1024×700: konsol xatosi, gorizontal siljish yo‘q; `axe` 0 buzilish, 12 px dan kichik matn va 24×24 dan kichik tugma yo‘q, fokus halqasi yetishmasligi 0 |
+| Qo‘lda yurib chiqish (barcha sahifa, Sozlamalar yorliqlari, oynalar, xato holatlari, jonli audit `127.0.0.1` ga) | HTTP 500 yo‘q, tashqi so‘rov yo‘q; ruscha interfeysda topilgan uch tarjimasiz joy tuzatildi (`ROADMAP.md`) |
+
+Yangi sinovlar va ular nimani isbotlaydi (hammasi nazoratli localhost, faqat laboratoriya dalili):
+
+- `backend/tests/test_input_robustness.py`: har bir yozuv yo‘li 21 xil noto‘g‘ri tuzilgan tana, noto‘g‘ri turdagi maydon, buzilgan XLSX/CSV va juda chuqur JSON uchun 500 bermaydi.
+- `backend/tests/test_acceptance_lab.py`: QA-02, 03, 04, 10, 11, 12, 13, 14, 15, 16, 23, 24, 25 uchun laboratoriya dalili (har bir bandning katalogdagi `acceptanceNote` qismida nomlangan va haqiqiy qabul uchun nima kerakligi aytilgan). Bu sinovlarning kuchi mutatsiya bilan tekshirilgan: modul izolyatsiyasi va qayta tekshirishdagi takroriy dalil himoyasi o‘chirilgan nusxada 11 sinov yiqildi.
+- `backend/tests/test_remaining_gaps.py`: hujjatdagi raqamlar skript natijasiga teng, har bir tugallanmagan kod bitta guruhda, QA bandlari `lab_evidence_only` yoki `not_validated` qoladi, `validated` hech bir kodda yo‘q, eslatilgan sinovlar mavjud.
+
+**Bajarilmagan (bu muhitda mumkin emas):** QA-01…25 ning haqiqiy qabuli, real WinRM/AD/SSH/SNMP/ONVIF qurilmalar, toza Windows VM, imzolash, 250/1000/5000 aktiv va 24 soatlik yuklama, TZ 21.2 maqsadlarini o‘lchash, mustaqil xavfsizlik ko‘rigi, ruscha matnning ona tilida ko‘rigi. Ro‘yxat va har birini nima yopishi: [REMAINING_GAPS.md](REMAINING_GAPS.md).

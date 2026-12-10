@@ -2,6 +2,8 @@
 
 2026-12-08: Windows 2.0.1 paketini yig‘ish, yangilash va oldingi versiyaga qaytish [tarqatish qo‘llanmasi](docs/WINDOWS_PACKAGING.md)da. Shu kompyuterdagi natijalar [tekshiruv dalili](docs/WINDOWS_PACKAGING_VERIFICATION_2026-12-08.md)da, qolgan bosqichlar [yo‘l xaritasi](docs/ROADMAP.md)da. Quyidagi tavsif dastlabki yetkazib berish tarixiga tegishli.
 
+2026-12-10: yakuniy paket (TZ 22). Barcha 316 katalog bandi bo‘yicha tugallanmagan va tasdiqlanmagan hamma narsa sababi va uni nima yopishi bilan [docs/REMAINING_GAPS.md](docs/REMAINING_GAPS.md)da; undagi raqamlar `python scripts/remaining_gaps.py` orqali katalogdan hisoblanadi. Hech bir band `validated` emas: QA-01…25 uchun faqat nazoratli localhost laboratoriya dalili bor (`backend/tests/test_acceptance_lab.py` va katalogdagi `acceptanceNote`), real qurilma, toza VM, imzolash, yuklama va mustaqil ko‘rik natijalari yo‘q. Joriy holat va keyingi qadamlar [yo‘l xaritasi](docs/ROADMAP.md)da.
+
 **GitHub talab qilinmaydi.** Bu loyiha tasdiqlangan desktop dizaynini haqiqiy lokal audit xizmati bilan birlashtiradi: hisobga kirish → ruxsatli doira → tekshiruv → dalillar → tarix → hisobot.
 
 ## Windows paketini ochish
@@ -31,7 +33,7 @@ Hisob tanlanmasa ichki konfiguratsiya tekshiruvlari **cheklangan** bo‘ladi. Do
 
 ## Muhim yetkazib berish chegarasi
 
-Bu **ishlaydigan laboratoriya versiyasi**. TZ v1.2 ning barcha 304 katalog bandi to‘liq qabul qilingan production mahsulot deb belgilanmagan. Asosiy ish oqimi va mavjud adapterlar kodga ulangan. Barcha vendorlar, Windows/AD/Linux qurilmalari, NVR kanallari/yozuv holati, kengaytirilgan GPO/AD CS/EDR, Nuclei, ruscha tarjimaning to‘liqligi va ona tili ko‘rigi (interfeys va hisobotlar ruscha ishlaydi, lekin dalil gaplarining bir qismi o‘zbekcha qoladi; `docs/I18N.md`), imzolangan installer, real tarmoq unumdorligi va mustaqil xavfsizlik ko‘rigi hali to‘liq tasdiqlanmagan. `docs/REQUIREMENTS_STATUS.md` va `docs/check-catalog.json` tafsilotlarni ajratadi.
+Bu **ishlaydigan laboratoriya versiyasi**. TZ v1.2 ning barcha 316 katalog bandi to‘liq qabul qilingan production mahsulot deb belgilanmagan. Asosiy ish oqimi va mavjud adapterlar kodga ulangan. Barcha vendorlar, Windows/AD/Linux qurilmalari, NVR kanallari/yozuv holati, kengaytirilgan GPO/AD CS/EDR, Nuclei, ruscha tarjimaning to‘liqligi va ona tili ko‘rigi (interfeys va hisobotlar ruscha ishlaydi, lekin dalil gaplarining bir qismi o‘zbekcha qoladi; `docs/I18N.md`), imzolangan installer, real tarmoq unumdorligi va mustaqil xavfsizlik ko‘rigi hali to‘liq tasdiqlanmagan. `docs/REQUIREMENTS_STATUS.md` va `docs/check-catalog.json` tafsilotlarni ajratadi.
 
 Bilimlar bazasi va tijorat litsenziyasi uydirma ma’lumot bilan to‘ldirilmagan. Ishonchli ochiq kalitlar va haqiqiy imzolangan paket berilmasa import rad etiladi. Aniq mahsulot/versiya mosligi ham tuzatishlar va konfiguratsiya tekshirilmaguncha **CVE nomzodi**; tasdiqlangan zaiflik emas. Umumiy xavfsizlik foizi noma’lum tekshiruvlar hisobiga oshirilmaydi.
 
@@ -73,9 +75,9 @@ python -m unittest discover -s backend/tests -v
 | `backend/arkon/` | API, xavfsizlik, dvigatel, collectorlar, storage, hisobotlar |
 | `backend/tests/`, `tests/` | Backend va fixture regressiya sinovlari |
 | `tools/offline_admin.py` | Tashqi ishonchli muhitda kalit/paket/litsenziya tayyorlash |
-| `scripts/` | Yig‘ish, Windows portable/installer yordamchilari |
+| `scripts/` | Yig‘ish, Windows portable/installer yordamchilari; `remaining_gaps.py` katalogdan qolgan ishlar raqamlarini hisoblaydi |
 | `trust/` | Faqat tasdiqlangan ochiq kalitlar uchun joy |
-| `docs/` | Arxitektura, ishga tushirish, imkoniyatlar va tekshiruv natijalari |
+| `docs/` | Arxitektura, ishga tushirish, imkoniyatlar, tekshiruv natijalari va qolgan ishlar ([REMAINING_GAPS.md](docs/REMAINING_GAPS.md)) |
 | `design/approved-reference.png` | Foydalanuvchi tasdiqlagan kompozitsiya |
 
 Foydalanuvchi ma’lumotlari odatda `%LOCALAPPDATA%\ARKON` ichida; Linuxda `~/.local/share/arkon`. `--data-dir` bilan alohida laboratoriya katalogi tanlanadi. Paketga foydalanuvchi bazasi, parollar, test ish kataloglari yoki imzolash maxfiy kaliti kiritilmagan.

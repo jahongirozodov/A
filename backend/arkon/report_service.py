@@ -163,7 +163,7 @@ class ReportService:
     # -- one copy ----------------------------------------------------------------------------------------------------------------------
     def generate(self, ident, kind, fmt, options=None, *, actor, trigger="manual", automatic=False):
         """Make, store and return ``(copy record, file bytes)``. Raises ``ValueError`` with the reason when the report cannot be made or kept."""
-        if kind not in REPORT_TYPES:
+        if not isinstance(kind, str) or kind not in REPORT_TYPES:
             raise ValueError("Hisobot turi noto‘g‘ri.")
         fmt = str(fmt).lower()
         if fmt not in FORMATS:

@@ -825,5 +825,38 @@ class FallbackListTests(unittest.TestCase):
             self.assertFalse(i18n.looks_uzbek(text) and "‘" in text, f"Uzbek prose on the fallback list: {text!r}")
 
 
+class DeviceEventTests(unittest.TestCase):
+    """The audit event that closes a device is written as «<IP>: <coverage reason>». Found by walking the audit page in Russian: the reason had its own
+    entry, the event around it had none, so the line stayed in Uzbek. Every reason the engine and the network module can write is read from their source."""
+
+    @staticmethod
+    def reasons():
+        from arkon.engine import MODULE_FAILED_COVERAGE
+        found = {MODULE_FAILED_COVERAGE}
+        for name in ("engine.py", "network.py"):
+            source = (ROOT / "backend" / "arkon" / name).read_text(encoding="utf-8")
+            found.update(re.findall(r'\["coverageReason"\] = ("(?:[^"\\]|\\.)*")', source))
+            found.update(re.findall(r'"coverageReason": ("(?:[^"\\]|\\.)+")', source))
+        return sorted({json.loads(item) if item.startswith('"') else item for item in found if item})
+
+    def test_the_reasons_were_found_in_the_source(self):
+        reasons = self.reasons()
+        self.assertGreaterEqual(len(reasons), 8, reasons)
+        self.assertTrue(all(i18n.looks_uzbek(reason) or "TCP" in reason for reason in reasons), reasons)
+
+    def test_every_reason_is_translated_alone_and_after_the_address(self):
+        for reason in self.reasons():
+            alone = i18n.tr(reason, "ru")
+            self.assertTrue(CYRILLIC.search(alone) and not i18n.looks_uzbek(alone), f"no Russian for the reason {reason!r}")
+            for address in ("127.0.0.1", "10.20.30.40", "2001:db8::5"):
+                event = i18n.tr(f"{address}: {reason}", "ru")
+                self.assertTrue(event.startswith(f"{address}: "), event)
+                self.assertEqual(event, f"{address}: {alone}", reason)
+
+    def test_uzbek_stays_as_it_was(self):
+        for reason in self.reasons():
+            self.assertEqual(i18n.tr(f"127.0.0.1: {reason}", "uz"), f"127.0.0.1: {reason}")
+
+
 if __name__ == "__main__":
     unittest.main()

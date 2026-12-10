@@ -406,11 +406,28 @@
     }
   }
 
+  /* A textarea's own text is user data and is never touched, but its placeholder is interface text like an input's. The walker below does not go into a skipped
+     element, so the placeholders of the textareas under ``start`` are translated here (a textarea marked translate="no", or inside such an element, is left alone). */
+  function areaPlaceholdersShow(element) {
+    if (element.tagName !== 'TEXTAREA' || element.getAttribute('translate') === 'no') return false;
+    for (var parent = element.parentNode; parent && parent.nodeType === 1; parent = parent.parentNode) if (skipped(parent)) return false;
+    return true;
+  }
+
+  function writeTextareaAttributes(start) {
+    if (typeof start.querySelectorAll !== 'function') return;
+    var areas = start.querySelectorAll('textarea');
+    for (var index = 0; index < areas.length; index++) if (areaPlaceholdersShow(areas[index])) writeAttributes(areas[index]);
+  }
+
   function walk(start) {
     if (!start || !hostDocument) return;
     if (start.nodeType === 3) { writeText(start); return; }
-    if (start.nodeType === 1) { if (skipped(start)) return; writeAttributes(start); }
-    else if (start.nodeType !== 9 && start.nodeType !== 11) return;
+    if (start.nodeType === 1) {
+      if (skipped(start)) { if (areaPlaceholdersShow(start)) writeAttributes(start); return; }
+      writeAttributes(start);
+    } else if (start.nodeType !== 9 && start.nodeType !== 11) return;
+    writeTextareaAttributes(start);
     if (typeof hostDocument.createTreeWalker !== 'function') return;
     var walker = hostDocument.createTreeWalker(start, 5, {acceptNode: function (node) { return node.nodeType === 1 && skipped(node) ? 2 : 1; }});
     var node;
@@ -426,7 +443,7 @@
         var parent = record.target.parentNode;
         if (!parent || parent.nodeType !== 1 || !skipped(parent)) writeText(record.target);
       } else if (record.type === 'attributes') {
-        if (!skipped(record.target)) writeAttributes(record.target);
+        if (!skipped(record.target) || areaPlaceholdersShow(record.target)) writeAttributes(record.target);
       }
     }
   }

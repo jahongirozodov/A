@@ -248,3 +248,49 @@ test('every context key has a plain key with another meaning, and the approval b
   assert.ok((panels.match(/'Tasdiqlangan', 'approval'\)/g) || []).length >= 3);
   assert.match(runtime, /id="topoMatches" class="num" data-i18n-ctx="search"/);
 });
+
+test('the note about a personal theme is translated whichever theme is chosen (found by walking Settings in Russian with the light theme)', async () => {
+  const runtime = await readFile(new URL('../src/desktop-runtime.js', import.meta.url), 'utf8');
+  const note = runtime.slice(runtime.indexOf('function localThemeNote'), runtime.indexOf('function resetLocalTheme'));
+  assert.match(note, /'yorug‘'/);
+  assert.match(note, /'qorong‘i'/);
+  const { api } = layer();
+  for (const [word, russian] of [['yorug‘', 'светлая'], ['qorong‘i', 'тёмная']]) {
+    const sentence = `Bu kompyuterda shaxsiy mavzu tanlangan (${word}): u tashkilot tanlovidan ustun turadi.`;
+    const before = api.missing().length;
+    const got = api.translate(sentence, 'ru');
+    assert.ok(got.includes(`(${russian})`), `${word}: ${got}`);
+    assert.doesNotMatch(got, /[oOgG][‘ʻ’]|shaxsiy|tashkilot/, `${word}: Uzbek left in "${got}"`);
+    assert.equal(api.missing().length, before, `${word}: reported as untranslated`);
+  }
+});
+
+test('a textarea placeholder is interface text: it is translated and restored, while the text typed into the textarea is user data and stays as it is', () => {
+  const { api } = layer();
+  const { make, text, document } = fakeDocument();
+  document.createTreeWalker = (start, what, filter) => { // like the real walker: a rejected element is skipped with everything under it
+    const queue = [];
+    (function collect(node) { (node.childNodes || []).forEach((child) => { if (filter && filter.acceptNode(child) === 2) return; queue.push(child); collect(child); }); })(start);
+    return { nextNode: () => queue.shift() || null };
+  };
+  const typed = text('Masalan: 192.168.10.1');
+  const area = make('TEXTAREA', { placeholder: 'Masalan: 192.168.10.1', 'aria-label': 'Audit doirasi' }, [typed]);
+  const input = make('INPUT', { placeholder: 'Masalan: 192.168.10.1' });
+  const fixed = make('TEXTAREA', { placeholder: 'Masalan: 192.168.10.1', translate: 'no' });
+  const kept = make('PRE', {}, [make('TEXTAREA', { placeholder: 'Masalan: 192.168.10.1' })]);
+  const root = make('DIV', {}, [area, input, fixed, kept]);
+  const areas = [area, fixed, kept.childNodes[0]];
+  root.querySelectorAll = (selector) => { assert.equal(selector, 'textarea'); return areas; };
+  document.documentElement = root;
+  api.init(document);
+  api.setLanguage('ru', { persist: false });
+  assert.equal(area.attributes.placeholder, 'Например: 192.168.10.1', 'the placeholder of a textarea is translated');
+  assert.equal(area.attributes['aria-label'], 'Область аудита');
+  assert.equal(input.attributes.placeholder, 'Например: 192.168.10.1', 'an input was always translated');
+  assert.equal(typed.nodeValue, 'Masalan: 192.168.10.1', 'the text typed into a textarea is user data');
+  assert.equal(fixed.attributes.placeholder, 'Masalan: 192.168.10.1', 'translate="no" is respected');
+  assert.equal(kept.childNodes[0].attributes.placeholder, 'Masalan: 192.168.10.1', 'a textarea inside a skipped element is left alone');
+  api.setLanguage('uz', { persist: false });
+  assert.equal(area.attributes.placeholder, 'Masalan: 192.168.10.1', 'Uzbek is restored exactly');
+  assert.equal(area.attributes['aria-label'], 'Audit doirasi');
+});

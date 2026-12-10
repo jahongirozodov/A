@@ -296,7 +296,9 @@ def _spreadsheet(blob):
             return result, []
         finally:
             workbook.close()
-    except (zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
+    except ValueError:
+        raise
+    except Exception as exc:  # openpyxl reports a damaged workbook with many kinds of exceptions (OSError, InvalidFileException, zip and XML errors)
         raise ValueError("XLSX fayli o‘qilmadi.") from exc
 
 
@@ -381,7 +383,11 @@ def parse_import(filename, blob, scope=None):
         except csv.Error:
             dialect = csv.excel
         reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-        if not reader.fieldnames or len(reader.fieldnames) > MAX_CELLS:
+        try:
+            header = reader.fieldnames  # the first row is read here, and a damaged one raises csv.Error
+        except csv.Error as exc:
+            raise ValueError("CSV formati noto‘g‘ri.") from exc
+        if not header or len(header) > MAX_CELLS:
             raise ValueError("CSV sarlavhasi yo‘q yoki ustunlar juda ko‘p.")
         windows_neighbor = {"ipaddress", "linklayeraddress"} <= {_key(name) for name in reader.fieldnames}
         if _mac_table_without_addresses(reader.fieldnames):
@@ -501,10 +507,11 @@ def parse_import(filename, blob, scope=None):
     imported_findings = [(item, None, None) for item in findings if isinstance(item, dict)]
     imported_findings.extend(row_findings)
 
-    normalized_findings, finding_ids = [], set()
+    normalized_findings, finding_ids, unassigned_findings = [], set(), 0
     for item, parent_key, position in imported_findings:
         device = _finding_device(item, parent_key, accepted, unique_by_address, keys_by_source_id)
         if device is None:
+            unassigned_findings += 1  # QA-14: never guessed onto one of several devices that share an address, but counted and said so
             continue
         provenance = {"filename": filename, "sha256": source_hash, "verifiedByScanner": False}
         if position is not None:
@@ -541,6 +548,8 @@ def parse_import(filename, blob, scope=None):
                        "Fayl dalili jonli qamrov, muvofiqlik, topologiya yoki yozuvlarning amaldagi saqlash muddatini tasdiqlamaydi."]
     if csv_kind:
         limitations.append(KIND_LIMITATIONS[csv_kind])
+    if unassigned_findings:
+        limitations.append(f"{unassigned_findings} ta topilma bitta qurilmaga aniq bog‘lanmagani uchun import qilinmadi (qurilma topilmadi yoki bir IP manzilda bir nechta qurilma bor).")
     if link_summary is not None:
         limitations.append("Importdagi bog‘lanishlar operator bayonoti: ARKON ularni jonli tekshirmagan, xaritada ular «taxminiy» sifatida ko‘rsatiladi.")
     return {"schemaVersion": "2.0", "auditId": "import-" + uuid4().hex, "scope": scope or ", ".join(unique_by_address),
@@ -553,6 +562,6 @@ def parse_import(filename, blob, scope=None):
                            "verifiedByScanner": False, **format_provenance},
             **({"links": links} if link_summary is not None else {}),
             "importSummary": {"totalRows": len(rows), "imported": len(devices), "invalid": len(invalid), "duplicates": duplicates,
-                              "outOfScope": out_of_scope, "errors": invalid[:200], "errorsTruncated": len(invalid) > 200,
+                              "outOfScope": out_of_scope, "unassignedFindings": unassigned_findings, "errors": invalid[:200], "errorsTruncated": len(invalid) > 200,
                               **({"kind": csv_kind, "kindLabel": IMPORT_KINDS[csv_kind]} if csv_kind else {}), **({"links": link_summary} if link_summary is not None else {})},
             "limitations": limitations}

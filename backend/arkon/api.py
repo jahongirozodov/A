@@ -89,6 +89,27 @@ def machine_binding():
     return hashlib.sha256(("ARKON-v1:" + value).encode()).hexdigest()
 
 
+MAX_JSON_DEPTH = 64
+
+
+def json_depth(value):
+    """How deeply objects and lists are nested in a parsed request body (iterative: a hostile body cannot exhaust the stack here either)."""
+    deepest, pending = 0, [(value, 1)]
+    while pending:
+        item, depth = pending.pop()
+        if isinstance(item, dict):
+            children = item.values()
+        elif isinstance(item, list):
+            children = item
+        else:
+            continue
+        deepest = max(deepest, depth)
+        if deepest > MAX_JSON_DEPTH:
+            return deepest
+        pending.extend((child, depth + 1) for child in children if isinstance(child, (dict, list)))
+    return deepest
+
+
 def decode_file(payload, maximum=32 * 1024 * 1024):
     name = str(payload.get("filename", "import.json"))
     if len(name) > 200 or Path(name).name != name or "\\" in name:
@@ -302,10 +323,12 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             raise HTTPException(415, "JSON so‘rovi kerak.")
         try:
             value = await request.json()
-        except (ValueError, UnicodeError) as exc:
+        except (ValueError, UnicodeError, RecursionError) as exc:
             raise ValueError("JSON so‘rovi noto‘g‘ri.") from exc
         if not isinstance(value, dict):
             raise ValueError("JSON obyekti kerak.")
+        if json_depth(value) > MAX_JSON_DEPTH:
+            raise ValueError("JSON so‘rovi juda chuqur o‘ralgan.")
         return value
 
     def bootstrap_value(session):
@@ -570,7 +593,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         session = session_for(request, roles={"admin", "auditor"}, write=True)
         payload = await body(request)
         action = payload.get("action")
-        if action not in {"pause", "resume", "stop"}:
+        if not isinstance(action, str) or action not in {"pause", "resume", "stop"}:
             raise ValueError("Amal pause, resume yoki stop bo‘lishi kerak.")
         snapshot = context.engine.control(ident, action)
         context.store.log_event(session.user["username"], "audit." + action, ident)
@@ -1298,7 +1321,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     def retention_overrides(auditDays=None, evidenceDays=None):
         values = {key: value for key, value in (("auditDays", auditDays), ("evidenceDays", evidenceDays)) if value is not None}
         for value in values.values():
-            if not retention.MIN_DAYS <= value <= retention.MAX_DAYS:
+            if type(value) is not int or not retention.MIN_DAYS <= value <= retention.MAX_DAYS:
                 raise ValueError(f"Muddat {retention.MIN_DAYS}–{retention.MAX_DAYS} kun oralig‘ida bo‘lishi kerak.")
         return values
 
@@ -1316,8 +1339,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         classes = retention.clean_classes(payload.get("classes"))
         if "logs" in classes:
             raise ValueError("Jurnal arxivi alohida: /api/retention/logs.")
-        overrides = {key: payload[key] for key in ("auditDays", "evidenceDays") if key in payload}
-        retention_overrides(**overrides)
+        overrides = retention_overrides(**{key: payload[key] for key in ("auditDays", "evidenceDays") if key in payload})
         blob, digest, count = await run_in_threadpool(context.store.retention_archive, classes, overrides, session.user["username"])
         return Response(blob, media_type="application/json", headers={"Content-Disposition": 'attachment; filename="ARKON_retention_archive.json"',
                                                                        "X-Content-SHA256": digest, "X-Archive-Count": str(count)})

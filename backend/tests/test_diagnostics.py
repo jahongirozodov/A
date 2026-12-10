@@ -171,7 +171,9 @@ class SweepTests(DiagnosticsBase):
                 if label in {"report note"} and channel in {"audit"}:
                     continue
                 self.assertNotIn(secret, text, f"{label} leaked into {channel}")
-        self.arkon.store._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        self.assertTrue(self.arkon.reports.wait(30), "the automatic report set did not finish")  # a background thread may still hold a statement open
+        with self.arkon.store._lock:
+            self.arkon.store._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         for path in Path(self.temp.name).rglob("*"):
             if path.is_file():
                 data = path.read_bytes()

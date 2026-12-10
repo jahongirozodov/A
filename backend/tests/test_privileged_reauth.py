@@ -193,7 +193,7 @@ class ApiBase(unittest.TestCase):
         run = {}
         while time.monotonic() < end:
             run = self.client.get("/api/audits/" + ident).json()
-            if run.get("complete"):
+            if run.get("complete") and not self.arkon.engine.is_busy():  # "complete" is shown a moment before the engine thread has ended; a new start would get 409
                 return run
             time.sleep(.05)
         self.fail(f"audit did not finish: {run.get('resultStatus')}")
@@ -205,7 +205,11 @@ class ApiBase(unittest.TestCase):
         return self.arkon.store.list_runs(100)
 
     def assertNoSecretAnywhere(self, *needles):
-        self.arkon.store._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        # A finished audit's automatic report set is made by a background thread after the run is "complete". Let it end and take the store's own lock,
+        # otherwise the checkpoint can meet its open statement ("database table is locked") and the test fails without any product fault.
+        self.assertTrue(self.arkon.reports.wait(30), "the automatic report set did not finish")
+        with self.arkon.store._lock:
+            self.arkon.store._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         journal = json.dumps(self.arkon.store.list_events(1000), ensure_ascii=False)
         logs = self.client.get("/api/logs").text
         for needle in needles:

@@ -53,6 +53,16 @@ KnowledgeMatcher = Callable[[list[InventoryVersion]], InventoryMatches]
 # The raw checks of optional components (TPM, RSoP, VSS, Run keys ...) are excluded too: a machine without one must not make the module "limited".
 WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | frozenset(WINDOWS_HARDENING_IDS) | WINDOWS_OPTIONAL_RAW_IDS | {"WIN-05", "WIN-DCSETTINGS"}
 AD_DERIVED_IDS = frozenset(AD_CONTROL_IDS)  # AD-001 ... AD-024 are judged from the raw AD-DIR-* checks, which decide the module status themselves
+# QA-24: the derived-control modules a host passes through after collection. A module that stops with an unexpected error shows up as ``MODULE-<NAME>``.
+MODULE_TITLES = {
+    "AUTHENTICATED": "Hisob bilan tekshiruv moduli", "KNOWLEDGE": "Oflayn ma’lumotlar bazasi bilan solishtirish moduli", "NUCLEI": "Nuclei shablonlari moduli", "LIFECYCLE": "Qurilma hayot sikli moduli",
+    "CAMERA": "Kamera nazoratlari moduli", "DEVICE": "Printer va IoT nazoratlari moduli", "WINDOWS": "Windows nazoratlari moduli",
+    "AD": "Active Directory nazoratlari moduli", "LINUX": "Linux nazoratlari moduli", "CLASSIFICATION": "Qurilma rolini aniqlash moduli",
+    "POLICY": "Siyosat faktlari moduli",
+}
+MODULE_FAILED = ("Modul kutilmagan xato bilan to‘xtadi; uning natijasi saqlanmadi va «o‘tdi» deb hisoblanmaydi. "
+                 "Boshqa modullar va boshqa qurilmalar tekshiruvi davom etdi.")
+MODULE_FAILED_COVERAGE = "Modullardan biri kutilmagan xato bilan to‘xtadi; uning nazoratlari baholanmadi. Tekshiruvlar ro‘yxatida ko‘rsatilgan."
 
 
 def _integer(value, name: str, minimum: int, maximum: int) -> int:
@@ -702,8 +712,13 @@ class AuditEngine:
                               run.request["timeoutMs"] / 1000, gate=gate, server_name=run.plan.hostnames.get(ip))
         selected = [credential for credential in run.credentials
                     if "authenticated" in stages and address_in_scope(ip, credential.get("scope") or credential.get("scopes") or [])]
+        auth, auth_failed = None, False
         if selected and gate():
-            auth = collect_for_host(ip, selected, run.request["collectorTimeoutMs"] / 1000, gate)
+            try:
+                auth = collect_for_host(ip, selected, run.request["collectorTimeoutMs"] / 1000, gate)
+            except Exception:
+                auth_failed = True  # QA-24: the network results of this host are kept; only the credentialed part is lost
+        if auth is not None:
             device["checks"].extend(auth["checks"])
             device["findings"].extend(auth["findings"])
             device["limitations"].extend(auth["limitations"])
@@ -732,6 +747,8 @@ class AuditEngine:
             if any(item["outcome"] in {"not_checked", "error", "permission_denied"} for item in auth["checks"]):
                 device["status"] = "limited"
                 device["coverageReason"] = "Tanlangan tekshiruvlarning bir qismi ruxsat, connector yoki ulanish cheklovi sabab bajarilmadi."
+        elif auth_failed:
+            self._module_failed(device, "AUTHENTICATED")
         else:
             device["checks"].append(check("AUTH-NOT-CONFIGURED", "Ichki konfiguratsiya auditi", "not_checked",
                 reason="Bu IP uchun mos scope ichidagi hisob tanlanmagan."))
@@ -741,26 +758,62 @@ class AuditEngine:
         for item in device["findings"]:
             item["deviceId"], item["device"], item["ip"] = device["id"], device["name"], device["ip"]
         self._correlate_neighbor(run, device)
+        # QA-24: the modules below only derive controls from the checks already stored for this device. Each one is isolated: an unexpected error in
+        # one is recorded as an error check of that module (never a pass), its partial output is dropped, and the other modules and hosts go on.
         if "knowledge" in stages:
-            self._match_knowledge(run, device)
+            self._module(device, "KNOWLEDGE", self._match_knowledge, run, device)
         else:
             device["advisories"] = []
         if "nuclei" in stages:
-            self._nuclei_scan(run, device)
-        lifecycle, lifecycle_findings = lifecycle_checks(ip, device["checks"], run.lifecycle_lookup)
+            self._module(device, "NUCLEI", self._nuclei_scan, run, device)
+        self._module(device, "LIFECYCLE", self._lifecycle_controls, run, device)
+        self._module(device, "CAMERA", self._camera_controls, run, device)
+        self._module(device, "DEVICE", self._device_controls, run, device)
+        self._module(device, "WINDOWS", self._windows_controls, run, device)
+        self._module(device, "AD", self._ad_controls, run, device)
+        self._module(device, "LINUX", self._linux_controls, device)
+        if device.get("responsive"):
+            # LAN-05: the role, its reason and its confidence, derived from the checks stored above; before the policy facts read the category
+            self._module(device, "CLASSIFICATION", apply_classification, device)
+        self._module(device, "POLICY", add_policy_facts, device)
+        return device
+
+    @staticmethod
+    def _module(device: dict, name: str, action, *args):
+        """Run one derived-control module of a host; contain its failure (QA-24).
+
+        The module's partial output is removed (half a module is not a result) and one error check says it stopped. An error is never a pass and is
+        counted as not checked in coverage, so nothing it would have judged is reported as compliant."""
+        before = {key: len(device[key]) if isinstance(device.get(key), list) else 0 for key in ("checks", "findings", "advisories")}
+        try:
+            action(*args)
+        except Exception:
+            for key, size in before.items():
+                if isinstance(device.get(key), list):
+                    del device[key][size:]
+                else:
+                    device[key] = []
+            AuditEngine._module_failed(device, name)
+
+    @staticmethod
+    def _module_failed(device: dict, name: str):
+        title = MODULE_TITLES[name]
+        device["checks"].append(check(f"MODULE-{name}", title, "error", reason=MODULE_FAILED))
+        notice = f"{title} kutilmagan xato bilan to‘xtadi; uning nazoratlari baholanmadi."
+        limitations = device.setdefault("limitations", [])
+        if notice not in limitations:
+            limitations.append(notice)
+        if device.get("status") == "checked":
+            device["status"] = "limited"
+            device["coverageReason"] = MODULE_FAILED_COVERAGE
+
+    def _lifecycle_controls(self, run: _Run, device: dict):
+        """Lifecycle checks (support status, end of life) of the observed versions; derived from the stored checks and the pinned lifecycle records."""
+        lifecycle, lifecycle_findings = lifecycle_checks(device["ip"], device["checks"], run.lifecycle_lookup)
         device["checks"].extend(lifecycle)
         for item in lifecycle_findings:
             item["device"] = device["name"]
         device["findings"].extend(lifecycle_findings)
-        self._camera_controls(run, device)
-        self._device_controls(run, device)
-        self._windows_controls(run, device)
-        self._ad_controls(run, device)
-        self._linux_controls(device)
-        if device.get("responsive"):
-            apply_classification(device)  # LAN-05: the role, its reason and its confidence, derived from the checks stored above; before the policy facts read the category
-        add_policy_facts(device)
-        return device
 
     def _camera_controls(self, run: _Run, device: dict):
         """CAM-* controls of a device read through ONVIF; derived only from the checks already stored for it."""

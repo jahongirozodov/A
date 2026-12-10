@@ -2331,11 +2331,28 @@ License: Apache-2.0
     }
   }
 
+  /* A textarea's own text is user data and is never touched, but its placeholder is interface text like an input's. The walker below does not go into a skipped
+     element, so the placeholders of the textareas under ``start`` are translated here (a textarea marked translate="no", or inside such an element, is left alone). */
+  function areaPlaceholdersShow(element) {
+    if (element.tagName !== 'TEXTAREA' || element.getAttribute('translate') === 'no') return false;
+    for (var parent = element.parentNode; parent && parent.nodeType === 1; parent = parent.parentNode) if (skipped(parent)) return false;
+    return true;
+  }
+
+  function writeTextareaAttributes(start) {
+    if (typeof start.querySelectorAll !== 'function') return;
+    var areas = start.querySelectorAll('textarea');
+    for (var index = 0; index < areas.length; index++) if (areaPlaceholdersShow(areas[index])) writeAttributes(areas[index]);
+  }
+
   function walk(start) {
     if (!start || !hostDocument) return;
     if (start.nodeType === 3) { writeText(start); return; }
-    if (start.nodeType === 1) { if (skipped(start)) return; writeAttributes(start); }
-    else if (start.nodeType !== 9 && start.nodeType !== 11) return;
+    if (start.nodeType === 1) {
+      if (skipped(start)) { if (areaPlaceholdersShow(start)) writeAttributes(start); return; }
+      writeAttributes(start);
+    } else if (start.nodeType !== 9 && start.nodeType !== 11) return;
+    writeTextareaAttributes(start);
     if (typeof hostDocument.createTreeWalker !== 'function') return;
     var walker = hostDocument.createTreeWalker(start, 5, {acceptNode: function (node) { return node.nodeType === 1 && skipped(node) ? 2 : 1; }});
     var node;
@@ -2351,7 +2368,7 @@ License: Apache-2.0
         var parent = record.target.parentNode;
         if (!parent || parent.nodeType !== 1 || !skipped(parent)) writeText(record.target);
       } else if (record.type === 'attributes') {
-        if (!skipped(record.target)) writeAttributes(record.target);
+        if (!skipped(record.target) || areaPlaceholdersShow(record.target)) writeAttributes(record.target);
       }
     }
   }
@@ -4596,6 +4613,7 @@ License: Apache-2.0
 "Bo‘lim: Xavf dvigateli sozlamalari": "Раздел: Настройки механизма оценки риска",
 "Bu IP uchun mos doira ichidagi hisob tanlanmagan.": "Для этого IP не выбрана учётная запись, подходящая по области.",
 "Bu kompyuterda shaxsiy mavzu tanlangan (qorong‘i): u tashkilot tanlovidan ustun turadi.": "На этом компьютере выбрана личная тема (тёмная): она приоритетнее выбора организации.",
+"Bu kompyuterda shaxsiy mavzu tanlangan (yorug‘): u tashkilot tanlovidan ustun turadi.": "На этом компьютере выбрана личная тема (светлая): она приоритетнее выбора организации.",
 "Bu kompyuterning interfeyslari ({0})": "Интерфейсы этого компьютера ({0})",
 "Bu muddatdan eski EPSS qiymati ko‘rsatiladi, lekin ehtimolni belgilashda hisobga olinmaydi. ({0}–{1}, standart: {2})": "Значение EPSS старше этого срока показывается, но при определении вероятности не учитывается. ({0}–{1}, по умолчанию: {2})",
 "Bu natijadagi CVE bazasi: Oflayn CVE bazasi o‘rnatilmagan yoki bu natijada ishlatilmagan: zaifliklar (CVE) solishtirilmadi.": "База CVE этого результата: офлайн-база CVE не установлена или не использовалась в этом результате: сопоставление с уязвимостями (CVE) не выполнялось.",

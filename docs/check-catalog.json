@@ -2037,175 +2037,175 @@
       "title": "Toza Windowsga imzolangan oflayn installer orqali o‘rnatiladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_windows_build.py (build va o‘rnatish skriptlari oflayn katalogsiz boshlanmaydi), test_rebuild_portable.py (portable paket tarkibi), test_security_review.py::test_an_unsigned_build_is_still_reported_as_unsigned (imzosiz yig‘ma imzolangan deb ko‘rsatilmaydi). Haqiqiy qabul uchun hali kerak: toza Windows 11 x64 mashinada Internet uzilgan holda imzolangan oflayn installerni o‘rnatish, ishga tushirish, yangilash va o‘chirish; kod imzolash sertifikati; oflayn WebView2 ish muhiti (docs/WINDOWS_PACKAGING.md). Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-02",
       "title": "Internet uzilganida barcha asosiy funksiyalar ishlaydi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::OfflineFlowTests (chiquvchi himoya yoqilgan holda audit, import, hisobotlar, zaxira nusxa to‘liq ishlaydi va bironta ham tashqi ulanish rad etilmadi; yig‘ilgan index.html tashqi resurs yuklamaydi), test_egress.py (default-deny himoya). Haqiqiy qabul uchun hali kerak: haqiqiy kompyuterda tarmoq uzilgan holda butun interfeys oqimini qo‘lda o‘tish, toza VMda oflayn WebView2 bilan. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-03",
       "title": "Domen mavjud bo‘lmasa audit davom etadi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::DomainFreeTests (domen kontrolleri javob bermasa audit tugaydi, AD nazoratlari o‘tdi deb hisoblanmaydi), test_connection_errors.py::LdapsFailureTests::test_a_silent_port_is_a_timeout_not_a_credential_problem, test_ad_empty_answers.py. Haqiqiy qabul uchun hali kerak: haqiqiy domen va kontrolleri o‘chirilgan holatdagi AD laboratoriyasi; domensiz tarmoqda real WinRM/SSH hostlar. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-04",
       "title": "Domain Admin kiritilmasa asosiy audit ishlaydi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::DomainFreeTests (hisobsiz audit tugaydi va AD nazoratlari «tekshirilmadi» qoladi; sessiyada paroli yo‘q Domain Admin profili xabar qilinadi va audit tugaydi), test_domain_admin_session.py, test_privileged_reauth.py::test_a_domain_admin_audit_without_the_password_is_refused_and_nothing_starts. Haqiqiy qabul uchun hali kerak: haqiqiy domenda oddiy hisob bilan audit va Domain Admin bilan solishtirish: qaysi AD nazoratlari oddiy hisobda baholanishini real katalog huquqlari bilan tasdiqlash. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-05",
       "title": "Vakolatli hisob mavjud bo‘lsa tegishli chuqur tekshiruvlar bajariladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_windows_flow.py, test_ad_flow.py, test_linux_ssh_collection.py, test_connection_flow.py (soxta PowerShell, LDAPS va SSH javoblari bilan: vakolatli hisob bo‘lsa chuqur o‘qishlar bajariladi, vakolat yetmasa «tekshirilmadi» yoki «ruxsat rad etildi»). Haqiqiy qabul uchun hali kerak: real WinRM hostlar, ruxsatli AD laboratoriyasi va SSH hostlar (Windows/Linux versiyalari matritsasi); hisob huquqlari bo‘yicha kutilgan natijalar jadvali. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-06",
       "title": "Nazorat tarmog‘idagi aniqlanishi mumkin bo‘lgan qurilmalarning kamida 95%i topiladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_inventory_identity.py, test_import_kinds.py, test_local_networks.py (aktiv identifikatori, import turlari, mahalliy tarmoq aniqlash). Kodda «aniqlanishi mumkin bo‘lgan qurilmalarning 95%i» o‘lchovi hisoblanmaydi va uydirilmaydi. Haqiqiy qabul uchun hali kerak: ma’lum laboratoriya inventari (haqiqiy qurilmalar ro‘yxati, to‘g‘ri javob), «aniqlanishi mumkin» ta’rifi va pilot bilan kelishilgan chegara; shu ro‘yxatga qarshi o‘lchov. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-07",
       "title": "Qurilma turlari bo‘yicha tasniflash sifati o‘lchanadi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_device_classification.py (14 rol va noma’lum: ijobiy, salbiy va noma’lum kirishlar; rol faqat qurilma e’lonidan). Tasniflash sifati (aniqlik/to‘liqlik) kodda o‘lchanmaydi. Haqiqiy qabul uchun hali kerak: belgilangan to‘g‘ri javobli real qurilmalar to‘plami va pilot bilan kelishilgan sifat chegaralari; qurilma turlari bo‘yicha o‘lchov. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-08",
       "title": "Ma’lum laboratoriya kamchiliklari aniqlanadi; patchlar hisobga olinadi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_knowledge_package.py, test_advisory_versions.py, test_windows_knowledge.py, test_web_knowledge.py, test_nuclei_adapter.py (soxta ikkilik fayl bilan): imzolangan oflayn baza, backport/tuzatish chegaralari va versiya mosligi nomzod bo‘lib qoladi. Haqiqiy qabul uchun hali kerak: ma’lum zaifliklari bor laboratoriya hostlari va tuzatilgan nusxalari, haqiqiy imzolangan NVD/MSRC/vendor manbalari; topilish va tuzatish hisobga olinishining o‘lchovi. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-09",
       "title": "Noto‘g‘ri ijobiy va salbiy natijalar o‘lchanadi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_vuln_records.py, test_vuln_api.py::test_false_positive_needs_reason_author_and_date_and_keeps_the_evidence (soxta topilma belgisi sabab, muallif va sana bilan). Noto‘g‘ri ijobiy va salbiy ulush kodda hisoblanmaydi va uydirilmaydi. Haqiqiy qabul uchun hali kerak: to‘g‘ri javobi ma’lum laboratoriya natijalari va pilot bilan kelishilgan chegaralar; noto‘g‘ri ijobiy/salbiy sonini haqiqiy auditlarda o‘lchash. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-10",
       "title": "Qamrovdan tashqariga faol so‘rovlar soni — 0.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::OutOfScopeTests (redirect bilan istisno qilingan va ro‘yxatda yo‘q manzilga yo‘naltirilgan xizmatlar: ularga bironta ulanish yetmaydi, aniq in-scope manzillarga esa ulanilgan), test_engine.py::test_scope_exclusion_prevents_any_excluded_probe, test_out_of_scope_credentials_never_used, test_ad_without_advanced_flag_runs_basic_and_out_of_scope_never_connects, test_vuln_api.py::test_retest_refuses_a_device_that_is_excluded_now, test_onvif.py::test_scope_transport_path_and_mutation_boundaries, test_egress.py. Haqiqiy qabul uchun hali kerak: real tarmoqda paketlarni tashqi tutib olish (ushlab olish) bilan sanash: haqiqiy WinRM, SSH, LDAP referral, SNMP va ONVIF qurilmalarida qamrovdan tashqariga so‘rov 0 ekanini isbotlash. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-11",
       "title": "Ochiq ko‘rinishda saqlangan maxfiy kirish ma’lumotlari — 0.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::NoPlaintextSecretTests (olti turdagi hisobning maxfiy qiymatlari xom, base64, hex, JSON va URL ko‘rinishlarida diskdagi barcha fayllarda, barcha API javoblarida, hisobotlarning barcha turi va formatlarida hamda zaxira nusxada topilmadi), test_backup_integrity.py, test_api.py::test_scoped_credentials_are_redacted_and_encrypted, test_redaction.py, test_domain_admin_session.py, test_ad_flow.py::test_the_stored_snapshot_has_no_credential_or_secret_text. Haqiqiy qabul uchun hali kerak: Windowsdagi haqiqiy o‘rnatishda (DPAPI bilan o‘ralgan kalit fayli), haqiqiy kollektorlar bilan; jarayon xotirasi va crash dump ko‘rigi mustaqil xavfsizlik ko‘rigida (SEC-19). Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-12",
       "title": "To‘xtatishda yangi vazifalar bekor qilinadi, qisman natija saqlanadi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::CancelTests (to‘xtatishdan keyin boshlanmagan qurilmalar tekshirilmadi, qisman natija saqlandi va o‘zgarmaydi), test_engine.py::test_stop_is_partial_and_frozen_with_inflight_work, test_pause_freezes_entire_snapshot_then_resume, test_authorization_expiry_stops_inflight_and_new_work. Haqiqiy qabul uchun hali kerak: haqiqiy sekin WinRM/LDAPS/SSH seanslari va katta qamrovda to‘xtatish vaqtini o‘lchash (yuklama laboratoriyasi). Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-13",
       "title": "Uzilishdan keyin saqlangan natija va sessiya tiklanadi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::RestartTests (qayta ishga tushganda ishlayotgan audit «uzilgan» deb belgilanadi, saqlangan natijalar va bajarilmagan tekshiruvlar soni saqlanadi, audit o‘z-o‘zidan davom ettirilmaydi, kirish sessiyasi xotirada bo‘lgani uchun qayta kirish kerak), test_storage_reports.py::test_restore_journal_recovers_actual_process_interruption. Uzilgan audit davom ettirilmaydi: operator yangisini boshlaydi. Haqiqiy qabul uchun hali kerak: Windowsdagi o‘rnatilgan dasturni uzoq audit vaqtida majburan to‘xtatish yoki quvvatni uzish sinovi; «sessiya tiklanadi» ma’nosi (audit yozuvimi yoki kirish sessiyasimi) buyurtmachi bilan kelishish. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-14",
       "title": "Asossiz dublikatlar yaratilmaydi; dalillar birlashtiriladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::DuplicateTests (takroriy qatorlar birlashtiriladi va sanaladi, boshqa MAC boshqa qurilma, bir manzildagi bir nechta qurilmaga aniq bog‘lanmagan topilma taxmin qilinmaydi va hisobga olinadi), test_vuln_records.py (birlashtirish), test_inventory_identity.py::test_same_ip_keeps_distinct_mac_histories_and_merges_format_variants, test_inventory_changes.py. Haqiqiy qabul uchun hali kerak: AD, DHCP, skan va NVR eksportidan iborat real ko‘p manbali ma’lumot; ko‘p dalilli aktiv identifikatori (AD GUID, seriya raqami) va uning siyosati hali yo‘q (LAN-06). Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-15",
       "title": "Qayta tekshiruvda dalil bilan yopiladi; noma’lum holatda yopilmaydi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::RetestEvidenceTests (topilma faqat shu qurilmaning yangi, butun, takrorlanmagan «o‘tdi» dalili bilan yopiladi; noma’lum, kesilgan, yaroqsiz, takroriy yoki boshqa qurilma dalili yopmaydi), test_vuln_api.py (qayta tekshiruv oqimi), test_vuln_history.py. Haqiqiy qabul uchun hali kerak: real laboratoriya hostida zaiflikni tuzatib qayta tekshirish va tuzatilmaganda ochiq qolishini ko‘rsatish. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-16",
       "title": "Topologiyada tasdiqlangan, taxminiy va noma’lum aloqalar ajratiladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::TopologyKindsTests (tasdiqlangan fizik, mantiqiy, taxminiy va noma’lum bog‘lanish bitta rasmda alohida; import hech narsani tasdiqlay olmaydi), test_topology.py (barcha asos va dalil turlari). Haqiqiy qabul uchun hali kerak: LLDP/CDP bilan real kommutator va simlar bo‘yicha ma’lum to‘g‘ri xarita (kabelni ko‘rib tekshirish); topologiya bo‘yicha real qurilma sinovi. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-17",
       "title": "Kelishilgan formatlarda hisobot eksporti ishlaydi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_report_content.py, test_storage_reports.py, test_report_copies.py, test_report_masking.py, test_report_template.py, test_i18n.py::test_every_kind_and_format_renders_in_russian_without_raw_keys (7 tur va 8 format bir saqlangan natijadan, o‘z o‘qiydigan kodimiz bilan tekshirilgan). Haqiqiy qabul uchun hali kerak: buyurtmachi bilan kelishilgan formatlar va shablonlar; fayllarni haqiqiy Word, Excel va PDF dasturlarida ochib ko‘rish. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-18",
       "title": "Uz/ru interfeys va hisobotlar to‘liq, to‘g‘ri ko‘rsatiladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_i18n.py (rus katalogi, qat’iy rejimda yetishmagan matn xato; ro‘yxatdagi 11 matn), tests/i18n.test.mjs va tests/i18n-cases.json (interfeys va backend bir xil moslashtirish), ux.js va v3.js ru tilida; hisobotlar ruscha. Haqiqiy qabul uchun hali kerak: ona tilida so‘zlashuvchi rus tili mutaxassisining butun interfeys va hisobotlar bo‘yicha ko‘rigi. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-19",
       "title": "Faqat ishonchli imzolangan, mos yangilanish paketlari qabul qilinadi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_software_update.py (imzo, xesh, mos versiya, qaytarish), test_knowledge_package.py, test_knowledge_api.py, test_offline_publisher.py (imzosiz, o‘zgartirilgan, boshqa kalitli yoki mos kelmaydigan paket rad etiladi va hech narsa o‘zgarmaydi). Haqiqiy qabul uchun hali kerak: haqiqiy imzolash kaliti va chiqarish jarayonida imzolangan paketlar; toza VMda yangilash va qaytarish. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-20",
       "title": "Oflayn faollashtirish va litsenziya muddati ssenariylari ishlaydi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_license_state.py, test_storage_reports.py::test_license_signature_expiry_organization_device (imzo, muddat, tashkilot va qurilma; muddati tugagan litsenziya yangi auditni to‘xtatadi, tarix ochiq qoladi). Haqiqiy qabul uchun hali kerak: ishlab chiqaruvchi bergan haqiqiy litsenziyalar, toza Windowsda oflayn faollashtirish va soat o‘zgartirish holatlari. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-21",
       "title": "Kelishilgan unumdorlik sinovi bajariladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::FragileDeviceTests (bir vaqtda tekshiriladigan qurilmalar soni tanlangan parallellikdan oshmaydi), test_engine.py (chegaralar). Unumdorlik o‘lchovi o‘tkazilmagan va natija uydirilmagan. Haqiqiy qabul uchun hali kerak: 250/1000/5000 aktivli yuklama laboratoriyasi, 24 soatlik barqarorlik, interfeys javob vaqti o‘lchovi, pilot bilan kelishilgan talablar. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-22",
       "title": "Mustaqil xavfsizlik ko‘rigidan o‘tadi; kritik kamchiliklar bartaraf etiladi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): docs/SECURITY_REVIEW.md (tahdid modeli va ko‘rib chiquvchi uchun ro‘yxat), test_security_review.py, test_security_regressions.py, test_input_robustness.py (noto‘g‘ri kirish HTTP 500 bermaydi). Mustaqil ko‘rik o‘tkazilmagan. Haqiqiy qabul uchun hali kerak: mustaqil xavfsizlik ko‘rigi (ko‘rib chiquvchi, sana, xulosa) va topilgan jiddiy kamchiliklarning tuzatilishi. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-23",
       "title": "Haqiqiy audit natijalari imitatsiya qilinmaydi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::LiveModeTests (jonli audit faqat tekshirilgan narsani ko‘rsatadi: to‘qilgan xizmat, topilma yoki «o‘tdi» yo‘q; import o‘zini jonli skan qilib ko‘rsatsa ham import bo‘lib qoladi, tekshiruvlari tashlanadi va ishonch «taxminiy»), test_api.py::test_live_loopback_scan_is_saved_not_simulated, tests/audit-adapter.test.mjs (interfeys sun’iy natijani rad etadi). Haqiqiy qabul uchun hali kerak: haqiqiy tarmoqda interfeys oqimini kuzatish: sun’iy ma’lumot aralashmaganini mustaqil tekshirish. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-24",
       "title": "Bitta modul xatosi boshqa modullarni to‘xtatmaydi.",
       "implementation": "lab_evidence_only",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::ModuleIsolationTests (har bir hosila modul alohida yiqilganda ham tarmoq natijalari, boshqa modullar va boshqa qurilma saqlanadi; xato «o‘tdi» bo‘lmaydi), test_engine.py::test_individual_collector_failure_does_not_abort_other_hosts, test_connection_flow.py. Haqiqiy qabul uchun hali kerak: haqiqiy kollektor xatolari (WinRM rad etish, LDAP, SNMP muddati) real qurilmalarda. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "QA-25",
       "title": "Nozik qurilmalarga majburiy cheklovlar tatbiq etiladi; zararli amal bajarilmaydi.",
       "implementation": "not_validated",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "Laboratoriya dalili (faqat shu kompyuter, nazoratli localhost): test_acceptance_lab.py::FragileDeviceTests (Windows skriptlari faqat ruxsat etilgan o‘qiydigan buyruq va getterlardan foydalanadi; SNMPda yozish (SET) so‘rovi ishlatilmaydi, LDAPda faqat qidiruv, RESTCONFda faqat GET; chegaralardan oshgan so‘rov hech qanday ulanishsiz rad etiladi; bir qurilmaga bir vaqtda bitta ulanish), test_engine.py::test_invalid_authorization_and_settings_never_start_network, test_windows_credentials_are_stdin_only_and_no_mutation, test_linux_ssh_collection.py::test_only_the_fixed_read_only_commands_are_ever_sent, test_linux_command_filters.py, test_onvif.py::test_scope_transport_path_and_mutation_boundaries. Haqiqiy qabul uchun hali kerak: laboratoriyadagi haqiqiy nozik qurilmalar (eski kommutator, printer, kamera, UPS) audit paytida kuzatuv bilan; ishlab chiqaruvchi tomonidan tasdiqlangan chegaralar. SCADA/ASUTP qamrovdan tashqarida. Bu band tasdiqlanmagan; laboratoriya sinovi qabul o‘rnini bosmaydi."
     },
     {
       "id": "LAN-05",
