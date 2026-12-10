@@ -42,8 +42,27 @@
     var sections = {}, formats = [];
     arr(catalogue.sections).forEach(function (item) { sections[item.key] = values['section-' + item.key] === true || values['section-' + item.key] === 'on'; });
     arr(catalogue.formats).forEach(function (item) { if (values['format-' + item.key] === true || values['format-' + item.key] === 'on') formats.push(item.key); });
-    return {organizationName: String(values.templateOrganization || '').trim(), defaultLanguage: values.templateLanguage || 'uz', defaultType: values.templateType || 'technical',
-            defaultFormats: formats, sections: sections};
+    var result = {organizationName: String(values.templateOrganization || '').trim(), defaultLanguage: values.templateLanguage || 'uz', defaultType: values.templateType || 'technical',
+                  defaultFormats: formats, sections: sections};
+    if (!arr(catalogue.content).length) return result;
+    function on(name) { return values[name] === true || values[name] === 'on'; }
+    // REP-12, 17, 01, 11: requisites, confidentiality marking, default masking, the automatic report and the preferred order of the sections.
+    result.requisites = {};
+    arr(catalogue.requisites).forEach(function (item) { result.requisites[item.key] = String(values['requisite-' + item.key] || '').trim(); });
+    result.confidentiality = {marking: String(values.templateMarking || '').trim(), notice: String(values.templateNotice || '').trim()};
+    result.masking = {};
+    arr(catalogue.masking).forEach(function (item) { result.masking[item.key] = on('mask-' + item.key); });
+    var autoFormats = [];
+    arr(catalogue.formats).forEach(function (item) { if (on('auto-format-' + item.key)) autoFormats.push(item.key); });
+    result.autoReport = {enabled: on('auto-enabled'), types: arr(catalogue.types).filter(function (item) { return on('auto-type-' + item.key); }).map(function (item) { return item.key; }), formats: autoFormats};
+    var ranked = [];
+    arr(catalogue.content).forEach(function (item, index) {
+      var position = parseInt(values['order-' + item.key], 10);
+      if (position > 0) ranked.push([position, index, item.key]);
+    });
+    ranked.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    result.sectionOrder = ranked.map(function (row) { return row[2]; });
+    return result;
   }
 
   /** SET-13: the form values as the ``riskSettings`` object; a blank category stays unset ("belgilanmagan"). */
@@ -213,6 +232,33 @@
     }
 
     // SET-17 ---------------------------------------------------------------------------------------------------------------
+    // REP-11, 12, 17, 01: the parts of the template that are not about the title page.
+    function reportExtras(model, template, catalogue) {
+      if (!arr(catalogue.content).length) return '';
+      var requisites = template.requisites || {}, confidentiality = template.confidentiality || {}, masking = template.masking || {}, auto = template.autoReport || {};
+      var markingRows = [['', 'Belgisiz']].concat(arr(catalogue.markings).map(function (item) { return [item, item]; }));
+      if (confidentiality.marking && arr(catalogue.markings).indexOf(confidentiality.marking) === -1) markingRows.push([confidentiality.marking, confidentiality.marking]);
+      var order = arr(template.sectionOrder);
+      var mandatory = arr(catalogue.mandatory).map(function (item) { return item.label; }).join(', ');
+      return h.group('Tashkilot rekvizitlari', '<div class="runtime-form-grid">' + arr(catalogue.requisites).map(function (item) {
+          return h.field(item.label + ' · ixtiyoriy', 'requisite-' + item.key, h.input('requisite-' + item.key, requisites[item.key] || '', ' maxlength="' + esc(item.maxLength) + '"'));
+        }).join('') + '</div>', 'Rekvizitlar hisobotning har bir formatida (PDF, Word, Excel, HTML, CSV, JSON) tashkilot nomi ostida chiqadi. Logotip rasm sifatida PDF, Word, HTML, SVG va PNG da; Excel, CSV va JSONda rasm o‘rniga nomi va SHA-256 qiymati yoziladi.') +
+        h.group('Maxfiylik belgisi', '<div class="runtime-form-grid">' + h.field('Standart belgi', 'templateMarking', h.select('templateMarking', markingRows, confidentiality.marking || ''), 'Hisobotning har bir sahifasida yoki sarlavhasida chiqadi. Eksport oynasida o‘zgartirish mumkin.') +
+          h.field('Izoh · ixtiyoriy', 'templateNotice', h.input('templateNotice', confidentiality.notice || '', ' maxlength="' + esc(catalogue.noticeMax || 300) + '"')) + '</div>') +
+        h.group('Standart niqoblash', '<div class="runtime-check-grid">' + arr(catalogue.masking).map(function (item) { return check('mask-' + item.key, item.label, masking[item.key] === true); }).join('') + '</div>',
+                'Yoqilgan bo‘lsa hisobotlarda taxallus (IP-001, HOST-001, USER-001) ko‘rinadi. Hisob parollari va kalitlar niqoblashdan qat’i nazar hisobotga kiritilmaydi.') +
+        h.group('Avtomatik hisobot', check('auto-enabled', 'Audit tugagach hisobotlarni avtomatik tayyorlash', auto.enabled !== false, 'Yakunlangan, to‘xtatilgan va xatolik bilan tugagan auditdan keyin. Natija auditning hisobotlar sahifasida ko‘rinadi.') +
+          '<p class="runtime-field-title" id="autoTypesTitle">Hisobot turlari</p><div role="group" aria-labelledby="autoTypesTitle" class="runtime-check-grid">' +
+          arr(catalogue.types).map(function (item) { return check('auto-type-' + item.key, item.label, arr(auto.types).indexOf(item.key) !== -1); }).join('') + '</div>' +
+          '<p class="runtime-field-title" id="autoFormatsTitle">Formatlar</p><div role="group" aria-labelledby="autoFormatsTitle" class="runtime-check-grid">' +
+          arr(catalogue.formats).map(function (item) { return check('auto-format-' + item.key, item.label, arr(auto.formats).indexOf(item.key) !== -1); }).join('') + '</div>',
+          'Format tanlanmasa, yuqoridagi standart eksport formatlari ishlatiladi.') +
+        h.group('Bo‘limlar tartibi', '<p class="runtime-muted">Majburiy bo‘limlar (' + esc(mandatory) + ') hisobotdan olib tashlanmaydi va tartibga bog‘liq emas. Quyida qolgan bo‘limlar uchun tartib raqami: kichigi oldin chiqadi, bo‘sh qolsa turning odatdagi tartibi saqlanadi.</p><div class="runtime-form-grid">' +
+          arr(catalogue.content).map(function (item) {
+            var at = order.indexOf(item.key);
+            return h.field(item.label, 'order-' + item.key, h.input('order-' + item.key, at === -1 ? '' : at + 1, ' type="number" min="1" max="' + esc(arr(catalogue.content).length) + '"'));
+          }).join('') + '</div>');
+    }
     function templatePanel(model) {
       var template = model.template || {}, catalogue = model.catalogue || {}, admin = model.admin, sections = template.sections || {}, formats = arr(template.defaultFormats);
       var logo = template.logo;
@@ -233,7 +279,7 @@
           arr(catalogue.formats).map(function (item) { return check('format-' + item.key, item.label, formats.indexOf(item.key) !== -1); }).join('') + '</div>') +
         h.group('Hisobot bo‘limlari', arr(catalogue.sections).map(function (item) { return check('section-' + item.key, item.label, sections[item.key] !== false); }).join(''),
                 'O‘chirilgan jadval hisobotda ko‘rinmaydi va hisobotning «Cheklovlar» qismida nomi bilan yoziladi. ' + (catalogue.kept || '')) +
-        h.formError() + actions(['<button type="submit" class="primary">Shablonni saqlash</button>']) + '</fieldset></form>';
+        reportExtras(model, template, catalogue) + h.formError() + actions(['<button type="submit" class="primary">Shablonni saqlash</button>']) + '</fieldset></form>';
       return '<section class="panel"><h2>Hisobot shabloni</h2><p class="runtime-muted">Hisobotlarning sarlavhasi, logotipi va standart tanlovlari. Natijalar, topilmalar va xulosa shablonga bog‘liq emas.</p>' + form + logoBlock + (!admin ? h.banner('Shablonni administrator o‘zgartiradi.') : '') + '</section>';
     }
 

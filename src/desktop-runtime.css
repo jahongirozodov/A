@@ -389,6 +389,16 @@ body.motion-off .topo-world.is-animated{transition:none}
 .runtime-field-title{margin:18px 0 6px;font-size:13px;font-weight:600;color:var(--text-2)}
 .runtime-check-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));grid-column-gap:24px;column-gap:24px}
 .runtime-check-grid .runtime-check{margin:6px 0}
+/* Reports REP-11, 16, 20 (markup in src/report-panels.js): the section constructor and the actions of a stored copy */
+.runtime-locked-list,.runtime-section-list{list-style:none;margin:6px 0 10px;padding:0}
+.runtime-locked-list .runtime-check{margin:6px 0}
+.runtime-section-list{counter-reset:section}
+.runtime-section-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0;border-bottom:1px solid var(--border);counter-increment:section}
+.runtime-section-item::before{content:counter(section);flex:none;width:22px;font-family:var(--mono);font-size:12px;color:var(--text-3);text-align:right}
+.runtime-section-item .runtime-check{flex:1 1 auto;margin:6px 0}
+.runtime-section-move{display:flex;flex:none;gap:6px}
+.runtime-section-move .text-button:disabled{opacity:.45;cursor:default}
+.runtime-row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 14px}
 .runtime-logo-preview{display:block;max-width:240px;max-height:120px;width:auto;height:auto;margin:8px 0 12px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:#fff} /* report paper is white in both themes */
 .runtime-list{margin:10px 0 14px;padding-left:20px;color:var(--text-2);font-size:13.5px;line-height:1.6}
 .runtime-blockers{padding:10px 14px 10px 32px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2)}

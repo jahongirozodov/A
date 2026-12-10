@@ -1755,21 +1755,21 @@
     {
       "id": "REP-01",
       "title": "Audit yakunida avtomatik hisobot.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-02",
       "title": "Rahbariyat uchun hisobot.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-03",
       "title": "Batafsil texnik hisobot.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1783,21 +1783,21 @@
     {
       "id": "REP-05",
       "title": "Muvofiqlik hisoboti.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-06",
       "title": "Auditlar taqqoslanishi: yangi, tuzatilgan, saqlangan, qayta paydo bo‘lgan.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-07",
       "title": "Chora-tadbirlar rejasi: mas’ul, ustuvorlik, muddat.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1825,7 +1825,7 @@
     {
       "id": "REP-11",
       "title": "Hisobot konstruktori; majburiy qamrov va cheklovlar yashirilmaydi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1839,28 +1839,28 @@
     {
       "id": "REP-13",
       "title": "Normativ hujjatlar konstruktori: nom, raqam, sana, band, versiya, amal doirasi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-14",
       "title": "Tekshiruvlarni bir yoki bir nechta normativ bandga bog‘lash.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-15",
       "title": "Muvofiqlik ko‘rsatkichlari: mos, zid, tekshirilmagan, tatbiq etilmaydi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "REP-16",
       "title": "Tarixiy hisobot nusxasi va versiyasi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1888,7 +1888,7 @@
     {
       "id": "REP-20",
       "title": "Tasdiqlash va eksport tarixi.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

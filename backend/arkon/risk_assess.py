@@ -122,5 +122,6 @@ def compact(risk: dict) -> dict:
     """A stored copy of one risk result: what a later reader needs to show and compare it (the factor texts stay)."""
     keep = ("version", "level", "impact", "likelihood", "provisional", "priority", "recommendedDays", "unmitigatedLevel", "mitigated", "kind", "candidateOnly")
     value = {key: risk[key] for key in keep if key in risk}
-    value["factors"] = [{key: factor[key] for key in ("id", "label", "state", "axis", "mode", "weight", "text") if key in factor} for factor in risk.get("factors") or []]
+    # ``value`` and ``source`` stay: a candidate's criticality factor carries the level only there (REP-02 names the asset criticality next to the impact).
+    value["factors"] = [{key: factor[key] for key in ("id", "label", "state", "axis", "mode", "weight", "value", "source", "text") if key in factor} for factor in risk.get("factors") or []]
     return deepcopy(value)

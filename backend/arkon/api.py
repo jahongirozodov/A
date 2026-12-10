@@ -24,6 +24,7 @@ from . import __version__
 from .nuclei_adapter import NucleiSession, validate_settings as validate_nuclei_settings
 from .safe_confirmation import confirmation_from_request, validate_permission
 from . import baselines as baseline_sets, credential_probe, finding_exceptions, general_settings, license_state, netsource, policy_versions, report_template, retention, risk_settings, software_lists
+from . import normative, report_integrity
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
 from .configuration_evidence import configuration_snapshot_format
 from .engine import AuditEngine
@@ -34,7 +35,9 @@ from .knowledge_age import base_state, stale_days, with_threshold
 from .local_networks import local_network_suggestions
 from .neighbor_inventory import capture_neighbors
 from .connection_methods import full_catalog
-from .reports import render_report
+from .report_service import ReportService, TERMINAL as TERMINAL_STATES
+from .remediation_plan import build_plan
+from .audit_comparison import compare as compare_audits, previous_comparable, refusal as comparison_refusal
 from .risk_model import ALGORITHM as RISK_ALGORITHM, MODEL as RISK_MODEL, fingerprint as risk_model_fingerprint
 from .risk_inputs import CATEGORIES as RISK_CATEGORIES, CATEGORY_NAMES as RISK_CATEGORY_NAMES, mitigation_state
 from .risk_reassess import build_version, current_view, is_terminal, version_summary
@@ -132,6 +135,8 @@ class Application:
         self.run_context: dict[str, dict] = {}
         self.next_context = None
         self.persistence_error = None
+        self.report_job_fallback: dict[str, dict] = {}  # the outcome of an automatic report the store could not keep (shown, never lost)
+        self.reports = ReportService(self)
         trust = self.root / "trust"
         update_key = trust / "knowledge-public.pem"
         self.license_key = (trust / "license-public.pem").read_bytes() if (trust / "license-public.pem").exists() else None
@@ -164,6 +169,14 @@ class Application:
             # Do not log an exception containing network evidence or credentials.
             # The engine stops scheduling work if checkpoints cannot be saved.
             raise RuntimeError("Audit natijasini saqlash bajarilmadi.") from None
+        # REP-01: at the end of an audit (complete, stopped or failed) the default report set is made once. It can never fail the audit:
+        # ``generate_set`` records every failure in the audit's report job and in the log.
+        if value.get("resultStatus") in TERMINAL_STATES:
+            try:
+                self.reports.schedule_auto(ident, actor=context["operator"])  # in the background: the audit is already saved and is never held back by it
+            except Exception as exc:
+                self.report_job_fallback[ident] = {"auditId": ident, "state": "failed", "items": [], "note": "Avtomatik hisobot bajarilmadi: " + type(exc).__name__,
+                                                  "startedAt": utcnow(), "finishedAt": utcnow(), "trigger": "auto"}
 
     def active(self):
         try:
@@ -181,6 +194,13 @@ class Application:
             result["persistenceWarning"] = "Oxirgi checkpoint saqlanmadi. Xotira/disk holatini tekshiring; ko‘rinayotgan natija oxirgi saqlangan nusxa."
         return result
 
+    def risk_view(self, run, catalogue=None, status=None):
+        lookup = catalogue.scores_for if catalogue is not None else None
+        return current_view(run, self.store.get_settings(), self.store.risk_inputs(), scores_lookup=lookup, catalogue_status=status)
+
+    def risk_register(self, run):
+        return build_register(run, self.risk_view(run), self.store.list_mitigations())
+
     def license_status(self):
         """SET-21: the structured licence state (``license_state.describe``) plus the long-standing keys the UI and the audit gate read."""
         settings = self.store.get_settings()
@@ -194,6 +214,7 @@ class Application:
 
     def close(self):
         self.engine.shutdown()
+        self.reports.wait(60)  # an automatic report in progress is finished (or recorded as failed) before the store closes
         self.store.close()
 
 
@@ -681,12 +702,10 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     # ---- RISK-01..06, RISK-14..16: the risk model, the operator's records, the register, the history and the re-assessment versions
 
     def risk_view_of(run, catalogue=None, status=None):
-        lookup = catalogue.scores_for if catalogue is not None else None
-        return current_view(run, context.store.get_settings(), context.store.risk_inputs(), scores_lookup=lookup, catalogue_status=status)
+        return context.risk_view(run, catalogue, status)
 
     def register_of(run):
-        view = risk_view_of(run)
-        return build_register(run, view, context.store.list_mitigations())
+        return context.risk_register(run)
 
     @app.get("/api/risk/model")
     def risk_model(request: Request):
@@ -781,28 +800,234 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                                  scores_lookup=catalogue.scores_for if catalogue is not None else None, catalogue_status=status)
         return await run_in_threadpool(context.store.add_reassessment, ident, make, session.user["username"])
 
+    def report_options(sections=None, exclude=None, marking=None, notice=None, mask=None, complianceVersion=None, compareId=None):
+        """The report options of a download query: comma separated lists, the marking text and the masking choice."""
+        options = {}
+        if compareId:
+            options["compareId"] = compareId
+        for key, value in (("sections", sections), ("exclude", exclude)):
+            if value is not None:
+                options[key] = [item.strip() for item in value.split(",") if item.strip()]
+        if marking is not None:
+            options["confidentiality"] = {"marking": marking, "notice": notice or ""}
+        if mask is not None:
+            wanted = {item.strip() for item in mask.split(",") if item.strip()}
+            if wanted - set(report_template.MASK_KEYS):
+                raise ValueError("Niqoblash tanlovi: ip, hostname, username.")
+            options["masking"] = {key: key in wanted for key in report_template.MASK_KEYS}
+        if complianceVersion is not None:
+            if not re.fullmatch(r"[0-9]{1,7}", str(complianceVersion).strip()):
+                raise ValueError("Normativ katalog versiyasi musbat butun son bo‘lishi kerak.")
+            options["complianceVersion"] = int(str(complianceVersion).strip())
+        return options
+
+    def copy_headers(meta, blob, *, attachment=True):
+        headers = {"X-Content-SHA256": meta["file"]["sha256"], "X-Report-Id": meta["id"], "X-Report-Version": str(meta["version"]),
+                   "X-Report-Signed": "yes" if meta["manifest"]["signature"].get("state") == "signed" else "no"}
+        if attachment:
+            headers["Content-Disposition"] = 'attachment; filename="' + meta["file"]["name"] + '"'
+        return headers
+
     @app.get("/api/audits/{ident}/report")
-    def report(ident: str, request: Request, format: str = "json", type: str = "technical", compareId: str | None = None):
+    def report(ident: str, request: Request, format: str = "json", type: str = "technical", compareId: str | None = None, sections: str | None = None, exclude: str | None = None,
+               marking: str | None = None, notice: str | None = None, mask: str | None = None, complianceVersion: str | None = None):
+        """One report as a file. It is also stored as the next immutable version of this audit's report of this type and format (REP-16) and the download is logged (REP-20)."""
         session = session_for(request)
         if type not in REPORT_TYPES:
             raise ValueError("Hisobot turi noto‘g‘ri.")
-        settings = public_settings()
-        settings["reportType"] = type
-        settings["exceptions"] = context.store.list_exceptions()
-        logo = context.store.get_report_logo()  # SET-17: the organisation's name, logo and section choices
-        settings["reportLogo"] = logo["png"] if logo else None
-        snapshot = context.snapshot(ident)
+        options = report_options(sections, exclude, marking, notice, mask, complianceVersion, compareId)
+        meta, blob = context.reports.generate(ident, type, format, options, actor=session.user["username"], trigger="manual")
+        context.store.record_report_export(meta["id"], session.user["username"], "direct")
+        return Response(blob, media_type=meta["file"]["mime"], headers=copy_headers(meta, blob))
+
+    def copy_summary(meta, approvals=None):
+        approvals = approvals if approvals is not None else context.store.list_report_approvals(copy_id=meta["id"])
+        state = context.store.approval_state(approvals)
+        return {key: value for key, value in meta.items() if key != "manifest"} | {
+            "signature": meta["manifest"]["signature"].get("state"), "manifestSha256": meta["manifest"]["manifestSha256"],
+            "approved": state["approved"], "approval": state["approval"], "approvalCount": sum(1 for item in approvals if item.get("kind") == "approval")}
+
+    def stored_copy(cid):
+        meta = context.store.get_report_copy(cid)
+        if meta is None:
+            raise KeyError(cid)
+        return meta
+
+    @app.get("/api/audits/{ident}/report-copies")
+    def report_copies(ident: str, request: Request):
+        session_for(request)
+        context.snapshot(ident)
+        approvals = context.store.list_report_approvals(audit_id=ident)
+        items = [copy_summary(meta, [item for item in approvals if item.get("copyId") == meta["id"]]) for meta in context.store.list_report_copies(ident)]
+        return {"items": items, "job": context.reports.job_view(ident), "defaults": context.reports.default_set(), "storage": context.store.report_storage(),
+                "signing": report_integrity.public_state(context.store.get_report_signing())}
+
+    @app.post("/api/audits/{ident}/report-copies")
+    async def report_copy_create(ident: str, request: Request):
+        """Generate and store a report as a new immutable version. Body: ``{"type", "format", "options"}``; the file is downloaded from the copy afterwards."""
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"type", "format", "options"}:
+            raise ValueError("Maydonlar: type, format, options.")
+        meta, _ = await run_in_threadpool(context.reports.generate, ident, payload.get("type"), payload.get("format"), payload.get("options"), actor=session.user["username"], trigger="manual")
+        return copy_summary(meta)
+
+    @app.post("/api/audits/{ident}/report-set")
+    async def report_set_create(ident: str, request: Request):
+        """Generate the default report set of the template again (REP-01): used when the automatic one failed or was switched off."""
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        context.snapshot(ident)
+        if context.reports.running(ident):
+            raise RuntimeError("Avtomatik hisobotlar hali tayyorlanmoqda. Tugashini kuting.")
+        job = await run_in_threadpool(context.reports.generate_set, ident, actor=session.user["username"], trigger="manual")
+        return {**job, "stateLabel": context.reports.job_view(ident).get("stateLabel")}
+
+    @app.get("/api/audits/{ident}/report-job")
+    def report_job(ident: str, request: Request):
+        session_for(request)
+        context.snapshot(ident)
+        return context.reports.job_view(ident)
+
+    @app.get("/api/report-copies/{cid}")
+    def report_copy(cid: str, request: Request):
+        session_for(request)
+        meta = stored_copy(cid)
+        approvals = context.store.list_report_approvals(copy_id=cid)
+        return {**copy_summary(meta, approvals), "manifest": meta["manifest"], "approvals": approvals, "exports": context.store.list_report_exports(copy_id=cid)}
+
+    @app.get("/api/report-copies/{cid}/download")
+    def report_copy_download(cid: str, request: Request):
+        session = session_for(request)
+        meta = stored_copy(cid)
+        blob = context.store.get_report_blob(cid)
+        if blob is None:
+            raise KeyError(cid)
+        context.store.record_report_export(cid, session.user["username"], "download")
+        return Response(blob, media_type=meta["file"]["mime"], headers=copy_headers(meta, blob))
+
+    @app.get("/api/report-copies/{cid}/manifest")
+    def report_copy_manifest(cid: str, request: Request):
+        session_for(request)
+        meta = stored_copy(cid)
+        return Response(json.dumps(meta["manifest"], ensure_ascii=False, indent=2, sort_keys=True), media_type="application/json",
+                        headers={"Content-Disposition": 'attachment; filename="' + meta["file"]["name"] + '.manifest.json"'})
+
+    @app.get("/api/report-copies/{cid}/package")
+    def report_copy_package(cid: str, request: Request):
+        """The report file, its manifest and a read-me in one ZIP, so a recipient can check the file without ARKON. Logged as an export."""
+        session = session_for(request)
+        meta = stored_copy(cid)
+        blob = context.store.get_report_blob(cid)
+        if blob is None:
+            raise KeyError(cid)
+        package = report_integrity.build_package(meta["manifest"], blob)
+        context.store.record_report_export(cid, session.user["username"], "package")
+        return Response(package, media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="' + meta["file"]["name"] + '.zip"',
+                                                                       "X-Content-SHA256": hashlib.sha256(package).hexdigest()})
+
+    @app.get("/api/report-copies/{cid}/verify")
+    def report_copy_verify(cid: str, request: Request):
+        """Check the stored copy against its manifest (and the signature against this installation's key). A copy whose stored bytes changed is reported, not handed out."""
+        session_for(request)
+        meta = stored_copy(cid)
+        key = context.store.get_report_signing()
+        try:
+            blob = context.store.get_report_blob(cid)
+        except RuntimeError as exc:
+            return {"valid": False, "checks": [{"name": "store", "ok": False, "text": str(exc)}], "signature": "invalid", "trusted": False}
+        if blob is None:
+            raise KeyError(cid)
+        return report_integrity.verify(meta["manifest"], blob, trusted_public_key=key["publicKey"] if key else None)
+
+    @app.post("/api/reports/verify")
+    async def report_verify(request: Request):
+        """Check a report file and its manifest (or a package made by ARKON) that were handed over from outside. Nothing is stored."""
+        session_for(request, roles={"admin", "auditor", "viewer"}, write=True)
+        payload = await body(request)
+        key = context.store.get_report_signing()
+        trusted = key["publicKey"] if key else None
+        if "packageBase64" in payload:
+            _, package = decode_file({"filename": "package.zip", "contentBase64": payload["packageBase64"]}, maximum=64 * 1024 * 1024)
+            manifest, content = report_integrity.read_package(package)
+            return report_integrity.verify(manifest, content, trusted_public_key=trusted)
+        manifest = payload.get("manifest")
+        content = None
+        if payload.get("contentBase64") is not None:
+            _, content = decode_file({"filename": "report.bin", "contentBase64": payload["contentBase64"]}, maximum=64 * 1024 * 1024)
+        return report_integrity.verify(manifest, content, trusted_public_key=trusted)
+
+    @app.post("/api/report-copies/{cid}/approve")
+    async def report_copy_approve(cid: str, request: Request):
+        """REP-20: a named person approves one stored version (its hash is part of the record). Approving does not change the report."""
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"comment"}:
+            raise ValueError("Maydon: comment.")
+        return context.store.add_report_approval(cid, payload.get("comment"), session.user["username"])
+
+    @app.post("/api/report-copies/{cid}/approval/revoke")
+    async def report_copy_approval_revoke(cid: str, request: Request):
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"reason"}:
+            raise ValueError("Maydon: reason.")
+        return context.store.revoke_report_approval(cid, payload.get("reason"), session.user["username"])
+
+    @app.get("/api/audits/{ident}/report-history")
+    def report_history(ident: str, request: Request):
+        """REP-20: who approved which version and when, and every export of this audit's reports (format, person, time, hash)."""
+        session_for(request)
+        context.snapshot(ident)
+        return {"approvals": context.store.list_report_approvals(audit_id=ident)[::-1], "exports": context.store.list_report_exports(audit_id=ident)}
+
+    @app.get("/api/report-signing")
+    def report_signing(request: Request):
+        session_for(request)
+        return report_integrity.public_state(context.store.get_report_signing())
+
+    @app.post("/api/report-signing")
+    async def report_signing_set(request: Request):
+        """Configure the optional local signing key: generate one here (``{"action": "generate"}``) or import an Ed25519 key (``{"privateKeyPem": ...}``). The private key is never returned."""
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"action", "privateKeyPem"} or (payload.get("action") == "generate") == ("privateKeyPem" in payload):
+            raise ValueError("Yoki {\"action\": \"generate\"}, yoki {\"privateKeyPem\": ...} yuboring.")
+        if context.store.get_report_signing() is not None:
+            raise RuntimeError("Imzo kaliti allaqachon sozlangan. Yangisini qo‘yishdan oldin joriysini o‘chiring.")
+        record = report_integrity.generate_key(session.user["username"]) if payload.get("action") == "generate" else report_integrity.import_key(payload["privateKeyPem"], session.user["username"])
+        context.store.set_report_signing(record, actor=session.user["username"])
+        return report_integrity.public_state(record)
+
+    @app.delete("/api/report-signing")
+    def report_signing_delete(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        context.store.remove_report_signing(actor=session.user["username"])
+        return report_integrity.public_state(None)
+
+    @app.get("/api/audits/{ident}/comparison")
+    def audit_comparison(ident: str, request: Request, compareId: str | None = None):
+        """REP-06: new, fixed, persisting and reappeared findings between this audit and an earlier comparable one (the previous comparable audit when none is named)."""
+        session_for(request)
+        newer = context.snapshot(ident)
+        runs = context.store.list_runs(10000)
         if compareId:
-            snapshot["comparison"] = compare_runs(context.snapshot(compareId), snapshot)
-            settings["comparison"] = context.snapshot(compareId)
-        if type == "comparison" and not compareId:
-            raise ValueError("Taqqoslash uchun avvalgi auditni tanlang.")
-        if type == "risk_register":
-            snapshot["riskRegister"] = register_of(snapshot)
-        blob, mime, filename = render_report(snapshot, format, settings=settings)
-        context.store.log_event(session.user["username"], "report.exported", ident,
-                               {"format": format, "type": type, "sha256": hashlib.sha256(blob).hexdigest()})
-        return Response(blob, media_type=mime, headers={"Content-Disposition": 'attachment; filename="' + filename + '"', "X-Content-SHA256": hashlib.sha256(blob).hexdigest()})
+            older = context.snapshot(compareId)
+        else:
+            found = previous_comparable(newer, runs)
+            if found is None:
+                return {"comparable": False, "reason": "Taqqoslash mumkin bo‘lgan (xuddi shu turdagi va doiradagi, yakunlangan) oldingi audit saqlanmagan."}
+            older = context.snapshot(found["auditId"])
+        reason = comparison_refusal(older, newer)
+        if reason:
+            return {"comparable": False, "reason": reason}
+        return {"comparable": True, **compare_audits(older, newer, runs)}
+
+    @app.get("/api/audits/{ident}/remediation-plan")
+    def audit_remediation_plan(ident: str, request: Request):
+        """REP-07: what to fix, who owns it, how urgent it is and by when, from the audit's risk register and the operator's workflow records."""
+        session_for(request)
+        run = context.snapshot(ident)
+        return build_plan(run, context.risk_register(run))
 
     @app.get("/api/vault")
     def vault(request: Request):
@@ -1292,11 +1517,38 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
 
     @app.put("/api/compliance")
     async def compliance_put(request: Request):
+        """REP-13/14: save the normative catalogue (documents, clauses, mapping of checks to clauses) as the next immutable numbered version."""
         session = session_for(request, roles={"admin"}, write=True)
-        value = validate_compliance(await body(request))
-        value["version"] = public_settings().get("compliance", DEFAULT_COMPLIANCE).get("version", 1) + 1
-        context.store.save_settings({"compliance": value}, actor=session.user["username"])
-        return value
+        payload = await body(request)
+        reason = payload.pop("changeReason", None)
+        value = validate_compliance(payload)
+        return context.store.save_settings({"compliance": value}, actor=session.user["username"], reason=reason)["compliance"]
+
+    @app.get("/api/compliance/versions")
+    def compliance_versions(request: Request):
+        session_for(request)
+        return {"items": context.store.list_compliance_versions()}
+
+    @app.get("/api/compliance/versions/{version}")
+    def compliance_version(version: int, request: Request):
+        session_for(request)
+        record = context.store.get_compliance_version(version)
+        if record is None:
+            raise KeyError("Versiya topilmadi.")
+        return record
+
+    @app.get("/api/audits/{ident}/compliance")
+    def audit_compliance(ident: str, request: Request, version: int | None = None):
+        """The audit's compliance result: as it was judged (default) or recomputed against another stored version of the catalogue (a view, nothing is stored)."""
+        session_for(request)
+        snapshot = context.snapshot(ident)
+        if version is None:
+            return {**(snapshot.get("compliance") or {}), "recomputed": False, "used": snapshot.get("complianceUsed")}
+        record = context.store.get_compliance_version(version)
+        if record is None:
+            raise KeyError("Versiya topilmadi.")
+        return {**normative.evaluate(snapshot, record["specification"]), "recomputed": True, "used": snapshot.get("complianceUsed"),
+                "note": "Bu audit natijasi tanlangan katalog versiyasi bo‘yicha qayta hisoblangan ko‘rinish; saqlangan audit va uning hisoboti o‘zgarmagan."}
 
     @app.get("/api/compare")
     def compare(request: Request, older: str, newer: str):

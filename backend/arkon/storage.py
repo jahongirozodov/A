@@ -46,7 +46,10 @@ SECRET_FIELDS = {"password", "privateKey", "privateKeyPassword", "privateKeyPass
 # riskasset / mitigation / reassessment (RISK-03/05/06/16) are workflow-layer records: they sit next to the finding workflow and are never part of an audit snapshot.
 # policyversion (SET-09), exception (SET-12) and legalhold (SET-19) are workflow-layer records of the same kind: they never become part of an audit snapshot.
 # asset (SET-17) holds the organisation's report logo; like the others it is encrypted and part of the portable backup.
-COLLECTIONS = {"settings", "runs", "vault", "users", "workflow", "riskasset", "mitigation", "reassessment", "policyversion", "exception", "legalhold", "asset"}
+# normversion (REP-13/14) keeps every saved version of the normative catalogue. reportcopy/reportblob/reportjob/reportapproval/reportexport (REP-01/16/20)
+# keep the immutable copies of generated reports, the automatic-report outcome of an audit, and who approved or exported which version; none is part of a snapshot.
+COLLECTIONS = {"settings", "runs", "vault", "users", "workflow", "riskasset", "mitigation", "reassessment", "policyversion", "exception", "legalhold", "asset",
+               "normversion", "reportcopy", "reportblob", "reportjob", "reportapproval", "reportexport"}
 COMPOSITE_COLLECTIONS = {"workflow", "riskasset", "mitigation", "reassessment"}
 # A Domain Admin password that is not saved to the vault (the default) is kept in memory only, for at most this long.
 SESSION_SECRET_SECONDS = 3600
@@ -395,6 +398,9 @@ class Store:
                 policy_versions.assert_no_secrets(settings["policy"])
                 merged["policy"] = {**settings["policy"], "version": version + 1}
                 new_version = (previous if isinstance(previous, dict) else None, merged["policy"])
+            compliance_record = None
+            if "compliance" in settings:  # REP-13/14: every save of the normative catalogue is the next immutable numbered version
+                compliance_record = self._compliance_version(current, merged, settings["compliance"], actor, reason)
             for key, lower, upper in (("timeoutMs", 100, 10000), ("concurrency", 1, 64), ("maxHosts", 1, 65536),
                                       ("sessionMinutes", 5, 1440), ("retentionDays", 1, 3650), ("knowledgeStaleDays", 1, 365)):
                 val = merged[key]
@@ -417,7 +423,58 @@ class Store:
                 self._append(actor, "policy.version.created", str(record["version"]),
                              {"sha256": record["sha256"], "previousVersion": record["previousVersion"], "changeCount": record["changeCount"],
                               "reason": (reason or "")[:200], "source": record["source"].get("type")})
+            if compliance_record:
+                self._append(actor, "normative.version.created", str(compliance_record["version"]),
+                             {"sha256": compliance_record["sha256"], "previousVersion": compliance_record["previousVersion"], "changeCount": len(compliance_record["changes"]),
+                              "reason": (reason or "")[:200], **compliance_record["counts"]})
             return merged
+
+    # -- REP-13/14: versions of the normative catalogue (documents, clauses, mapping of checks to clauses) -------------------------
+    def _compliance_version(self, current, merged, specification, actor, reason):
+        """Number and store the catalogue being saved (inside the caller's transaction); ``merged["compliance"]`` becomes the numbered, stamped catalogue."""
+        from . import normative
+        from .analysis import DEFAULT_COMPLIANCE
+        previous = current.get("compliance") if isinstance(current.get("compliance"), dict) else None
+        base = previous if previous is not None else DEFAULT_COMPLIANCE
+        specification = normative.validate_specification(specification)
+        number = base.get("version", 1)
+        if self._get("normversion", str(number)) is None:
+            self._put("normversion", str(number), normative.legacy_record(base, "legacy" if previous is not None else "default"))
+        now = utcnow()
+        specification = normative.stamp_manual(base, specification, actor, now)
+        specification["version"] = number + 1
+        merged["compliance"] = specification
+        record = normative.make_version_record(specification, base, by=str(actor)[:128], at=now, reason=reason)
+        self._put("normversion", str(specification["version"]), record)
+        return record
+
+    def _compliance_in_force(self):
+        from .analysis import DEFAULT_COMPLIANCE
+        current = self.get_settings().get("compliance")
+        return (current, "legacy") if isinstance(current, dict) else (DEFAULT_COMPLIANCE, "default")
+
+    def list_compliance_versions(self):
+        """Summaries of every version of the normative catalogue, newest first (the one in force always has an entry)."""
+        from . import normative
+        with self._lock:
+            records = {str(item["version"]): item for item in self._all("normversion") if isinstance(item, dict) and "version" in item}
+            current, kind = self._compliance_in_force()
+            active = current.get("version", 1)
+            if str(active) not in records:
+                records[str(active)] = normative.legacy_record(current, kind)
+            return [{**normative.version_summary(item), "current": item["version"] == active} for item in sorted(records.values(), key=lambda item: item["version"], reverse=True)]
+
+    def get_compliance_version(self, version):
+        """The complete record (with the catalogue as it was) of one version, or None."""
+        from . import normative
+        if type(version) is not int or not 1 <= version <= 1000000:
+            raise ValueError("Muvofiqlik katalogi versiyasi musbat butun son bo‘lsin.")
+        with self._lock:
+            record = self._get("normversion", str(version))
+            current, kind = self._compliance_in_force()
+            if record is None and current.get("version", 1) == version:
+                record = normative.legacy_record(current, kind)
+            return record
 
     # -- SET-09: versions of the organisation policy ----------------------------------------------------------
     def _policy_version_record(self, previous, policy, actor, reason, source):
@@ -506,6 +563,181 @@ class Store:
             if hashlib.sha256(png).hexdigest() != meta.get("sha256") or record.get("sha256") != meta.get("sha256"):
                 return None
             return {"meta": copy.deepcopy(meta), "png": png}
+
+    # -- REP-01/16/17/20: immutable report copies, the automatic-report outcome, approvals, exports and the optional local signing key ----------------
+    REPORT_COPY_MAX = 16 * 1024 * 1024    # one stored copy
+    REPORT_STORE_MAX = 48 * 1024 * 1024   # all stored copies together (they travel in the portable backup, whose limit is 128 MiB)
+
+    def report_storage(self):
+        """Bytes and number of stored report copies against the space set aside for them."""
+        with self._lock:
+            copies = [item for item in self._all("reportcopy") if isinstance(item, dict)]
+            return {"copies": len(copies), "bytes": sum(int((item.get("file") or {}).get("size") or 0) for item in copies), "limitBytes": self.REPORT_STORE_MAX, "copyLimitBytes": self.REPORT_COPY_MAX}
+
+    def next_report_version(self, audit_id, kind, fmt):
+        """The version number the next copy of this audit, report type and format gets: one more than the highest stored (a regeneration is a new version)."""
+        with self._lock:
+            return 1 + max([item.get("version", 0) for item in self._all("reportcopy") if isinstance(item, dict)
+                            and (item.get("auditId"), item.get("type"), item.get("format")) == (audit_id, kind, fmt)] or [0])
+
+    def add_report_copy(self, meta, blob, actor="system"):
+        """Store a generated report as a new immutable copy. A stored copy is never changed or replaced; there is no method that does it."""
+        if not isinstance(meta, dict) or not isinstance(blob, bytes):
+            raise ValueError("Hisobot nusxasi noto‘g‘ri.")
+        ident = _identifier(meta.get("id"), "Hisobot nusxasi ID")
+        if len(blob) > self.REPORT_COPY_MAX:
+            raise ValueError(f"Hisobot hajmi {self.REPORT_COPY_MAX // (1024 * 1024)} MiB chegarasidan katta; nusxa saqlanmadi. Kamroq bo‘lim yoki boshqa format tanlang.")
+        if (meta.get("file") or {}).get("sha256") != hashlib.sha256(blob).hexdigest() or (meta.get("file") or {}).get("size") != len(blob):
+            raise ValueError("Hisobot nusxasi xeshi fayl mazmuniga mos emas.")
+        with self._lock, self._db:
+            if self._get("reportcopy", ident) is not None:
+                raise RuntimeError("Bunday hisobot nusxasi allaqachon bor: saqlangan nusxa o‘zgartirilmaydi.")
+            if meta.get("version") != self.next_report_version(meta.get("auditId"), meta.get("type"), meta.get("format")):
+                raise RuntimeError("Hisobot versiyasi band bo‘lib qoldi. Qayta urinib ko‘ring.")
+            usage = self.report_storage()
+            if usage["bytes"] + len(blob) > self.REPORT_STORE_MAX:
+                raise ValueError("Hisobot nusxalari uchun ajratilgan joy to‘ldi (" + str(self.REPORT_STORE_MAX // (1024 * 1024)) + " MiB). Hisobot saqlanmadi. "
+                                 "Eski auditlarni saqlash siyosati bo‘yicha tozalang yoki kichikroq hisobot yarating.")
+            record = copy.deepcopy(meta)
+            self._put("reportblob", ident, {"base64": base64.b64encode(blob).decode("ascii")})
+            self._put("reportcopy", ident, record)
+            self._append(actor, "report.generated", ident, {"auditId": record.get("auditId"), "type": record.get("type"), "format": record.get("format"), "version": record.get("version"),
+                                                              "sha256": record["file"]["sha256"], "size": len(blob), "trigger": record.get("trigger"),
+                                                              "marking": (record.get("confidentiality") or {}).get("marking"), "signed": (record.get("manifest", {}).get("signature") or {}).get("state") == "signed"})
+            return copy.deepcopy(record)
+
+    def list_report_copies(self, audit_id=None):
+        with self._lock:
+            items = [item for item in self._all("reportcopy") if isinstance(item, dict) and (audit_id is None or item.get("auditId") == audit_id)]
+            return sorted(items, key=lambda item: (str(item.get("generatedAt")), item.get("id")), reverse=True)
+
+    def get_report_copy(self, ident):
+        with self._lock:
+            return self._get("reportcopy", _identifier(ident, "Hisobot nusxasi ID"))
+
+    def get_report_blob(self, ident):
+        """The stored bytes of a copy, checked against the hash written when it was made; a copy that no longer matches is refused, never handed out."""
+        ident = _identifier(ident, "Hisobot nusxasi ID")
+        with self._lock:
+            meta, record = self._get("reportcopy", ident), self._get("reportblob", ident)
+            if meta is None:
+                return None
+            if record is None:
+                raise RuntimeError("Hisobot nusxasining fayli omborda topilmadi: nusxa buzilgan, uni yuklab bo‘lmaydi.")
+            try:
+                blob = base64.b64decode(record["base64"], validate=True)
+            except (KeyError, ValueError, TypeError) as exc:
+                raise RuntimeError("Hisobot nusxasi o‘qilmadi.") from exc
+            if hashlib.sha256(blob).hexdigest() != meta["file"]["sha256"]:
+                raise RuntimeError("Hisobot nusxasi yaxlitligi buzilgan: saqlangan xesh mos kelmadi.")
+            return blob
+
+    def set_report_job(self, audit_id, job):
+        """The outcome of the automatic report of one audit (REP-01); it is replaced when the set is generated again."""
+        with self._lock, self._db:
+            self._put("reportjob", _identifier(audit_id, "Audit ID"), job)
+            return job
+
+    def get_report_job(self, audit_id):
+        with self._lock:
+            return self._get("reportjob", _identifier(audit_id, "Audit ID"))
+
+    def list_report_approvals(self, copy_id=None, audit_id=None):
+        with self._lock:
+            items = [item for item in self._all("reportapproval") if isinstance(item, dict) and (copy_id is None or item.get("copyId") == copy_id) and (audit_id is None or item.get("auditId") == audit_id)]
+            return sorted(items, key=lambda item: (str(item.get("at")), item.get("id")))
+
+    @staticmethod
+    def approval_state(records):
+        """``{"approved": bool, "approval": record or None}`` from the approval and revocation records of one copy (a revocation ends the approval it names)."""
+        revoked = {item.get("of") for item in records if item.get("kind") == "revocation"}
+        active = [item for item in records if item.get("kind") == "approval" and item.get("id") not in revoked]
+        return {"approved": bool(active), "approval": active[-1] if active else None}
+
+    def add_report_approval(self, copy_id, comment, actor):
+        with self._lock, self._db:
+            meta = self._get("reportcopy", _identifier(copy_id, "Hisobot nusxasi ID"))
+            if meta is None:
+                raise KeyError(copy_id)
+            if self.approval_state(self.list_report_approvals(copy_id=copy_id))["approved"]:
+                raise RuntimeError("Bu hisobot versiyasi allaqachon tasdiqlangan. Qayta tasdiqlash uchun avval tasdiqni bekor qiling.")
+            comment = " ".join(str(comment or "").split())[:300]
+            record = {"id": "apr-" + uuid4().hex[:20], "kind": "approval", "copyId": copy_id, "auditId": meta["auditId"], "type": meta["type"], "format": meta["format"], "version": meta["version"],
+                      "sha256": meta["file"]["sha256"], "by": str(actor)[:128], "at": utcnow(), "comment": comment}
+            self._put("reportapproval", record["id"], record)
+            event = self._append(actor, "report.approved", copy_id, {"auditId": meta["auditId"], "type": meta["type"], "format": meta["format"], "version": meta["version"], "sha256": record["sha256"]})
+            return {**record, "eventSeq": event["seq"]}
+
+    def revoke_report_approval(self, copy_id, reason, actor):
+        reason = " ".join(str(reason or "").split())
+        if not 5 <= len(reason) <= 300:
+            raise ValueError("Tasdiqni bekor qilish sababi 5–300 belgi bo‘lishi kerak.")
+        with self._lock, self._db:
+            meta = self._get("reportcopy", _identifier(copy_id, "Hisobot nusxasi ID"))
+            if meta is None:
+                raise KeyError(copy_id)
+            current = self.approval_state(self.list_report_approvals(copy_id=copy_id))["approval"]
+            if current is None:
+                raise RuntimeError("Bu hisobot versiyasida amaldagi tasdiq yo‘q.")
+            record = {"id": "apr-" + uuid4().hex[:20], "kind": "revocation", "of": current["id"], "copyId": copy_id, "auditId": meta["auditId"], "type": meta["type"],
+                      "format": meta["format"], "version": meta["version"], "sha256": meta["file"]["sha256"], "by": str(actor)[:128], "at": utcnow(), "reason": reason}
+            self._put("reportapproval", record["id"], record)
+            event = self._append(actor, "report.approval.revoked", copy_id, {"auditId": meta["auditId"], "version": meta["version"], "approvalId": current["id"], "reason": reason[:200]})
+            return {**record, "eventSeq": event["seq"]}
+
+    def record_report_export(self, copy_id, actor, channel="download"):
+        """One entry in the export history and one in the hash-chained log: format, who, when, hash, and whether this version was approved at that moment."""
+        with self._lock, self._db:
+            meta = self._get("reportcopy", _identifier(copy_id, "Hisobot nusxasi ID"))
+            if meta is None:
+                raise KeyError(copy_id)
+            approved = self.approval_state(self.list_report_approvals(copy_id=copy_id))["approved"]
+            entry = {"id": "exp-" + uuid4().hex[:20], "copyId": copy_id, "auditId": meta["auditId"], "type": meta["type"], "format": meta["format"], "version": meta["version"],
+                     "sha256": meta["file"]["sha256"], "by": str(actor)[:128], "at": utcnow(), "channel": channel, "approvedAtExport": approved,
+                     "marking": (meta.get("confidentiality") or {}).get("marking"), "signed": (meta.get("manifest", {}).get("signature") or {}).get("state") == "signed"}
+            event = self._append(actor, "report.exported", meta["auditId"], {"format": meta["format"], "type": meta["type"], "sha256": entry["sha256"], "copyId": copy_id, "version": meta["version"],
+                                                                              "channel": channel, "approved": approved})
+            entry["eventSeq"] = event["seq"]
+            self._put("reportexport", entry["id"], entry)
+            return entry
+
+    def list_report_exports(self, audit_id=None, copy_id=None):
+        with self._lock:
+            items = [item for item in self._all("reportexport") if isinstance(item, dict) and (audit_id is None or item.get("auditId") == audit_id) and (copy_id is None or item.get("copyId") == copy_id)]
+            return sorted(items, key=lambda item: (str(item.get("at")), item.get("id")), reverse=True)
+
+    def _delete_report_records(self, audit_id):
+        """The report copies, approvals, exports and automatic-report outcome of an audit that retention removes (inside the caller's transaction)."""
+        count = 0
+        for collection in ("reportcopy", "reportapproval", "reportexport"):
+            for item in self._all(collection):
+                if isinstance(item, dict) and item.get("auditId") == audit_id:
+                    self._db.execute("DELETE FROM records WHERE collection=? AND id=?", (collection, item["id"]))
+                    if collection == "reportcopy":
+                        self._db.execute("DELETE FROM records WHERE collection='reportblob' AND id=?", (item["id"],))
+                        count += 1
+        self._db.execute("DELETE FROM records WHERE collection='reportjob' AND id=?", (audit_id,))
+        return count
+
+    # The local signing key (REP-17, optional): without it a report is "not signed" and says so. The private key never leaves the encrypted store.
+    def get_report_signing(self):
+        """The stored signing key record (private key included, for the signer only) or None."""
+        with self._lock:
+            return self._get("asset", "report-signing-key")
+
+    def set_report_signing(self, record, actor="system"):
+        with self._lock, self._db:
+            self._put("asset", "report-signing-key", record)
+            self._append(actor, "report.signing.configured", "report-signing-key", {"fingerprint": record["fingerprint"], "origin": record.get("origin")})
+            return record
+
+    def remove_report_signing(self, actor="system"):
+        with self._lock, self._db:
+            current = self._get("asset", "report-signing-key")
+            self._db.execute("DELETE FROM records WHERE collection='asset' AND id='report-signing-key'")
+            if current:
+                self._append(actor, "report.signing.removed", "report-signing-key", {"fingerprint": current.get("fingerprint")})
+            return current is not None
 
     # -- VUL-16: written permission records for V2 safe confirmation ----------------------------------------
     def list_v2_permissions(self):
@@ -1202,6 +1434,8 @@ class Store:
                 for version in self._all("reassessment"):
                     if version.get("auditId") in removed:
                         self._db.execute("DELETE FROM records WHERE collection='reassessment' AND id=?", (f"{version['auditId']}:{version['version']}",))
+                for ident in deleted:
+                    self._delete_report_records(ident)
             result = {"deletedCount": len(deleted), "deletedIds": deleted, "retainedRunning": retained_running, "retainedLegalHold": held,
                       "cutoff": cutoff.isoformat().replace("+00:00", "Z"), "retentionDays": days}
             self._append(actor, "retention.pruned", details={key: value for key, value in result.items() if key != "deletedIds"})
@@ -1377,9 +1611,10 @@ class Store:
                         self._db.execute("DELETE FROM records WHERE collection='reassessment' AND id=?", (f"{ident}:{version['version']}",))
                         reassessments += 1
                 workflow_deleted += removed
+                report_copies = self._delete_report_records(ident)
                 deleted.append((kind, ident))
                 self._append(actor, "retention.deleted", ident, {"class": kind, "sha256": item["sha256"], "finishedAt": item["finishedAt"], "source": item["source"],
-                                                                 "workflowRecords": removed, "archived": archived, "archiveSha256": request["archiveSha256"]})
+                                                                 "workflowRecords": removed, "reportCopies": report_copies, "archived": archived, "archiveSha256": request["archiveSha256"]})
             per_class = {kind: sum(1 for entry in deleted if entry[0] == kind) for kind in selected}
             result = {"deletedCount": len(deleted), "deletedIds": [ident for _, ident in deleted][:200], "perClass": per_class, "workflowRecordsDeleted": workflow_deleted,
                       "reassessmentsDeleted": reassessments, "blockedByHold": sum(plan["classes"][kind]["blockedByHold"] for kind in selected),

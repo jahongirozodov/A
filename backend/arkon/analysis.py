@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime, timezone
 
+from . import normative
 from .camera_links import apply_camera_links
 from .risk_assess import assess_snapshot
 from .risk_model import ALGORITHM, DEFAULT_REMEDIATION_DAYS, LEVELS, MATRIX, assess as risk_for, fingerprint as risk_model_fingerprint
@@ -54,37 +55,8 @@ def check_metrics(snapshot):
 
 
 def compliance_for(snapshot, specification):
-    results = []
-    for requirement in specification.get("requirements", []):
-        identifiers = set(requirement.get("checkIds", []))
-        selected = set(requirement.get("deviceIds", []))
-        targets = [d for d in snapshot.get("devices", []) if not selected or d.get("id") in selected]
-        observed = [c for d in targets for c in d.get("checks", []) if c.get("id", c.get("code")) in identifiers]
-        missing = [{"deviceId": d.get("id"), "checkId": ident} for d in targets for ident in identifiers
-                   if not any(c.get("id", c.get("code")) == ident for c in d.get("checks", []))]
-        missing.extend({"deviceId": ident, "checkId": "*"} for ident in selected if ident not in {d.get("id") for d in targets})
-        missing_targets = 0 if selected else max(0, snapshot.get("coverage", {}).get("planned", len(targets)) - len(targets))
-        states = {str(c.get("status", c.get("outcome", "not_checked"))).lower() for c in observed}
-        if requirement.get("applicable") is False:
-            status = "not_applicable"
-        elif states & {"finding", "failed", "fail"}:
-            status = "finding"
-        elif not observed or not identifiers or missing or missing_targets or not states <= {"compliant", "passed", "pass", "finding", "failed", "fail", "not_applicable"}:
-            status = "not_checked"
-        elif states and states <= {"not_applicable"}:
-            status = "not_applicable"
-        else:
-            status = "compliant"
-        results.append({**requirement, "status": status, "observations": len(observed),
-                        "missingChecks": missing, "unobservedTargets": missing_targets,
-                        "coverageComplete": bool(observed) and not missing and not missing_targets
-                        and states <= {"compliant", "passed", "pass", "finding", "failed", "fail", "not_applicable"}})
-    known = sum(r["status"] in {"compliant", "finding"} for r in results)
-    passed = sum(r["status"] == "compliant" for r in results)
-    return {"version": specification.get("version", 1), "documents": specification.get("documents", []),
-            "requirements": results, "known": known, "compliant": passed,
-            "percentage": round(passed / known * 100, 1) if known else None,
-            "note": "Faqat kiritilgan va dalil bilan tekshirilgan bandlar. Sertifikatlash xulosasi emas."}
+    """REP-05/15: the four-state result of the organisation's normative catalogue for one audit (see ``normative.evaluate``)."""
+    return normative.evaluate(snapshot, specification)
 
 
 def _inputs_summary(inputs):
@@ -158,7 +130,10 @@ def enrich(snapshot, settings, risk_inputs=None):
     result["webServices"] = web_services(result, records)
     result["policy"] = deepcopy(policy)
     result["policyUsed"] = used_block(policy)  # SET-09: which version of the policy this result was judged with
-    result["compliance"] = compliance_for(result, settings.get("compliance", DEFAULT_COMPLIANCE))
+    specification = settings.get("compliance", DEFAULT_COMPLIANCE)
+    result["compliance"] = compliance_for(result, specification)
+    result["complianceUsed"] = {"version": result["compliance"]["version"], "sha256": result["compliance"]["sha256"],  # REP-14: which version of the clause mapping judged this audit
+                                "documents": [item.get("name") or item.get("title") or item.get("id") for item in result["compliance"]["documents"] if isinstance(item, dict)][:20]}
     return result
 
 
@@ -223,23 +198,5 @@ def validate_policy(policy):
 
 
 def validate_compliance(value):
-    if not isinstance(value, dict) or not isinstance(value.get("requirements", []), list) or not isinstance(value.get("documents", []), list):
-        raise ValueError("Hujjatlar va talablar ro‘yxat ko‘rinishida beriladi.")
-    if len(value.get("requirements", [])) > 2000 or len(value.get("documents", [])) > 100:
-        raise ValueError("Muvofiqlik katalogi juda katta.")
-    if type(value.get("version", 1)) is not int or not 1 <= value.get("version", 1) <= 1000000:
-        raise ValueError("Muvofiqlik versiyasi musbat butun son bo‘lsin.")
-    for document in value.get("documents", []):
-        if not isinstance(document, dict) or any(not isinstance(v, (str, int, bool, type(None))) for v in document.values()):
-            raise ValueError("Normativ hujjat maydonlari oddiy matn bo‘lishi kerak.")
-    ids = set()
-    for r in value.get("requirements", []):
-        if not isinstance(r, dict) or not isinstance(r.get("id"), str) or not 1 <= len(r["id"]) <= 128 or not isinstance(r.get("title"), str) or not 1 <= len(r["title"]) <= 1000 or r["id"] in ids:
-            raise ValueError("Har bir bandning yagona ID va nomi bo‘lishi kerak.")
-        for field in ("checkIds", "deviceIds"):
-            if not isinstance(r.get(field, []), list) or len(r.get(field, [])) > 1000 or any(not isinstance(x, str) or not 1 <= len(x) <= 128 for x in r.get(field, [])):
-                raise ValueError(field + " qisqa matnlar ro‘yxati bo‘lishi kerak.")
-        if "applicable" in r and type(r["applicable"]) is not bool:
-            raise ValueError("applicable true yoki false bo‘lishi kerak.")
-        ids.add(r["id"])
-    return deepcopy(value)
+    """REP-13/14: the normalised normative catalogue (documents and clauses with their mapping to checks); ``ValueError`` for anything inconsistent."""
+    return normative.validate_specification(value)

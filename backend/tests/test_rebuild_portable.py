@@ -208,6 +208,11 @@ class RealSourcePackagingTests(unittest.TestCase):
         "netsource", "credential_probe", "report_template", "retention", "license_state",
     )
 
+    REPORT_MODULES = (
+        "normative", "audit_comparison", "remediation_plan", "report_sections", "report_topology",
+        "report_masking", "report_integrity", "report_service",
+    )
+
     @classmethod
     def packaged(cls):
         spec = importlib.util.spec_from_file_location("rebuild_portable_under_test", SCRIPT)
@@ -238,6 +243,11 @@ class RealSourcePackagingTests(unittest.TestCase):
             (root / "baselines").mkdir()
             with self.assertRaises((ValueError, FileNotFoundError, OSError)):
                 module.app_files(root)
+
+    def test_report_and_normative_modules_are_packaged(self):
+        names = self.packaged()
+        for module in self.REPORT_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
 
     def test_risk_and_connection_modules_are_packaged(self):
         names = self.packaged()
