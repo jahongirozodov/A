@@ -20,6 +20,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
+from . import i18n
 from .storage import canonical, utcnow
 
 MANIFEST_KIND = "arkon-report-manifest"
@@ -85,7 +86,7 @@ def build_manifest(*, copy_meta: dict, content: bytes, signing_record=None) -> d
     """The manifest of one report file. ``copy_meta`` holds the id, audit, type, format, version, time, author, trigger, hashes, versions, marking, masking and options."""
     manifest = {"manifestKind": MANIFEST_KIND, "manifestVersion": MANIFEST_VERSION,
                 **{key: copy_meta[key] for key in ("reportId", "auditId", "reportType", "format", "version", "generatedAt", "generatedBy", "trigger", "source", "versions", "confidentiality",
-                                                   "masking", "options") if key in copy_meta},
+                                                   "masking", "options", "language", "untranslated") if key in copy_meta},
                 "file": {"name": copy_meta["file"]["name"], "mime": copy_meta["file"]["mime"], "size": len(content), "sha256": sha256_hex(content)}}
     if signing_record:
         private = serialization.load_pem_private_key(signing_record["pem"].encode("ascii"), password=None)
@@ -149,13 +150,15 @@ def verify(manifest, content: bytes | None = None, *, trusted_public_key: str | 
 def build_package(manifest: dict, content: bytes) -> bytes:
     """A ZIP with the report file, its manifest and a short instruction: what a recipient needs to verify the file without ARKON."""
     name = manifest["file"]["name"]
-    readme = ("ARKON hisobot paketi\n====================\n\n"
-              f"Fayl: {name}\nSHA-256: {manifest['file']['sha256']}\n\n"
-              "Tekshirish: faylning SHA-256 xeshini hisoblang (masalan, Windowsda: certutil -hashfile <fayl> SHA256; Linuxda: sha256sum <fayl>) va manifest.json ichidagi "
-              "file.sha256 bilan solishtiring. Mos kelmasa, fayl o‘zgartirilgan.\n"
-              + ("Imzo: manifest.json ichida Ed25519 imzosi bor. Uni ARKON ichidagi «Yaxlitlikni tekshirish» yoki scripts/verify_report.py bilan tekshiring.\n"
-                 if manifest["signature"].get("state") == "signed" else "Imzo: hisobot imzolanmagan (mahalliy imzo kaliti sozlanmagan).\n")
-              + "SHA-256 xesh sertifikat emas va muallifni isbotlamaydi.\n")
+    lang = i18n.normalise(manifest.get("language")) or i18n.DEFAULT  # REP-10: the read-me is in the language of the report it accompanies
+    signed = manifest["signature"].get("state") == "signed"
+    readme = (i18n.fmt("ARKON hisobot paketi", lang) + "\n====================\n\n"
+              + i18n.fmt("Fayl: {0}", lang, name) + "\n" + i18n.fmt("SHA-256: {0}", lang, manifest["file"]["sha256"]) + "\n\n"
+              + i18n.fmt("Tekshirish: faylning SHA-256 xeshini hisoblang (masalan, Windowsda: certutil -hashfile <fayl> SHA256; Linuxda: sha256sum <fayl>) va manifest.json ichidagi "
+                         "file.sha256 bilan solishtiring. Mos kelmasa, fayl o‘zgartirilgan.", lang) + "\n"
+              + (i18n.fmt("Imzo: manifest.json ichida Ed25519 imzosi bor. Uni ARKON ichidagi «Yaxlitlikni tekshirish» yoki scripts/verify_report.py bilan tekshiring.", lang) + "\n"
+                 if signed else i18n.fmt("Imzo: hisobot imzolanmagan (mahalliy imzo kaliti sozlanmagan).", lang) + "\n")
+              + i18n.fmt("SHA-256 xesh sertifikat emas va muallifni isbotlamaydi.", lang) + "\n")
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(name, content)

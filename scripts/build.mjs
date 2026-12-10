@@ -41,8 +41,10 @@ let css=read('src/styles.css')+'\n'+read('src/audit-workspace.css')+'\n'+read('s
 for(const w of [400,500,600,700])css=css.replaceAll(`{{FONT_INTER_${w}}}`,data(`assets/fonts/Inter-${w}.woff2`,'font/woff2'));
 for(const w of [600,700])css=css.replaceAll(`{{FONT_DISPLAY_${w}}}`,data(`assets/fonts/Rajdhani-${w}.woff2`,'font/woff2'));
 for(const w of [400,500])css=css.replaceAll(`{{FONT_MONO_${w}}}`,data(`assets/fonts/JetBrainsMono-${w}.woff2`,'font/woff2'));
+// Cyrillic (ru): bundled Open Sans woff, referenced from three @font-face rules limited to the Cyrillic range
+for(const [w,file] of [[400,'Regular'],[600,'Semibold'],[700,'Bold']])css=css.replaceAll(`{{FONT_CYR_${w}}}`,data(`assets/fonts/OpenSans-${file}.woff`,'font/woff'));
 let html=read('src/index.template.html');
-for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),ATLAS:read('src/atlas.js'),...atlasTokens,FONT_LICENSE:read('assets/fonts/Inter-LICENSE.txt')+'\n'+read('assets/fonts/JetBrainsMono-LICENSE.txt')+'\n'+read('assets/fonts/Rajdhani-LICENSE.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
+for(const [key,value] of Object.entries({STYLES:css,ICONS:iconSource,I18N:read('src/i18n.js'),I18N_RU:read('src/i18n-ru.js'),AUDIT_ADAPTER:read('src/audit-adapter.js'),AUDIT_VIEW:read('src/audit-view.js'),APP:read('src/app.js'),ATLAS:read('src/atlas.js'),...atlasTokens,FONT_LICENSE:read('assets/fonts/Inter-LICENSE.txt')+'\n'+read('assets/fonts/JetBrainsMono-LICENSE.txt')+'\n'+read('assets/fonts/Rajdhani-LICENSE.txt')+'\n'+read('assets/fonts/OpenSans-LICENSE.txt')}))html=html.replaceAll(`{{${key}}}`,()=>value);
 html=html.replace(/\{\{icon:([a-z]+)\}\}/g,(_,name)=>icon(name));
 html=html.replace('</body>','<script>'+read('src/backend-client.js')+'</script>\n<script>'+read('src/settings-panels.js')+'</script>\n<script>'+read('src/report-panels.js')+'</script>\n<script>'+read('src/desktop-runtime.js')+'</script>\n</body>');
 if(/\{\{[A-Za-z_:]+\}\}/.test(html))throw new Error('Unresolved build token');

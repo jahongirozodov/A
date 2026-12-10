@@ -15,7 +15,7 @@ import re
 import threading
 
 from .configuration_evidence import DEVICE_CONFIGURATION_FORMAT, configuration_snapshot_format, is_configuration_snapshot
-from . import report_masking, report_sections, report_template, report_topology
+from . import i18n, report_masking, report_sections, report_template, report_topology
 from .inventory_identity import normalize_mac
 from .remediation_plan import build_plan
 from .storage import canonical, utcnow
@@ -43,6 +43,29 @@ def _safe_cell(value):
     if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
         return "'" + value
     return value
+
+
+def _language(settings, template):
+    """REP-10: the language of this report: the request's choice, else the template's default, else Uzbek. An unknown code is refused by the caller, never ignored."""
+    return i18n.normalise(settings.get("reportLanguage")) or i18n.normalise(template.get("defaultLanguage")) or i18n.DEFAULT
+
+
+def _t(ctx, text):
+    """A heading, label or fixed sentence of the report in its language (it must have an entry: the tests run with ``i18n.STRICT``)."""
+    lang = ctx.get("lang", i18n.DEFAULT)
+    return text if lang == i18n.DEFAULT else i18n.tr(text, lang, misses=ctx.get("misses"), required=True)
+
+
+def _data_t(ctx, value):
+    """Text carried from the stored audit (titles, reasons, recommendations): translated when the catalogue knows it, otherwise shown as stored and counted."""
+    lang = ctx.get("lang", i18n.DEFAULT)
+    return value if lang == i18n.DEFAULT or not isinstance(value, str) else i18n.tr(value, lang, misses=ctx.get("misses"))
+
+
+def _localize_tables(ctx, tables):
+    if ctx.get("lang", i18n.DEFAULT) == i18n.DEFAULT:
+        return tables
+    return [(_t(ctx, title), [_t(ctx, header) for header in headers], [[_data_t(ctx, cell) for cell in row] for row in rows]) for title, headers, rows in tables]
 
 
 def _findings(snapshot):
@@ -248,10 +271,35 @@ def _context(snapshot, settings):
     left_out = report_template.hidden_titles(template, [title for title, *_ in _all_tables(ctx)])  # SET-17: a section the template drops is named, never silent
     if left_out:
         ctx["limitations"].append(report_template.disabled_note(left_out))
+    ctx["lang"], ctx["misses"] = _language(settings, template), set()
+    if ctx["lang"] != i18n.DEFAULT:
+        _localize_context(ctx)
     return ctx
 
 
+def _localize_context(ctx):
+    """REP-10: the report was built in Uzbek (the source of truth, so that every rule that looks at a heading or a number sees what it always saw); here its fixed
+    texts are put into the report's language once. Headings and cells of the tables are translated when they are read (``_tables``, ``_summary``)."""
+    lang = ctx["lang"]
+    ctx["title"] = _t(ctx, ctx["title"])
+    ctx["requisites"] = [(_t(ctx, label), value) for label, value in ctx["requisites"]]
+    ctx["organization"] = i18n.tr(ctx["organization"], lang)  # only the product's own placeholder text has an entry; the organisation's name is never changed
+    ctx["marking"] = i18n.tr(ctx["marking"], lang)  # the markings the product offers; an organisation's own wording has no entry and stays as typed
+    ctx["markingNotice"] = i18n.tr(ctx["markingNotice"], lang)
+    ctx["limitations"] = [_data_t(ctx, item) for item in ctx["limitations"]]
+    _summary(ctx), _tables(ctx)  # one pass to learn which texts have no entry yet; the report then says so itself (never silently Uzbek inside a Russian report)
+    if ctx["misses"]:
+        ctx["limitations"].append(i18n.fallback_note(len(ctx["misses"]), lang))
+
+
 def _summary(ctx):
+    rows = _summary_rows(ctx)
+    if ctx.get("lang", i18n.DEFAULT) == i18n.DEFAULT:
+        return rows
+    return [(_t(ctx, label), _data_t(ctx, value)) for label, value in rows]
+
+
+def _summary_rows(ctx):
     run, coverage = ctx["snapshot"], ctx["coverage"]
     evidence_format = configuration_snapshot_format(run)
     source = run.get("source", "unknown")
@@ -425,7 +473,7 @@ def _tables(ctx):
     """The tables of this report, without the sections the organisation's template leaves out (SET-17)."""
     tables = _all_tables(ctx)
     hidden = set(report_template.hidden_titles(ctx.get("template"), [title for title, *_ in tables]))
-    return [item for item in tables if item[0] not in hidden]
+    return _localize_tables(ctx, [item for item in tables if item[0] not in hidden])
 
 
 def _all_tables(ctx):
@@ -606,20 +654,20 @@ def _html_logo(ctx):
     if not ctx.get("logo"):
         return ""
     data = base64.b64encode(ctx["logo"]).decode("ascii")
-    return f"<img class='org-logo' src='data:image/png;base64,{data}' alt='{escape(ctx['organization'])} logotipi'>"
+    return f"<img class='org-logo' src='data:image/png;base64,{data}' alt='{escape(ctx['organization'])} {escape(_t(ctx, 'logotipi'))}'>"
 
 
 def _html(ctx):
     def table(headers, rows):
         return "<div class='table-wrap'><table><thead><tr>" + "".join(f"<th>{escape(_plain(h))}</th>" for h in headers) + "</tr></thead><tbody>" + (
-            "".join("<tr>" + "".join(f"<td>{escape(_plain(cell))}</td>" for cell in row) + "</tr>" for row in rows) or f"<tr><td colspan='{len(headers)}'>Yozuv yo‘q.</td></tr>") + "</tbody></table></div>"
+            "".join("<tr>" + "".join(f"<td>{escape(_plain(cell))}</td>" for cell in row) + "</tr>" for row in rows) or f"<tr><td colspan='{len(headers)}'>{escape(_t(ctx, 'Yozuv yo‘q.'))}</td></tr>") + "</tbody></table></div>"
     sections = "".join(f"<section><h2>{escape(title)}</h2>{table(headers, rows)}</section>" for title, headers, rows in _tables(ctx))
     summary = "".join(f"<div><dt>{escape(label)}</dt><dd>{escape(_plain(value))}</dd></div>" for label, value in _summary(ctx))
     limitations = "".join(f"<li>{escape(item)}</li>" for item in ctx["limitations"])
     banner = f"<div class='marking' role='note'>{escape(ctx['marking'])}</div>" if ctx.get("marking") else ""
     requisites = ("<p class='requisites'>" + " · ".join(f"{escape(label)}: {escape(value)}" for label, value in ctx["requisites"]) + "</p>") if ctx.get("requisites") else ""
-    copy_line = f"<br>Hisobot nusxasi: {escape(str(ctx['copy']['id']))} · versiya {escape(str(ctx['copy']['version']))}" if ctx.get("copy") and ctx["copy"].get("id") else ""
-    return ("<!doctype html><html lang='uz'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+    copy_line = f"<br>{escape(_t(ctx, 'Hisobot nusxasi'))}: {escape(str(ctx['copy']['id']))} · {escape(_t(ctx, 'versiya'))} {escape(str(ctx['copy']['version']))}" if ctx.get("copy") and ctx["copy"].get("id") else ""
+    return ("<!doctype html><html lang='" + ctx["lang"] + "'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">"
             f"<title>ARKON — {escape(ctx['title'])}</title>"
             "<style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#edf0f4;color:#172b3d;font:14px/1.55 'Segoe UI',Arial,sans-serif}"
@@ -634,8 +682,8 @@ def _html(ctx):
             "@media print{body{background:white}main{border:0;margin:0;padding:10mm;max-width:none}thead{display:table-header-group}tr{break-inside:avoid}.table-wrap{overflow:visible}h2{break-after:avoid}}"
             "@media(max-width:700px){main{margin:0;padding:18px}dl{grid-template-columns:1fr 1fr}}</style></head><body><main>"
             f"{banner}<header>{_html_logo(ctx)}<div class='brand'>ARKON / AUDIT</div><h1>{escape(ctx['title'])}</h1><p>{escape(ctx['organization'])} · {escape(ctx['generatedAt'])}</p>{requisites}</header>"
-            f"<dl>{summary}</dl>{sections}<section class='limitations'><h2>Qamrov va cheklovlar</h2><ul>{limitations}</ul></section>"
-            f"<footer>Snapshot SHA-256: {ctx['sha256']}{copy_line}<br>Hisobot qayd etilgan dalillardan yaratilgan. SHA-256 xesh raqamli imzo yoki sertifikat emas.</footer>{banner}</main></body></html>").encode("utf-8")
+            f"<dl>{summary}</dl>{sections}<section class='limitations'><h2>{escape(_t(ctx, 'Qamrov va cheklovlar'))}</h2><ul>{limitations}</ul></section>"
+            f"<footer>{escape(_t(ctx, 'Snapshot SHA-256'))}: {ctx['sha256']}{copy_line}<br>{escape(_t(ctx, 'Hisobot qayd etilgan dalillardan yaratilgan. SHA-256 xesh raqamli imzo yoki sertifikat emas.'))}</footer>{banner}</main></body></html>").encode("utf-8")
 
 
 def _csv(ctx):
@@ -653,7 +701,7 @@ def _csv(ctx):
         for row in rows:
             writer.writerow([_safe_cell(cell) for cell in row])
     writer.writerow([])
-    writer.writerow(["Qamrov va cheklovlar"])
+    writer.writerow([_t(ctx, "Qamrov va cheklovlar")])
     for item in ctx["limitations"]:
         writer.writerow([_safe_cell(item)])
     if ctx.get("marking"):
@@ -667,7 +715,7 @@ def _xlsx(ctx):
     from openpyxl.utils import get_column_letter
     workbook = Workbook()
     workbook.remove(workbook.active)
-    sheets = [("Xulosa", ["Maydon", "Qiymat"], _summary(ctx))] + _tables(ctx) + [("Cheklovlar", ["Qamrov va cheklovlar"], [[item] for item in ctx["limitations"]])]
+    sheets = [(_t(ctx, "Xulosa"), [_t(ctx, "Maydon"), _t(ctx, "Qiymat")], _summary(ctx))] + _tables(ctx) + [(_t(ctx, "Cheklovlar"), [_t(ctx, "Qamrov va cheklovlar")], [[item] for item in ctx["limitations"]])]
     for title, headers, rows in sheets:
         sheet = workbook.create_sheet(title[:31])
         sheet.append(headers)
@@ -728,7 +776,7 @@ def _docx(ctx):
     for title, headers, rows in _tables(ctx):
         document.add_heading(title, 1)
         if not rows:
-            document.add_paragraph("Yozuv yo‘q.")
+            document.add_paragraph(_t(ctx, "Yozuv yo‘q."))
             continue
         if len(headers) <= 5:
             table = document.add_table(rows=1, cols=len(headers))
@@ -746,10 +794,10 @@ def _docx(ctx):
                     paragraph = document.add_paragraph()
                     paragraph.add_run(label + ": ").bold = True
                     paragraph.add_run(_plain(value))
-    document.add_heading("Qamrov va cheklovlar", 1)
+    document.add_heading(_t(ctx, "Qamrov va cheklovlar"), 1)
     for item in ctx["limitations"]:
         document.add_paragraph(item, style="List Bullet")
-    document.add_paragraph("SHA-256 xesh raqamli imzo yoki sertifikat emas.")
+    document.add_paragraph(_t(ctx, "SHA-256 xesh raqamli imzo yoki sertifikat emas."))
     document.core_properties.title = ctx["title"]
     document.core_properties.author = "ARKON"
     output = io.BytesIO()
@@ -812,7 +860,7 @@ def _pdf(ctx):
     if ctx.get("requisites"):
         story.append(paragraph(" · ".join(f"{label}: {value}" for label, value in ctx["requisites"]), "ArkonSmall"))
     long_summary = [(k, _plain(v)) for k, v in _summary(ctx) if len(_plain(v)) > 1200]
-    summary = [[paragraph(k, "ArkonSmall"), paragraph("Ko‘p qiymatli maydon; batafsil qiymat quyida keltirilgan." if len(_plain(v)) > 1200 else v, "ArkonSmall")] for k, v in _summary(ctx)]
+    summary = [[paragraph(k, "ArkonSmall"), paragraph(_t(ctx, "Ko‘p qiymatli maydon; batafsil qiymat quyida keltirilgan.") if len(_plain(v)) > 1200 else v, "ArkonSmall")] for k, v in _summary(ctx)]
     table = Table(summary, colWidths=[50 * mm, 126 * mm], hAlign="LEFT")
     table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eef4f3")),
                                ("BOX", (0, 0), (-1, -1), .4, colors.HexColor("#d1dfdf")),
@@ -826,7 +874,7 @@ def _pdf(ctx):
     for title, headers, rows in _tables(ctx):
         story.append(paragraph(title, "ArkonH2"))
         if not rows:
-            story.append(paragraph("Yozuv yo‘q."))
+            story.append(paragraph(_t(ctx, "Yozuv yo‘q.")))
         for index, row in enumerate(rows, 1):
             story.append(paragraph(f"{index}. {_plain(row[1] if len(row) > 1 else row[0])}", "ArkonH2"))
             for label, value in zip(headers, row):
@@ -834,16 +882,16 @@ def _pdf(ctx):
                 # Split long evidence into independent flowables to avoid oversized rows.
                 for offset in range(0, len(text), 1800):
                     story.append(paragraph(text[offset:offset + 1800]))
-    story.append(paragraph("Qamrov va cheklovlar", "ArkonH2"))
+    story.append(paragraph(_t(ctx, "Qamrov va cheklovlar"), "ArkonH2"))
     for item in ctx["limitations"]:
         story.append(paragraph("• " + item))
     story.append(Spacer(1, 4 * mm))
-    story.append(paragraph("SHA-256 xesh raqamli imzo yoki sertifikat emas.", "ArkonSmall"))
+    story.append(paragraph(_t(ctx, "SHA-256 xesh raqamli imzo yoki sertifikat emas."), "ArkonSmall"))
     def footer(canvas, doc):
         canvas.saveState()
         canvas.setFont("ArkonText", 7)
         canvas.setFillColor(colors.HexColor("#668090"))
-        canvas.drawString(17 * mm, 10 * mm, "ARKON • " + str(ctx["snapshot"].get("auditId", ""))[:70] + (f" • nusxa v{ctx['copy']['version']}" if ctx.get("copy") and ctx["copy"].get("version") else ""))
+        canvas.drawString(17 * mm, 10 * mm, "ARKON • " + str(ctx["snapshot"].get("auditId", ""))[:70] + (f" • {_t(ctx, 'nusxa')} v{ctx['copy']['version']}" if ctx.get("copy") and ctx["copy"].get("version") else ""))
         canvas.drawRightString(193 * mm, 10 * mm, str(doc.page))
         if ctx.get("marking"):  # REP-17: the marking is on every page, top and bottom
             canvas.setFont("ArkonBold", 8)
@@ -857,7 +905,11 @@ def _pdf(ctx):
 
 def _topology_scene(ctx):
     scene_ctx = {**ctx, "masking": report_masking.describe(ctx["masking"])[0] if report_masking.describe(ctx["masking"]) else ""}
-    return report_topology.build_scene(scene_ctx)
+    if ctx.get("lang", i18n.DEFAULT) != i18n.DEFAULT:  # REP-10: the drawing's own texts (title, legend, status names, notes) are translated before they are measured
+        scene_ctx["tr"] = lambda value: _data_t(ctx, value)
+    scene = report_topology.build_scene(scene_ctx)
+    scene["label"] = _t(ctx, "Audit kuzatuv xaritasi")
+    return scene
 
 
 def _svg(ctx):
@@ -877,18 +929,21 @@ def render_with_info(snapshot, fmt, settings=None):
     if fmt in {"svg", "png"} and is_configuration_snapshot(snapshot):
         raise ValueError("Oflayn konfiguratsiya dalilidan tarmoq topologiyasi shakllanmaydi.")
     if fmt == "json":
-        content = json.dumps({"reportSchemaVersion": "1.1", "reportType": ctx["kind"], "title": ctx["title"],
+        lang = ctx["lang"]
+        content = json.dumps({"reportSchemaVersion": "1.1", "reportType": ctx["kind"], "title": ctx["title"], "language": lang,
+                              "textLanguages": {"report": lang, "snapshot": "uz"},
                               "generatedAt": ctx["generatedAt"], "organization": ctx["organization"],
                               "requisites": {label: value for label, value in ctx["requisites"]}, "logoSha256": (ctx["logoInfo"] or {}).get("sha256") if ctx.get("logoInfo") else None,
                               "confidentiality": {"marking": ctx["marking"] or None, "notice": ctx["markingNotice"] or None},
-                              "masking": ctx["masking"], "signing": ctx["signing"], "copy": ctx["copy"],
+                              "masking": i18n.tree(ctx["masking"], lang, misses=ctx["misses"]), "signing": ctx["signing"], "copy": ctx["copy"],
                               "sections": {"mandatory": list(report_template.MANDATORY_KEYS), "content": ctx["sectionKeys"]},
                               "snapshotSha256": ctx["sha256"], "reportDataSha256": ctx["reportDataSha256"], "maskedDataSha256": ctx["maskedDataSha256"],
                               "hashDefinitions": {"snapshotSha256": "SHA-256 of canonical immutable snapshot, excluding workflow/export overlays",
                                                   "reportDataSha256": "SHA-256 of canonical JSON snapshot field as exported, including current workflow and comparison context",
                                                   "maskedDataSha256": "SHA-256 of the canonical snapshot after masking (null when nothing is masked); the other two hashes are of the unmasked audit"},
                               "limitations": ctx["limitations"],
-                              "comparison": ctx["comparison"], "baselineId": ctx["baselineId"], "auditComparison": ctx["comparisonResult"], "comparisonNote": ctx["comparisonNote"], "remediationPlan": ctx["plan"],
+                              "comparison": ctx["comparison"], "baselineId": ctx["baselineId"], "auditComparison": i18n.tree(ctx["comparisonResult"], lang, misses=ctx["misses"]), "comparisonNote": _data_t(ctx, ctx["comparisonNote"]),
+                              "remediationPlan": i18n.tree(ctx["plan"], lang, misses=ctx["misses"]),
                               "complianceSummary": (ctx["complianceResult"] or ctx["snapshot"].get("compliance") or {}).get("summary") if isinstance((ctx["complianceResult"] or ctx["snapshot"].get("compliance")), dict) else None,
                               "snapshot": ctx["snapshot"]},
                              ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
@@ -899,13 +954,13 @@ def render_with_info(snapshot, fmt, settings=None):
             "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "pdf": "application/pdf", "svg": "image/svg+xml", "png": "image/png"}[fmt]
     ident = re.sub(r"[^A-Za-z0-9_.-]", "_", str(snapshot.get("auditId") or snapshot.get("id") or "audit"))[:100]
-    version = f"_v{ctx['copy']['version']}" if ctx.get("copy") and ctx["copy"].get("version") else ""
+    version = (f"_v{ctx['copy']['version']}" if ctx.get("copy") and ctx["copy"].get("version") else "") + ("" if ctx["lang"] == i18n.DEFAULT else "_" + ctx["lang"])
     compliance = ctx["complianceResult"] or (ctx["snapshot"].get("compliance") if isinstance(ctx["snapshot"].get("compliance"), dict) else None) or {}
     info = {"kind": ctx["kind"], "title": ctx["title"], "organization": ctx["organization"], "snapshotSha256": ctx["sha256"], "reportDataSha256": ctx["reportDataSha256"],
             "maskedDataSha256": ctx["maskedDataSha256"], "marking": ctx["marking"] or None, "notice": ctx["markingNotice"] or None,
             "masking": {key: ctx["masking"][key] for key in ("ip", "hostname", "username")} | {"counts": ctx["masking"]["counts"]}, "sections": ctx["sectionKeys"],
             "logoSha256": (ctx["logoInfo"] or {}).get("sha256"), "normative": {"version": compliance.get("version"), "sha256": compliance.get("sha256")} if compliance else None,
-            "baselineId": ctx["baselineId"], "generatedAt": ctx["generatedAt"]}
+            "baselineId": ctx["baselineId"], "generatedAt": ctx["generatedAt"], "language": ctx["lang"], "untranslated": len(ctx["misses"])}
     return content, mime, f"ARKON_{ident}_{ctx['kind']}{version}.{fmt}", info
 
 

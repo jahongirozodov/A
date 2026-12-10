@@ -31,7 +31,7 @@ Hisob tanlanmasa ichki konfiguratsiya tekshiruvlari **cheklangan** bo‘ladi. Do
 
 ## Muhim yetkazib berish chegarasi
 
-Bu **ishlaydigan laboratoriya versiyasi**. TZ v1.2 ning barcha 304 katalog bandi to‘liq qabul qilingan production mahsulot deb belgilanmagan. Asosiy ish oqimi va mavjud adapterlar kodga ulangan. Barcha vendorlar, Windows/AD/Linux qurilmalari, NVR kanallari/yozuv holati, kengaytirilgan GPO/AD CS/EDR, Nuclei, to‘liq ruscha tarjima, imzolangan installer, real tarmoq unumdorligi va mustaqil xavfsizlik ko‘rigi hali to‘liq tasdiqlanmagan. `docs/REQUIREMENTS_STATUS.md` va `docs/check-catalog.json` tafsilotlarni ajratadi.
+Bu **ishlaydigan laboratoriya versiyasi**. TZ v1.2 ning barcha 304 katalog bandi to‘liq qabul qilingan production mahsulot deb belgilanmagan. Asosiy ish oqimi va mavjud adapterlar kodga ulangan. Barcha vendorlar, Windows/AD/Linux qurilmalari, NVR kanallari/yozuv holati, kengaytirilgan GPO/AD CS/EDR, Nuclei, ruscha tarjimaning to‘liqligi va ona tili ko‘rigi (interfeys va hisobotlar ruscha ishlaydi, lekin dalil gaplarining bir qismi o‘zbekcha qoladi; `docs/I18N.md`), imzolangan installer, real tarmoq unumdorligi va mustaqil xavfsizlik ko‘rigi hali to‘liq tasdiqlanmagan. `docs/REQUIREMENTS_STATUS.md` va `docs/check-catalog.json` tafsilotlarni ajratadi.
 
 Bilimlar bazasi va tijorat litsenziyasi uydirma ma’lumot bilan to‘ldirilmagan. Ishonchli ochiq kalitlar va haqiqiy imzolangan paket berilmasa import rad etiladi. Aniq mahsulot/versiya mosligi ham tuzatishlar va konfiguratsiya tekshirilmaguncha **CVE nomzodi**; tasdiqlangan zaiflik emas. Umumiy xavfsizlik foizi noma’lum tekshiruvlar hisobiga oshirilmaydi.
 

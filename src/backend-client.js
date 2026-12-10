@@ -31,6 +31,7 @@
     var controller = new AbortController();
     var timer = host.setTimeout(function () { controller.abort(); }, options.timeout || 20000);
     var headers = {Accept: options.download ? '*/*' : 'application/json'};
+    try { if (host.ARKONI18N) headers['Accept-Language'] = host.ARKONI18N.lang(); } catch (_) { /* the service then uses the language of the settings */ }
     if (method !== 'GET' && method !== 'HEAD') headers['X-CSRF-Token'] = csrf;
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     try {

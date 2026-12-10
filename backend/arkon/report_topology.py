@@ -52,7 +52,12 @@ def _text(value):
 
 
 def build_scene(ctx) -> dict:
-    """The drawing as a list of primitives (``rect``, ``text``, ``line``, ``image``) plus its size."""
+    """The drawing as a list of primitives (``rect``, ``text``, ``line``, ``image``) plus its size.
+
+    ``ctx["tr"]`` (REP-10) translates the drawing's own texts before they are measured, so a longer translation moves the legend instead of overflowing it;
+    without it the Uzbek drawing keeps its historical geometry."""
+    tr = ctx.get("tr")
+    translate = tr or (lambda value: value)
     devices = [item for item in ctx["devices"] if isinstance(item, dict)]
     run = ctx["snapshot"]
     columns = _columns(len(devices))
@@ -62,8 +67,11 @@ def build_scene(ctx) -> dict:
     def rect(x, y, w, h, fill, stroke=None, radius=8, dash=False):
         items.append(("rect", x, y, w, h, fill, stroke, radius, dash))
 
-    def text(x, y, value, style, anchor="start"):
-        items.append(("text", x, y, _text(value), style, anchor))
+    def text(x, y, value, style, anchor="start", data=False):
+        value = _text(value)
+        if tr and not data:  # an address or a device name (``data``) belongs to the audit, it is not drawing text
+            value = translate(value)
+        items.append(("text", x, y, value, style, anchor))
 
     def line(points, color=LINE, dash=True):
         items.append(("line", points, color, dash))
@@ -92,19 +100,33 @@ def build_scene(ctx) -> dict:
     for index, row in enumerate(meta):
         text(MARGIN, y + 52 + index * 20, row, "meta")
     y += 52 + len(meta) * 20 + 12
-    # Legend: what the colours, the card and the line mean.
-    rect(MARGIN, y, width - 2 * MARGIN, 64, "#162636", CARD_LINE, 8)
+    # Legend: what the colours, the card and the line mean. A translated legend may need more than one row (the Uzbek one keeps a single row).
+    legend_title, observer = translate("Shartli belgilar"), translate("Auditor kuzatuvi (fizik ulanish emas)")
+    start = MARGIN + (max(170, round(38 + 9 * len(legend_title))) if tr else 170)
+    limit = width - MARGIN
+    entries = [(translate(label), color) for label, color in [*STATUS.values(), ("Holat noma’lum", UNKNOWN_STATUS)]]
+    row, x = 0, start
+    placed = []
+    for label, color in entries:
+        need = 24 + (7.4 if tr else 9) * len(label)
+        if tr and x > start and x + need > limit:
+            row, x = row + 1, start
+        placed.append((x, row, label, color))
+        x += 24 + 9 * len(label) + 28 if not tr else need + 28
+    if tr and x + 50 + 7.4 * len(observer) > limit:
+        row, x = row + 1, start
+    rect(MARGIN, y, width - 2 * MARGIN, 64 + row * 26, "#162636", CARD_LINE, 8)
     text(MARGIN + 14, y + 22, "Shartli belgilar", "group")
-    x = MARGIN + 170
-    for label, color in [*STATUS.values(), ("Holat noma’lum", UNKNOWN_STATUS)]:
-        rect(x, y + 10, 16, 16, color, None, 3)
-        text(x + 24, y + 23, label, "meta")
-        x += 24 + 9 * len(label) + 28
-    line([(x, y + 18), (x + 40, y + 18)])
-    text(x + 50, y + 23, "Auditor kuzatuvi (fizik ulanish emas)", "meta")
-    text(MARGIN + 14, y + 50, "Karta: IP, nomi, kuzatilgan portlar, tekshiruv holati. Qurilmalar orasidagi ulanishlar topilmagan va chizilmagan.", "note")
-    y += 84
-    rect(width / 2 - 110, y, 220, 44, "#205c57", "#44b99c", 8)
+    for px, prow, label, color in placed:
+        rect(px, y + 10 + prow * 26, 16, 16, color, None, 3)
+        text(px + 24, y + 23 + prow * 26, label, "meta")
+    line([(x, y + 18 + row * 26), (x + 40, y + 18 + row * 26)])
+    text(x + 50, y + 23 + row * 26, "Auditor kuzatuvi (fizik ulanish emas)", "meta")
+    text(MARGIN + 14, y + 50 + row * 26, "Karta: IP, nomi, kuzatilgan portlar, tekshiruv holati. Qurilmalar orasidagi ulanishlar topilmagan va chizilmagan.", "note")
+    y += 84 + row * 26
+    observation = translate("Audit kuzatuv nuqtasi")
+    box = max(220, round(36 + 10.5 * len(observation))) if tr else 220  # a longer translation widens its box; the Uzbek drawing keeps 220
+    rect(width / 2 - box / 2, y, box, 44, "#205c57", "#44b99c", 8)
     text(width / 2, y + 28, "Audit kuzatuv nuqtasi", "ip", "middle")
     anchor_y = y + 44
     y += 44 + 34
@@ -122,8 +144,8 @@ def build_scene(ctx) -> dict:
             label, color = STATUS.get(str(device.get("status")), (_text(device.get("status")) if device.get("status") else "Holat noma’lum", UNKNOWN_STATUS))
             rect(cx, cy, CARD_W, CARD_H, CARD, CARD_LINE, 8)
             rect(cx, cy + 8, 5, CARD_H - 16, color, None, 2)
-            text(cx + 18, cy + 28, device.get("ip"), "ip")
-            text(cx + 18, cy + 52, _text(device.get("name"))[:31], "name")
+            text(cx + 18, cy + 28, device.get("ip"), "ip", data=True)
+            text(cx + 18, cy + 52, _text(device.get("name"))[:31], "name", data=True)
             text(cx + 18, cy + 77, "Portlar: " + _services(device)[:30], "meta")
             text(cx + 18, cy + 98, label[:35], "meta")
         y += ((len(members) - 1) // columns + 1) * (CARD_H + 18) + 18
@@ -138,7 +160,7 @@ def build_scene(ctx) -> dict:
 
 
 def render_svg(scene) -> bytes:
-    parts = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{scene['width']}' height='{scene['height']}' viewBox='0 0 {scene['width']} {scene['height']}' role='img' aria-label='Audit kuzatuv xaritasi'>",
+    parts = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{scene['width']}' height='{scene['height']}' viewBox='0 0 {scene['width']} {scene['height']}' role='img' aria-label='{escape(str(scene.get('label') or 'Audit kuzatuv xaritasi'))}'>",
              "<style>text{font-family:'Segoe UI',Arial,sans-serif}" + "".join(f".{name}{{font-size:{size}px;{'font-weight:700;' if bold else ''}fill:{fill}}}" for name, (size, bold, fill) in STYLES.items()) + "</style>",
              f"<rect width='{scene['width']}' height='{scene['height']}' fill='{BACKGROUND}'/>"]
     for item in scene["items"]:

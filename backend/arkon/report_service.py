@@ -14,13 +14,13 @@ import hashlib
 import threading
 from uuid import uuid4
 
-from . import __version__, normative, report_integrity, report_template
+from . import __version__, i18n, normative, report_integrity, report_template
 from .audit_comparison import compare, previous_comparable, refusal
 from .remediation_plan import build_plan
 from .reports import FORMATS, REPORT_TYPES, render_with_info
 from .storage import canonical, utcnow
 
-OPTION_KEYS = {"compareId", "sections", "exclude", "confidentiality", "masking", "complianceVersion"}
+OPTION_KEYS = {"compareId", "sections", "exclude", "confidentiality", "masking", "complianceVersion", "language"}
 TERMINAL = {"complete", "stopped", "failed", "interrupted"}
 JOB_STATES = {"running": "Bajarilmoqda", "ok": "Tayyor", "partial": "Qisman", "failed": "Bajarilmadi", "disabled": "O‘chirilgan", "skipped": "O‘tkazib yuborildi"}
 
@@ -72,6 +72,10 @@ def normalise_options(options) -> dict:
         if type(version) is not int or not 1 <= version <= 1000000:
             raise ValueError("Normativ katalog versiyasi musbat butun son bo‘lishi kerak.")
         result["complianceVersion"] = version
+    if options.get("language") not in (None, ""):  # REP-10: only a language the product has; an unknown code is refused, never turned into Uzbek
+        if not isinstance(options["language"], str) or options["language"] not in i18n.LANGUAGES:
+            raise ValueError("Hisobot tili «uz» (o‘zbekcha) yoki «ru» (ruscha) bo‘lishi kerak.")
+        result["language"] = options["language"]
     return result
 
 
@@ -95,6 +99,8 @@ class ReportService:
         for key in ("sections", "exclude", "confidentiality", "masking"):
             if key in options:
                 settings[key] = options[key]
+        if options.get("language"):  # else the template's default language applies (reports._language)
+            settings["reportLanguage"] = options["language"]
         return settings
 
     def inputs(self, ident, kind, options, *, automatic=False):
@@ -177,6 +183,7 @@ class ReportService:
                     "source": {"snapshotSha256": info["snapshotSha256"], "reportDataSha256": info["reportDataSha256"], "maskedDataSha256": info["maskedDataSha256"]},
                     "versions": self._versions(snapshot, info, settings),
                     "confidentiality": {"marking": info["marking"], "notice": info["notice"]}, "masking": info["masking"],
+                    "language": info["language"], "untranslated": info["untranslated"],
                     "options": {"sections": info["sections"], "compareId": options.get("compareId") or info.get("baselineId"), "complianceVersion": options.get("complianceVersion"),
                                 "exclude": options.get("exclude") or []}}
             meta["manifest"] = report_integrity.build_manifest(copy_meta=meta, content=content, signing_record=signing)

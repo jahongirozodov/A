@@ -45,7 +45,8 @@
   function logDetails(value) {
     if (value == null || value === '' || typeof value === 'object' && !Object.keys(value).length) return '—';
     if (typeof value !== 'object') return String(value);
-    return Object.keys(value).map(function (key) { var item = typeof value[key] === 'object' ? JSON.stringify(value[key]) : String(value[key]); return key + ': ' + (item.length > 28 ? item.slice(0, 28) + '…' : item); }).join(', ');
+    // a value the product itself wrote ('Maxfiy', a marking) is read in the language of the interface; the key is the name of the stored field and stays as it is
+    return Object.keys(value).map(function (key) { var item = typeof value[key] === 'object' ? JSON.stringify(value[key]) : String(value[key]); return key + ': ' + (item.length > 28 ? item.slice(0, 28) + '…' : typeof I18N !== 'undefined' && I18N && I18N.lang() !== 'uz' ? I18N.translate(item) : item); }).join(', ');
   }
   var plainTerms = [[/Offline advisory mosligi/g, 'Oflayn bilim bazasi bilan solishtirish'], [/Scope va vakolat/g, 'Doira va ruxsat'], [/\bScope\b/g, 'Doira'], [/\bscope\b/g, 'doira'], [/\bread-only\b/gi, 'faqat o‘qish uchun'], [/\bpublic key\b/gi, 'ochiq kalit']];
   function plain(value) { return typeof value === 'string' ? plainTerms.reduce(function (text, pair) { return text.replace(pair[0], pair[1]); }, value) : value; }
@@ -187,7 +188,7 @@
     if (!get) return rows;
     return rows.slice().sort(function (a, b) {
       var x = get(a), y = get(b);
-      var result = typeof x === 'number' && typeof y === 'number' ? x - y : String(x == null ? '' : x).localeCompare(String(y == null ? '' : y), 'uz', {numeric: true, sensitivity: 'base'});
+      var result = typeof x === 'number' && typeof y === 'number' ? x - y : String(x == null ? '' : x).localeCompare(String(y == null ? '' : y), uiLanguage(), {numeric: true, sensitivity: 'base'});
       return result * state.dir;
     });
   }
@@ -531,7 +532,7 @@
     } else S.latest = null;
     if (!S.selectedId && S.latest) { S.selectedId = S.latest.auditId; S.snapshot = S.latest; }
     S.connected = !results.every(function (r) { return r.status === 'rejected'; }); S.lastRefresh = new Date().toISOString();
-    applyThemeSetting(); applyTemplateType(); renderShell(); renderHome(); announceStanding();
+    applyThemeSetting(); applyLanguageSetting(); applyTemplateType(); renderShell(); renderHome(); announceStanding();
   }
 
   function applyRole() {
@@ -775,7 +776,7 @@
       return button(glyph(categoryIcons[pair[0]] || 'devices') + esc(pair[1]) + '<i>' + devices.filter(function (d) { return (d.category || 'other') === pair[0]; }).length + '</i>', 'topo-filter', attr('category', pair[0]) + ' aria-pressed="' + String(!off) + '"', 'chip t-' + pair[0]);
     }).join('');
     var seg = function (key, label) { return button(label, 'topo-group', attr('group', key) + attr('focus-key', 'topo-group-' + key) + ' aria-pressed="' + String(topo.group === key) + '"'); };
-    el('detail').innerHTML = head + '<section class="panel topo-panel" id="topoPanel"><div class="topo-bar"><div class="topo-search">' + glyph('search') + '<input id="topoSearch" type="search" aria-label="Xaritada qidirish" placeholder="Nom, IP yoki MAC" value="' + esc(topo.query) + '" data-topo-input><span id="topoMatches" class="num"></span></div><div class="segmented" role="group" aria-label="Guruhlash">' + seg('type', 'Turi bo‘yicha') + seg('subnet', 'Quyi tarmoq bo‘yicha') + '</div><div class="topo-chips" role="group" aria-label="Tur bo‘yicha filtr">' + chips + '</div><div class="topo-tools">' + button(glyph('minus'), 'topo-zoom', attr('dir', 'out') + ' aria-label="Kichraytirish" data-tip="Kichraytirish"', 'icon-button') + '<span id="topoZoom" class="num">100%</span>' + button(glyph('plus'), 'topo-zoom', attr('dir', 'in') + ' aria-label="Kattalashtirish" data-tip="Kattalashtirish"', 'icon-button') + button(glyph('fit'), 'topo-fit', ' aria-label="Ekranga moslash" data-tip="Ekranga moslash"', 'icon-button') + button(glyph('expand'), 'topo-fullscreen', ' aria-label="To‘liq ekran" data-tip="To‘liq ekran"', 'icon-button') + '</div></div><div class="topo-canvas" id="topoCanvas" tabindex="0" aria-label="Kuzatilgan qurilmalar xaritasi. Surish uchun torting, masshtab uchun g‘ildirakdan foydalaning."><div class="topo-world" id="topoWorld" style="width:' + topo.width + 'px;height:' + height + 'px"><svg class="topo-links" width="' + topo.width + '" height="' + height + '" aria-hidden="true">' + links + '</svg><div class="topo-source" style="left:0;top:' + sourceY.toFixed(1) + 'px;width:' + sourceW + 'px;height:' + sourceH + 'px">' + glyph(snapshot.source === 'import' ? 'file' : 'shield') + '<div><small>' + (snapshot.source === 'import' ? 'Import manbasi' : 'Audit nuqtasi') + '</small><strong>' + esc(sourceLabel(snapshot)) + '</strong><span class="mono">' + esc(shortScope(snapshot.scope)) + '</span></div></div>' + markup + '</div><aside class="topo-info" id="topoInfo" hidden></aside>' + (visible.length ? '' : '<p class="topo-empty">Barcha turlar yashirilgan. Filtrdan kamida bitta turni yoqing.</p>') + '</div><footer class="topo-legend"><span><i class="lg-line"></i>Mantiqiy guruh: ' + (topo.group === 'subnet' ? 'manzil prefiksi (VLAN emas)' : 'qurilma turi') + '</span><span><i class="topo-dot ok"></i>Tekshirilgan</span><span><i class="topo-dot warn"></i>Cheklangan</span><span><i class="topo-dot idle"></i>Faqat kuzatilgan</span><span class="lg-note">' + glyph('info') + 'Fizik kabel, switch porti va marshrut tasdiqlanmagan — chizilmaydi.</span></footer></section>';
+    el('detail').innerHTML = head + '<section class="panel topo-panel" id="topoPanel"><div class="topo-bar"><div class="topo-search">' + glyph('search') + '<input id="topoSearch" type="search" aria-label="Xaritada qidirish" placeholder="Nom, IP yoki MAC" value="' + esc(topo.query) + '" data-topo-input><span id="topoMatches" class="num" data-i18n-ctx="search"></span></div><div class="segmented" role="group" aria-label="Guruhlash">' + seg('type', 'Turi bo‘yicha') + seg('subnet', 'Quyi tarmoq bo‘yicha') + '</div><div class="topo-chips" role="group" aria-label="Tur bo‘yicha filtr">' + chips + '</div><div class="topo-tools">' + button(glyph('minus'), 'topo-zoom', attr('dir', 'out') + ' aria-label="Kichraytirish" data-tip="Kichraytirish"', 'icon-button') + '<span id="topoZoom" class="num">100%</span>' + button(glyph('plus'), 'topo-zoom', attr('dir', 'in') + ' aria-label="Kattalashtirish" data-tip="Kattalashtirish"', 'icon-button') + button(glyph('fit'), 'topo-fit', ' aria-label="Ekranga moslash" data-tip="Ekranga moslash"', 'icon-button') + button(glyph('expand'), 'topo-fullscreen', ' aria-label="To‘liq ekran" data-tip="To‘liq ekran"', 'icon-button') + '</div></div><div class="topo-canvas" id="topoCanvas" tabindex="0" aria-label="Kuzatilgan qurilmalar xaritasi. Surish uchun torting, masshtab uchun g‘ildirakdan foydalaning."><div class="topo-world" id="topoWorld" style="width:' + topo.width + 'px;height:' + height + 'px"><svg class="topo-links" width="' + topo.width + '" height="' + height + '" aria-hidden="true">' + links + '</svg><div class="topo-source" style="left:0;top:' + sourceY.toFixed(1) + 'px;width:' + sourceW + 'px;height:' + sourceH + 'px">' + glyph(snapshot.source === 'import' ? 'file' : 'shield') + '<div><small>' + (snapshot.source === 'import' ? 'Import manbasi' : 'Audit nuqtasi') + '</small><strong>' + esc(sourceLabel(snapshot)) + '</strong><span class="mono">' + esc(shortScope(snapshot.scope)) + '</span></div></div>' + markup + '</div><aside class="topo-info" id="topoInfo" hidden></aside>' + (visible.length ? '' : '<p class="topo-empty">Barcha turlar yashirilgan. Filtrdan kamida bitta turni yoqing.</p>') + '</div><footer class="topo-legend"><span><i class="lg-line"></i>Mantiqiy guruh: ' + (topo.group === 'subnet' ? 'manzil prefiksi (VLAN emas)' : 'qurilma turi') + '</span><span><i class="topo-dot ok"></i>Tekshirilgan</span><span><i class="topo-dot warn"></i>Cheklangan</span><span><i class="topo-dot idle"></i>Faqat kuzatilgan</span><span class="lg-note">' + glyph('info') + 'Fizik kabel, switch porti va marshrut tasdiqlanmagan — chizilmaydi.</span></footer></section>';
     var layoutKey = runId(snapshot) + '|' + topo.group + '|' + Object.keys(topo.hidden).filter(function (key) { return topo.hidden[key]; }).join(',') + '|' + devices.length;
     if (topo.fitted !== layoutKey) { topo.fitted = layoutKey; fitTopology(false); } else applyTopology(false);
   }
@@ -862,6 +863,14 @@
     var chosen = (template && Array.isArray(template.defaultFormats) ? template.defaultFormats : []).filter(function (format) { return available.indexOf(format) !== -1; });
     return {formats: chosen, first: chosen[0] || 'pdf'};
   }
+  // REP-10: the language of one export. It starts at the report template's default language (Settings > Report template) and is sent with the request.
+  function reportLanguageField() {
+    var catalogue = S.reportTemplate || {}, template = catalogue.template || {};
+    var rows = list(catalogue.languages).filter(function (item) { return item.available; }).map(function (item) { return [item.code, item.name]; });
+    if (!rows.length) rows = [['uz', 'O‘zbekcha (lotin)'], ['ru', 'Русский']];
+    var chosen = S.reportLanguage || template.defaultLanguage || 'uz';
+    return field('Hisobot tili', 'reportLanguage', select('reportLanguage', rows, chosen, ' data-real-change="report-language"'), 'Faylning o‘zi shu tilda tayyorlanadi; interfeys tiliga bog‘liq emas.');
+  }
   function defaultsButton(id) {
     var formats = templateDefaults(id).formats;
     if (formats.length < 2) return '';
@@ -874,7 +883,7 @@
     var formats = templateDefaults(id).formats;
     if (!formats.length) throw new Error('Standart format tanlanmagan yoki bu audit uchun mavjud emas.');
     var inDialog = el('modal').contains(form);
-    for (var index = 0; index < formats.length; index += 1) await downloadReport(id, formats[index], type, values.reportCompare, inDialog ? defaultReportOptions() : reportOptions());
+    for (var index = 0; index < formats.length; index += 1) await downloadReport(id, formats[index], type, values.reportCompare, inDialog ? defaultReportOptions() : reportOptions(), values.reportLanguage);
   }
   function reportFormatsFor(id) {
     var selected = runId(S.snapshot) === id ? S.snapshot : S.audits.find(function (audit) { return runId(audit) === id; });
@@ -918,7 +927,7 @@
     var data = selected ? S.reportData[selected] || null : null, history = selected ? S.reportHistory[selected] || null : null;
     var model = {catalogue: catalogue, canApprove: canWrite(), canRun: canWrite()};
     el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.', button(glyph('refresh') + 'Yangilash', 'report-refresh')) + (selected && S.errors['reports-' + selected] ? banner('Saqlangan hisobotlar ro‘yxatini olib bo‘lmadi: ' + S.errors['reports-' + selected], 'error') : '') +
-      '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), templateDefaults(selected).first)) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div>' +
+      '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), templateDefaults(selected).first)) + reportLanguageField() + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div>' +
       (S.reportTemplate ? rpanels.optionsPanel({catalogue: catalogue, type: S.reportType, opts: opts, versions: list(S.normVersions && S.normVersions.items), open: S.reportOptionsOpen}) : '') +
       '<dl class="runtime-kv runtime-report-help"><div><dt>Rahbariyat uchun</dt><dd>Qisqa xulosa: umumiy xavf, eng muhim xavflar, oldingi audit bilan farq va qamrov bo‘shliqlari.</dd></div><div><dt>Texnik</dt><dd>Qurilmalar va topilmalar bo‘yicha dalillar, ishonchlilik darajasi, CVE nomzodlari va bartaraf etish qadamlari.</dd></div><div><dt>Inventar</dt><dd>Aniqlangan qurilmalar ro‘yxati.</dd></div><div><dt>Muvofiqlik</dt><dd>Normativ hujjatlar bandlari bo‘yicha: mos, zid, tekshirilmagan, tatbiq etilmaydi.</dd></div><div><dt>Taqqoslash</dt><dd>Ikki audit orasidagi farq: yangi, bartaraf etilgan, saqlanib qolgan va qayta paydo bo‘lgan.</dd></div><div><dt>Chora-tadbirlar</dt><dd>Bartaraf etish rejasi: mas’ul, ustuvorlik, muddat va holat.</dd></div><div><dt>Xavf registri</dt><dd>Har bir yozuv uchun joriy xavf, holat, mas’ul va himoya chorasi.</dd></div></dl><p class="runtime-muted">Fayl shu kompyuterning o‘zida tayyorlanadi va o‘zgarmas versiya sifatida saqlanadi. PDF, Word, Excel, HTML, CSV va JSON — hisobot; SVG va PNG — auditning qurilmalar sxemasi. Hisob parollari hisobotga kiritilmaydi.</p>' + defaultsButton(selected) + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' +
       (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') +
@@ -940,7 +949,7 @@
         field('Javob kutish vaqti (ms)', 'defaultTimeout', input('defaultTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" step="100" required'), '100–10000. Sekin tarmoqda oshiring.') +
         field('Bir vaqtdagi ulanishlar', 'defaultConcurrency', input('defaultConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required'), '1–64. Kam bo‘lsa, tarmoqqa yengilroq.') +
         field('Manzillar soni chegarasi', 'defaultMaxHosts', input('defaultMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required'), 'Doira shundan katta bo‘lsa, audit boshlanmaydi. Litsenziya limiti emas.') + '</div>') +
-      group('Ko‘rinish', '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Interfeys animatsiyalari<small>Tizimda harakat kamaytirilgan bo‘lsa, animatsiyalar o‘chiriladi.</small></span></label>') + panels.generalPreferences(s, S.generalOptions) + localThemeNote() + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section>' + generalPanels() + '<section class="panel"><h2>Ulanish imkoniyatlari</h2><p class="runtime-muted">Bu kompyuterda qaysi tekshiruv turlari ishlashi mumkinligi. Bu ro‘yxat faqat ma’lumot uchun.</p>' + capabilityMarkup() + '</section>';
+      group('Ko‘rinish', '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Interfeys animatsiyalari<small>Tizimda harakat kamaytirilgan bo‘lsa, animatsiyalar o‘chiriladi.</small></span></label>') + panels.generalPreferences(Object.assign({}, s, {language: uiLanguage()}), S.generalOptions) + localThemeNote() + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section>' + generalPanels() + '<section class="panel"><h2>Ulanish imkoniyatlari</h2><p class="runtime-muted">Bu kompyuterda qaysi tekshiruv turlari ishlashi mumkinligi. Bu ro‘yxat faqat ma’lumot uchun.</p>' + capabilityMarkup() + '</section>';
   }
   function capabilityMarkup() {
     var labels = {native: 'Desktop oynasi', network: 'TCP / HTTP / TLS kuzatuvi', encryptedStorage: 'Shifrlangan mahalliy baza', windows: 'Windows muhiti', winrm: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ldap: 'Active Directory · LDAPS', ldaps: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'ONVIF HTTPS', restconf: credentialKinds.restconf, vendorApis: 'Qurilma API modullari', nmap: 'Nmap import', discovery: 'Tarmoq kuzatuvi'};
@@ -1755,7 +1764,7 @@
     el('stage').inert = true;
     var setup = S.setupRequired;
     var secret = function (name, autocomplete, extra) { return secretInput(name, ' autocomplete="' + autocomplete + '" required maxlength="256"' + (extra || '')); };
-    var brand = '<aside class="auth-brand"><div class="auth-logo"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 12 4l7 16"/><path d="M8.2 14h7.6"/></svg></span><strong>ARKON</strong>Desktop</div><div class="auth-statement"><p class="auth-eyebrow">// Lokal audit stansiyasi</p><h1>Tarmoq auditi.<br><em>Faqat o‘qish rejimida.</em></h1><p>Qurilmalarni aniqlash, konfiguratsiyani tekshirish va topilmalarni dalil bilan qayd etish — barchasi shu kompyuterda.</p><div class="auth-scope" aria-hidden="true"><span><i></i>faqat o‘qish</span><span><i></i>oflayn</span><span><i></i>shifrlangan ombor</span></div></div><dl class="auth-facts"><div><dt>Xizmat</dt><dd>' + esc(host.location.host || 'mahalliy') + '</dd></div><div><dt>Versiya</dt><dd>' + esc(S.version || '—') + '</dd></div><div><dt>Ma’lumot</dt><dd>shu qurilmada</dd></div></dl><div class="auth-radar" aria-hidden="true"><svg viewBox="0 0 600 600"><defs><linearGradient id="authSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sweep-a"/><stop offset="1" class="sweep-b"/></linearGradient></defs><circle class="radar-ring" cx="300" cy="300" r="290"/><circle class="radar-ring" cx="300" cy="300" r="218"/><circle class="radar-ring" cx="300" cy="300" r="145"/><circle class="radar-ring" cx="300" cy="300" r="72"/><line class="radar-axis" x1="300" y1="10" x2="300" y2="590"/><line class="radar-axis" x1="10" y1="300" x2="590" y2="300"/><g class="auth-sweep"><path d="M300 300 L444.3 48.5 A290 290 0 0 1 590 300 Z" fill="url(#authSweep)"/><line x1="300" y1="300" x2="590" y2="300"/></g><circle class="auth-core" cx="300" cy="300" r="7"/></svg></div></aside>';
+    var brand = '<aside class="auth-brand"><div class="auth-logo"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 12 4l7 16"/><path d="M8.2 14h7.6"/></svg></span><strong>ARKON</strong>Desktop</div><div class="auth-statement"><p class="auth-eyebrow">// Lokal audit stansiyasi</p><h1>Tarmoq auditi.<br><em>Faqat o‘qish rejimida.</em></h1><p>Qurilmalarni aniqlash, konfiguratsiyani tekshirish va topilmalarni dalil bilan qayd etish — barchasi shu kompyuterda.</p><div class="auth-scope" aria-hidden="true"><span><i></i>faqat o‘qish</span><span><i></i>oflayn</span><span><i></i>shifrlangan ombor</span></div></div><dl class="auth-facts"><div><dt>Xizmat</dt><dd>' + esc(host.location.host || 'mahalliy') + '</dd></div><div><dt>Versiya</dt><dd>' + esc(S.version || '—') + '</dd></div><div><dt data-i18n-ctx="data">Ma’lumot</dt><dd>shu qurilmada</dd></div></dl><div class="auth-radar" aria-hidden="true"><svg viewBox="0 0 600 600"><defs><linearGradient id="authSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sweep-a"/><stop offset="1" class="sweep-b"/></linearGradient></defs><circle class="radar-ring" cx="300" cy="300" r="290"/><circle class="radar-ring" cx="300" cy="300" r="218"/><circle class="radar-ring" cx="300" cy="300" r="145"/><circle class="radar-ring" cx="300" cy="300" r="72"/><line class="radar-axis" x1="300" y1="10" x2="300" y2="590"/><line class="radar-axis" x1="10" y1="300" x2="590" y2="300"/><g class="auth-sweep"><path d="M300 300 L444.3 48.5 A290 290 0 0 1 590 300 Z" fill="url(#authSweep)"/><line x1="300" y1="300" x2="590" y2="300"/></g><circle class="auth-core" cx="300" cy="300" r="7"/></svg></div></aside>';
     setDialog(setup ? 'Birinchi administrator' : 'Tizimga kirish', brand + '<div class="auth-form"><p class="auth-lead">' + (setup ? 'Mahalliy administrator hisobini yarating. Auditlar va sozlamalar shu o‘rnatishda saqlanadi.' : 'Mahalliy hisobingiz bilan kiring.') + '</p><form data-real-form="auth" autocomplete="on">' + field('Foydalanuvchi nomi', 'authUsername', input('authUsername', '', ' autocomplete="username" required minlength="3" maxlength="64" autofocus')) + field('Parol', 'authPassword', secret('authPassword', setup ? 'new-password' : 'current-password', setup ? ' minlength="12"' : ''), setup ? 'Kamida 12 ta belgi. Harf, raqam va belgilarni aralashtirish xavfsizroq.' : '') + (setup ? field('Parolni takrorlang', 'authConfirm', secret('authConfirm', 'new-password', ' minlength="12" data-match="authPassword"'), 'Yuqoridagi parolni yana bir marta yozing.') : '') + '<p class="auth-caps" id="authCaps" role="status" hidden>' + glyph('warning') + 'Caps Lock yoqilgan</p>' + formError() + formButtons(setup ? 'Hisobni yaratish' : 'Kirish', false) + '</form><p class="runtime-auth-note">' + glyph('lock') + (setup ? 'Parol faqat shu qurilmada, xesh ko‘rinishida saqlanadi.' : 'Sessiya qulflanganda audit natijalari bazada saqlanib qoladi.') + '</p></div>', true);
     el('modal').classList.add('auth-dialog');
     var caps = function (event) { var note = el('authCaps'); if (note && event.getModifierState) note.hidden = !event.getModifierState('CapsLock'); };
@@ -1786,6 +1795,7 @@
     S.version = boot.version || '2.0'; S.setupRequired = !!boot.setupRequired;
     S.authenticated = !!boot.authenticated; S.user = boot.user || null;
     S.capabilities = boot.capabilities || {}; S.connected = true;
+    if (!S.authenticated) applyLanguageSetting(boot.language);
     renderShell();
   }
   async function lockSession() {
@@ -2923,6 +2933,49 @@
   }
   // ---- Settings sections SET-01 ... SET-21: data loading, actions and saving (markup: src/settings-panels.js) ----
   function localThemeChoice() { try { var value = host.localStorage.getItem('arkon-theme'); return value === 'light' || value === 'dark' ? value : null; } catch (error) { return null; } }
+  /* Language of the interface (REP-10, QA-18): Uzbek is the default; the Russian catalogue is applied by src/i18n.js where the text is read. */
+  var I18N = host.ARKONI18N || null;
+  function uiLanguage() { return I18N ? I18N.lang() : 'uz'; }
+  function syncLanguageControls() {
+    var current = uiLanguage(), label = el('langToggleLabel');
+    if (label) label.textContent = current === 'ru' ? 'UZ' : 'RU';
+    var select = el('language');
+    if (select && select.value !== current && select.querySelector('option[value="' + current + '"]')) select.value = current;
+  }
+  async function loadBackendCatalog() {
+    var lang = uiLanguage();
+    if (!I18N || lang === 'uz' || !S.authenticated || I18N.hasBackend(lang)) return;
+    try {
+      var data = await api.get('/api/i18n/catalog?lang=' + enc(lang));
+      if (data && data.entries && data.language === uiLanguage()) I18N.registerBackend(data.language, data.entries);
+    } catch (error) { /* the texts the service writes then stay Uzbek: nothing is invented */ }
+  }
+  async function setUiLanguage(value, persist) {
+    if (!I18N) return;
+    I18N.setLanguage(value, persist === false ? {persist: false} : undefined);
+    syncLanguageControls();
+    await loadBackendCatalog();
+  }
+  function applyLanguageSetting(code) {
+    if (!I18N) return;
+    if (!I18N.remembered()) {  // no choice of this browser: the organisation's default language (Settings > General) applies
+      var chosen = code || (S.settings && S.settings.language);
+      if (chosen && I18N.normalise(chosen) && I18N.normalise(chosen) !== uiLanguage()) { setUiLanguage(chosen, false); return; }
+    }
+    loadBackendCatalog();  // the texts the service writes (check titles, reasons, recommendations) come with the session
+  }
+  function startLanguage() {
+    if (!I18N) return;
+    I18N.init(document);
+    syncLanguageControls();
+    var toggle = el('langToggle');
+    if (toggle) toggle.addEventListener('click', function () { setUiLanguage(uiLanguage() === 'ru' ? 'uz' : 'ru'); });
+    document.addEventListener('change', function (event) {
+      var target = event.target;
+      if (target && target.id === 'language' && target.tagName === 'SELECT') setUiLanguage(target.value);
+    });
+    document.addEventListener('arkon:language', syncLanguageControls);
+  }
   function applyThemeSetting() {
     var local = localThemeChoice();
     var chosen = SP.themeToApply(S.settings && S.settings.theme, local);
@@ -3228,13 +3281,13 @@
   function showReportDialog(id) {
     id = id || S.selectedId || runId(S.audits[0]);
     if (!id) { navigate('reports'); return; }
-    setDialog('Audit natijasini eksport qilish', '<form data-real-form="report"><input type="hidden" name="reportAudit" value="' + esc(id) + '">' + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(id), templateDefaults(id).first)) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.filter(function (a) { return runId(a) !== id; }).map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div><p class="runtime-muted">Hisobot aynan tanlangan auditga tegishli. Qamrov cheklovlari, manba va qisman natija holati saqlanadi.</p>' + defaultsButton(id) + formError() + formButtons('Faylni yuklab olish') + '</form>');
+    setDialog('Audit natijasini eksport qilish', '<form data-real-form="report"><input type="hidden" name="reportAudit" value="' + esc(id) + '">' + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(id), templateDefaults(id).first)) + reportLanguageField() + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.filter(function (a) { return runId(a) !== id; }).map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div><p class="runtime-muted">Hisobot aynan tanlangan auditga tegishli. Qamrov cheklovlari, manba va qisman natija holati saqlanadi.</p>' + defaultsButton(id) + formError() + formButtons('Faylni yuklab olish') + '</form>');
   }
-  async function downloadReport(id, format, type, compareId, opts) {
+  async function downloadReport(id, format, type, compareId, opts, language) {
     if (!id) throw new Error('Hisobot uchun auditni tanlang.');
     type = type || S.reportType;
     if (type === 'comparison' && (!compareId || compareId === id)) throw new Error('Taqqoslash uchun boshqa auditni tanlang.');
-    var params = RP.reportParams(Object.assign({}, opts || reportOptions(), {type: type, format: format || 'pdf', compareId: compareId || ''}), S.reportTemplate || {});
+    var params = RP.reportParams(Object.assign({}, opts || reportOptions(), {type: type, format: format || 'pdf', compareId: compareId || '', language: language || ''}), S.reportTemplate || {});
     var result = await api.download('/api/audits/' + enc(id) + '/report?' + RP.queryString(params), 'ARKON-' + id + '.' + (format || 'pdf'));
     notify(result.filename + ' yuklandi va o‘zgarmas versiya sifatida saqlandi.');
     loadReportData(id, true);
@@ -3244,7 +3297,7 @@
   async function submitReport(form) {
     var fd = new FormData(form); S.reportType = fd.get('reportKind') || S.reportType;
     var inDialog = el('modal').contains(form);
-    await downloadReport(fd.get('reportAudit'), fd.get('reportFormat'), S.reportType, fd.get('reportCompare'), inDialog ? defaultReportOptions() : reportOptions());
+    await downloadReport(fd.get('reportAudit'), fd.get('reportFormat'), S.reportType, fd.get('reportCompare'), inDialog ? defaultReportOptions() : reportOptions(), fd.get('reportLanguage'));
   }
   async function copyAction(action, node) {
     var id = node.dataset.id, audit = reportAuditId();
@@ -3763,6 +3816,7 @@
         case 'report-section': { reportOptions().custom = RP.setSection(RP.sectionRows(S.reportTemplate || {}, S.reportType, reportOptions().custom), node.dataset.key, node.checked); break; }
         case 'requirement-automation': { var manualBox = el('reqManualFields'); if (manualBox) manualBox.hidden = node.value !== 'manual'; break; }
         case 'compliance-version': S.complianceChosen = node.value; caught(loadComplianceView)(true); break;
+        case 'report-language': S.reportLanguage = node.value; break;
         case 'report-audit': { S.reportAuditId = node.value; preserveRender(); if (node.value) caught(loadReportData)(node.value); break; }
         case 'report-type': S.reportType = node.value; S.reportTypeTouched = true; reportOptions().custom = null; if (S.page === 'reports') { preserveRender(); break; } { var fieldNode = node.form && node.form.querySelector('#comparisonField'); if (fieldNode) fieldNode.hidden = node.value !== 'comparison'; } break;
         case 'workflow-status': if (el('riskExpiryField')) el('riskExpiryField').hidden = node.value !== 'risk_accepted'; syncWorkflowRequirements(); break;
@@ -3905,5 +3959,6 @@
     viewAudit: caught(viewAudit),
     initialize: initialize
   });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, {once: true}); else initialize();
+  function start() { startLanguage(); initialize(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true}); else start();
 })(window);

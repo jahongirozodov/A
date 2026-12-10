@@ -1433,9 +1433,9 @@
     {
       "id": "VUL-15",
       "title": "Uz/ru tavsiyalar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "i18n_ru_checks*.py, i18n_ru_extra.py: tekshiruv sarlavhalari, tavsiyalar, qadamlar va yorliqlar ruscha (Linux, AD, Windows, veb, tarmoq uskunalari, hayot sikli, import dalili, kamera, printer, IoT nazoratlarining real chiqishida testlangan). Chegara: nazorat sabablari (dalil gaplari) to‘liq tarjima qilinmagan (Linux/AD fixturalarida 17 ta alohida gap o‘zbekcha; Windows, veb, tarmoq uskunasi va import dalilida o‘lchangan 10 ta gap imzolangan paket muallifining o‘z matni yoki fixtura o‘ylab topgan sabab), zaiflik nomzodlari matnlari dinamik o‘lchanmagan; docs/I18N.md."
     },
     {
       "id": "VUL-16",
@@ -1818,9 +1818,9 @@
     {
       "id": "REP-10",
       "title": "O‘zbek/rus tillari.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
-      "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
+      "acceptanceNote": "i18n.py, i18n_ru_*.py, src/i18n.js: interfeys, API xabarlari va 8 hisobot formati o‘zbek va rus tilida (hisobot tili eksport oynasidagi «Hisobot tili» tanlovida, so‘rovda yoki shablonda; nusxa tilini yozadi, JSON kalitlari barqaror, kirill lokal OpenSans bilan). Chegara: dalil gaplarining bir qismi ruscha emas (o‘zbekcha ko‘rsatiladi va hisobotda sanaladi), ruscha matn ona tilida so‘zlashuvchi ko‘rigidan o‘tmagan (QA-18); docs/I18N.md."
     },
     {
       "id": "REP-11",

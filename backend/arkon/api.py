@@ -19,11 +19,12 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from .nuclei_adapter import NucleiSession, validate_settings as validate_nuclei_settings
 from .safe_confirmation import confirmation_from_request, validate_permission
-from . import baselines as baseline_sets, credential_probe, finding_exceptions, general_settings, license_state, netsource, policy_versions, report_template, retention, risk_settings, software_lists
+from . import baselines as baseline_sets, credential_probe, finding_exceptions, general_settings, i18n, license_state, netsource, policy_versions, report_template, retention, risk_settings, software_lists
 from . import normative, report_integrity
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
 from .configuration_evidence import configuration_snapshot_format
@@ -232,21 +233,38 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     app.state.arkon = context
     app.add_middleware(LocalBoundary, allow_test_host=allow_test_host)
 
+    def request_language(request):
+        """REP-10: the language of the messages of this answer: the ``Accept-Language`` the interface sends, else the language of the settings, else Uzbek."""
+        header = request.headers.get("accept-language") if request is not None else None
+        if i18n.from_accept_language(header):
+            return i18n.from_accept_language(header)
+        try:
+            return i18n.normalise(context.store.get_settings().get("language")) or i18n.DEFAULT
+        except Exception:
+            return i18n.DEFAULT
+
+    def say(request, text):
+        return i18n.tr(text, request_language(request)) if isinstance(text, str) else text
+
     @app.exception_handler(ValueError)
     async def bad_value(request, exc):
-        return JSONResponse({"detail": str(exc), "code": "invalid_input"}, 400)
+        return JSONResponse({"detail": say(request, str(exc)), "code": "invalid_input"}, 400)
 
     @app.exception_handler(KeyError)
     async def not_found(request, exc):
-        return JSONResponse({"detail": "So‘ralgan yozuv topilmadi.", "code": "not_found"}, 404)
+        return JSONResponse({"detail": say(request, "So‘ralgan yozuv topilmadi."), "code": "not_found"}, 404)
 
     @app.exception_handler(RuntimeError)
     async def conflict(request, exc):
-        return JSONResponse({"detail": str(exc), "code": "conflict"}, 409)
+        return JSONResponse({"detail": say(request, str(exc)), "code": "conflict"}, 409)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, exc):
+        return JSONResponse({"detail": say(request, exc.detail)}, exc.status_code, headers=getattr(exc, "headers", None))
 
     @app.exception_handler(Exception)
     async def internal_error(request, exc):
-        return JSONResponse({"detail": "Amal yakunlanmadi. Lokal xizmat holati va diskni tekshiring.", "code": "internal_error"}, 500)
+        return JSONResponse({"detail": say(request, "Amal yakunlanmadi. Lokal xizmat holati va diskni tekshiring."), "code": "internal_error"}, 500)
 
     def session_for(request, *, roles=None, write=False, anonymous=False, renew=True):
         session = context.sessions.get(request.cookies.get(COOKIE), touch=write and renew)
@@ -275,7 +293,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         return value
 
     def bootstrap_value(session):
-        return {"version": __version__, "mode": "local", "setupRequired": not context.store.has_users(),
+        return {"version": __version__, "mode": "local", "language": i18n.normalise(context.store.get_settings().get("language")) or i18n.DEFAULT, "languages": list(i18n.LANGUAGES), "setupRequired": not context.store.has_users(),
                 "authenticated": bool(session.user), "user": session.user, "csrf": session.csrf,
                 "capabilities": {"native": native, "network": True, "encryptedStorage": True,
                     "windows": os.name == "nt", "winrm": os.name == "nt",
@@ -303,6 +321,16 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             html = html.replace('<html lang="uz">', '<html lang="uz" data-window-frame="native">', 1)
         marker = '<script>window.ARKON_LOCAL_REQUIRED=true;</script><style id="arkon-boot-mask">#stage{visibility:hidden}body::before{content:"ARKON · Lokal xizmatga ulanmoqda…";position:fixed;top:45%;left:0;width:100%;text-align:center;color:#b8c9ec;font:18px sans-serif}</style>'
         return HTMLResponse(html.replace("<head>", "<head>" + marker, 1))
+
+    @app.get("/api/i18n/catalog")
+    def i18n_catalog(request: Request, lang: str = "ru"):
+        """The Russian texts of everything the service itself writes (check titles, reasons, recommendations, labels), keyed by their Uzbek source text.
+        The interface applies it to the data it shows; it is read-only and holds no audit data."""
+        session_for(request)
+        language = i18n.normalise(lang)
+        if language is None:
+            raise ValueError("Til «uz» yoki «ru» bo‘lishi kerak.")
+        return {"language": language, "source": "uz", "entries": i18n.entries(language)}
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
@@ -830,12 +858,14 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
 
     @app.get("/api/audits/{ident}/report")
     def report(ident: str, request: Request, format: str = "json", type: str = "technical", compareId: str | None = None, sections: str | None = None, exclude: str | None = None,
-               marking: str | None = None, notice: str | None = None, mask: str | None = None, complianceVersion: str | None = None):
+               marking: str | None = None, notice: str | None = None, mask: str | None = None, complianceVersion: str | None = None, language: str | None = None):
         """One report as a file. It is also stored as the next immutable version of this audit's report of this type and format (REP-16) and the download is logged (REP-20)."""
         session = session_for(request)
         if type not in REPORT_TYPES:
             raise ValueError("Hisobot turi noto‘g‘ri.")
         options = report_options(sections, exclude, marking, notice, mask, complianceVersion, compareId)
+        if language:
+            options["language"] = language  # REP-10: validated with the other options; the template's default language applies when it is absent
         meta, blob = context.reports.generate(ident, type, format, options, actor=session.user["username"], trigger="manual")
         context.store.record_report_export(meta["id"], session.user["username"], "direct")
         return Response(blob, media_type=meta["file"]["mime"], headers=copy_headers(meta, blob))

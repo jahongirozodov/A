@@ -57,7 +57,7 @@ class TemplateValidationTests(unittest.TestCase):
         self.assertEqual(rt.validate({"organizationName": ""}, current_logo={"sha256": "x"})["logo"], {"sha256": "x"})
 
     def test_bad_values_are_refused(self):
-        cases = ({"organizationName": "x" * 201}, {"organizationName": "<b>x</b>"}, {"organizationName": 5}, {"defaultLanguage": "ru"}, {"defaultLanguage": "en"},
+        cases = ({"organizationName": "x" * 201}, {"organizationName": "<b>x</b>"}, {"organizationName": 5}, {"defaultLanguage": "de"}, {"defaultLanguage": "en"}, {"defaultLanguage": "RU"},
                  {"defaultType": "secret"}, {"defaultFormats": []}, {"defaultFormats": ["pdf", "pdf"]}, {"defaultFormats": ["exe"]}, {"defaultFormats": "pdf"},
                  {"sections": {"findings": False}}, {"sections": {"assets": "no"}}, {"sections": []}, {"color": "red"})
         for value in cases:
@@ -212,7 +212,7 @@ class ApiTests(SettingsApiCase):
         value = self.get("/api/report-template").json()
         self.assertEqual(value["template"]["defaultFormats"], ["pdf"])
         self.assertFalse(value["logoStored"])
-        self.assertEqual({item["code"] for item in value["languages"]}, {"uz"})
+        self.assertEqual({item["code"] for item in value["languages"]}, {"uz", "ru"})
         self.assertEqual(self.get("/api/report-template/logo").status_code, 404)
 
     def test_template_is_saved_validated_and_returned_in_settings(self):
@@ -220,9 +220,10 @@ class ApiTests(SettingsApiCase):
         self.assertEqual(saved.status_code, 200, saved.text)
         self.assertEqual(self.get("/api/report-template").json()["template"]["organizationName"], "Namuna Bank")
         self.assertEqual(self.get("/api/settings").json()["reportTemplate"]["defaultFormats"], ["docx"])
-        bad = self.put("/api/report-template", {"defaultLanguage": "ru"})
+        bad = self.put("/api/report-template", {"defaultLanguage": "de"})
         self.assertEqual(bad.status_code, 400)
-        self.assertIn("faqat o‘zbek", bad.json()["detail"])
+        self.assertIn("«ru»", bad.json()["detail"])
+        self.assertEqual(self.put("/api/report-template", {"defaultLanguage": "ru"}).status_code, 200)  # REP-10: Russian is a real report language
         self.assertEqual(self.put("/api/settings", {"reportTemplate": {"sections": {"findings": False}}}).status_code, 400)
         again = self.put("/api/settings", {"reportTemplate": {"organizationName": "Boshqa"}})
         self.assertEqual(again.status_code, 200)

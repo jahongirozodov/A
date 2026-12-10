@@ -21,11 +21,16 @@ Bu namuna avtomatik ishga tushmaydi. Haqiqiy ruxsatli doira va kelajakdagi timez
 
 Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt`, `scope`, `coverage`, `devices`, `findings`, `events`, `modules`, `partial`, `complete`, `resultStatus`, `checkMetrics`, `risk`, `compliance`, `snapshotIntegrity`, `findingWorkflow`. `source=network` real collector, `source=import` tashqi dalil. Haqiqiy API demo snapshot yaratmaydi.
 
+## Til (REP-10)
+
+Interfeys har so‘rovda `Accept-Language: uz` yoki `ru` yuboradi. Xato va holat xabarlari shu tilda qaytadi; sarlavha bo‘lmasa yoki tanilmasa sozlamadagi `language`, u ham bo‘lmasa o‘zbekcha olinadi. Saqlangan audit, snapshot va JSON maydon nomlari tilga bog‘liq emas, ular har doim o‘zbekcha manba holida qoladi; tarjima faqat javob va hisobot ko‘rsatilganda qilinadi. Katalogsiz matn o‘zbekcha qoladi. Batafsil: [I18N.md](I18N.md).
+
 ## Endpointlar va vakolat
 
 | Endpoint | Amal | Vakolat |
 |---|---|---|
-| `/api/bootstrap` | Lokal capability, auth holati, CSRF | Anonymous |
+| `/api/bootstrap` | Lokal capability, auth holati, CSRF; `language` (sozlamadagi til) va `languages` (`["uz", "ru"]`) | Anonymous |
+| `/api/i18n/catalog?lang=ru` | `{language, source: "uz", entries}`: servis matnlarining (tekshiruv sarlavhalari, sabablar, tavsiyalar, xabarlar) ruscha katalogi; noma’lum til `400` | Auth |
 | `/api/setup`, `/api/login` | Birinchi admin / kirish | Anonymous + CSRF |
 | `/api/logout`, `/api/password`, `/api/activity` | Chiqish, parol, haqiqiy faollik | Auth + CSRF |
 | `/api/audits` GET | Tarix | Barcha hisoblar |
@@ -33,7 +38,7 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 | `/api/audits` POST, `/{id}/control` | Yangi audit / boshqarish | Admin, auditor |
 | `/api/inventory`, `/api/findings` | Dalillar | Barcha hisoblar |
 | `/api/audits/{id}/findings/{findingId}` PATCH | Workflow | Admin, auditor; risk acceptance faqat admin |
-| `/api/audits/{id}/report` | `format`, `type`, `compareId`, `sections`, `exclude`, `marking`, `notice`, `mask`, `complianceVersion` (quyiga qarang: «Hisobotlar, normativ katalog va yaxlitlik»); har yaratilgan hisobot o‘zgarmas versiya sifatida saqlanadi | Barcha hisoblar |
+| `/api/audits/{id}/report` | `format`, `type`, `compareId`, `sections`, `exclude`, `marking`, `notice`, `mask`, `complianceVersion`, `language` (quyiga qarang: «Hisobotlar, normativ katalog va yaxlitlik»); har yaratilgan hisobot o‘zgarmas versiya sifatida saqlanadi | Barcha hisoblar |
 | `/api/compare?older=...&newer=...` | Konservativ taqqoslash | Barcha hisoblar |
 | `/api/vault` GET | Faqat redacted metadata | Admin, auditor |
 | `/api/vault` POST/DELETE | Scoped sirlar | Admin |
@@ -793,7 +798,7 @@ Barcha yozuvlar admin uchun, CSRF bilan; GET lar, boshqacha aytilmagan bo‘lsa,
 | Endpoint | Amal | Vakolat |
 |---|---|---|
 | `/api/general/options` GET | Mavjud tillar (faqat `uz`), mavzular va xabar turlari | Auth |
-| `/api/settings` PUT | `language` (faqat `uz`; boshqa qiymat rad etiladi), `theme` (`system`, `light`, `dark`), `notifications` (`auditFinished`, `highFindings`, `licenseExpiry`, `knowledgeStale`: `true` yoki `false`) va `networkInterface` (`{name, address}` yoki `null`) | Admin |
+| `/api/settings` PUT | `language` (`uz` yoki `ru`; boshqa qiymat rad etiladi; interfeysning tashkilot standarti, API xabarlari tili uchun `Accept-Language` bo‘lmaganda ishlatiladi), `theme` (`system`, `light`, `dark`), `notifications` (`auditFinished`, `highFindings`, `licenseExpiry`, `knowledgeStale`: `true` yoki `false`) va `networkInterface` (`{name, address}` yoki `null`) | Admin |
 | `/api/network/interfaces` GET | Shu kompyuterning interfeyslari: nom, holat, manzillar (`selectable`: faqat IPv4, loopback emas), saqlangan tanlov va uning holati (`selectedState`). Hech narsa o‘zgartirilmaydi va yuborilmaydi | Admin, auditor |
 | `/api/vault/{id}/test` POST | Saqlangan bitta hisobni bitta nishonda faqat o‘qish bilan sinash: `{target, confirmed: true}` | Admin |
 | `/api/policy/versions` GET, `/api/policy/versions/{n}` GET | Siyosat versiyalari ro‘yxati (`items`, `current` va bo‘lim nomlari `sectionLabels`; manba «bo‘lim» bo‘lsa `source.sectionLabel`) va bitta versiya (to‘liq siyosat bilan). Sozlamalar sahifasida «Ko‘rish» eski versiyani o‘zgartirmasdan to‘liq ko‘rsatadi | Auth |
@@ -847,6 +852,7 @@ Hisobot faqat saqlangan auditdan, shu kompyuterda tuziladi; tarmoqqa hech narsa 
 | `exclude` | Vergul bilan: odatdagi to‘plamdan olib tashlanadigan bo‘limlar. Olib tashlangan bo‘limlar hisobotning «Cheklovlar» qismida nomi bilan yoziladi. |
 | `marking`, `notice` | Maxfiylik belgisi (masalan, `Maxfiy`) va izoh; hisobotning har sahifasi yoki sarlavhasida chiqadi. Berilmasa shablondagi belgi ishlatiladi; bo‘sh qiymat belgisiz degani. |
 | `mask` | Vergul bilan `ip`, `hostname`, `username`: tanlanganlar taxallus bilan almashtiriladi (`IP-001`, `HOST-001`, `USER-001`). Bo‘sh qiymat shablondagi niqoblashni o‘chiradi. Boshqa qiymat `400`. Hisob parollari, kalitlar va tokenlar niqoblashdan qat’i nazar hech qachon hisobotga kirmaydi. |
+| `language` | Hisobot tili: `uz` yoki `ru`. Berilmasa hisobot shablonidagi `defaultLanguage` olinadi; boshqa qiymat `400`. Rus hisobotida fayl nomiga `_ru` qo‘shiladi, JSON kalitlari o‘zgarmaydi (`language` va `textLanguages` qo‘shiladi). Katalogsiz matn o‘zbekcha qoladi va «Cheklovlar» bo‘limida sanaladi. |
 | `complianceVersion` | Normativ katalogning saqlangan versiyasi bo‘yicha muvofiqlikni qayta hisoblash (audit va uning saqlangan natijasi o‘zgarmaydi). Musbat butun son; boshqa qiymat yoki mavjud bo‘lmagan versiya `400` (o‘zbekcha izoh). |
 | `compareId` | `comparison` turi uchun oldingi audit; `management` turida berilmasa oldingi mos audit o‘zi tanlanadi. Taqqoslab bo‘lmaydigan juftlik sababi bilan `400`. |
 
@@ -857,7 +863,7 @@ Niqoblash audit maydonlari va IPv4 shakli bo‘yicha ishlaydi; erkin matn ichida
 | Endpoint | Vazifasi | Vakolat |
 | --- | --- | --- |
 | `/api/audits/{id}/report-copies` GET | `items` (nusxa xulosalari: `version`, `generatedAt`, `trigger`, `file{size, sha256}`, `signature`, `approved`, `approval`), `job`, `defaults`, `storage`, `signing` | Auth |
-| `/api/audits/{id}/report-copies` POST | `{type, format, options}` yangi versiya yaratadi (`options`: `sections`, `exclude`, `confidentiality`, `masking`, `complianceVersion`, `compareId`) | Admin, auditor |
+| `/api/audits/{id}/report-copies` POST | `{type, format, options}` yangi versiya yaratadi (`options`: `sections`, `exclude`, `confidentiality`, `masking`, `complianceVersion`, `compareId`, `language`); nusxa yozuvida `language` va `untranslated` (tarjima qilinmagan matnlar soni) | Admin, auditor |
 | `/api/report-copies/{cid}` GET | Bitta nusxa: manifest, tasdiqlar, eksportlar | Auth |
 | `/api/report-copies/{cid}/download` GET | Saqlangan baytlar; eksport jurnalga yoziladi; sarlavhalarda `X-Content-SHA256`, `X-Report-Version`, `X-Report-Signed` | Auth |
 | `/api/report-copies/{cid}/manifest` GET | Manifest JSON | Auth |

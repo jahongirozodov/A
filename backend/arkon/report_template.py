@@ -3,7 +3,7 @@
 * Logotip faqat PNG yoki JPEG, hajmi ≤ 256 KiB, o‘lchami 16–3000 px. Fayl haqiqatan rasm ekani Pillow bilan tekshiriladi (kengaytma yetarli emas),
   animatsiyali, SVG, GIF va WebP rad etiladi. Saqlashdan oldin rasm qayta kodlanadi (PNG, eng uzun tomoni ≤ 512 px): EXIF, ilova qatlamlari va
   oxiriga qo‘shilgan ortiqcha baytlar tashlanadi. Logotip shifrlangan lokal omborda saqlanadi, hech qayerdan yuklanmaydi.
-* Til: hozircha faqat o‘zbek tili (boshqa tarjima yo‘q).
+* Til (REP-10): ``uz`` (o‘zbekcha, standart) yoki ``ru`` (ruscha). Standart til shu shablonda; har bir hisobot so‘rovida ``language`` bilan boshqa til tanlanadi.
 * Bo‘limlar: faqat qo‘shimcha jadvallar o‘chirilishi mumkin. Xulosa (qamrov ko‘rsatkichlari), topilmalar, istisnolar va «Qamrov va cheklovlar» hamda
   SHA-256 yozuvi shablon bilan yashirilmaydi; o‘chirilgan bo‘limlar hisobotning cheklovlar ro‘yxatida nomi bilan ko‘rsatiladi.
 * REP-11: majburiy bo‘limlar (audit doirasi, qamrov, metodologiya, ma’lumotlar sanasi, cheklovlar) har bir hisobotda bor; ularni yashirishga urinish rad etiladi.
@@ -19,6 +19,8 @@ import hashlib
 import io
 import re
 
+from . import i18n
+
 LOGO_UPLOAD_MAX = 256 * 1024
 LOGO_MIN_BYTES = 64
 LOGO_MIN_SIDE, LOGO_MAX_SIDE, LOGO_MAX_PIXELS = 16, 3000, 9_000_000
@@ -26,7 +28,7 @@ LOGO_OUTPUT_SIDE = 512
 LOGO_TYPES = {"PNG": "image/png", "JPEG": "image/jpeg"}
 LOGO_EXTENSIONS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG"}
 PNG_MAGIC, JPEG_MAGIC = b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"
-LANGUAGES = ("uz",)
+LANGUAGES = ("uz", "ru")
 FORMATS = ("pdf", "docx", "html", "xlsx", "csv", "json")
 FORMAT_NAMES = {"pdf": "PDF", "docx": "Word (DOCX)", "html": "HTML", "xlsx": "Excel (XLSX)", "csv": "CSV", "json": "JSON"}
 # Tables a template may leave out. Every one that is left out is named in the report's own limitations.
@@ -117,7 +119,7 @@ def validate(value, *, current_logo=None):
         raise ValueError("Tashkilot nomi 200 belgigacha oddiy matn bo‘lishi kerak.")
     language = value.get("defaultLanguage", "uz")
     if language not in LANGUAGES:
-        raise ValueError("Hozircha faqat o‘zbek tilida hisobot beriladi: boshqa til tarjimasi tayyor emas.")
+        raise ValueError("Hisobot tili «uz» (o‘zbekcha) yoki «ru» (ruscha) bo‘lishi kerak.")
     kind = value.get("defaultType", "technical")
     if kind not in REPORT_TYPES:
         raise ValueError("Standart hisobot turi noto‘g‘ri.")
@@ -224,6 +226,6 @@ def catalogue():
             "content": [{"key": key, "label": label} for key, label in CONTENT], "mandatory": [{"key": key, "label": label} for key, label in MANDATORY],
             "requisites": [{"key": key, "label": label, "maxLength": limit} for key, (label, limit) in REQUISITES.items()], "markings": list(MARKINGS),
             "markingMax": MARKING_MAX, "noticeMax": NOTICE_MAX, "masking": [{"key": key, "label": MASK_LABELS[key]} for key in MASK_KEYS], "formats": [{"key": key, "label": FORMAT_NAMES[key]} for key in FORMATS],
-            "types": [{"key": key, "label": label} for key, label in REPORT_TYPES.items()], "languages": [{"code": "uz", "name": "O‘zbekcha (lotin)", "available": True}],
+            "types": [{"key": key, "label": label} for key, label in REPORT_TYPES.items()], "languages": [{"code": code, "name": i18n.NAMES[code], "available": True} for code in LANGUAGES],
             "logo": {"maxBytes": LOGO_UPLOAD_MAX, "types": ["PNG", "JPEG"], "minSide": LOGO_MIN_SIDE, "maxSide": LOGO_MAX_SIDE, "outputSide": LOGO_OUTPUT_SIDE},
             "kept": KEPT_ALWAYS}

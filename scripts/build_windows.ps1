@@ -33,7 +33,9 @@ try {
     & $python -I -m PyInstaller --onedir --name ARKON_Desktop --distpath $outputRoot `
         --specpath $buildRoot --workpath (Join-Path $buildRoot 'pyinstaller') `
         --collect-all nicegui --collect-all webview --collect-all clr_loader --collect-all pythonnet `
-        --hidden-import paramiko --hidden-import ldap3 --paths (Join-Path $sourceRoot 'backend') `
+        --hidden-import paramiko --hidden-import ldap3 `
+        --hidden-import arkon.i18n_ru_messages --hidden-import arkon.i18n_ru_reports --hidden-import arkon.i18n_ru_checks `
+        --hidden-import arkon.i18n_ru_checks_more --hidden-import arkon.i18n_ru_extra --paths (Join-Path $sourceRoot 'backend') `
         --add-data "$(Join-Path $sourceRoot 'index.html');." --add-data "$(Join-Path $sourceRoot 'assets');assets" `
         --add-data "$(Join-Path $sourceRoot 'docs/check-catalog.json');docs" `
         --add-data "$(Join-Path $sourceRoot 'baselines');baselines" `
