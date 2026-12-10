@@ -50,8 +50,13 @@ class VulnApiBase(unittest.TestCase):
         return self.client.patch(path, json=value, headers={"X-CSRF-Token": self.csrf})
 
     def audit(self, port, **extra):
-        started = self.post("/api/audits", {"scope": "127.0.0.1", "ports": [port], "timeoutMs": 1500, "concurrency": 1,
-                                            "authorization": {"confirmed": True, "expiresAt": future()}, **extra})
+        settle = time.monotonic() + 10
+        while True:  # "complete" of the previous audit is visible a moment before its engine thread ends; the start answers 409 until then
+            started = self.post("/api/audits", {"scope": "127.0.0.1", "ports": [port], "timeoutMs": 1500, "concurrency": 1,
+                                                "authorization": {"confirmed": True, "expiresAt": future()}, **extra})
+            if started.status_code != 409 or time.monotonic() > settle:
+                break
+            time.sleep(0.05)
         self.assertEqual(started.status_code, 200, started.text)
         ident, end, run = started.json()["auditId"], time.monotonic() + 30, {}
         while time.monotonic() < end:
