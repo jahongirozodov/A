@@ -36,6 +36,7 @@ try {
         --hidden-import paramiko --hidden-import ldap3 --paths (Join-Path $sourceRoot 'backend') `
         --add-data "$(Join-Path $sourceRoot 'index.html');." --add-data "$(Join-Path $sourceRoot 'assets');assets" `
         --add-data "$(Join-Path $sourceRoot 'docs/check-catalog.json');docs" `
+        --add-data "$(Join-Path $sourceRoot 'baselines');baselines" `
         --add-data "$(Join-Path $sourceRoot 'trust/README.md');trust" (Join-Path $sourceRoot 'run_arkon.py')
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller paketni yig'a olmadi." }
 } finally {

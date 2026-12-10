@@ -13,6 +13,8 @@ import re
 import socket
 import ssl
 
+from . import netsource
+
 CAUSES = {
     "dns": ("DNS nomi topilmadi", "Qurilma nomi IP manzilga aylantirilmadi.",
             "Nomni emas, to‘g‘ridan-to‘g‘ri IP manzilni kiriting yoki DNS yozuvini tekshiring."),
@@ -215,7 +217,7 @@ def probe_tcp(ip: str, port: int, timeout: float = 3.0) -> dict:
     It is made only after a failure, only to the same address and port, and only to tell "closed" from "silent" from "open"."""
     state = {"openPorts": [], "refusedPorts": [], "timedOutPorts": []}
     try:
-        with socket.create_connection((ip, port), timeout=timeout):
+        with netsource.create_connection((ip, port), timeout=timeout):
             state["openPorts"].append(port)
     except ConnectionRefusedError:
         state["refusedPorts"].append(port)

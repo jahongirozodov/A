@@ -1,0 +1,45 @@
+{
+  "schema": "arkon-baseline-1",
+  "version": "1.0",
+  "date": "2026-12-09",
+  "status": "ARKON tavsiyasi (sertifikatlanmagan)",
+  "notice": "Bu ARKON tomonidan tuzilgan boshlang‘ich tavsiya. U CIS, Microsoft, NIST yoki boshqa tashkilot tomonidan sertifikatlanmagan va ularning rasmiy talabi emas. Qiymatlar ehtiyotkor tanlangan; o‘z tashkilotingiz talablariga moslab ko‘rib chiqing.",
+  "id": "network",
+  "title": "Tarmoq va veb-xizmatlar",
+  "platform": "Tarmoq",
+  "summary": "Oddiy HTTP faqat yo‘naltirish uchun, sertifikat muddati, HSTS va qo‘llab-quvvatlanishi tugagan veb-server versiyalari.",
+  "sources": [
+    {
+      "title": "ARKON ichki tavsiyasi",
+      "kind": "arkon",
+      "note": "Umumiy amaliyotdagi ehtiyotkor qiymatlar; tashqi standartdan nusxa olinmagan va tasdiqlanmagan."
+    },
+    {
+      "title": "Ishlab chiqaruvchi qo‘llab-quvvatlash muddatlari",
+      "kind": "note",
+      "note": "Eskirgan veb-server ro‘yxati ishlab chiqaruvchilar e’lon qilgan umumiy ma’lumotga tayanadi; aniq sanalarni ularning hujjatidan tekshiring."
+    }
+  ],
+  "policy": {
+    "webAccess": {
+      "httpPolicy": "redirect_only"
+    },
+    "platformThresholds": {
+      "webCertificateExpiryMinDays": 30,
+      "webHstsMaxAgeMinDays": 180
+    },
+    "forbiddenSoftware": [
+      "Apache/2.0",
+      "Apache/2.2",
+      "Microsoft-IIS/6.0",
+      "Microsoft-IIS/7.0",
+      "Microsoft-IIS/7.5"
+    ]
+  },
+  "rationale": {
+    "webAccess.httpPolicy": "Shifrlanmagan HTTP ishlatilsa, u faqat HTTPS ga yo‘naltirishi kerak.",
+    "platformThresholds.webCertificateExpiryMinDays": "Sertifikat tugashiga 30 kundan kam qolsa ogohlantiriladi.",
+    "platformThresholds.webHstsMaxAgeMinDays": "HSTS muddati kamida 180 kun.",
+    "forbiddenSoftware": "Bu veb-server versiyalari uchun ishlab chiqaruvchi qo‘llab-quvvatlashni to‘xtatgan."
+  }
+}

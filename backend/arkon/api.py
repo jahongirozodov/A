@@ -23,12 +23,13 @@ from fastapi.concurrency import run_in_threadpool
 from . import __version__
 from .nuclei_adapter import NucleiSession, validate_settings as validate_nuclei_settings
 from .safe_confirmation import confirmation_from_request, validate_permission
+from . import baselines as baseline_sets, credential_probe, finding_exceptions, general_settings, license_state, netsource, policy_versions, report_template, retention, risk_settings, software_lists
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
 from .configuration_evidence import configuration_snapshot_format
 from .engine import AuditEngine
 from .imports import parse_import
 from .neighbor_correlation import read_neighbor_rows
-from .knowledge import KnowledgeStore, verify_license
+from .knowledge import KnowledgeStore
 from .knowledge_age import base_state, stale_days, with_threshold
 from .local_networks import local_network_suggestions
 from .neighbor_inventory import capture_neighbors
@@ -95,12 +96,15 @@ def decode_file(payload, maximum=32 * 1024 * 1024):
     return name, blob
 
 
-def overlay(run):
+def overlay(run, exceptions=None, at=None):
+    """The stored audit with the records kept next to it laid over it (finding workflow, SET-12 exceptions). The stored snapshot is not changed."""
     result = copy.deepcopy(run)
     workflow = result.get("findingWorkflow", {})
     for f in result.get("findings", []):
         if f.get("id") in workflow:
             f["workflow"] = workflow[f["id"]]
+    if exceptions:
+        finding_exceptions.annotate(result.get("findings", []), exceptions, at or datetime.now(timezone.utc))
     if not isinstance(result.get("vulnerabilities"), list):
         # An audit saved before vulnerability records existed: derive them from its own evidence, nothing is stored or changed.
         result["vulnerabilities"] = build_records(result)
@@ -172,24 +176,21 @@ class Application:
         run = self.store.get_run(ident)
         if run is None:
             raise KeyError("Audit topilmadi.")
-        result = overlay(run)
+        result = overlay(run, self.store.list_exceptions())
         if self.persistence_error:
             result["persistenceWarning"] = "Oxirgi checkpoint saqlanmadi. Xotira/disk holatini tekshiring; ko‘rinayotgan natija oxirgi saqlangan nusxa."
         return result
 
     def license_status(self):
-        blob = self.store.get_settings().get("licenseBlob")
-        status = {"configured": bool(self.license_key), "enforced": self.enforce_license,
-                  "mode": "licensed" if self.enforce_license else "development", "valid": False}
-        if not blob:
-            return {**status, "message": "Litsenziya o‘rnatilmagan." if self.enforce_license else "Manba/laboratoriya rejimi. Tijorat faollashtirilmagan."}
-        try:
-            verified = verify_license(base64.b64decode(blob), self.license_key,
-                                      organization=self.store.get_settings().get("organization") or None,
-                                      device_id=machine_binding())
-            return {**status, **verified}
-        except (ValueError, TypeError) as exc:
-            return {**status, "message": str(exc)}
+        """SET-21: the structured licence state (``license_state.describe``) plus the long-standing keys the UI and the audit gate read."""
+        settings = self.store.get_settings()
+        state = license_state.describe(settings.get("licenseBlob"), self.license_key, organization=settings.get("organization") or None,
+                                       device_id=machine_binding(), enforced=self.enforce_license)
+        # The development-mode wording for "nothing installed" stays what operators of the source build already saw.
+        if state["state"] == "none" and not self.enforce_license:
+            state["message"] = "Manba/laboratoriya rejimi. Tijorat faollashtirilmagan."
+        return {**state, "configured": bool(self.license_key), "enforced": self.enforce_license,
+                "mode": "licensed" if self.enforce_license else "development", "organization": state["holder"]}
 
     def close(self):
         self.engine.shutdown()
@@ -263,6 +264,11 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                     "vendorApis": False, "demo": False,
                     "licenseEnforced": enforce_license},
                 "sessionMinutes": context.store.get_settings().get("sessionMinutes", 30)}
+
+    def source_network(settings):
+        """SET-03: the chosen source interface, proven to exist and be up right now (None = the OS route). Raises ValueError, so no audit starts on a guess."""
+        choice = netsource.check_choice(settings.get("networkInterface"), at_start=True)
+        return netsource.description(choice) if choice else None
 
     def public_settings():
         settings = context.store.get_settings()
@@ -339,13 +345,18 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         payload = await body(request)
         if "licenseBlob" in payload:
             raise ValueError("Litsenziya faqat imzo tekshiruvi orqali import qilinadi.")
+        reason = payload.pop("policyChangeReason", None)
         if "policy" in payload:
             payload["policy"] = validate_policy(payload["policy"])
         if "compliance" in payload:
             payload["compliance"] = validate_compliance(payload["compliance"])
         if "nuclei" in payload:
             payload["nuclei"] = validate_nuclei_settings(payload["nuclei"])
-        context.store.save_settings(payload, actor=session.user["username"])
+        if "reportTemplate" in payload:  # SET-17: the logo changes only through its own upload
+            payload["reportTemplate"] = report_template.validate(payload["reportTemplate"], current_logo=(context.store.get_settings().get("reportTemplate") or {}).get("logo"))
+        if "networkInterface" in payload:  # SET-03: the choice must exist and be up when it is saved
+            payload["networkInterface"] = netsource.check_choice(payload["networkInterface"])
+        context.store.save_settings(payload, actor=session.user["username"], reason=reason)
         context.sessions.idle_seconds = context.store.get_settings()["sessionMinutes"] * 60
         return public_settings()
 
@@ -391,6 +402,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                 for ident in ids:
                     if context.store.vault_get(ident) is None:
                         raise ValueError("Tanlangan audit hisobi mavjud emas.")
+                network = source_network(settings)  # SET-03: refuses to start when the chosen interface is gone or down
                 knowledge_status, catalogue = context.knowledge.pin()
                 nuclei = nuclei_session(settings, catalogue)
                 confirmation = confirmation_from_request(
@@ -408,7 +420,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                                                 lifecycle_lookup=catalogue.lifecycle_for if catalogue else None,
                                                 camera_lifecycle_lookup=catalogue.onvif_lifecycle_for if catalogue else None,
                                                 windows_knowledge=catalogue, nuclei=nuclei if nuclei.enabled else None,
-                                                safe_confirmation=confirmation)
+                                                safe_confirmation=confirmation, network=network)
                     if confirmation is not None:
                         context.store.log_event(session.user["username"], "audit.v2_confirmed", snapshot["auditId"],
                                                 {"permissionId": confirmation.permission["id"], "documentRef": confirmation.permission["documentRef"]})
@@ -471,12 +483,70 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         session_for(request, roles={"admin", "auditor"})
         return local_network_suggestions(context.store.get_settings().get("maxHosts"))
 
+    @app.get("/api/network/interfaces")
+    def network_interfaces(request: Request):
+        """SET-03: read-only list of this computer's interfaces (name, addresses, up/down) and the saved choice. Nothing is sent or changed."""
+        session_for(request, roles={"admin", "auditor"})
+        listing = netsource.list_interfaces()
+        selected = context.store.get_settings().get("networkInterface") or None
+        state = None
+        if selected:
+            try:
+                netsource.check_choice(selected, at_start=True)
+                state = {"ok": True, "message": ""}
+            except ValueError as error:
+                state = {"ok": False, "message": str(error)}
+        return {**listing, "selected": selected, "selectedState": state}
+
+    @app.get("/api/general/options")
+    def general_options(request: Request):
+        session_for(request)
+        return general_settings.catalogue()
+
+    @app.get("/api/report-template")
+    def report_template_get(request: Request):
+        session_for(request)
+        template = report_template.effective(context.store.get_settings().get("reportTemplate"))
+        return {"template": template, "logoStored": context.store.get_report_logo() is not None, **report_template.catalogue()}
+
+    @app.put("/api/report-template")
+    async def report_template_put(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        current = context.store.get_settings().get("reportTemplate") or {}
+        value = report_template.validate(payload, current_logo=current.get("logo"))
+        context.store.save_settings({"reportTemplate": value}, actor=session.user["username"])
+        return report_template.effective(context.store.get_settings().get("reportTemplate"))
+
+    @app.put("/api/report-template/logo")
+    async def report_logo_put(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        name, blob = decode_file(payload, maximum=report_template.LOGO_UPLOAD_MAX)
+        info = report_template.normalise_logo(name, blob)
+        context.store.set_report_logo(info, actor=session.user["username"])
+        return report_template.effective(context.store.get_settings().get("reportTemplate"))
+
+    @app.delete("/api/report-template/logo")
+    def report_logo_delete(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        context.store.remove_report_logo(actor=session.user["username"])
+        return report_template.effective(context.store.get_settings().get("reportTemplate"))
+
+    @app.get("/api/report-template/logo")
+    def report_logo_get(request: Request):
+        session_for(request)
+        logo = context.store.get_report_logo()
+        if logo is None:
+            raise HTTPException(404, "Logotip yuklanmagan.")
+        return Response(logo["png"], media_type="image/png", headers={"Cache-Control": "no-store", "X-Content-SHA256": logo["meta"]["sha256"]})
+
     @app.get("/api/findings")
     def findings(request: Request):
         session_for(request)
-        items = []
+        items, exceptions = [], context.store.list_exceptions()
         for r in context.store.list_runs():
-            for f in overlay(r).get("findings", []):
+            for f in overlay(r, exceptions).get("findings", []):
                 items.append({**f, "auditId": r["auditId"], "startedAt": r.get("startedAt")})
         return {"items": items}
 
@@ -548,6 +618,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         for item in ids:
             if context.store.vault_get(item) is None:
                 raise ValueError("Tanlangan audit hisobi mavjud emas.")
+        network = source_network(settings)
         knowledge_status, catalogue = context.knowledge.pin()
         confirmation = None
         if plan["needsV2"]:
@@ -570,7 +641,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                  "credentialIds": ids if plan["needsCredentials"] else [], "authorization": payload.get("authorization")},
                 knowledge_matcher=catalogue.match_inventory if catalogue and plan["needsKnowledge"] else None,
                 lifecycle_lookup=catalogue.lifecycle_for if catalogue else None, camera_lifecycle_lookup=catalogue.onvif_lifecycle_for if catalogue else None,
-                windows_knowledge=catalogue, nuclei=nuclei, safe_confirmation=confirmation, focus={"stages": plan["stages"], "ports": plan["ports"]})
+                windows_knowledge=catalogue, nuclei=nuclei, safe_confirmation=confirmation, focus={"stages": plan["stages"], "ports": plan["ports"]},
+                network=network)
             deadline = time.monotonic() + 600
             while engine.is_busy() and time.monotonic() < deadline:
                 time.sleep(0.1)
@@ -716,6 +788,9 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             raise ValueError("Hisobot turi noto‘g‘ri.")
         settings = public_settings()
         settings["reportType"] = type
+        settings["exceptions"] = context.store.list_exceptions()
+        logo = context.store.get_report_logo()  # SET-17: the organisation's name, logo and section choices
+        settings["reportLogo"] = logo["png"] if logo else None
         snapshot = context.snapshot(ident)
         if compareId:
             snapshot["comparison"] = compare_runs(context.snapshot(compareId), snapshot)
@@ -745,6 +820,33 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     async def vault_put(request: Request):
         session = session_for(request, roles={"admin"}, write=True)
         return context.store.vault_put(await body(request), actor=session.user["username"])
+
+    @app.post("/api/vault/{ident}/test")
+    async def vault_test(ident: str, request: Request):
+        """SET-08: one read-only connection and privilege check of one stored account against one operator-chosen target (see ``credential_probe``)."""
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"target", "confirmed"}:
+            raise ValueError("Sinov faqat «target» va «confirmed» maydonlarini qabul qiladi.")
+
+        def probe_exclusive():
+            if not context.retest_lock.acquire(blocking=False):  # the same exclusivity as a retest: one network action of this kind at a time
+                raise HTTPException(409, "Boshqa sinov yoki qayta tekshiruv bajarilmoqda. Yakunlanishini kuting.")
+            try:
+                with context.lock:
+                    if context.engine.is_busy():
+                        raise HTTPException(409, "Audit bajarilmoqda yoki xavfsiz to‘xtatilmoqda; hisob sinovi uning tugashini kutadi.")
+                credential = context.store.vault_get(ident)
+                if credential is None:
+                    raise KeyError(ident)
+                settings = context.store.get_settings()
+                network = source_network(settings)
+                result = credential_probe.run(credential, payload.get("target"), settings, confirmed=payload.get("confirmed"), network=network)
+                context.store.log_event(session.user["username"], "credential.tested", ident, credential_probe.summary_for_log(result))
+                return result
+            finally:
+                context.retest_lock.release()
+        return await run_in_threadpool(probe_exclusive)
 
     @app.delete("/api/vault/{ident}")
     def vault_delete(ident: str, request: Request):
@@ -792,6 +894,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
 
     @app.post("/api/retention/prune")
     async def prune(request: Request):
+        """Older entry point of the retention action. It deletes by one period, skips audits under legal hold and refuses to remove
+        audits that still have finding-workflow records unless ``confirmWorkflow`` is true. New clients use ``/api/retention/apply``."""
         session = session_for(request, roles={"admin"}, write=True)
         payload = await body(request)
         if payload.get("confirmed") is not True:
@@ -800,8 +904,84 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             with context.lock:
                 if context.engine.is_busy():
                     raise HTTPException(409, "Tozalashdan oldin auditni tugating.")
-                return context.store.prune_runs(payload.get("days"), actor=session.user["username"])
+                days = payload.get("days")
+                if type(days) is not int or not 1 <= days <= 36500:
+                    raise ValueError("Saqlash muddati 1–36500 kun oralig‘ida bo‘lishi kerak.")
+                preview = context.store.prune_preview(days)
+                if preview["withWorkflow"] and payload.get("confirmWorkflow") is not True:
+                    raise ValueError(f"{preview['withWorkflow']} ta audit topilma jarayoni yozuvlari bilan bog‘langan ({preview['workflowRecords']} yozuv). "
+                                     "Ular ham o‘chirilishini «confirmWorkflow» bilan aniq tasdiqlang; aks holda hech narsa o‘chirilmaydi.")
+                return context.store.prune_runs(days, actor=session.user["username"])
         return await run_in_threadpool(prune_exclusive)
+
+    def retention_overrides(auditDays=None, evidenceDays=None):
+        values = {key: value for key, value in (("auditDays", auditDays), ("evidenceDays", evidenceDays)) if value is not None}
+        for value in values.values():
+            if not retention.MIN_DAYS <= value <= retention.MAX_DAYS:
+                raise ValueError(f"Muddat {retention.MIN_DAYS}–{retention.MAX_DAYS} kun oralig‘ida bo‘lishi kerak.")
+        return values
+
+    @app.get("/api/retention/plan")
+    def retention_plan(request: Request, auditDays: int | None = None, evidenceDays: int | None = None):
+        """SET-19 dry-run: what a deletion would remove (and what stops it). Nothing is changed."""
+        session_for(request, roles={"admin"})
+        plan = context.store.retention_plan(None, retention_overrides(auditDays, evidenceDays))
+        return {**plan, "holds": context.store.list_legal_holds()}
+
+    @app.post("/api/retention/archive")
+    async def retention_archive(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        classes = retention.clean_classes(payload.get("classes"))
+        if "logs" in classes:
+            raise ValueError("Jurnal arxivi alohida: /api/retention/logs.")
+        overrides = {key: payload[key] for key in ("auditDays", "evidenceDays") if key in payload}
+        retention_overrides(**overrides)
+        blob, digest, count = await run_in_threadpool(context.store.retention_archive, classes, overrides, session.user["username"])
+        return Response(blob, media_type="application/json", headers={"Content-Disposition": 'attachment; filename="ARKON_retention_archive.json"',
+                                                                       "X-Content-SHA256": digest, "X-Archive-Count": str(count)})
+
+    @app.post("/api/retention/apply")
+    async def retention_apply(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        wanted = retention.validate_apply(await body(request))
+        def apply_exclusive():
+            with context.lock:
+                if context.engine.is_busy() or context.retest_lock.locked():
+                    raise HTTPException(409, "Tozalashdan oldin audit yoki qayta tekshiruvni tugating.")
+                return context.store.apply_retention(wanted, actor=session.user["username"])
+        return await run_in_threadpool(apply_exclusive)
+
+    @app.get("/api/retention/logs")
+    def retention_logs(request: Request, days: int | None = None):
+        """The events older than the log period as a read-only file. The log itself is never shortened (its chain would break)."""
+        session = session_for(request, roles={"admin"})
+        period = days if days is not None else retention.effective(context.store.get_settings().get("retention"), context.store.get_settings().get("retentionDays"))["logDays"]
+        if not retention.MIN_DAYS <= period <= retention.MAX_DAYS:
+            raise ValueError(f"Muddat {retention.MIN_DAYS}–{retention.MAX_DAYS} kun oralig‘ida bo‘lishi kerak.")
+        blob, digest, count = context.store.log_archive(period, actor=session.user["username"])
+        return Response(blob, media_type="application/json", headers={"Content-Disposition": 'attachment; filename="ARKON_log_archive.json"', "X-Content-SHA256": digest, "X-Archive-Count": str(count)})
+
+    @app.get("/api/retention/holds")
+    def retention_holds(request: Request):
+        session_for(request, roles={"admin", "auditor"})
+        return {"items": context.store.list_legal_holds()}
+
+    @app.post("/api/retention/holds")
+    async def retention_hold_set(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"auditId", "reason"}:
+            raise ValueError("Ushlab turish faqat «auditId» va «reason» maydonlarini qabul qiladi.")
+        return context.store.set_legal_hold(payload.get("auditId"), payload.get("reason"), actor=session.user["username"])
+
+    @app.post("/api/retention/holds/{audit_id}/release")
+    async def retention_hold_release(audit_id: str, request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        if set(payload) - {"reason"}:
+            raise ValueError("Ushlab turishni olish faqat «reason» maydonini qabul qiladi.")
+        return context.store.release_legal_hold(audit_id, payload.get("reason"), actor=session.user["username"])
 
     @app.post("/api/activity")
     def activity(request: Request):
@@ -936,11 +1116,17 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
 
     @app.post("/api/license")
     async def license_import(request: Request):
+        """SET-21: only a licence whose signature, dates, organisation and device all check out is stored; the refusal says which one failed."""
         session = session_for(request, roles={"admin"}, write=True)
         _, blob = decode_file(await body(request))
-        verified = verify_license(blob, context.license_key, organization=public_settings().get("organization") or None, device_id=machine_binding())
-        context.store.save_settings({"licenseBlob": base64.b64encode(blob).decode()}, actor=session.user["username"])
-        context.store.log_event(session.user["username"], "license.installed", details={"sha256": verified["sha256"]})
+        encoded = base64.b64encode(blob).decode()
+        candidate = license_state.describe(encoded, context.license_key, organization=public_settings().get("organization") or None,
+                                           device_id=machine_binding(), enforced=enforce_license)
+        if not candidate["valid"]:
+            context.store.log_event(session.user["username"], "license.rejected", details={"state": candidate["state"], "sha256": candidate["sha256"] or hashlib.sha256(blob).hexdigest()})
+            return JSONResponse({"detail": candidate["message"], "code": "license_" + candidate["state"], "state": candidate["state"]}, 400)
+        context.store.save_settings({"licenseBlob": encoded}, actor=session.user["username"])
+        context.store.log_event(session.user["username"], "license.installed", details={"sha256": candidate["sha256"], "state": candidate["state"]})
         return context.license_status()
 
     @app.get("/api/policy")
@@ -951,8 +1137,153 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     @app.put("/api/policy")
     async def policy_put(request: Request):
         session = session_for(request, roles={"admin"}, write=True)
-        value = validate_policy(await body(request))
-        return context.store.save_settings({"policy": value}, actor=session.user["username"])["policy"]
+        payload = await body(request)
+        reason = payload.pop("changeReason", None)
+        value = validate_policy(payload)
+        return context.store.save_settings({"policy": value}, actor=session.user["username"], reason=reason)["policy"]
+
+    # ---- SET-09: versions of the security policy; SET-10: built-in baselines; SET-11/13: the policy sections that have their own editor
+
+    def current_policy():
+        policy = public_settings().get("policy")
+        return copy.deepcopy(policy) if isinstance(policy, dict) else copy.deepcopy(DEFAULT_POLICY)
+
+    @app.get("/api/policy/versions")
+    def policy_version_list(request: Request):
+        session_for(request)
+        return {"items": context.store.list_policy_versions(), "current": current_policy().get("version", 1), "sectionLabels": policy_versions.SECTION_LABELS}
+
+    def version_number(value):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,7}", value) or not 1 <= int(value) <= 1000000:
+            raise ValueError("Siyosat versiyasi musbat butun son bo‘lishi kerak.")
+        return int(value)
+
+    @app.get("/api/policy/versions/{number}")
+    def policy_version_get(number: str, request: Request):
+        session_for(request)
+        record = context.store.get_policy_version(version_number(number))
+        if record is None:
+            raise KeyError(number)
+        return record
+
+    @app.get("/api/policy/diff")
+    def policy_version_diff(request: Request, older: str, newer: str):
+        """The changes between two versions (either order is accepted: the older number is always the base)."""
+        session_for(request)
+        low, high = sorted((version_number(older), version_number(newer)))
+        first, second = context.store.get_policy_version(low), context.store.get_policy_version(high)
+        if first is None or second is None:
+            raise KeyError("version")
+        return policy_versions.compare(first, second)
+
+    @app.post("/api/policy/versions/{number}/restore")
+    async def policy_version_restore(number: str, request: Request):
+        """A restore never rewrites history: the old content is saved as the next version and says which version it came from."""
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        reason = policy_versions.clean_reason(payload.get("reason"), required=True)
+        number = version_number(number)
+        record = context.store.get_policy_version(number)
+        if record is None:
+            raise KeyError(number)
+        value = validate_policy({key: item for key, item in record["policy"].items() if key != "version"})
+        saved = context.store.save_settings({"policy": value}, actor=session.user["username"], reason=reason,
+                                            source={"type": "restore", "fromVersion": number, "fromSha256": record["sha256"]})
+        return saved["policy"]
+
+    @app.get("/api/policy/baselines")
+    def policy_baselines(request: Request):
+        session_for(request)
+        catalogue = baseline_sets.load_all(context.root)
+        return {"items": [baseline_sets.summary(item) for item in catalogue["items"]], "problems": catalogue["problems"],
+                "modes": [{"id": key, "label": label} for key, label in baseline_sets.MODES.items()]}
+
+    def baseline_of(ident):
+        item = baseline_sets.find(baseline_sets.load_all(context.root), ident)
+        if item is None:
+            raise KeyError(ident)
+        return item
+
+    @app.get("/api/policy/baselines/{ident}")
+    def policy_baseline_get(ident: str, request: Request):
+        session_for(request)
+        item = baseline_of(ident)
+        return {**baseline_sets.summary(item), "policy": item["policy"], "rationale": item.get("rationale", {})}
+
+    @app.post("/api/policy/baselines/{ident}/preview")
+    async def policy_baseline_preview(ident: str, request: Request):
+        """What applying a baseline would change. Nothing is saved."""
+        session_for(request)
+        payload = await body(request)
+        item = baseline_of(ident)
+        planned = baseline_sets.plan(current_policy(), item, payload.get("mode", "fill_missing"))
+        validate_policy(planned["policy"])
+        return {"baseline": baseline_sets.summary(item), "mode": payload.get("mode", "fill_missing"), "rows": planned["rows"], "counts": planned["counts"],
+                "changes": planned["changes"], "willChange": bool(planned["changes"]), "currentVersion": current_policy().get("version", 1)}
+
+    @app.post("/api/policy/baselines/{ident}/apply")
+    async def policy_baseline_apply(ident: str, request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        payload = await body(request)
+        mode = payload.get("mode", "fill_missing")
+        item = baseline_of(ident)
+        planned = baseline_sets.plan(current_policy(), item, mode)
+        if not planned["changes"]:
+            raise ValueError("Siyosatda shu baseline bo‘yicha o‘zgartiriladigan maydon yo‘q: yangi versiya yaratilmadi.")
+        reason = policy_versions.clean_reason(payload.get("reason")) or baseline_sets.default_reason(item, mode)
+        value = validate_policy({key: field for key, field in planned["policy"].items() if key != "version"})
+        saved = context.store.save_settings({"policy": value}, actor=session.user["username"], reason=reason, source=baseline_sets.source_of(item, mode))
+        return saved["policy"]
+
+    # ---- SET-12: exceptions to findings
+
+    @app.get("/api/exceptions")
+    def exceptions_list(request: Request):
+        session_for(request)
+        now = datetime.now(timezone.utc)
+        return {"items": [finding_exceptions.view(item, now) for item in context.store.list_exceptions()], "maxDays": finding_exceptions.MAX_DAYS}
+
+    @app.post("/api/exceptions")
+    async def exception_add(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        value = context.store.add_exception(await body(request), actor=session.user["username"])
+        return finding_exceptions.view(value, datetime.now(timezone.utc))
+
+    @app.post("/api/exceptions/{ident}/revoke")
+    async def exception_revoke(ident: str, request: Request):
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        value = context.store.revoke_exception(ident, payload.get("reason"), actor=session.user["username"])
+        return finding_exceptions.view(value, datetime.now(timezone.utc))
+
+    EDITABLE_SECTIONS = {"riskSettings", "softwareLists"}
+
+    @app.put("/api/policy/sections/{name}")
+    async def policy_section_put(name: str, request: Request):
+        """Save one policy section that has its own editor (the rest of the policy is kept) as a new policy version."""
+        session = session_for(request, roles={"admin"}, write=True)
+        if name not in EDITABLE_SECTIONS:
+            raise KeyError(name)
+        payload = await body(request)
+        if "value" not in payload:
+            raise ValueError("«value» maydoni kerak.")
+        policy = current_policy()
+        policy[name] = payload["value"]
+        value = validate_policy(policy)
+        return context.store.save_settings({"policy": value}, actor=session.user["username"], reason=payload.get("changeReason"), source={"type": "section", "section": name})["policy"]
+
+    @app.get("/api/risk/settings")
+    def risk_settings_get(request: Request):
+        session_for(request)
+        return risk_settings.view(current_policy())
+
+    @app.get("/api/policy/software-lists")
+    def software_lists_get(request: Request):
+        session_for(request)
+        policy = current_policy()
+        value = policy.get("softwareLists") or {"mode": "deny_only", "entries": []}
+        return {"value": value, "summary": software_lists.describe(value), "policyVersion": policy.get("version", 1), "listLabels": software_lists.LIST_LABELS,
+                "modeLabels": software_lists.MODE_LABELS, "platforms": list(software_lists.PLATFORMS)}
 
     @app.get("/api/compliance")
     def compliance(request: Request):

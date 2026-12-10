@@ -74,8 +74,11 @@ def _kev(scores):
     return {"id": "kev", "label": "CISA KEV", "state": "unknown", "text": "Paketda KEV ma’lumoti yo‘q."}, False
 
 
-def _epss(scores):
+def _epss(scores, stale_days=30):
+    """The explained EPSS factor. A value is stale when the package marked it so or when its model is older than ``stale_days`` (SET-13: the organisation's limit, 30 by default)."""
     block = scores.get("epss") if scores else None
+    if isinstance(block, dict) and type(block.get("ageDays")) is int and stale_days != 30:
+        block = {**block, "stale": block["ageDays"] > stale_days}
     state = block.get("state") if isinstance(block, dict) else None
     if state == "scored" and not (_number(block.get("score"), 1) and (block.get("percentile") is None or _number(block.get("percentile"), 1))):
         return {"id": "epss", "label": "EPSS", "state": "unknown", "source": block.get("source"), "date": block.get("modelDate"),
@@ -85,7 +88,7 @@ def _epss(scores):
                 "date": block.get("modelDate"), "modelVersion": block.get("modelVersion"), "stale": bool(block.get("stale"))}
         shown = f"EPSS {block['score']} (foiz tartibi {block.get('percentile')}) [{block.get('source')}, {str(block.get('modelDate'))[:10]}]"
         if block.get("stale"):
-            return {**base, "state": "stale", "text": shown + f". Model {block.get('ageDays')} kun oldingi; 30 kundan eski bo‘lgani uchun hisobga olinmadi."}, None
+            return {**base, "state": "stale", "text": shown + f". Model {block.get('ageDays')} kun oldingi; {stale_days} kundan eski bo‘lgani uchun hisobga olinmadi."}, None
         return {**base, "state": "used", "text": shown + "."}, block["score"]
     if state == "not_scored":
         return {"id": "epss", "label": "EPSS", "state": "not_scored", "source": block.get("source"), "date": block.get("modelDate"),
@@ -113,7 +116,8 @@ def candidate_risk(candidate, device, policy, risk_for, inputs=None, record_id=N
     scores = candidate.get("scores") if isinstance(candidate.get("scores"), dict) else None
     cvss_factor, rated = _cvss(scores)
     kev_factor, kev = _kev(scores)
-    epss_factor, epss = _epss(scores)
+    from .risk_settings import effective as risk_settings_of
+    epss_factor, epss = _epss(scores, risk_settings_of(policy)["epssStaleAfterDays"])
     severity = _LEVEL_OF_RATING[rated] if rated else None
     if severity is None and isinstance(candidate.get("severity"), str):
         severity = candidate["severity"]

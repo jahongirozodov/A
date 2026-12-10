@@ -11,6 +11,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
+from . import netsource
 from .network import check, clean_text, evidence
 from .network_profiles import DEVICE_PROFILES, SNMP_EQUIPMENT_PROFILES, model_oid, single_target_ip
 from .scope import address_in_scope
@@ -186,6 +187,9 @@ async def _collect(api, ip: str, credential: dict, timeout: float, gate: Callabl
         transport_class = api.Udp6TransportTarget if ipaddress.ip_address(ip).version == 6 else api.UdpTransportTarget
         transport = await asyncio.wait_for(transport_class.create((ip, int(credential.get("port") or 161)),
             timeout=request_timeout, retries=0), timeout=min(3, timeout))
+        source = netsource.source_for(ip)  # SET-03: the operator's chosen source address (none = the OS route)
+        if source is not None:
+            transport.set_local_address(source)
         context = api.ContextData(contextName=str(credential.get("contextName") or ""))
 
         async def request(command, oids):

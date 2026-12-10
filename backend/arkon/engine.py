@@ -29,6 +29,7 @@ from .knowledge_catalog import InventoryMatches, InventoryVersion
 from .neighbor_correlation import SOURCE as NEIGHBOR_SOURCE, neighbor_macs
 from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, stable_id, utc_now
 from .network_policy import add_policy_facts
+from . import netsource
 from .local_networks import read_local_interfaces
 from .preflight import build_preflight, read_default_route
 from .printer_controls import printer_checks
@@ -146,6 +147,8 @@ def _linux_os_release(output):
 
 # More rows than a complete package answer can hold (the read is cut at 512 KiB), so the cap never drops a package silently.
 _MAX_PACKAGE_ROWS = 50000
+MAX_HOSTS_LIMIT = 65536  # technical load boundary of one audit; the licence adds no count limit (SET-21)
+MAX_CONCURRENCY = 64
 
 
 def _installed_package_versions(output):
@@ -398,6 +401,7 @@ class _Run:
         self.nuclei = None
         self.safe_confirmation = None
         self.focus: dict | None = None
+        self.source_address: str | None = None  # SET-03: the chosen source address of this audit's own connections
         self.noted: set = set()
         self.completed = 0
         self.snapshot = {
@@ -456,13 +460,15 @@ class AuditEngine:
     def start(self, request: dict, *, knowledge_matcher: KnowledgeMatcher | None = None,
               lifecycle_lookup: Callable[[str], dict | None] | None = None,
               camera_lifecycle_lookup: Callable[[str, str], dict | None] | None = None,
-              windows_knowledge=None, nuclei=None, safe_confirmation=None, focus=None) -> dict:
+              windows_knowledge=None, nuclei=None, safe_confirmation=None, focus=None, network=None) -> dict:
+        """``network`` (SET-03): ``{"interface", "sourceAddress", ...}`` from ``netsource.description``, already proven to exist; the audit's own
+        connections then leave from that address and the choice is written into the snapshot."""
         if not isinstance(request, dict):
             raise ValueError("Audit so‘rovi JSON obyekt bo‘lishi kerak.")
         expiry = _authorization(request.get("authorization"))
-        maximum = _integer(request.get("maxHosts", 4096), "maxHosts", 1, 65536)
+        maximum = _integer(request.get("maxHosts", 4096), "maxHosts", 1, MAX_HOSTS_LIMIT)
         timeout = _integer(request.get("timeoutMs", 500), "timeoutMs", 100, 10000)
-        concurrency = _integer(request.get("concurrency", 16), "concurrency", 1, 64)
+        concurrency = _integer(request.get("concurrency", 16), "concurrency", 1, MAX_CONCURRENCY)
         collector_timeout = _integer(request.get("collectorTimeoutMs", 15000), "collectorTimeoutMs", 1000, 60000)
         ports = request.get("ports", DEFAULT_PORTS)
         if not isinstance(ports, list) or not 1 <= len(ports) <= 64:
@@ -498,6 +504,9 @@ class AuditEngine:
             run.nuclei = nuclei
             run.safe_confirmation = safe_confirmation
             run.focus = _focus(focus)
+            if network is not None:
+                run.source_address = str(ipaddress.IPv4Address(network["sourceAddress"]))
+                run.snapshot["network"] = copy.deepcopy(network)
             if run.focus is not None:
                 run.snapshot["focus"] = {"ports": run.focus["ports"], "stages": sorted(run.focus["stages"])}
             run.snapshot["verification"] = {"levels": ["O", "V1"] + (["V2"] if safe_confirmation is not None else []),
@@ -663,6 +672,10 @@ class AuditEngine:
                     run.snapshot["limitations"].append("Tanlangan hisoblardan biri ochilmadi yoki scope belgilanmagan.")
 
     def _inspect(self, run: _Run, ip: str) -> dict:
+        with netsource.bound(run.source_address):  # a draining host keeps the choice until it ends
+            return self._inspect_host(run, ip)
+
+    def _inspect_host(self, run: _Run, ip: str) -> dict:
         gate = lambda: self._gate(run)
         # VUL-17: a retest runs only the stages (and the one port) of the checks that produced the finding.
         stages = run.focus["stages"] if run.focus else FOCUS_STAGES

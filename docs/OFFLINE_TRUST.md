@@ -245,6 +245,23 @@ Kamera va NVR/DVR modeli uchun yozuv `sysObjectId` o‘rniga qurilma ONVIF `GetD
 
 `trust/license-public.pem` ishonch kaliti. UI `.arkreq` activation request beradi: tashkilot, app version, hashed machine ID va vaqt; audit/credential ma’lumoti yo‘q. Issuer `issue-license` orqali shu organization/device IDga expiry bilan `.arklic` yaratadi. Litsenziya importi signature, tashkilot, device binding va muddatni tekshiradi.
 
+### Litsenziya holatlari (SET-21)
+
+Imzo har doim birinchi tekshiriladi: faqat `trust/license-public.pem` bilan tasdiqlangan litsenziyaning mazmuni o‘qiladi. Dastur litsenziya tekshirishda tarmoqqa chiqmaydi va hech qayerga ma’lumot yubormaydi.
+
+| Holat | Ma’nosi | Nima ko‘rsatiladi | Yangi audit va qayta tekshiruv (`--enforce-license`) |
+|---|---|---|---|
+| `none` | Litsenziya o‘rnatilmagan | Faqat holat | To‘xtatiladi |
+| `unverifiable` | Ochiq kalit yo‘q yoki o‘qilmadi, imzo tekshirib bo‘lmaydi | Faqat holat; faylning hech qanday qiymati ko‘rsatilmaydi | To‘xtatiladi |
+| `invalid` | Imzo tasdiqlanmadi (fayl o‘zgartirilgan yoki boshqa emitent) | Faqat holat va sabab; fayl ichidagi tashkilot, muddat va ID ko‘rsatilmaydi | To‘xtatiladi |
+| `time_invalid`, `not_yet_valid` | Imzo to‘g‘ri, sanalar noto‘g‘ri yoki hali kelmagan | Egasi, muddati | To‘xtatiladi |
+| `expired` | Imzo to‘g‘ri, muddati tugagan | Egasi, muddati va necha kun oldin tugagani | To‘xtatiladi |
+| `wrong_organization`, `wrong_device` | Imzo to‘g‘ri, lekin boshqa tashkilot yoki qurilma uchun | Egasi, muddati | To‘xtatiladi |
+| `valid` | Hammasi mos | Egasi, ID, berilgan va tugash sanasi, qolgan kun, imkoniyatlar, qurilmaga bog‘lanishi, SHA-256 | Ruxsat |
+| `expiring` | `valid`, muddat 30 kundan kam | `valid` kabi va ogohlantirish | Ruxsat |
+
+Tarix, inventar, topilmalar, hisobotlar va eksport hech qaysi holatda yopilmaydi. `--enforce-license` bo‘lmagan manba/laboratoriya rejimida hech narsa to‘xtatilmaydi, lekin holat shu jadval bo‘yicha ko‘rsatiladi. Litsenziya IP, qurilma yoki audit soniga sonli chegara qo‘ymaydi (TZ 18-bo‘lim); bitta audit uchun texnik chegaralar (`maxHosts` 65536, `concurrency` 64) litsenziyaga bog‘liq emas. Yaroqsiz fayl o‘rnatilmaydi: javob `license_<holat>` kodi va o‘zbekcha sabab bilan qaytadi, urinish `license.rejected` sifatida jurnalga yoziladi. Litsenziya mahalliy OS administratori nazoratidagi muhitda noqonuniy nusxalashni mutlaq to‘sa olmaydi.
+
 Manba/laboratoriya rejimi `development`; faol tijorat litsenziyasi deb ko‘rsatilmaydi. `--enforce-license` ishga tushirilsa amaldagi litsenziyasiz yangi audit boshlanmaydi. Muddati tugaganida tarix va mavjud hisobot eksporti mavjud. Litsenziya sonli IP/audit limiti qo‘shmaydi; texnik maxHosts/concurrency yuklama chegaralari saqlanadi.
 
 ## Backup

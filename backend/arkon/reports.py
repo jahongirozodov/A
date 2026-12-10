@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from collections import Counter
 import copy
+from datetime import datetime, timezone
+import base64
 import csv
 import hashlib
 from html import escape
@@ -14,6 +16,7 @@ import re
 import threading
 
 from .configuration_evidence import DEVICE_CONFIGURATION_FORMAT, configuration_snapshot_format, is_configuration_snapshot
+from . import report_template
 from .inventory_identity import normalize_mac
 from .storage import canonical, utcnow
 
@@ -84,11 +87,13 @@ def _context(snapshot, settings):
     raw = copy.deepcopy({key: value for key, value in snapshot.items() if key not in {"findingWorkflow", "snapshotIntegrity", "persistenceWarning", "comparison", "riskRegister"}})
     for finding in raw.get("findings", []):
         if isinstance(finding, dict):
-            finding.pop("workflow", None)
+            for overlay_key in ("workflow", "exception", "exceptionExpired"):  # records laid over the stored audit when it is read; not part of its snapshot hash
+                finding.pop(overlay_key, None)
     for device in raw.get("devices", []):
         for finding in device.get("findings", []) if isinstance(device, dict) else []:
             if isinstance(finding, dict):
-                finding.pop("workflow", None)
+                for overlay_key in ("workflow", "exception", "exceptionExpired"):
+                    finding.pop(overlay_key, None)
     digest = hashlib.sha256(canonical(raw)).hexdigest()
     report_data_digest = hashlib.sha256(canonical(snapshot)).hexdigest()
     devices = [device for device in snapshot.get("devices", []) if isinstance(device, dict)]
@@ -151,13 +156,28 @@ def _context(snapshot, settings):
         limitations.append("Taqqoslashdagi not_observed holati tuzatilganlikni isbotlamaydi; scope, ruxsat va qamrov farqini hisobga oling.")
     elif kind == "comparison":
         limitations.append("Taqqoslash uchun oldingi audit tanlanmagan; o‘zgarishlar hisoblanmadi.")
-    return {"snapshot": snapshot, "kind": kind, "title": REPORT_TYPES[kind],
-            "organization": _plain(settings.get("organization") or "Tashkilot ko‘rsatilmagan"),
-            "generatedAt": utcnow(), "sha256": digest, "reportDataSha256": report_data_digest,
-            "devices": devices, "findings": findings, "checks": checks, "candidates": candidates,
-            "coverage": snapshot.get("coverage", {}), "limitations": limitations, "comparison": comparison,
-            "baselineId": baseline.get("auditId") if isinstance(baseline, dict) else None,
-            "severity": dict(Counter(str(f.get("severity") or "unknown") for f in findings))}
+    exception_rows = None
+    if isinstance(settings.get("exceptions"), list):
+        from .finding_exceptions import report_rows
+        exception_rows = report_rows(findings, settings["exceptions"], datetime.now(timezone.utc))
+        if any(row["state"] == "expired" and row["findingCount"] for row in exception_rows):
+            limitations.append("Muddati tugagan istisnolar endi amal qilmaydi: ularga mos topilmalar oddiy topilma sifatida hisoblanadi.")
+        if any(row["applies"] and row["findingCount"] for row in exception_rows):
+            limitations.append("Amaldagi istisno topilmani o‘chirmaydi va sonini kamaytirmaydi: u faqat tashkilot qarorini va muddatini ko‘rsatadi.")
+    template = report_template.effective(settings.get("reportTemplate"))
+    logo = settings.get("reportLogo") if isinstance(settings.get("reportLogo"), (bytes, bytearray)) and template.get("logo") else None
+    ctx = {"snapshot": snapshot, "kind": kind, "title": REPORT_TYPES[kind], "exceptions": exception_rows,
+           "organization": _plain(template.get("organizationName") or settings.get("organization") or "Tashkilot ko‘rsatilmagan"),
+           "template": template, "logo": bytes(logo) if logo else None,
+           "generatedAt": utcnow(), "sha256": digest, "reportDataSha256": report_data_digest,
+           "devices": devices, "findings": findings, "checks": checks, "candidates": candidates,
+           "coverage": snapshot.get("coverage", {}), "limitations": limitations, "comparison": comparison,
+           "baselineId": baseline.get("auditId") if isinstance(baseline, dict) else None,
+           "severity": dict(Counter(str(f.get("severity") or "unknown") for f in findings))}
+    left_out = report_template.hidden_titles(template, [title for title, *_ in _all_tables(ctx)])  # SET-17: a section the template drops is named, never silent
+    if left_out:
+        ctx["limitations"].append(report_template.disabled_note(left_out))
+    return ctx
 
 
 def _summary(ctx):
@@ -310,6 +330,13 @@ def _vulnerability_tables(ctx):
 
 
 def _tables(ctx):
+    """The tables of this report, without the sections the organisation's template leaves out (SET-17)."""
+    tables = _all_tables(ctx)
+    hidden = set(report_template.hidden_titles(ctx.get("template"), [title for title, *_ in tables]))
+    return [item for item in tables if item[0] not in hidden]
+
+
+def _all_tables(ctx):
     if ctx["kind"] == "risk_register":
         return _register_tables(ctx)
     assets = []
@@ -325,8 +352,13 @@ def _tables(ctx):
         title = item.get("title") or item.get("name") or "Topilma"
         evidence = item.get("evidence") or item.get("proof") or "Dalil ko‘rsatilmagan"
         recommendation = item.get("recommendation") or item.get("remediation") or "—"
+        outcome = item.get("outcome") or item.get("status") or "unknown"
+        if isinstance(item.get("exception"), dict):
+            outcome = f"{outcome} · istisno {item['exception'].get('id')} ({_day(item['exception'].get('expiresAt'))} gacha)"
+        elif isinstance(item.get("exceptionExpired"), dict):
+            outcome = f"{outcome} · istisno muddati tugagan ({_day(item['exceptionExpired'].get('expiresAt'))}), oddiy topilma"
         findings.append([item["id"], item.get("ip") or item.get("deviceIp"), title, item.get("severity"),
-                         item.get("outcome") or item.get("status") or "unknown", evidence, recommendation])
+                         outcome, evidence, recommendation])
         actions.append([item["id"], item.get("ip") or item.get("deviceIp"), title, item.get("severity"),
                         workflow.get("status", "discovered"), workflow.get("owner") or "Tayinlanmagan", workflow.get("dueDate"),
                         workflow.get("riskExpiresAt"), workflow.get("note"), workflow.get("evidence"), recommendation])
@@ -378,6 +410,8 @@ def _tables(ctx):
                                item.get("knowledgeSequence")])
         selected.append(("CVE nomzodlari", ["IP", "CVE", "Mahsulot", "Kuzatilgan versiya", "Moslik asosi",
                                           "Tuzatish versiyasi", "Baholar (manba, sana)", "Ko‘rib chiqish ustuvorligi", "Paket ketma-ketligi"], candidates))
+    if ctx.get("exceptions"):
+        selected.append(_exception_table(ctx))
     if ctx["kind"] == "technical":
         selected.extend(_connection_tables(ctx))
         selected.extend(_vulnerability_tables(ctx))
@@ -387,6 +421,17 @@ def _tables(ctx):
                       "kritik": 0, "yuqori": 1, "o‘rta": 2, "o'rta": 2, "past": 3}
         selected[0] = (selected[0][0], selected[0][1], sorted(findings, key=lambda r: priorities.get(str(r[3]).lower(), 5)))
     return selected
+
+
+def _exception_table(ctx):
+    """SET-12: every exception of the organisation with its state, and the findings of this audit it covers (active) or covered (expired)."""
+    rows = []
+    for item in ctx["exceptions"]:
+        target = item.get("object") or {}
+        rows.append([item.get("id"), target.get("checkId"), target.get("device") + (f":{target['port']}" if target.get("port") else ""), item.get("stateLabel"), item.get("owner"),
+                     item.get("reason"), item.get("expiresAt"), item.get("createdBy"), item.get("revokedAt") or "—",
+                     ", ".join(item.get("findingIds") or []) or "Shu auditda mos topilma yo‘q"])
+    return ("Istisnolar", ["ID", "Tekshiruv", "Qurilma", "Holat", "Mas’ul", "Sabab", "Amal qilish muddati", "Kiritgan", "Bekor qilingan", "Mos topilmalar"], rows)
 
 
 _CANDIDATE_BASIS = {"cpe_configuration": "NVD CPE sharti", "cpe_range_undecided": "NVD CPE sharti: versiya oralig‘i aniq solishtirilmadi",
@@ -433,6 +478,14 @@ def _score_text(scores):
     return "; ".join(parts)
 
 
+def _html_logo(ctx):
+    """The organisation's logo as an inline image (the page allows ``img-src data:`` only), or nothing when there is none."""
+    if not ctx.get("logo"):
+        return ""
+    data = base64.b64encode(ctx["logo"]).decode("ascii")
+    return f"<img class='org-logo' src='data:image/png;base64,{data}' alt='{escape(ctx['organization'])} logotipi'>"
+
+
 def _html(ctx):
     def table(headers, rows):
         return "<div class='table-wrap'><table><thead><tr>" + "".join(f"<th>{escape(_plain(h))}</th>" for h in headers) + "</tr></thead><tbody>" + (
@@ -445,14 +498,14 @@ def _html(ctx):
             f"<title>ARKON — {escape(ctx['title'])}</title>"
             "<style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#edf0f4;color:#172b3d;font:14px/1.55 'Segoe UI',Arial,sans-serif}"
             "main{max-width:1400px;margin:32px auto;background:white;padding:42px;border:1px solid #d6dfe7}header{border-bottom:3px solid #208679;padding-bottom:24px;margin-bottom:28px}"
-            "header p{margin:0;color:#536a7b}.brand{font-size:14px;font-weight:800;letter-spacing:4px;color:#28796f}h1{font-size:30px;letter-spacing:-.5px;margin:12px 0}h2{font-size:19px;margin:32px 0 12px}"
+            "header p{margin:0;color:#536a7b}.org-logo{display:block;max-height:64px;max-width:240px;width:auto;height:auto;margin:0 0 14px}.brand{font-size:14px;font-weight:800;letter-spacing:4px;color:#28796f}h1{font-size:30px;letter-spacing:-.5px;margin:12px 0}h2{font-size:19px;margin:32px 0 12px}"
             "dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0}dt{font-size:11px;color:#65788a;text-transform:uppercase}dd{margin:3px 0;overflow-wrap:anywhere;font-weight:600}"
             "section{margin:20px 0}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th{text-align:left;background:#edf3f4;color:#234655;vertical-align:top}"
             "td,th{padding:10px 9px;border:1px solid #dce3e7;white-space:pre-wrap;overflow-wrap:anywhere}td{vertical-align:top}tr:nth-child(even){background:#fafbfc}"
             ".limitations{padding:20px;background:#f4f6f8;border-left:3px solid #7d94a6}footer{margin-top:32px;font-size:11px;color:#5a7182;overflow-wrap:anywhere}"
             "@media print{body{background:white}main{border:0;margin:0;padding:10mm;max-width:none}thead{display:table-header-group}tr{break-inside:avoid}.table-wrap{overflow:visible}h2{break-after:avoid}}"
             "@media(max-width:700px){main{margin:0;padding:18px}dl{grid-template-columns:1fr 1fr}}</style></head><body><main>"
-            f"<header><div class='brand'>ARKON / AUDIT</div><h1>{escape(ctx['title'])}</h1><p>{escape(ctx['organization'])} · {escape(ctx['generatedAt'])}</p></header>"
+            f"<header>{_html_logo(ctx)}<div class='brand'>ARKON / AUDIT</div><h1>{escape(ctx['title'])}</h1><p>{escape(ctx['organization'])} · {escape(ctx['generatedAt'])}</p></header>"
             f"<dl>{summary}</dl>{sections}<section class='limitations'><h2>Qamrov va cheklovlar</h2><ul>{limitations}</ul></section>"
             f"<footer>Snapshot SHA-256: {ctx['sha256']}<br>Hisobot qayd etilgan dalillardan yaratilgan. SHA-256 xesh raqamli imzo yoki sertifikat emas.</footer></main></body></html>").encode("utf-8")
 
@@ -520,6 +573,8 @@ def _docx(ctx):
     for section in document.sections:
         section.top_margin = section.bottom_margin = Inches(.65)
         section.left_margin = section.right_margin = Inches(.65)
+    if ctx.get("logo"):
+        document.add_picture(io.BytesIO(ctx["logo"]), height=Inches(.6))
     document.add_paragraph("ARKON / AUDIT", "Subtitle")
     document.add_heading(ctx["title"], 0)
     document.add_paragraph(ctx["organization"])
@@ -572,6 +627,15 @@ def _font_paths():
     raise RuntimeError("PDF/PNG uchun Unicode TTF shrift topilmadi. OpenSans-Regular.ttf faylini assets/fonts ga qo‘ying.")
 
 
+def _logo_size(png, max_width, max_height):
+    """Width and height (in the caller's units) that fit the box and keep the logo's proportions."""
+    from PIL import Image
+    with Image.open(io.BytesIO(png)) as image:
+        width, height = image.size
+    scale = min(max_width / width, max_height / height)
+    return width * scale, height * scale
+
+
 def _pdf(ctx):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -595,7 +659,14 @@ def _pdf(ctx):
     output = io.BytesIO()
     document = SimpleDocTemplate(output, pagesize=A4, rightMargin=17 * mm, leftMargin=17 * mm,
                                  topMargin=19 * mm, bottomMargin=18 * mm, title=ctx["title"], author="ARKON")
-    story = [paragraph("ARKON / AUDIT", "ArkonH2"), paragraph(ctx["title"], "ArkonTitle"), paragraph(ctx["organization"])]
+    story = []
+    if ctx.get("logo"):
+        from reportlab.platypus import Image
+        width, height = _logo_size(ctx["logo"], 55 * mm, 16 * mm)
+        picture = Image(io.BytesIO(ctx["logo"]), width=width, height=height)
+        picture.hAlign = "LEFT"
+        story += [picture, Spacer(1, 3 * mm)]
+    story += [paragraph("ARKON / AUDIT", "ArkonH2"), paragraph(ctx["title"], "ArkonTitle"), paragraph(ctx["organization"])]
     long_summary = [(k, _plain(v)) for k, v in _summary(ctx) if len(_plain(v)) > 1200]
     summary = [[paragraph(k, "ArkonSmall"), paragraph("Ko‘p qiymatli maydon; batafsil qiymat quyida keltirilgan." if len(_plain(v)) > 1200 else v, "ArkonSmall")] for k, v in _summary(ctx)]
     table = Table(summary, colWidths=[50 * mm, 126 * mm], hAlign="LEFT")

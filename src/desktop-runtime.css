@@ -52,6 +52,7 @@
 .runtime-table-scroll .data-table td{vertical-align:top;overflow-wrap:anywhere;line-height:1.5}
 .runtime-table-scroll .data-table td:first-child strong{color:var(--text)}
 .runtime-table-scroll .data-table strong{font-weight:600}
+.runtime-nowrap{white-space:nowrap}
 .runtime-table-scroll .data-table td[data-label=""]:last-child{text-align:right;white-space:nowrap;vertical-align:middle}
 .runtime-table-scroll .data-table .text-button .ico{width:15px;height:15px;margin-left:4px}
 .runtime-inline-evidence{max-width:60ch;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--text-2)}
@@ -382,6 +383,21 @@ body.motion-off .topo-world.is-animated{transition:none}
 .table-panel .data-table td:first-child{white-space:normal}
 .table-panel .data-table td{vertical-align:middle}
 .detail>.tabs{margin:0 auto 18px}
+.runtime-settings-tabs{flex-wrap:wrap;overflow-x:visible}
+.runtime-settings-tabs>button{margin-bottom:0}
+/* Settings sections SET-01 ... SET-21 (markup in src/settings-panels.js) */
+.runtime-field-title{margin:18px 0 6px;font-size:13px;font-weight:600;color:var(--text-2)}
+.runtime-check-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));grid-column-gap:24px;column-gap:24px}
+.runtime-check-grid .runtime-check{margin:6px 0}
+.runtime-logo-preview{display:block;max-width:240px;max-height:120px;width:auto;height:auto;margin:8px 0 12px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:#fff} /* report paper is white in both themes */
+.runtime-list{margin:10px 0 14px;padding-left:20px;color:var(--text-2);font-size:13.5px;line-height:1.6}
+.runtime-blockers{padding:10px 14px 10px 32px;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2)}
+.runtime-blockers[hidden]{display:none}
+.runtime-test-result{margin-top:16px}
+.runtime-retention-plan:empty{display:none}
+.runtime-retention-plan{margin-top:18px}
+.runtime-retention-plan h3{margin:18px 0 6px}
+.runtime-retention-apply{margin-top:18px}
 
 /* Local network detection: suggestions only */
 .runtime-field-group{min-width:0}

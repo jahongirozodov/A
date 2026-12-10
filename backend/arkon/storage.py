@@ -44,14 +44,21 @@ FINDING_STATES = {"discovered", "reviewed", "remediation", "retest", "resolved",
 SECRET_FIELDS = {"password", "privateKey", "privateKeyPassword", "privateKeyPassphrase", "authKey", "privKey",
                  "authPassword", "privPassword", "community", "token", "clientKey", "clientKeyPassword"}
 # riskasset / mitigation / reassessment (RISK-03/05/06/16) are workflow-layer records: they sit next to the finding workflow and are never part of an audit snapshot.
-COLLECTIONS = {"settings", "runs", "vault", "users", "workflow", "riskasset", "mitigation", "reassessment"}
+# policyversion (SET-09), exception (SET-12) and legalhold (SET-19) are workflow-layer records of the same kind: they never become part of an audit snapshot.
+# asset (SET-17) holds the organisation's report logo; like the others it is encrypted and part of the portable backup.
+COLLECTIONS = {"settings", "runs", "vault", "users", "workflow", "riskasset", "mitigation", "reassessment", "policyversion", "exception", "legalhold", "asset"}
 COMPOSITE_COLLECTIONS = {"workflow", "riskasset", "mitigation", "reassessment"}
 # A Domain Admin password that is not saved to the vault (the default) is kept in memory only, for at most this long.
 SESSION_SECRET_SECONDS = 3600
 DEFAULT_SETTINGS = {
     "organization": "", "scope": "", "ports": [22, 80, 443, 445, 3389, 5985, 5986],
     "timeoutMs": 1500, "concurrency": 16, "maxHosts": 4096, "exclude": [],
-    "animationEnabled": True, "language": "uz", "retentionDays": 365,
+    "animationEnabled": True, "language": "uz", "theme": "system",
+    "notifications": {"auditFinished": True, "highFindings": True, "licenseExpiry": True, "knowledgeStale": True},  # SET-01: toasts only, never the warning banners
+    "networkInterface": None,  # SET-03: {"name", "address"} source of the audit's own connections; None = the OS route
+    "reportTemplate": None,    # SET-17: see report_template.effective(); None = the defaults
+    "retentionDays": 365,       # the audit period (kept for older clients); ``retention`` (SET-19) holds all three periods
+    "retention": {"auditDays": 365, "evidenceDays": 365, "logDays": 730},
     "sessionMinutes": 30, "reportType": "technical",
     "knowledgeStaleDays": 30,  # VUL-19: a vulnerability base older than this is shown as stale (warning, never a silent block)
     "v2Permissions": [],       # VUL-16: written-permission records for V2 safe confirmation; changed only through add/revoke_v2_permission
@@ -366,22 +373,28 @@ class Store:
         with self._lock:
             return {**copy.deepcopy(DEFAULT_SETTINGS), **(self._get("settings", "main") or {})}
 
-    def save_settings(self, settings, actor="system"):
+    def save_settings(self, settings, actor="system", reason=None, source=None):
+        """Merge ``settings`` into the stored ones. A ``policy`` among them becomes the next numbered version (SET-09) with its own immutable record."""
+        from . import general_settings, policy_versions, retention
         if not isinstance(settings, dict) or len(canonical(settings)) > 65536:
             raise ValueError("Sozlamalar noto‘g‘ri yoki juda katta.")
         if SECRET_FIELDS.intersection(settings):
             raise ValueError("Hisob ma’lumotlarini sozlamaga emas, credential vault’ga kiriting.")
         if "v2Permissions" in settings:
             raise ValueError("Yozma ruxsat yozuvlari faqat alohida «yozma ruxsat qo‘shish» va «bekor qilish» amallari bilan o‘zgaradi.")
+        reason = policy_versions.clean_reason(reason)
         with self._lock, self._db:
             current = self.get_settings()
             merged = {**current, **settings}
+            new_version = None
             if "policy" in settings:
                 previous = current.get("policy")
                 version = previous.get("version", 1) if isinstance(previous, dict) else 1
                 if not isinstance(settings["policy"], dict):
                     raise ValueError("Siyosat JSON obyekti bo‘lishi kerak.")
+                policy_versions.assert_no_secrets(settings["policy"])
                 merged["policy"] = {**settings["policy"], "version": version + 1}
+                new_version = (previous if isinstance(previous, dict) else None, merged["policy"])
             for key, lower, upper in (("timeoutMs", 100, 10000), ("concurrency", 1, 64), ("maxHosts", 1, 65536),
                                       ("sessionMinutes", 5, 1440), ("retentionDays", 1, 3650), ("knowledgeStaleDays", 1, 365)):
                 val = merged[key]
@@ -391,9 +404,108 @@ class Store:
                 raise ValueError("ports 1–65535 oralig‘idagi portlar ro‘yxati bo‘lishi kerak.")
             merged["ports"] = sorted(set(merged["ports"]))
             merged["organization"] = str(merged["organization"])[:200]
+            general_settings.validate_general(merged)
+            if "retention" in settings:  # SET-19: the three periods; ``retentionDays`` stays equal to the audit period
+                merged["retention"] = retention.validate_settings(settings["retention"])
+                merged["retentionDays"] = merged["retention"]["auditDays"]
+            elif "retentionDays" in settings:
+                merged["retention"] = {**retention.effective(current.get("retention")), "auditDays": merged["retentionDays"]}
+            record = self._policy_version_record(*new_version, actor, reason, source) if new_version else None
             self._put("settings", "main", merged)
             self._append(actor, "settings.updated", details={"fields": sorted(settings)})
+            if record:
+                self._append(actor, "policy.version.created", str(record["version"]),
+                             {"sha256": record["sha256"], "previousVersion": record["previousVersion"], "changeCount": record["changeCount"],
+                              "reason": (reason or "")[:200], "source": record["source"].get("type")})
             return merged
+
+    # -- SET-09: versions of the organisation policy ----------------------------------------------------------
+    def _policy_version_record(self, previous, policy, actor, reason, source):
+        """Store the record of ``policy`` (and, when it had none, of the policy it replaces, so the diff and the old content survive). Call inside a transaction."""
+        from . import policy_versions
+        from .analysis import DEFAULT_POLICY
+        base = previous
+        if previous is None:
+            base = DEFAULT_POLICY
+        number = base.get("version", 1)
+        if self._get("policyversion", str(number)) is None:
+            self._put("policyversion", str(number), policy_versions.legacy_record(base, "legacy" if previous is not None else "default"))
+        record = policy_versions.make_record(policy, base, version=policy["version"], by=actor, at=utcnow(), reason=reason, source=source)
+        self._put("policyversion", str(policy["version"]), record)
+        return record
+
+    def _stored_policy_versions(self):
+        records = {str(item["version"]): item for item in self._all("policyversion") if isinstance(item, dict) and "version" in item}
+        return records
+
+    def _policy_in_force(self):
+        """(policy, kind): the saved policy (``legacy`` when no record exists for it) or the built-in one nobody has saved yet (``default``)."""
+        from .analysis import DEFAULT_POLICY
+        current = self.get_settings().get("policy")
+        return (current, "legacy") if isinstance(current, dict) else (DEFAULT_POLICY, "default")
+
+    def list_policy_versions(self):
+        """Summaries of every version, newest first. The policy in force always has an entry; one saved before records existed is listed as ``legacy``."""
+        from . import policy_versions
+        with self._lock:
+            records = self._stored_policy_versions()
+            current, kind = self._policy_in_force()
+            active = current.get("version", 1)
+            if str(active) not in records:
+                records[str(active)] = policy_versions.legacy_record(current, kind)
+            ordered = sorted(records.values(), key=lambda item: item["version"], reverse=True)
+            return [{**policy_versions.summary(item), "current": item["version"] == active} for item in ordered]
+
+    def get_policy_version(self, version):
+        """The complete record (including the policy as it was) of one version, or None."""
+        from . import policy_versions
+        if type(version) is not int or not 1 <= version <= 1000000:
+            raise ValueError("Siyosat versiyasi musbat butun son bo‘lsin.")
+        with self._lock:
+            record = self._get("policyversion", str(version))
+            current, kind = self._policy_in_force()
+            if record is None and current.get("version", 1) == version:
+                record = policy_versions.legacy_record(current, kind)
+            return record
+
+    # -- SET-17: the organisation's report logo (a normalised PNG, kept encrypted next to the settings) -------------------------
+    def set_report_logo(self, info, actor="system"):
+        """Store a logo that ``report_template.normalise_logo`` accepted, and point the template at it, in one transaction."""
+        meta = {"sha256": info["sha256"], "width": info["width"], "height": info["height"], "size": info["size"], "name": info["name"], "mime": "image/png"}
+        with self._lock, self._db:
+            current = self.get_settings()
+            template = {**(current.get("reportTemplate") or {}), "logo": {**meta, "uploadedAt": utcnow(), "uploadedBy": str(actor)[:128]}}
+            self._put("asset", "report-logo", {**meta, "base64": base64.b64encode(info["png"]).decode("ascii"), "uploadedAt": utcnow()})
+            self._put("settings", "main", {**current, "reportTemplate": template})
+            self._append(actor, "report.logo.set", "report-logo", {"sha256": meta["sha256"], "size": meta["size"], "width": meta["width"], "height": meta["height"]})
+            return template["logo"]
+
+    def remove_report_logo(self, actor="system"):
+        with self._lock, self._db:
+            current = self.get_settings()
+            template = current.get("reportTemplate") or {}
+            had = bool(template.get("logo")) or self._get("asset", "report-logo") is not None
+            self._db.execute("DELETE FROM records WHERE collection='asset' AND id='report-logo'")
+            if template:
+                self._put("settings", "main", {**current, "reportTemplate": {**template, "logo": None}})
+            if had:
+                self._append(actor, "report.logo.removed", "report-logo")
+            return had
+
+    def get_report_logo(self):
+        """``{meta, png}`` of the stored logo, or None when there is none or the stored bytes no longer match the template (never a half-trusted logo)."""
+        with self._lock:
+            template = self.get_settings().get("reportTemplate") or {}
+            meta, record = template.get("logo"), self._get("asset", "report-logo")
+            if not isinstance(meta, dict) or not isinstance(record, dict):
+                return None
+            try:
+                png = base64.b64decode(record["base64"], validate=True)
+            except (KeyError, ValueError, TypeError):
+                return None
+            if hashlib.sha256(png).hexdigest() != meta.get("sha256") or record.get("sha256") != meta.get("sha256"):
+                return None
+            return {"meta": copy.deepcopy(meta), "png": png}
 
     # -- VUL-16: written permission records for V2 safe confirmation ----------------------------------------
     def list_v2_permissions(self):
@@ -919,6 +1031,34 @@ class Store:
             self._append(actor, "risk.mitigation.revoked", ident, {"recordId": value["recordId"]})
             return value
 
+    # -- SET-12: exceptions to findings --------------------------------------------------------------------
+    def list_exceptions(self):
+        with self._lock:
+            return sorted(self._all("exception"), key=lambda item: (str(item.get("createdAt")), str(item.get("id"))), reverse=True)
+
+    def add_exception(self, payload, actor="system"):
+        from .finding_exceptions import ACTIVE_LIMIT, validate_new
+        with self._lock, self._db:
+            value = validate_new(payload, actor=actor, now=datetime.now(timezone.utc))
+            if len(self._all("exception")) >= ACTIVE_LIMIT:
+                raise ValueError("Istisnolar soni operatsion chegaradan oshdi; keraksiz yozuvlarni bekor qiling.")
+            value["id"] = "exc-" + uuid4().hex[:20]
+            self._put("exception", value["id"], value)
+            self._append(actor, "exception.created", value["id"], {"checkId": value["object"]["checkId"], "device": value["object"]["device"], "expiresAt": value["expiresAt"]})
+            return value
+
+    def revoke_exception(self, ident, reason, actor="system"):
+        from .finding_exceptions import revoke
+        ident = _identifier(ident, "Istisno ID")
+        with self._lock, self._db:
+            old = self._get("exception", ident)
+            if old is None:
+                raise KeyError("Istisno topilmadi.")
+            value = revoke(old, reason, actor, datetime.now(timezone.utc))
+            self._put("exception", ident, value)
+            self._append(actor, "exception.revoked", ident, {"checkId": value["object"]["checkId"]})
+            return value
+
     def risk_inputs(self):
         """The operator's inputs as they stand now (no clock: the caller adds ``at``)."""
         from .risk_inputs import build_inputs
@@ -1035,12 +1175,16 @@ class Store:
         if type(days) is not int or not 1 <= days <= 36500:
             raise ValueError("Saqlash muddati 1–36500 kun oralig‘ida bo‘lishi kerak.")
         cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-        deleted, retained_running = [], 0
+        deleted, retained_running, held = [], 0, 0
         with self._lock, self._db:
+            holds = self._active_hold_ids()
             for run in self._all("runs"):
                 terminal = bool(run.get("complete")) or run.get("resultStatus") in {"complete", "stopped", "failed", "interrupted"}
                 if not terminal or run.get("resultStatus") in {"running", "paused"}:
                     retained_running += 1
+                    continue
+                if run.get("auditId") in holds:  # SET-19: an audit under legal hold is never removed by a retention action
+                    held += 1
                     continue
                 try:
                     finished = _date(run.get("finishedAt"))
@@ -1058,9 +1202,190 @@ class Store:
                 for version in self._all("reassessment"):
                     if version.get("auditId") in removed:
                         self._db.execute("DELETE FROM records WHERE collection='reassessment' AND id=?", (f"{version['auditId']}:{version['version']}",))
-            result = {"deletedCount": len(deleted), "deletedIds": deleted, "retainedRunning": retained_running,
+            result = {"deletedCount": len(deleted), "deletedIds": deleted, "retainedRunning": retained_running, "retainedLegalHold": held,
                       "cutoff": cutoff.isoformat().replace("+00:00", "Z"), "retentionDays": days}
             self._append(actor, "retention.pruned", details={key: value for key, value in result.items() if key != "deletedIds"})
+            return result
+
+    # -- SET-19: legal holds, the dry-run of a retention action, archives and the confirmed deletion ---------------------------------
+    def _active_hold_ids(self):
+        return {item["auditId"] for item in self._all("legalhold") if isinstance(item, dict) and item.get("auditId") and not item.get("releasedAt")}
+
+    def list_legal_holds(self):
+        with self._lock:
+            return sorted(self._all("legalhold"), key=lambda item: (str(item.get("at")), str(item.get("auditId"))), reverse=True)
+
+    def set_legal_hold(self, audit_id, reason, actor="system"):
+        from .policy_versions import clean_reason
+        audit_id = _identifier(audit_id, "Audit ID")
+        reason = clean_reason(reason, required=True)
+        with self._lock, self._db:
+            if self._get("runs", audit_id) is None:
+                raise KeyError("Audit topilmadi.")
+            old = self._get("legalhold", audit_id) or {}
+            if old and not old.get("releasedAt"):
+                raise ValueError("Bu audit allaqachon yuridik ushlab turish ostida.")
+            history = list(old.get("history") or [])
+            if old:
+                history.append({key: old.get(key) for key in ("reason", "by", "at", "releasedAt", "releasedBy", "releaseReason")})
+            value = {"auditId": audit_id, "reason": reason, "by": str(actor)[:128], "at": utcnow(), "releasedAt": None, "releasedBy": None, "releaseReason": None, "history": history[-50:]}
+            self._put("legalhold", audit_id, value)
+            self._append(actor, "retention.hold.set", audit_id, {"reason": reason[:200]})
+            return value
+
+    def release_legal_hold(self, audit_id, reason, actor="system"):
+        from .policy_versions import clean_reason
+        audit_id = _identifier(audit_id, "Audit ID")
+        reason = clean_reason(reason, required=True)
+        with self._lock, self._db:
+            old = self._get("legalhold", audit_id)
+            if old is None or old.get("releasedAt"):
+                raise KeyError("Bu audit uchun faol ushlab turish yo‘q.")
+            value = {**old, "releasedAt": utcnow(), "releasedBy": str(actor)[:128], "releaseReason": reason}
+            self._put("legalhold", audit_id, value)
+            self._append(actor, "retention.hold.released", audit_id, {"reason": reason[:200]})
+            return value
+
+    def retention_rows(self):
+        """One light row per stored audit (no snapshot content): what a retention plan needs to decide, including the snapshot's SHA-256."""
+        with self._lock:
+            holds = self._active_hold_ids()
+            workflow = {}
+            for item in self._all("workflow"):
+                workflow[item.get("auditId")] = workflow.get(item.get("auditId"), 0) + 1
+            rows = []
+            for run in self._all("runs"):
+                status = run.get("resultStatus")
+                terminal = (bool(run.get("complete")) or status in {"complete", "stopped", "failed", "interrupted"}) and status not in {"running", "paused"}
+                ident = run.get("auditId")
+                rows.append({"id": ident, "source": run.get("source"), "scope": str(run.get("scope") or "")[:200], "startedAt": run.get("startedAt"), "finishedAt": run.get("finishedAt"),
+                             "status": status, "terminal": terminal, "findingCount": len(run.get("findings") or []), "deviceCount": len(run.get("devices") or []),
+                             "sha256": hashlib.sha256(canonical(run)).hexdigest(), "workflowCount": workflow.get(ident, 0), "legalHold": ident in holds})
+            return rows
+
+    def prune_preview(self, days, now=None):
+        """What ``prune_runs(days)`` would remove, counted without a batch limit: ``{"candidates", "withWorkflow", "workflowRecords", "held"}``."""
+        cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+        result = {"candidates": 0, "withWorkflow": 0, "workflowRecords": 0, "held": 0}
+        for row in self.retention_rows():
+            if not row["terminal"]:
+                continue
+            try:
+                if _date(row["finishedAt"]) >= cutoff:
+                    continue
+            except (ValueError, TypeError):
+                continue
+            if row["legalHold"]:
+                result["held"] += 1
+                continue
+            result["candidates"] += 1
+            if row["workflowCount"]:
+                result["withWorkflow"] += 1
+                result["workflowRecords"] += row["workflowCount"]
+        return result
+
+    def retention_plan(self, classes=None, overrides=None, now=None):
+        """The dry-run: nothing is changed. ``archiveSha256`` identifies exactly the audits a deletion of ``classes`` would remove."""
+        from . import retention
+        settings = self.get_settings()
+        now = now or datetime.now(timezone.utc)
+        selected = retention.clean_classes(classes) if classes is not None else list(retention.DELETABLE)
+        selected = [item for item in selected if item in retention.DELETABLE]
+        plan = retention.build_plan(self.retention_rows(), settings.get("retention"), settings.get("retentionDays"), now, selected, overrides)
+        ordered = [item for kind in selected for item in plan["classes"][kind]["items"] if not item["blocked"]]
+        plan["archiveSha256"] = retention.archive_digest(ordered)
+        plan["selected"] = selected
+        plan["logs"] = self.log_retention_summary(plan["periods"]["logDays"], now)
+        return plan
+
+    def log_retention_summary(self, days, now):
+        from . import retention
+        cutoff = (now - timedelta(days=days)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        with self._lock:
+            total = self._db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            older = sum(1 for _ in self._events_before(cutoff, retention.LOG_ARCHIVE_LIMIT))
+        return {"days": days, "cutoff": cutoff, "eventCount": total, "olderCount": older, "deletable": False, "note": retention.LOG_NOTE}
+
+    def _events_before(self, cutoff, limit):
+        for seq, payload in self._db.execute("SELECT seq,payload FROM events ORDER BY seq"):
+            event = self._decode("events", str(seq), payload)
+            if str(event.get("at")) >= cutoff or limit <= 0:
+                return
+            limit -= 1
+            yield event
+
+    def log_archive(self, days, actor="system", now=None):
+        """The events older than ``days`` as a read-only export. The log itself is not changed."""
+        from . import retention
+        now = now or datetime.now(timezone.utc)
+        cutoff = (now - timedelta(days=days)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        with self._lock, self._db:
+            events = list(self._events_before(cutoff, retention.LOG_ARCHIVE_LIMIT))
+            verification = self.verify_log()
+            blob, digest = retention.build_log_archive(events, days=days, cutoff=cutoff, created_at=utcnow(), created_by=str(actor)[:128], verification=verification)
+            self._append(actor, "retention.log_archived", details={"days": days, "count": len(events), "sha256": digest})
+        return blob, digest, len(events)
+
+    def retention_archive(self, classes, overrides, actor="system", now=None):
+        """The read-only archive of the audits ``apply_retention`` would remove for the same selection, and its SHA-256 (``archiveSha256``)."""
+        from . import retention
+        with self._lock, self._db:
+            plan = self.retention_plan(classes, overrides, now)
+            ids = [item["id"] for kind in plan["selected"] for item in plan["classes"][kind]["items"] if not item["blocked"]]
+            runs = [self.get_run(ident) for ident in ids]
+            runs = [run for run in runs if run is not None]
+            blob, digest = retention.build_archive(runs, kind="+".join(plan["selected"]), created_at=utcnow(), created_by=str(actor)[:128], periods=plan["periods"])
+            if digest != plan["archiveSha256"]:
+                raise RuntimeError("Arxiv tarkibi rejaga mos kelmadi.")
+            self._append(actor, "retention.archived", details={"classes": plan["selected"], "count": len(runs), "archiveSha256": digest})
+        return blob, digest, len(runs)
+
+    def apply_retention(self, request, actor="system", now=None):
+        """Delete what the plan lists, after every confirmation in ``request`` (see ``retention.validate_apply``) holds. Nothing is deleted otherwise."""
+        with self._lock, self._db:
+            plan = self.retention_plan(request["classes"], request["overrides"], now)
+            selected = plan["selected"]
+            items = [(kind, item) for kind in selected for item in plan["classes"][kind]["items"] if not item["blocked"]]
+            archived = False
+            if request["archiveSha256"]:
+                if request["archiveSha256"] != plan["archiveSha256"]:
+                    raise ValueError("Arxiv hozirgi o‘chirish ro‘yxatiga mos emas (ro‘yxat o‘zgargan). Arxivni qayta oling.")
+                archived = True
+            elif not request["withoutArchive"]:
+                raise ValueError("Arxiv yoki «arxivsiz o‘chirish» tasdig‘i kerak.")
+            with_workflow = [item for _, item in items if item["workflowCount"]]
+            if with_workflow and not request["confirmWorkflow"]:
+                raise ValueError(f"{len(with_workflow)} ta audit topilma jarayoni yozuvlari bilan bog‘langan ({sum(item['workflowCount'] for item in with_workflow)} yozuv). "
+                                 "Ular ham o‘chirilishini aniq tasdiqlang; aks holda hech narsa o‘chirilmaydi.")
+            deleted, workflow_deleted, reassessments = [], 0, 0
+            holds = self._active_hold_ids()
+            for kind, item in items:
+                ident = item["id"]
+                run = self._get("runs", ident)
+                if run is None or ident in holds:
+                    continue
+                if hashlib.sha256(canonical(run)).hexdigest() != item["sha256"]:
+                    continue
+                self._db.execute("DELETE FROM records WHERE collection='runs' AND id=?", (ident,))
+                removed = 0
+                for flow in self._all("workflow"):
+                    if flow.get("auditId") == ident:
+                        self._db.execute("DELETE FROM records WHERE collection='workflow' AND id=?", (f"{ident}:{flow['findingId']}",))
+                        removed += 1
+                for version in self._all("reassessment"):
+                    if version.get("auditId") == ident:
+                        self._db.execute("DELETE FROM records WHERE collection='reassessment' AND id=?", (f"{ident}:{version['version']}",))
+                        reassessments += 1
+                workflow_deleted += removed
+                deleted.append((kind, ident))
+                self._append(actor, "retention.deleted", ident, {"class": kind, "sha256": item["sha256"], "finishedAt": item["finishedAt"], "source": item["source"],
+                                                                 "workflowRecords": removed, "archived": archived, "archiveSha256": request["archiveSha256"]})
+            per_class = {kind: sum(1 for entry in deleted if entry[0] == kind) for kind in selected}
+            result = {"deletedCount": len(deleted), "deletedIds": [ident for _, ident in deleted][:200], "perClass": per_class, "workflowRecordsDeleted": workflow_deleted,
+                      "reassessmentsDeleted": reassessments, "blockedByHold": sum(plan["classes"][kind]["blockedByHold"] for kind in selected),
+                      "moreCandidates": sum(plan["classes"][kind]["moreCount"] for kind in selected), "archived": archived,
+                      "archiveSha256": request["archiveSha256"], "periods": plan["periods"], "asOf": plan["asOf"]}
+            self._append(actor, "retention.applied", details={key: value for key, value in result.items() if key != "deletedIds"} | {"confirmedWorkflow": request["confirmWorkflow"]})
             return result
 
     def backup(self, password):

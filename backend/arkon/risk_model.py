@@ -25,6 +25,7 @@ import json
 import math
 from datetime import datetime, timezone
 
+from . import risk_settings
 from .candidate_risk import explain_epss, explain_kev
 from .vuln_confidence import valid_hash
 from .vuln_records import device_asset
@@ -135,6 +136,11 @@ def resolve_criticality(device, policy, inputs) -> dict:
     level = by_policy.get(device.get("id"))
     if type(level) is int and level in CRITICALITY_NAMES:
         return {"level": level, "name": CRITICALITY_NAMES[level], "source": "policy", "by": None, "at": None, "reason": None, "group": None}
+    # SET-13: the administrator's stated default for the device category, the last resort; a category without an entry stays unset.
+    category = device.get("category")
+    default = risk_settings.effective(policy)["criticalityDefaults"].get(category) if isinstance(category, str) else None
+    if type(default) is int and default in CRITICALITY_NAMES:
+        return {"level": default, "name": CRITICALITY_NAMES[default], "source": "default", "by": None, "at": None, "reason": None, "group": category}
     return {"level": None, "name": None, "source": None, "by": None, "at": None, "reason": None, "group": None}
 
 
@@ -144,9 +150,9 @@ def _criticality_factor(resolved) -> dict:
         return {**base, "state": "unknown", "weight": 0,
                 "text": "Aktiv muhimligi: belgilanmagan. Ta’sir texnik jiddiylikdan olindi; muhimlik taxmin qilinmadi va baho dastlabki."}
     where = {"device": "shu qurilma uchun operator belgilagan", "group": f"«{resolved['group']}» guruhi uchun operator belgilagan",
-             "policy": "tashkilot siyosatidagi"}[resolved["source"]]
+             "policy": "tashkilot siyosatidagi", "default": f"tashkilot siyosatidagi «{resolved['group']}» turi uchun standart (administrator belgilagan, qurilmaga xos emas)"}[resolved["source"]]
     text = f"Aktiv muhimligi: {resolved['name']} ({where}). Ta’sir kamida «{LEVELS[resolved['level'] - 1]}» deb olindi."
-    if resolved["source"] != "policy" and resolved.get("by"):
+    if resolved["source"] not in {"policy", "default"} and resolved.get("by"):
         text += f" Belgilagan: {resolved['by']}, {str(resolved.get('at') or '')[:10]}."
     return {**base, "state": "used", "weight": resolved["level"], "value": resolved["level"], "source": resolved["source"], "text": text}
 
@@ -177,7 +183,7 @@ def _zone(policy, device):
     return None
 
 
-def _exposure(subject, device, inputs, asset, zone=None) -> tuple[dict, int]:
+def _exposure(subject, device, inputs, asset, zone=None, steps=EXPOSURE_STEPS) -> tuple[dict, int]:
     base = {"id": "exposure", "label": "Tarmoqqa ochiqlik", "axis": "likelihood", "mode": "add"}
     flags = inputs.get("exposure") if isinstance(inputs, dict) and isinstance(inputs.get("exposure"), dict) else {}
     entry = flags.get(asset) if isinstance(flags, dict) else None
@@ -185,8 +191,8 @@ def _exposure(subject, device, inputs, asset, zone=None) -> tuple[dict, int]:
     where = f" Qurilma manzili bo‘yicha siyosatdagi «{zone}» zonasida." if zone else ""
     if declared is True:
         by = f" Belgilagan: {entry.get('by')}, {str(entry.get('at') or '')[:10]}." if entry.get("by") else ""
-        return {**base, "state": "internet", "weight": EXPOSURE_STEPS, "source": "operator",
-                "text": "Operator qurilmani internetga ochiq deb belgilagan (dalil emas, operator bayoni): ehtimol 1 pog‘onaga oshirildi." + by + where}, EXPOSURE_STEPS
+        return {**base, "state": "internet", "weight": steps, "source": "operator",
+                "text": f"Operator qurilmani internetga ochiq deb belgilagan (dalil emas, operator bayoni): ehtimol {steps} pog‘onaga oshirildi." + by + where}, steps
     reached = _observed_reachable(subject, device)
     if reached is not None:
         inside = " Operator qurilmani ichki deb belgilagan; bu xavfni pasaytirmaydi." if declared is False else ""
@@ -199,7 +205,7 @@ def _exposure(subject, device, inputs, asset, zone=None) -> tuple[dict, int]:
             "text": "Ochiqlik dalili yo‘q: noma’lum. Noma’lum ochiqlik xavfni pasaytirmaydi." + where}, 0
 
 
-def _mitigation(record_id, inputs, at) -> tuple[dict, int]:
+def _mitigation(record_id, inputs, at, steps=MITIGATION_STEPS) -> tuple[dict, int]:
     base = {"id": "mitigation", "label": "Tasdiqlangan himoya chorasi", "axis": "likelihood", "mode": "add"}
     rows = [item for item in (inputs.get("mitigations") if isinstance(inputs, dict) and isinstance(inputs.get("mitigations"), list) else [])
             if isinstance(item, dict) and record_id and item.get("recordId") == record_id]
@@ -224,10 +230,14 @@ def _mitigation(record_id, inputs, at) -> tuple[dict, int]:
     if active:
         soonest = min(active, key=lambda row: row[2])[1]
         text = (f"Tasdiqlangan himoya chorasi amalda: «{_text(soonest.get('description'), 120)}» (dalil: {_text(soonest.get('evidenceRef'), 80)}; "
-                f"{_text(soonest.get('by'), 60)}, {str(soonest.get('createdAt'))[:10]}; amal qilish muddati {str(soonest.get('expiresAt'))[:10]}). "
-                "Ehtimol 1 pog‘onaga kamaytirildi; himoyasiz daraja yonida ko‘rsatiladi.")
-        return {**base, "state": "active", "weight": -MITIGATION_STEPS, "ids": [row[1].get("id") for row in active],
-                "expiresAt": soonest.get("expiresAt"), "text": text}, MITIGATION_STEPS
+                f"{_text(soonest.get('by'), 60)}, {str(soonest.get('createdAt'))[:10]}; amal qilish muddati {str(soonest.get('expiresAt'))[:10]}). ")
+        if steps == 0:
+            # SET-13: the organisation chose that mitigations give no credit; the record is shown, the likelihood is unchanged.
+            return {**base, "state": "active", "weight": 0, "ids": [row[1].get("id") for row in active], "expiresAt": soonest.get("expiresAt"),
+                    "text": text + "Tashkilot sozlamasida himoya choralari xavfni pasaytirmaydi (0 pog‘ona): ehtimol o‘zgarmadi."}, 0
+        text += f"Ehtimol {steps} pog‘onaga kamaytirildi; himoyasiz daraja yonida ko‘rsatiladi."
+        return {**base, "state": "active", "weight": -steps, "ids": [row[1].get("id") for row in active],
+                "expiresAt": soonest.get("expiresAt"), "text": text}, steps
     newest = max(states, key=lambda row: (row[2] or datetime.min.replace(tzinfo=timezone.utc)))
     reason = {"expired": f"muddati {str(newest[1].get('expiresAt'))[:10]} da tugagan", "revoked": "bekor qilingan",
               "invalid": "yozuvi to‘liq emas (dalil, muallif yoki sana yo‘q)", "not_started": "hali boshlanmagan"}[newest[0]]
@@ -246,6 +256,7 @@ def assess(subject, device=None, policy=None, inputs=None, *, record_id=None, sc
     device = device if isinstance(device, dict) else {}
     policy = policy if isinstance(policy, dict) else {}
     inputs = inputs if isinstance(inputs, dict) else {}
+    settings = risk_settings.effective(policy)
     at = instant(inputs.get("at")) or datetime.now(timezone.utc)
     asset = device_asset(device)
     reasons, factors = [], []
@@ -257,15 +268,18 @@ def assess(subject, device=None, policy=None, inputs=None, *, record_id=None, sc
                     + " CVSS bahosi alohida saqlanadi va formulaga qo‘shilmaydi."})
     resolved = resolve_criticality(device, policy, inputs)
     criticality = resolved["level"]
-    provisional = criticality is None
+    # A category default (SET-13) is a blanket decision, not a confirmed value for this device: it is used, and the result stays provisional.
+    provisional = criticality is None or resolved["source"] == "default"
     impact = max(technical, criticality - 1) if criticality is not None else technical
-    reasons.append("Ta’sir texnik jiddiylikdan olindi." if criticality is None else "Aktivning tasdiqlangan biznes muhimligi hisobga olindi.")
+    reasons.append("Ta’sir texnik jiddiylikdan olindi." if criticality is None else
+                   "Qurilma turi uchun tashkilot standart muhimligi hisobga olindi (qurilmaga xos tasdiq emas, baho dastlabki)." if resolved["source"] == "default"
+                   else "Aktivning tasdiqlangan biznes muhimligi hisobga olindi.")
     factors.append(_criticality_factor(resolved))
     # likelihood: KEV, then EPSS, then the stated default
     kev_info = epss_info = None
     if isinstance(scores, dict):
         kev_info, kev_flag = explain_kev(scores)
-        epss_info, epss_value = explain_epss(scores)
+        epss_info, epss_value = explain_epss(scores, settings["epssStaleAfterDays"])
         kev = kev_flag is True
     else:
         kev, epss_value = subject.get("kev") is True, subject.get("epss")
@@ -274,12 +288,12 @@ def assess(subject, device=None, policy=None, inputs=None, *, record_id=None, sc
         likelihood = 3
         reasons.append("Ishonchli bazada KEV belgisi mavjud.")
     elif epss_usable:
-        likelihood = next(band for floor, band in EPSS_BANDS if epss_value >= floor)
+        likelihood = next(band for floor, band in risk_settings.epss_bands(settings) if epss_value >= floor)
         reasons.append("Bazadagi EPSS ehtimoli: " + str(epss_value))
     else:
-        likelihood = DEFAULT_LIKELIHOOD
+        likelihood = risk_settings.default_likelihood_index(settings)
         provisional = True
-        reasons.append("KEV/EPSS dalili yo‘q; ehtimol o‘rta deb dastlabki baholandi.")
+        reasons.append(f"KEV/EPSS dalili yo‘q; ehtimol {LIKELIHOODS[likelihood].lower()} deb dastlabki baholandi.")
     if epss_info is not None and epss_info.get("state") in {"stale", "unknown"}:
         reasons.append("EPSS hisobga olinmadi: " + epss_info["text"])
     factors.append({"id": "kev", "label": "CISA KEV", "axis": "likelihood", "mode": "set", "state": kev_info["state"] if kev_info else ("listed" if kev else "unknown"),
@@ -290,16 +304,16 @@ def assess(subject, device=None, policy=None, inputs=None, *, record_id=None, sc
                     "state": epss_info["state"] if epss_info else ("used" if epss_usable else "unknown"), "weight": likelihood + 1 if epss_applied else 0,
                     "text": epss_info["text"] if epss_info else (f"EPSS {epss_value}: ehtimol oralig‘i belgilandi." if epss_usable else "EPSS ma’lumoti yo‘q: ehtimolga ta’sir qilmadi.")})
     if not kev and not epss_usable:
-        factors.append({"id": "default", "label": "Boshlang‘ich ehtimol", "axis": "likelihood", "mode": "set", "state": "assumed", "weight": DEFAULT_LIKELIHOOD + 1,
-                        "text": "KEV ham, EPSS ham yo‘q: ehtimol «O‘rta» deb taxmin qilindi va baho dastlabki. Bu qurilma xavfsiz degani emas."})
+        factors.append({"id": "default", "label": "Boshlang‘ich ehtimol", "axis": "likelihood", "mode": "set", "state": "assumed", "weight": likelihood + 1,
+                        "text": f"KEV ham, EPSS ham yo‘q: ehtimol «{LIKELIHOODS[likelihood]}» deb taxmin qilindi va baho dastlabki. Bu qurilma xavfsiz degani emas."})
     base_likelihood = likelihood
-    exposure_factor, exposure_steps = _exposure(subject, device, inputs, asset, _zone(policy, device))
+    exposure_factor, exposure_steps = _exposure(subject, device, inputs, asset, _zone(policy, device), settings["exposureSteps"])
     factors.append(exposure_factor)
     if exposure_steps:
         likelihood = min(3, likelihood + exposure_steps)
         reasons.append("Operator qurilmani internetga ochiq deb belgilagan: ehtimol oshirildi.")
     unmitigated = MATRIX[likelihood][impact]
-    mitigation_factor, mitigation_steps = _mitigation(record_id, inputs, at)
+    mitigation_factor, mitigation_steps = _mitigation(record_id, inputs, at, settings["mitigationSteps"])
     factors.append(mitigation_factor)
     if mitigation_steps:
         likelihood = max(0, likelihood - mitigation_steps)

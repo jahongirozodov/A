@@ -165,6 +165,10 @@ def policy_digest(policy) -> str:
     policy = policy if isinstance(policy, dict) else {}
     segmentation = policy.get("segmentation") if isinstance(policy.get("segmentation"), dict) else {}
     relevant = {"assetCriticality": policy.get("assetCriticality") or {}, "remediationDays": policy.get("remediationDays") or {}, "zones": segmentation.get("zones") or []}
+    from .risk_settings import effective, is_default
+    if not is_default(policy):
+        # SET-13: the risk engine settings that apply; an absent or all-default object adds nothing, so older digests are unchanged.
+        relevant["riskSettings"] = effective(policy)
     return hashlib.sha256(_canonical(relevant)).hexdigest()[:24]
 
 

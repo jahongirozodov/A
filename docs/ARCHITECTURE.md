@@ -57,6 +57,20 @@ Veb-xizmatlar (WEB-01…12) uchun audit belgilangan veb-portga bitta `HEAD /` so
 
 Hisob yo‘q yoki huquq yetishmasa audit boshqa host/modullarda davom etadi. Domain Admin endpointlarga uzatilmaydi. Portlarni ochish, WinRMni yoqish, TrustedHostsni o‘zgartirish, sertifikat tekshiruvini o‘chirish va qurilma konfiguratsiyasini yozish dastur tomonidan bajarilmaydi.
 
+## Sozlamalar (SET-01…22)
+
+Sozlamalar sahifasi ko‘rinishi `src/settings-panels.js` dagi sof funksiyalarda (DOMsiz, `tests/settings-panels.test.mjs`), tarmoq va holat esa `src/desktop-runtime.js` da. Backend modullari kichik va bir vazifali; hammasi `api.py` orqali ulanadi va shifrlangan `Store` ga yozadi.
+
+**Siyosat versiyasi va baseline.** `Store.save_settings` siyosatni saqlaganda `policy_versions` o‘zgarmas yozuv qo‘shadi (raqam, muallif, vaqt, sabab, SHA-256, oldingisiga nisbatan farq, manba, to‘liq siyosat). Yozuvlar audit snapshotidan tashqarida, ma’lumotlar bazasi bilan birga yashaydi va zaxira nusxaga kiradi; hech narsa ularni o‘chirmaydi. Audit boshlanishida `analysis.enrich` siyosatning o‘zini va qisqa `policyUsed` blokini snapshotga yozadi. `baselines.py` `baselines/*.json` ni (dasturga qo‘shib yetkaziladi, o‘zgartirilmaydi) o‘qiydi, rejalashtiradi (`plan`) va natijani oddiy siyosat saqlashi sifatida yangi versiyaga aylantiradi. Xavf sozlamalari (`risk_settings.py`) va dasturlar ro‘yxati (`software_lists.py`) siyosat ichidagi bo‘limlar: ular ham har o‘zgarishda yangi versiya hosil qiladi. Xavf sozlamalari qayta baholash xeshiga (`risk_inputs.policy_digest`) kiradi, dasturlar ro‘yxati `analysis.enrich` nusxasida WIN-04 va LNX-04 ga qo‘llanadi.
+
+**Istisnolar.** `finding_exceptions.py` yozuvlari snapshotdan tashqarida; `annotate` ularni topilma nusxasiga audit o‘qilganda soat bo‘yicha qo‘yadi (faol: `exception`, muddati o‘tgan: `exceptionExpired`). Saqlangan snapshot, uning xeshi va topilmalar soni hech qachon o‘zgarmaydi, hisobot istisnolarni holati bilan sanaydi.
+
+**Saqlash.** `retention.py` rejani (`plan`), arxiv faylini va tasdiqni tekshiradi; `Store.apply_retention` bir tranzaksiyada o‘chiradi va har audit uchun jurnalga yozadi. O‘chirish `context.lock` ichida, audit va qayta tekshiruv ketmayotganda bajariladi. Yuridik ushlab turish (`legalhold` yozuvlari) snapshotdan tashqarida va `plan`, `apply` hamda eski `prune` yo‘llarida bir xil qo‘llanadi. Jurnal HMAC zanjiri uzilmasligi uchun o‘chirilmaydi.
+
+**Tarmoq manbasi va hisob sinovi.** `netsource.py` interfeyslarni faqat o‘qiydi va audit davomida ARKON ochadigan soketlarni tanlangan IPv4 manzilga bog‘laydi (bog‘lanadigan va bog‘lanmaydigan kanallar kodda va hujjatda aniq sanalgan). `credential_probe.py` `collectors.collect_for_host` yo‘li orqali bitta nishonda bitta o‘qish urinishini bajaradi, usul `connection_methods` bilan tanlanadi, sabab `connection_errors` dan, huquq darajasi `account_privilege` dan olinadi; natija saqlanmaydi.
+
+**Umumiy sozlamalar, shablon, litsenziya.** `general_settings.py` til, mavzu va xabar tanlovlarini tekshiradi (til faqat o‘zbek). `report_template.py` shablon va logotipni tekshiradi; logotip shifrlangan omborda alohida yozuv sifatida saqlanadi va `reports.py` uni hisobotga qo‘yadi. `license_state.py` o‘rnatilgan litsenziyani bitta holatga keltiradi: imzo birinchi tekshiriladi va imzo tasdiqlanmaguncha litsenziya ichidagi qiymatlar ko‘rsatilmaydi; modul fayl o‘qimaydi va tarmoqqa chiqmaydi.
+
 ## Sessiya va sirlar
 
 Random sessiya tokeni HTTPOnly, SameSite=Strict cookie; mutatsiyalar uchun alohida CSRF token. Session idle: 30 daqiqa (sozlanadi), absolute lifetime: 8 soat. Oddiy GET polling idle vaqtni yangilamaydi; haqiqiy foydalanuvchi klaviatura/pointer faolligi 60 soniyadan tez bo‘lmagan POST heartbeat yuboradi. Password/role o‘zgarishi va restore mavjud sessiyalarni bekor qiladi.

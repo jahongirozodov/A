@@ -1,0 +1,44 @@
+{
+  "schema": "arkon-baseline-1",
+  "version": "1.0",
+  "date": "2026-12-09",
+  "status": "ARKON tavsiyasi (sertifikatlanmagan)",
+  "notice": "Bu ARKON tomonidan tuzilgan boshlang‘ich tavsiya. U CIS, Microsoft, NIST yoki boshqa tashkilot tomonidan sertifikatlanmagan va ularning rasmiy talabi emas. Qiymatlar ehtiyotkor tanlangan; o‘z tashkilotingiz talablariga moslab ko‘rib chiqing.",
+  "id": "ad",
+  "title": "Active Directory",
+  "platform": "Active Directory",
+  "summary": "Domen darajasi, parol siyosati chegaralari, krbtgt yoshi, LAPS qamrovi va faol bo‘lmagan hisoblar.",
+  "sources": [
+    {
+      "title": "ARKON ichki tavsiyasi",
+      "kind": "arkon",
+      "note": "Umumiy amaliyotdagi ehtiyotkor qiymatlar; tashqi standartdan nusxa olinmagan va tasdiqlanmagan."
+    }
+  ],
+  "policy": {
+    "adPolicy": {
+      "minDomainLevel": 7,
+      "minForestLevel": 7,
+      "inactiveAdminDays": 90,
+      "inactiveUserDays": 180,
+      "inactiveComputerDays": 180,
+      "minPasswordAgeDays": 1,
+      "lockoutDurationMinutes": 15,
+      "krbtgtMaxAgeDays": 180,
+      "lmCompatibilityMin": 3,
+      "lapsCoverageMinPercent": 90
+    },
+    "platformThresholds": {
+      "adPasswordLengthMin": 12,
+      "adPasswordHistoryMin": 10,
+      "adLockoutThresholdMax": 10
+    }
+  },
+  "rationale": {
+    "adPolicy.minDomainLevel": "Daraja 7 (Windows Server 2016) dan past domen eskirgan imkoniyatlarni qoldiradi.",
+    "adPolicy.krbtgtMaxAgeDays": "krbtgt paroli kamida yarim yilda bir marta almashtirilishi tavsiya etiladi.",
+    "adPolicy.lmCompatibilityMin": "3: faqat NTLMv2 yuboriladi; eski mijozlarga ehtiyotkorlik bilan, 5 gacha oshirish mumkin.",
+    "adPolicy.lapsCoverageMinPercent": "Lokal administrator parollarining kamida 90 foizi LAPS orqali boshqarilishi kerak.",
+    "platformThresholds.adPasswordLengthMin": "Domen paroli uzunligi kamida 12 belgi."
+  }
+}

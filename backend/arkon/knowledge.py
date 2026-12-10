@@ -175,7 +175,11 @@ def _signature(value: bytes | str) -> bytes:
         raise ValueError("Ed25519 imzo formati noto‘g‘ri.") from exc
 
 
-def verify_license(blob, public_key, organization=None, device_id=None):
+def open_license(blob, public_key):
+    """Check the size, the schema and the Ed25519 signature of a licence and return ``(payload, sha256)``.
+
+    Nothing inside the payload is trusted, or even looked at, before the signature has been verified; a licence that fails here is treated as
+    tampered and none of its content may be shown (SET-21). Raises ``ValueError`` with an Uzbek message."""
     key = _public_key(public_key)
     if isinstance(blob, str):
         blob = blob.encode("utf-8")
@@ -189,23 +193,41 @@ def verify_license(blob, public_key, organization=None, device_id=None):
         key.verify(_signature(envelope["signature"]), canonical(payload))
     except (InvalidSignature, KeyError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("Litsenziya imzosi tasdiqlanmadi.") from exc
-    now = datetime.now(timezone.utc)
+    return payload, hashlib.sha256(blob).hexdigest()
+
+
+def license_problem(payload, organization=None, device_id=None, now=None):
+    """The first thing wrong with an already signature-verified licence payload, as ``(code, message)``, or ``None``.
+
+    Codes: ``time_invalid`` (expiry not after issue, or a date that is not a date), ``not_yet_valid`` (issued more than five minutes in the future), ``expired``, ``id_missing``, ``organization_missing``,
+    ``wrong_organization``, ``wrong_device``, ``features_invalid``. The order is the order of the checks ``verify_license`` always made."""
+    now = now or datetime.now(timezone.utc)
     issued, expires = _when(payload.get("issuedAt")), _when(payload.get("expiresAt"))
-    if issued > now + timedelta(minutes=5) or expires <= issued:
-        raise ValueError("Litsenziya vaqt oralig‘i noto‘g‘ri.")
+    if expires <= issued:
+        return "time_invalid", "Litsenziya vaqt oralig‘i noto‘g‘ri."
+    if issued > now + timedelta(minutes=5):
+        return "not_yet_valid", "Litsenziya vaqt oralig‘i noto‘g‘ri."
     if expires <= now:
-        raise ValueError("Litsenziya muddati tugagan.")
+        return "expired", "Litsenziya muddati tugagan."
     if not isinstance(payload.get("licenseId"), str) or not 1 <= len(payload["licenseId"]) <= 128:
-        raise ValueError("Litsenziya ID kerak.")
+        return "id_missing", "Litsenziya ID kerak."
     if not isinstance(payload.get("organization"), str) or not 1 <= len(payload["organization"]) <= 200:
-        raise ValueError("Litsenziyada tashkilot bo‘lishi kerak.")
+        return "organization_missing", "Litsenziyada tashkilot bo‘lishi kerak."
     if organization is not None and payload["organization"] != organization:
-        raise ValueError("Litsenziya tashkilotga mos emas.")
+        return "wrong_organization", "Litsenziya tashkilotga mos emas."
     if payload.get("deviceId") and device_id is not None and payload["deviceId"] != device_id:
-        raise ValueError("Litsenziya bu qurilmaga bog‘lanmagan.")
+        return "wrong_device", "Litsenziya bu qurilmaga bog‘lanmagan."
     if payload.get("features") is not None and (not isinstance(payload["features"], list) or any(not isinstance(item, str) for item in payload["features"])):
-        raise ValueError("Litsenziya features formati noto‘g‘ri.")
-    return {"valid": True, "payload": payload, "sha256": hashlib.sha256(blob).hexdigest(),
+        return "features_invalid", "Litsenziya features formati noto‘g‘ri."
+    return None
+
+
+def verify_license(blob, public_key, organization=None, device_id=None):
+    payload, digest = open_license(blob, public_key)
+    problem = license_problem(payload, organization, device_id)
+    if problem:
+        raise ValueError(problem[1])
+    return {"valid": True, "payload": payload, "sha256": digest,
             "expiresAt": payload["expiresAt"], "organization": payload["organization"],
             "deviceBound": bool(payload.get("deviceId"))}
 

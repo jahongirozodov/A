@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import date
 import json
 import sys
 import tempfile
@@ -12,7 +13,7 @@ from unittest.mock import patch
 import ldap3
 
 from backend.arkon import collectors
-from backend.arkon.ad_controls import CONTROL_IDS, RAW_IDS
+from backend.arkon.ad_controls import CONTROL_IDS, RAW_IDS, ad_checks as derive_ad_checks
 from backend.arkon.analysis import DEFAULT_POLICY, enrich, validate_policy
 from backend.arkon.engine import AuditEngine
 from backend.arkon.reports import render_report
@@ -23,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 SECRET = "vault-secret-for-the-ad-flow"
 CREDENTIAL = {"kind": "ad", "scope": ["127.0.0.1"], "username": "audit@corp.example.test", "password": SECRET, "expectedHostname": "dc01.corp.example.test"}
+
+
+FIXTURE_DAY = date(2026, 12, 9)  # the day the directory fixture's dates (replication, certificates) are written for; the controls must not depend on the real clock
 
 
 def by_id(device):
@@ -48,7 +52,8 @@ class FlowBase(unittest.TestCase):
         engine = AuditEngine(credential_lookup=lambda _id: {"scope": ["127.0.0.1"], "protocol": "ad"})
         self.engines.append(engine)
         with patch.object(ldap3, "Server") as self.servers, patch.object(ldap3, "Tls"), patch.object(ldap3, "Connection", return_value=fixture), \
-                patch("backend.arkon.engine.collect_for_host", side_effect=collect):
+                patch("backend.arkon.engine.collect_for_host", side_effect=collect), \
+                patch("backend.arkon.engine.ad_checks", side_effect=lambda ip, checks, knowledge=None: derive_ad_checks(ip, checks, knowledge, today=FIXTURE_DAY)):
             started = engine.start(authorized(ports=[65534], credentialIds=["cred"], concurrency=1))
             snapshot = until(engine, timeout=20)
         return snapshot, snapshot["devices"][0], fixture

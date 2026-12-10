@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import account_privilege, connection_errors, connection_methods
+from . import account_privilege, connection_errors, connection_methods, netsource
 from .ad_directory import collect_directory
 from .ad_policy import evaluate_domain_policy, evaluate_ldaps_verification, evaluate_root_dse
 from .linux_commands import ABSENT, DENIED, SSH_COMMANDS
@@ -650,11 +650,13 @@ def collect_ssh(ip: str, credential: dict, timeout: float = 15.0,
         connect_timeout = min(5.0, timeout)
         target_port = _port(credential, 22)
         # Exactly the chosen method is offered to the server: a key OR a password, never "the key, then the password if it is refused".
+        source = netsource.source_for(ip)  # SET-03: the operator's chosen source address (none = the OS route)
         client.connect(hostname=str(ipaddress.ip_address(ip)), port=target_port,
                        username=str(credential["username"]),
                        password=(credential.get("password") or None) if selection["chosen"] == "password" else None,
                        pkey=private_key, allow_agent=False, look_for_keys=False,
-                       timeout=connect_timeout, auth_timeout=connect_timeout, banner_timeout=connect_timeout)
+                       timeout=connect_timeout, auth_timeout=connect_timeout, banner_timeout=connect_timeout,
+                       **({"sock": netsource.create_connection((str(ipaddress.ip_address(ip)), target_port), timeout=connect_timeout)} if source else {}))
         connected = True
         result["checks"].append(check("LIN-CONNECT", "SSH autentifikatsiyasi", "observed",
                                       evidence("ssh_verified_connection", ip, {"hostKeyVerified": True, "authenticated": True, "method": selection["chosen"]})))
@@ -869,9 +871,11 @@ def collect_ad(ip: str, credential: dict, timeout: float = 15.0,
         server = ldap3.Server(str(ipaddress.ip_address(ip)), port=target_port, use_ssl=True,
                              tls=tls, get_info=ldap3.NONE, connect_timeout=min(timeout, 5.0))
         # No referrals: neither scope nor credentials can escape the pinned DC.
+        source = netsource.source_for(ip)  # SET-03: the operator's chosen source address (none = the OS route)
         connection = ldap3.Connection(server, user=str(credential["username"]), password=str(credential["password"]),
             authentication=ldap3.SIMPLE, auto_referrals=False, auto_range=False, read_only=True,
-            receive_timeout=max(1, min(5, int(timeout))), raise_exceptions=True)
+            receive_timeout=max(1, min(5, int(timeout))), raise_exceptions=True,
+            **({"source_address": source[0]} if source else {}))
         if not connection.bind():
             raise PermissionError("LDAPS bind rad etildi.")
         bound = True

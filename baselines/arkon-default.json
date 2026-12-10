@@ -1,0 +1,47 @@
+{
+  "schema": "arkon-baseline-1",
+  "version": "1.0",
+  "date": "2026-12-09",
+  "status": "ARKON tavsiyasi (sertifikatlanmagan)",
+  "notice": "Bu ARKON tomonidan tuzilgan boshlang‘ich tavsiya. U CIS, Microsoft, NIST yoki boshqa tashkilot tomonidan sertifikatlanmagan va ularning rasmiy talabi emas. Qiymatlar ehtiyotkor tanlangan; o‘z tashkilotingiz talablariga moslab ko‘rib chiqing.",
+  "id": "arkon-default",
+  "title": "ARKON asosiy to‘plami",
+  "platform": "Umumiy",
+  "summary": "Tuzatish muddatlari, xavf dvigateli va kamera/video kuzatuv uchun umumiy chegaralar.",
+  "sources": [
+    {
+      "title": "ARKON ichki tavsiyasi",
+      "kind": "arkon",
+      "note": "Umumiy amaliyotdagi ehtiyotkor qiymatlar; tashqi standartdan nusxa olinmagan va tasdiqlanmagan."
+    }
+  ],
+  "policy": {
+    "remediationDays": {
+      "Kritik": 3,
+      "Yuqori": 7,
+      "O‘rta": 30,
+      "Past": 90
+    },
+    "riskSettings": {
+      "epssStaleAfterDays": 30,
+      "epssBands": {
+        "veryHigh": 0.5,
+        "high": 0.1,
+        "medium": 0.01
+      },
+      "defaultLikelihood": "O‘rta",
+      "exposureSteps": 1,
+      "mitigationSteps": 1
+    },
+    "platformThresholds": {
+      "cameraRetentionMinDays": 30,
+      "cameraAdminAccountsMax": 2
+    }
+  },
+  "rationale": {
+    "remediationDays": "Jiddiylik darajasi bo‘yicha tuzatish muddatlari ARKON standart qiymatlari bilan bir xil.",
+    "riskSettings": "Xavf dvigatelining standart qiymatlari; qo‘llash hech narsani o‘zgartirmaydi, faqat ularni siyosatda aniq ko‘rsatadi.",
+    "platformThresholds.cameraRetentionMinDays": "Video arxiv kamida 30 kun saqlanishi ko‘p tashkilotlarda qabul qilingan amaliyot; qonuniy talabni o‘zingiz tekshiring.",
+    "platformThresholds.cameraAdminAccountsMax": "Kamera/NVR da administrator hisoblari soni kam bo‘lishi kerak."
+  }
+}

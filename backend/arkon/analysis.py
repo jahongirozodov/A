@@ -15,6 +15,9 @@ from .web_policy import apply_web_policy, validate_web_access
 from .linux_policy import apply_linux_policy, validate_linux_policy
 from .windows_policy import apply_windows_policy, validate_windows_policy
 from .ad_org_policy import apply_ad_policy, validate_ad_policy
+from .policy_versions import assert_no_secrets, used_block
+from .risk_settings import validate_risk_settings
+from .software_lists import apply_software_lists, validate_software_lists
 from .vuln_records import summarize as summarize_records
 from .vuln_web import web_services
 
@@ -25,6 +28,7 @@ DEFAULT_POLICY = {
     "remediationDays": dict(DEFAULT_REMEDIATION_DAYS),
     "assetCriticality": {}, "allowedServices": [], "forbiddenSoftware": [], "platformThresholds": {},
     "webAccess": {}, "approvedInventory": [], "serviceAllowlist": {}, "segmentation": {}, "windowsPolicy": {}, "linuxPolicy": {}, "adPolicy": {},
+    "riskSettings": {}, "softwareLists": {},
     "exclusions": [], "notes": "Chegaralar tashkilot siyosati asosida tasdiqlanadi.",
 }
 DEFAULT_COMPLIANCE = {"version": 1, "documents": [], "requirements": []}
@@ -111,6 +115,7 @@ def enrich(snapshot, settings, risk_inputs=None):
     apply_web_policy(result, policy)
     apply_windows_policy(result, policy)
     apply_linux_policy(result, policy)
+    apply_software_lists(result, policy)
     apply_ad_policy(result, policy)
     apply_network_policy(result, policy)
     apply_camera_links(result)
@@ -152,6 +157,7 @@ def enrich(snapshot, settings, risk_inputs=None):
     result["checkMetrics"]["knowledgeBase"] = compact_base(base)
     result["webServices"] = web_services(result, records)
     result["policy"] = deepcopy(policy)
+    result["policyUsed"] = used_block(policy)  # SET-09: which version of the policy this result was judged with
     result["compliance"] = compliance_for(result, settings.get("compliance", DEFAULT_COMPLIANCE))
     return result
 
@@ -210,6 +216,9 @@ def validate_policy(policy):
     validate_linux_policy(result["linuxPolicy"])
     validate_ad_policy(result["adPolicy"])
     validate_network_policy(result)
+    validate_risk_settings(result["riskSettings"])
+    result["softwareLists"] = validate_software_lists(result["softwareLists"]) if result["softwareLists"] != {} else {}
+    assert_no_secrets(result)
     return result
 
 

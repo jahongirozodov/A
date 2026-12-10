@@ -9,6 +9,8 @@
     settings: {}, audits: [], activeId: null, selectedId: null, snapshot: null, latest: null,
     inventory: [], inventoryVersion: 0, findings: [], vault: [], users: [], logs: [], logIntegrity: null,
     license: null, knowledge: null, nuclei: null, knowledgeSearch: null, policy: null, compliance: null, catalog: null,
+    generalOptions: null, interfaces: null, reportTemplate: null, retention: null, retentionPlan: null, retentionState: {}, versions: null, baselines: null,
+    riskSettings: null, softwareLists: null, exceptions: null, noticed: {},
     query: '', logLimit: 50, checkFilter: '', catalogQuery: '', catalogStatus: '', category: '', severity: '', findingStatus: '', errors: {},
     reportType: 'technical', pollTimer: null, pollBusy: false, loadToken: 0,
     returnFocus: null, sort: {}, authBusy: false, bootBusy: false, bootError: '', lastRefresh: null, lastActivitySent: 0
@@ -38,7 +40,7 @@
   var credentialKinds = {windows: 'Windows kompyuter · WinRM HTTPS', ssh: 'Linux server · SSH', ad: 'Active Directory · LDAPS', snmp: 'Tarmoq qurilmasi · SNMPv3', onvif: 'Kamera / NVR · ONVIF HTTPS', restconf: 'Tarmoq qurilmasi · RESTCONF HTTPS (ACL)'};
   var credentialDefaults = {windows: ['5986', 'DOMAIN\\user yoki user'], ssh: ['22', 'Linux foydalanuvchi nomi'], ad: ['636', 'user@example.local'], snmp: ['161', 'SNMPv3 foydalanuvchi nomi'], onvif: ['443', 'Kamera foydalanuvchi nomi'], restconf: ['443', 'Qurilma foydalanuvchi nomi']};
   var equipmentProfiles = {'': 'Tizim va interfeyslar', 'bridge-lldp': 'VLAN va LLDP', 'bridge-lldp-cdp': 'VLAN, LLDP va CDP'};
-  var logActions = {'auth.succeeded': 'Tizimga kirildi', 'auth.failed': 'Kirish muvaffaqiyatsiz', 'auth.logout': 'Sessiya qulflandi', 'audit.started': 'Audit boshlandi', 'audit.pause': 'Audit pauzaga olindi', 'audit.resume': 'Audit davom ettirildi', 'audit.stop': 'Audit to‘xtatildi', 'audit.finalized': 'Audit yakunlandi', 'audit.imported': 'Natija import qilindi', 'report.exported': 'Hisobot yuklab olindi', 'backup.exported': 'Zaxira yaratildi', 'backup.created': 'Zaxira yaratildi', 'backup.restored': 'Zaxiradan tiklandi', 'knowledge.installed': 'Bilim paketi o‘rnatildi', 'knowledge.rolled_back': 'Bilim bazasi oldingi versiyaga qaytarildi', 'license.installed': 'Litsenziya o‘rnatildi', 'license.requested': 'Litsenziya so‘rovi yaratildi', 'finding.updated': 'Topilma holati o‘zgardi', 'retention.pruned': 'Eski tarix tozalandi', 'settings.updated': 'Sozlamalar o‘zgartirildi', 'user.created': 'Foydalanuvchi yaratildi', 'user.updated': 'Foydalanuvchi o‘zgartirildi', 'user.password_changed': 'Parol o‘zgartirildi'};
+  var logActions = {'auth.succeeded': 'Tizimga kirildi', 'auth.failed': 'Kirish muvaffaqiyatsiz', 'auth.logout': 'Sessiya qulflandi', 'audit.started': 'Audit boshlandi', 'audit.pause': 'Audit pauzaga olindi', 'audit.resume': 'Audit davom ettirildi', 'audit.stop': 'Audit to‘xtatildi', 'audit.finalized': 'Audit yakunlandi', 'audit.imported': 'Natija import qilindi', 'report.exported': 'Hisobot yuklab olindi', 'backup.exported': 'Zaxira yaratildi', 'backup.created': 'Zaxira yaratildi', 'backup.restored': 'Zaxiradan tiklandi', 'knowledge.installed': 'Bilim paketi o‘rnatildi', 'knowledge.rolled_back': 'Bilim bazasi oldingi versiyaga qaytarildi', 'license.installed': 'Litsenziya o‘rnatildi', 'license.requested': 'Litsenziya so‘rovi yaratildi', 'finding.updated': 'Topilma holati o‘zgardi', 'retention.pruned': 'Eski tarix tozalandi', 'retention.archived': 'Saqlash arxivi olindi', 'retention.deleted': 'Muddati o‘tgan audit o‘chirildi', 'retention.applied': 'Saqlash muddati bo‘yicha tozalash bajarildi', 'retention.hold.set': 'Audit yuridik ushlab turildi', 'retention.hold.released': 'Yuridik ushlab turish olib tashlandi', 'retention.log_archived': 'Jurnal arxivi olindi', 'credential.tested': 'Hisob sinab ko‘rildi (faqat o‘qish)', 'credential.updated': 'Hisob saqlandi', 'credential.deleted': 'Hisob o‘chirildi', 'license.rejected': 'Litsenziya fayli rad etildi', 'policy.version.created': 'Siyosat versiyasi yaratildi', 'exception.created': 'Istisno qo‘shildi', 'exception.revoked': 'Istisno bekor qilindi', 'report.logo.set': 'Hisobot logotipi yuklandi', 'report.logo.removed': 'Hisobot logotipi olib tashlandi', 'settings.updated': 'Sozlamalar o‘zgartirildi', 'user.created': 'Foydalanuvchi yaratildi', 'user.updated': 'Foydalanuvchi o‘zgartirildi', 'user.password_changed': 'Parol o‘zgartirildi'};
   function logDetails(value) {
     if (value == null || value === '' || typeof value === 'object' && !Object.keys(value).length) return '—';
     if (typeof value !== 'object') return String(value);
@@ -192,6 +194,10 @@
   function table(headers, rows, emptyMessage) { var sorted = sortState(); return '<div class="table-scroll runtime-table-scroll"><table class="data-table"><thead><tr>' + headers.map(function (v) { if (!Array.isArray(v)) return '<th scope="col">' + esc(v) + '</th>'; var active = sorted.key === v[1]; return '<th scope="col"' + (active ? ' aria-sort="' + (sorted.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + button(esc(v[0]), 'sort', attr('key', v[1]) + attr('focus-key', 'sort-' + v[1]), 'th-sort') + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(function (cells) { return '<tr>' + cells.map(function (v, i) { return '<td data-label="' + esc(headLabel(headers[i]) || '') + '">' + v + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + headers.length + '" class="empty-state">' + esc(emptyMessage || 'Yozuv topilmadi.') + '</td></tr>') + '</tbody></table></div>'; }
   function empty(title, body, action) { return '<div class="runtime-empty">' + glyph('clipboard') + '<h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' + (action || '') + '</div>'; }
   function banner(message, kind) { return '<div class="runtime-banner ' + esc(kind || '') + '" role="status">' + glyph(kind === 'error' || kind === 'warn' ? 'warning' : 'info') + '<span>' + esc(message) + '</span></div>'; }
+  // Settings sections SET-01 ... SET-21: the markup and form logic are pure and live in src/settings-panels.js; loading data and events are in this file.
+  var SP = host.ARKONSettings;
+  var panels = SP.create({esc: esc, field: field, input: input, select: select, textarea: textarea, group: group, banner: banner, button: button, attr: attr, table: table, glyph: glyph, formError: formError});
+  function formValues(form) { var values = {}; new FormData(form).forEach(function (value, key) { values[key] = value; }); return values; }
   var pageAreas = {audit: 'Audit', history: 'Audit', findings: 'Audit', compliance: 'Audit', devices: 'Tarmoq', topology: 'Tarmoq', reports: 'Natija', settings: 'Tizim'};
   function pageHeader(title, subtitle, actions) { var area = pageAreas[S.page]; return '<header class="detail-head"><div>' + (area ? '<div class="detail-eyebrow">// ' + esc(area) + '</div>' : '') + '<h1 tabindex="-1">' + esc(title) + '</h1><p>' + esc(subtitle) + '</p></div><div class="runtime-head-actions">' + (actions || '') + '</div></header>' + staleBanner(); }
   function allChecks(snapshot) { return snapshot ? (snapshot.devices || []).flatMap(function (d) { return (d.checks || []).map(function (c) { return Object.assign({}, c, {device: d.name || d.ip, ip: d.ip, deviceId: d.id}); }); }) : []; }
@@ -301,7 +307,8 @@
     var license = document.querySelector('.license-status');
     var licenseStatus = S.license && (S.license.status || (S.license.valid ? 'valid' : ''));
     var valid = S.license && (S.license.valid === true || S.license.verified === true && ['active', 'valid'].indexOf(licenseStatus) !== -1);
-    if (license) license.innerHTML = '<span class="status-dot' + (valid ? '' : ' neutral') + '"></span><span>' + (valid ? 'Litsenziya tasdiqlangan' : 'Litsenziya ma’lumoti') + '<small>' + esc(S.settings.organization || 'Mahalliy o‘rnatish') + '</small></span>';
+    var licenseState = S.license && S.license.state, licenseText = valid ? (licenseState === 'expiring' ? 'Litsenziya muddati yaqin' : 'Litsenziya tasdiqlangan') : licenseState && licenseState !== 'none' ? S.license.label : 'Litsenziya ma’lumoti';
+    if (license) license.innerHTML = '<span class="status-dot' + (valid && licenseState !== 'expiring' ? '' : ' neutral') + '"></span><span>' + esc(licenseText) + '<small>' + esc(S.settings.organization || 'Mahalliy o‘rnatish') + '</small></span>';
     var bell = document.querySelector('.notification');
     if (bell) { bell.setAttribute('aria-label', 'Audit va xizmat voqealari'); var dot = bell.querySelector('i'); if (dot) dot.hidden = !S.activeId && !Object.keys(S.errors).length; }
     var userMenu = el('userMenu');
@@ -500,7 +507,7 @@
   }
 
   async function refreshOverview() {
-    var requests = [['settings', '/api/settings'], ['audits', '/api/audits'], ['inventory', '/api/inventory'], ['findings', '/api/findings'], ['license', '/api/license'], ['knowledge', '/api/knowledge']];
+    var requests = [['settings', '/api/settings'], ['audits', '/api/audits'], ['inventory', '/api/inventory'], ['findings', '/api/findings'], ['license', '/api/license'], ['knowledge', '/api/knowledge'], ['reportTemplate', '/api/report-template']];
     var inventoryVersion = S.inventoryVersion;
     var results = await Promise.allSettled(requests.map(function (item) { return api.get(item[1]); }));
     if (!S.authenticated) return;
@@ -520,7 +527,7 @@
     } else S.latest = null;
     if (!S.selectedId && S.latest) { S.selectedId = S.latest.auditId; S.snapshot = S.latest; }
     S.connected = !results.every(function (r) { return r.status === 'rejected'; }); S.lastRefresh = new Date().toISOString();
-    renderShell(); renderHome();
+    applyThemeSetting(); applyTemplateType(); renderShell(); renderHome(); announceStanding();
   }
 
   function applyRole() {
@@ -825,6 +832,25 @@
     }
   }
 
+  // SET-17: the report template's default formats. The first available one is preselected; with several, one button downloads all of them.
+  function templateDefaults(id) {
+    var template = S.reportTemplate && S.reportTemplate.template, available = reportFormatsFor(id).map(function (format) { return format[0]; });
+    var chosen = (template && Array.isArray(template.defaultFormats) ? template.defaultFormats : []).filter(function (format) { return available.indexOf(format) !== -1; });
+    return {formats: chosen, first: chosen[0] || 'pdf'};
+  }
+  function defaultsButton(id) {
+    var formats = templateDefaults(id).formats;
+    if (formats.length < 2) return '';
+    var names = formats.map(function (key) { var pair = reportFormats.find(function (item) { return item[0] === key; }); return pair ? pair[1] : key; });
+    return '<div class="buttons">' + button('Standart formatlarning hammasi: ' + esc(names.join(', ')), 'report-defaults', '', '') + '</div>';
+  }
+  async function downloadDefaults(node) {
+    var form = node.closest('form'), values = form ? formValues(form) : {}, id = values.reportAudit, type = values.reportKind || S.reportType;
+    S.reportType = type; S.reportTypeTouched = true;
+    var formats = templateDefaults(id).formats;
+    if (!formats.length) throw new Error('Standart format tanlanmagan yoki bu audit uchun mavjud emas.');
+    for (var index = 0; index < formats.length; index += 1) await downloadReport(id, formats[index], type, values.reportCompare);
+  }
   function reportFormatsFor(id) {
     var selected = runId(S.snapshot) === id ? S.snapshot : S.audits.find(function (audit) { return runId(audit) === id; });
     return offlineEvidenceLabel(selected) ? reportFormats.filter(function (format) {
@@ -833,7 +859,7 @@
   }
   function renderReports() {
     var selected = S.selectedId || runId(S.audits[0]);
-    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><dl class="runtime-kv runtime-report-help"><div><dt>Rahbariyat uchun</dt><dd>Qisqa xulosa: eng muhim topilmalar va ko‘rilishi kerak bo‘lgan ishlar.</dd></div><div><dt>Texnik</dt><dd>Barcha topilmalar, dalillar va tekshiruvlar.</dd></div><div><dt>Inventar</dt><dd>Aniqlangan qurilmalar ro‘yxati.</dd></div><div><dt>Muvofiqlik</dt><dd>Talablar bo‘yicha holat.</dd></div><div><dt>Taqqoslash</dt><dd>Ikki audit orasidagi farq: yangi, saqlanib qolgan va bartaraf etilgan.</dd></div><div><dt>Chora-tadbirlar</dt><dd>Bartaraf etish rejasi.</dd></div><div><dt>Xavf registri</dt><dd>Har bir yozuv uchun joriy xavf, holat, mas’ul va himoya chorasi.</dd></div></dl><p class="runtime-muted">Fayl shu kompyuterning o‘zida tayyorlanadi. PDF, Word, Excel, HTML, CSV va JSON — hisobot; SVG va PNG — auditning qurilmalar sxemasi. Hisob parollari hisobotga kiritilmaydi.</p>' + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
+    el('detail').innerHTML = pageHeader('Hisobotlar', 'Tanlangan auditning natijalari, qamrovi va cheklovlari bilan eksport.') + '<section class="panel runtime-report-panel"><form data-real-form="report"><div class="runtime-form-grid">' + field('Audit', 'reportAudit', select('reportAudit', S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt) + ' · ' + (runNames[outcome(a)] || outcome(a))]; }), selected, ' required data-real-change="report-audit"')) + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(selected), templateDefaults(selected).first)) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan oldingi audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div></div><dl class="runtime-kv runtime-report-help"><div><dt>Rahbariyat uchun</dt><dd>Qisqa xulosa: eng muhim topilmalar va ko‘rilishi kerak bo‘lgan ishlar.</dd></div><div><dt>Texnik</dt><dd>Barcha topilmalar, dalillar va tekshiruvlar.</dd></div><div><dt>Inventar</dt><dd>Aniqlangan qurilmalar ro‘yxati.</dd></div><div><dt>Muvofiqlik</dt><dd>Talablar bo‘yicha holat.</dd></div><div><dt>Taqqoslash</dt><dd>Ikki audit orasidagi farq: yangi, saqlanib qolgan va bartaraf etilgan.</dd></div><div><dt>Chora-tadbirlar</dt><dd>Bartaraf etish rejasi.</dd></div><div><dt>Xavf registri</dt><dd>Har bir yozuv uchun joriy xavf, holat, mas’ul va himoya chorasi.</dd></div></dl><p class="runtime-muted">Fayl shu kompyuterning o‘zida tayyorlanadi. PDF, Word, Excel, HTML, CSV va JSON — hisobot; SVG va PNG — auditning qurilmalar sxemasi. Hisob parollari hisobotga kiritilmaydi.</p>' + defaultsButton(selected) + formError() + '<div class="buttons"><button type="submit" class="primary"' + (S.audits.length ? '' : ' disabled') + '>' + glyph('download') + 'Hisobotni yuklab olish</button></div></form></section>' + (!S.audits.length ? '<section class="panel">' + empty('Hisobot uchun audit yo‘q', 'Yangi auditni bajaring yoki tashqi natijani import qiling.', canWrite() ? button('Import qilish', 'import') : '') + '</section>' : '') + '<section class="panel runtime-report-notes"><h2>Natija qanday talqin qilinadi?</h2><div class="runtime-note-grid"><div><h3>Qamrov saqlanadi</h3><p>Yakunlangan, qisman, to‘xtatilgan va uzilgan auditlar o‘z holati bilan chiqariladi.</p></div><div><h3>Manba ko‘rsatiladi</h3><p>Mahalliy tarmoq auditi va import ma’lumotlari alohida manba sifatida belgilanadi.</p></div><div><h3>Dalilga tayangan baho</h3><p>Javob yo‘qligi yoki ruxsat cheklovi muvaffaqiyatli tekshiruv deb ko‘rsatilmaydi.</p></div></div></section>';
   }
 
   function settingsGeneral() {
@@ -849,7 +875,7 @@
         field('Javob kutish vaqti (ms)', 'defaultTimeout', input('defaultTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" step="100" required'), '100–10000. Sekin tarmoqda oshiring.') +
         field('Bir vaqtdagi ulanishlar', 'defaultConcurrency', input('defaultConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required'), '1–64. Kam bo‘lsa, tarmoqqa yengilroq.') +
         field('Manzillar soni chegarasi', 'defaultMaxHosts', input('defaultMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required'), 'Doira shundan katta bo‘lsa, audit boshlanmaydi. Litsenziya limiti emas.') + '</div>') +
-      group('Ko‘rinish', '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Interfeys animatsiyalari<small>Tizimda harakat kamaytirilgan bo‘lsa, animatsiyalar o‘chiriladi.</small></span></label>') + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section><section class="panel"><h2>Ulanish imkoniyatlari</h2><p class="runtime-muted">Bu kompyuterda qaysi tekshiruv turlari ishlashi mumkinligi. Bu ro‘yxat faqat ma’lumot uchun.</p>' + capabilityMarkup() + '</section>';
+      group('Ko‘rinish', '<label class="runtime-check"><input type="checkbox" name="animationEnabled"' + (s.animationEnabled !== false ? ' checked' : '') + '><span>Interfeys animatsiyalari<small>Tizimda harakat kamaytirilgan bo‘lsa, animatsiyalar o‘chiriladi.</small></span></label>') + panels.generalPreferences(s, S.generalOptions) + localThemeNote() + formError() + '<div class="buttons"><button type="submit" class="primary">Sozlamalarni saqlash</button></div></fieldset></form>' + (!editable ? banner('Tashkilot sozlamalarini administrator o‘zgartiradi.') : '') + '</section>' + generalPanels() + '<section class="panel"><h2>Ulanish imkoniyatlari</h2><p class="runtime-muted">Bu kompyuterda qaysi tekshiruv turlari ishlashi mumkinligi. Bu ro‘yxat faqat ma’lumot uchun.</p>' + capabilityMarkup() + '</section>';
   }
   function capabilityMarkup() {
     var labels = {native: 'Desktop oynasi', network: 'TCP / HTTP / TLS kuzatuvi', encryptedStorage: 'Shifrlangan mahalliy baza', windows: 'Windows muhiti', winrm: 'Windows · WinRM HTTPS', ssh: 'Linux · SSH', ldap: 'Active Directory · LDAPS', ldaps: 'Active Directory · LDAPS', snmp: 'SNMPv3', onvif: 'ONVIF HTTPS', restconf: credentialKinds.restconf, vendorApis: 'Qurilma API modullari', nmap: 'Nmap import', discovery: 'Tarmoq kuzatuvi'};
@@ -865,7 +891,7 @@
   }
   function settingsVault() {
     if (!canWrite()) return '<section class="panel">' + empty('Hisoblar ombori', 'Ko‘ruvchi roli hisoblar omboriga kira olmaydi. Natijalar va hisobotlar boshqa bo‘limlarda ochiq.') + '</section>';
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi; faqat Domain Admin paroli standart holda omborga yozilmaydi va xotirada turadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || credentialLabel(v)) + '</strong><small class="runtime-cell-note">' + esc(credentialLabel(v)) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>' + connectionNote(v), esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([passwordStorageLabel(v), v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || credentialLabel(v)), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Uning paroli standart holda faqat dastur xotirasida saqlanadi (taxminan 1 soat, audit tugagach o‘chiriladi) va diskka, snapshotga yoki eksportga yozilmaydi; shifrlangan omborda saqlash alohida tanlanadi. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Hisoblar ombori</h2><p>Hisob ma’lumoti serverdagi shifrlangan omborda saqlanadi; faqat Domain Admin paroli standart holda omborga yozilmaydi va xotirada turadi. Maxfiy qiymatlar qayta ko‘rsatilmaydi.</p></div>' + (isAdmin() ? button(glyph('plus') + 'Hisob qo‘shish', 'new-credential', '', 'primary') : '') + '</div>' + table(['Nomi / protokol', 'Ruxsat etilgan doira', 'Hisob', 'Maxfiy qiymat', ''], S.vault.map(function (v) { return ['<strong>' + esc(v.name || credentialLabel(v)) + '</strong><small class="runtime-cell-note">' + esc(credentialLabel(v)) + (v.domainAdmin ? ' · Domain Admin' : '') + '</small>' + connectionNote(v), esc(Array.isArray(v.scopes) ? v.scopes.join(', ') : v.scope || '—'), esc(v.username || '—'), esc([passwordStorageLabel(v), v.hasPrivateKey ? 'Kalit saqlangan' : '', v.hasAuthKey ? 'Auth kaliti saqlangan' : '', v.hasPrivKey ? 'Privacy kaliti saqlangan' : ''].filter(Boolean).join(' · ') || 'Qiymat qaytarilmaydi'), isAdmin() ? (panels.canTest(v) ? button('Tekshirish', 'credential-test', attr('id', v.id), 'text-button') + ' ' : '') + button('O‘chirish', 'delete-credential', attr('id', v.id) + attr('name', v.name || credentialLabel(v)), 'text-button runtime-danger-text') : '—']; }), 'Hisob qo‘shilmagan. Hisobsiz audit faqat mavjud tarmoq kuzatuvlarini bajaradi.') + '</section>' + banner('Domain Admin ixtiyoriy va faqat LDAPS/AD hisobi uchun. Uning paroli standart holda faqat dastur xotirasida saqlanadi (taxminan 1 soat, audit tugagach o‘chiriladi) va diskka, snapshotga yoki eksportga yozilmaydi; shifrlangan omborda saqlash alohida tanlanadi. Huquq mavjudligi natijada tekshiriladi; hisobni kiritish boshqa protokollarga avtomatik administrator kirishini bermaydi.');
   }
   function settingsUsers() {
     if (!isAdmin()) return '<section class="panel">' + empty('Foydalanuvchilar boshqaruvi', 'Bu bo‘lim administrator uchun. Sizning rolingiz: ' + (roleNames[S.user.role] || S.user.role)) + '</section>';
@@ -1100,7 +1126,7 @@
     return '<section class="panel">' + head + state + form + '</section>';
   }
   function settingsKnowledge() {
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Zaifliklar (CVE) bo‘yicha solishtirish uchun oflayn paket kerak: uni ishonchli manbadan oling (masalan, USB orqali) va «Paket yuklash»ni bosing. Paket bo‘lmasa, zaifliklar solishtirilmaydi; boshqa tekshiruvlar ishlayveradi. Imzo va sxema avtomatik tekshiriladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + knowledgeBasePanel(S.knowledge) + staleDaysForm(S.knowledge) + '</section>' + knowledgeSearchPanel() + nucleiPanel() + v2Panel() + '<section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + statusDocument(S.license, 'license') + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Zaifliklar (CVE) bo‘yicha solishtirish uchun oflayn paket kerak: uni ishonchli manbadan oling (masalan, USB orqali) va «Paket yuklash»ni bosing. Paket bo‘lmasa, zaifliklar solishtirilmaydi; boshqa tekshiruvlar ishlayveradi. Imzo va sxema avtomatik tekshiriladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + knowledgeBasePanel(S.knowledge) + staleDaysForm(S.knowledge) + '</section>' + knowledgeSearchPanel() + nucleiPanel() + v2Panel() + '<section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + panels.licensePanel(S.license) + '</section>';
   }
   // Policy and compliance form builders: pure functions without DOM access (covered by tests/policy-forms.test.mjs).
   var remediationLevels = ['Kritik', 'Yuqori', 'O‘rta', 'Past'];
@@ -1535,18 +1561,18 @@
   }
   function settingsBackup() {
     var integrity = S.logIntegrity;
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Zaxira nusxasi</h2><p>Shifrlangan fayl va uni ochish paroli alohida saqlanadi. Tiklash mavjud ma’lumotlarni almashtiradi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('download') + 'Zaxira yaratish', 'backup') + button('Tiklash', 'restore') : '') + '</div></div>' + (!isAdmin() ? banner('Zaxira va tiklash administrator uchun.') : '') + '</section>' + (isAdmin() ? '<section class="panel"><div class="runtime-section-head"><div><h2>Audit tarixini saqlash</h2><p>Eski yakunlangan yozuvlar faqat aniq tasdiqlangan tozalash bilan o‘chiriladi.</p></div>' + button('Tarixni tozalash', 'retention') + '</div></section>' : '') + '<section class="panel"><div class="runtime-section-head"><div><h2>Amallar jurnali</h2><p>Kirish, audit, eksport va boshqaruv hodisalari.</p></div>' + button(glyph('refresh') + 'Yangilash', 'settings-tab', attr('tab', 'backup')) + '</div>' + (integrity ? banner('Jurnal yaxlitligi: ' + (integrity.valid === true || integrity.ok === true ? 'tekshiruvdan o‘tdi' : integrity.valid === false || integrity.ok === false ? 'nomuvofiqlik aniqlandi' : str(integrity.status || integrity.message, 'holat qaytarildi')), integrity.valid === false || integrity.ok === false ? 'error' : '') : '') + table(['Vaqt', 'Foydalanuvchi', 'Amal', 'Tafsilot'], S.logs.slice(0, S.logLimit).map(function (l) { var code = l.action || l.event || l.type; return [esc(date(l.createdAt || l.timestamp || l.at)), esc(l.username || l.actor || l.user || 'Tizim'), '<strong>' + esc(logActions[code] || code) + '</strong>' + (logActions[code] ? '<small class="runtime-cell-note mono">' + esc(code) + '</small>' : ''), '<div class="runtime-inline-evidence" title="' + esc(str(l.details || l.detail || l.message)) + '">' + esc(logDetails(l.details || l.detail || l.message)) + '</div>']; }), 'Jurnal yozuvlari yo‘q.') + (S.logs.length > S.logLimit ? '<p class="runtime-muted">Eng so‘nggi ' + S.logLimit + ' ta yozuv ko‘rsatildi (jami ' + S.logs.length + ' ta).</p><div class="buttons">' + button('Yana 50 ta ko‘rsatish', 'log-more') + '</div>' : '') + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Zaxira nusxasi</h2><p>Shifrlangan fayl va uni ochish paroli alohida saqlanadi. Tiklash mavjud ma’lumotlarni almashtiradi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('download') + 'Zaxira yaratish', 'backup') + button('Tiklash', 'restore') : '') + '</div></div>' + (!isAdmin() ? banner('Zaxira va tiklash administrator uchun.') : '') + '</section>' + retentionSections() + '<section class="panel"><div class="runtime-section-head"><div><h2>Amallar jurnali</h2><p>Kirish, audit, eksport va boshqaruv hodisalari.</p></div>' + button(glyph('refresh') + 'Yangilash', 'settings-tab', attr('tab', 'backup')) + '</div>' + (integrity ? banner('Jurnal yaxlitligi: ' + (integrity.valid === true || integrity.ok === true ? 'tekshiruvdan o‘tdi' : integrity.valid === false || integrity.ok === false ? 'nomuvofiqlik aniqlandi' : str(integrity.status || integrity.message, 'holat qaytarildi')), integrity.valid === false || integrity.ok === false ? 'error' : '') : '') + table(['Vaqt', 'Foydalanuvchi', 'Amal', 'Tafsilot'], S.logs.slice(0, S.logLimit).map(function (l) { var code = l.action || l.event || l.type; return [esc(date(l.createdAt || l.timestamp || l.at)), esc(l.username || l.actor || l.user || 'Tizim'), '<strong>' + esc(logActions[code] || code) + '</strong>' + (logActions[code] ? '<small class="runtime-cell-note mono">' + esc(code) + '</small>' : ''), '<div class="runtime-inline-evidence" title="' + esc(str(l.details || l.detail || l.message)) + '">' + esc(logDetails(l.details || l.detail || l.message)) + '</div>']; }), 'Jurnal yozuvlari yo‘q.') + (S.logs.length > S.logLimit ? '<p class="runtime-muted">Eng so‘nggi ' + S.logLimit + ' ta yozuv ko‘rsatildi (jami ' + S.logs.length + ' ta).</p><div class="buttons">' + button('Yana 50 ta ko‘rsatish', 'log-more') + '</div>' : '') + '</section>';
   }
   function renderSettings() {
-    var tabs = [['general', 'Umumiy'], ['vault', 'Hisoblar ombori'], ['users', 'Foydalanuvchilar'], ['knowledge', 'Bilim va litsenziya'], ['policy', 'Siyosat va mezonlar'], ['backup', 'Zaxira va jurnal']];
-    var content = {general: settingsGeneral, vault: settingsVault, users: settingsUsers, knowledge: settingsKnowledge, policy: settingsPolicy, backup: settingsBackup};
+    var tabs = [['general', 'Umumiy'], ['vault', 'Hisoblar ombori'], ['users', 'Foydalanuvchilar'], ['knowledge', 'Bilim va litsenziya'], ['policy', 'Siyosat va mezonlar'], ['standards', 'Andozalar va versiyalar'], ['risk', 'Xavf va dasturlar'], ['exceptions', 'Istisnolar'], ['backup', 'Zaxira va jurnal']];
+    var content = {general: settingsGeneral, vault: settingsVault, users: settingsUsers, knowledge: settingsKnowledge, policy: settingsPolicy, standards: settingsStandards, risk: settingsRisk, exceptions: settingsExceptions, backup: settingsBackup};
     el('detail').innerHTML = pageHeader('Sozlamalar', (S.settings.organization || 'Mahalliy o‘rnatish') + ' · ' + roleNames[S.user.role], button('Parolni o‘zgartirish', 'password') + button(glyph('key') + 'Sessiyani qulflash', 'logout')) + '<nav class="tabs runtime-settings-tabs" aria-label="Sozlamalar bo‘limlari">' + tabs.map(function (tab) { return button(esc(tab[1]), 'settings-tab', attr('tab', tab[0]) + (S.settingsTab === tab[0] ? ' aria-current="page"' : ''), S.settingsTab === tab[0] ? 'active' : ''); }).join('') + '</nav>' + (S.errors['settings-' + S.settingsTab] ? banner(S.errors['settings-' + S.settingsTab], 'error') : '') + (content[S.settingsTab] || settingsGeneral)();
     if (S.settingsTab === 'general') { var defaultPorts = el('defaultPorts'); if (defaultPorts) syncPortChips(defaultPorts); }
     if (S.settingsTab === 'general' && isAdmin()) loadNetworkSuggestions(el('detail'));
   }
   async function loadSettingsTab(tab) {
     S.settingsTab = tab;
-    var endpoints = {general: [['settings', '/api/settings']], vault: canWrite() ? [['vault', '/api/vault']] : [], users: isAdmin() ? [['users', '/api/users']] : [], knowledge: [['knowledge', '/api/knowledge'], ['license', '/api/license'], ['nuclei', '/api/nuclei'], ['v2permissions', '/api/v2-permissions']], policy: [['policy', '/api/policy'], ['compliance', '/api/compliance'], ['catalog', '/api/catalog']], backup: canWrite() ? [['logs', '/api/logs']] : []};
+    var endpoints = {general: [['settings', '/api/settings'], ['generalOptions', '/api/general/options'], ['reportTemplate', '/api/report-template']].concat(isAdmin() || S.user.role === 'auditor' ? [['interfaces', '/api/network/interfaces']] : []), standards: [['versions', '/api/policy/versions'], ['baselines', '/api/policy/baselines']], risk: [['riskSettings', '/api/risk/settings'], ['softwareLists', '/api/policy/software-lists']], exceptions: [['exceptions', '/api/exceptions']], vault: canWrite() ? [['vault', '/api/vault']] : [], users: isAdmin() ? [['users', '/api/users']] : [], knowledge: [['knowledge', '/api/knowledge'], ['license', '/api/license'], ['nuclei', '/api/nuclei'], ['v2permissions', '/api/v2-permissions']], policy: [['policy', '/api/policy'], ['compliance', '/api/compliance'], ['catalog', '/api/catalog']], backup: (canWrite() ? [['logs', '/api/logs']] : []).concat(isAdmin() ? [['retention', '/api/retention/plan']] : [])};
     var requests = endpoints[tab] || [], errors = [];
     var results = await Promise.allSettled(requests.map(function (pair) { return api.get(pair[1]); }));
     results.forEach(function (result, index) {
@@ -2618,6 +2644,13 @@
     showDevice(device, record.lastAuditId, trigger);
   }
   function openSnapshotDevice(id) { var snapshot = S.snapshot || S.latest; showDevice(snapshot && snapshot.devices.find(function (d) { return String(d.id) === String(id); }), snapshot && snapshot.auditId); }
+  // SET-12: an active exception is named on the finding (the finding itself stays); an expired one says the finding counts again.
+  function exceptionNote(finding) {
+    var active = finding.exception, expired = finding.exceptionExpired;
+    if (active) return banner('Istisno amal qiladi: ' + (active.reason || '—') + ' · mas’ul: ' + (active.owner || '—') + ' · ' + date(active.expiresAt).slice(0, 10) + ' gacha. Topilma o‘chirilmagan, hisobotda alohida ko‘rsatiladi.');
+    if (expired) return banner('Bu topilma uchun berilgan istisno muddati ' + date(expired.expiresAt).slice(0, 10) + ' da tugagan: topilma yana oddiy topilma sifatida hisoblanadi.', 'warn');
+    return '';
+  }
   async function openFinding(id, auditId, node) {
     var token = ++S.loadToken;
     var trigger = captureFocus(node || document.activeElement);
@@ -2642,7 +2675,7 @@
     var remediation = finding.remediation || finding.recommendation || finding.recommendations;
     var risk = finding.contextRisk;
     var riskHtml = risk ? '<h3>Tashkilot kontekstidagi xavf bahosi</h3><div class="runtime-risk-summary">' + severity(risk.level) + '<strong>' + (risk.priority ? 'Ustuvorlik ' + esc(risk.priority) : '') + '</strong><span>' + (risk.provisional ? 'Dastlabki baho: aktiv muhimligi hali belgilanmagan' : 'Tasdiqlangan aktiv muhimligi bilan') + '</span><small>Hisoblash usuli ' + esc(risk.version || '—') + ' · tavsiya etilgan muddat: ' + esc(risk.recommendedDays || '—') + ' kun</small></div><ul class="runtime-help-list">' + list(risk.reasons).map(function (reason) { return '<li>' + esc(reason) + '</li>'; }).join('') + '</ul>' + riskFactorsHtml(risk) : '';
-    var body = '<div class="runtime-finding-meta">' + severity(finding.severity) + '<span>' + esc(finding.device || finding.ip || '—') + '</span>' + (finding.ip && finding.ip !== (finding.device || finding.ip) ? '<span class="mono">' + esc(finding.ip) + '</span>' : '') + '</div><h3>Qayd etilgan dalil</h3>' + evidence(finding.evidence || finding.description) + (finding.impact ? '<h3>Ta’sir</h3><p>' + esc(str(finding.impact)) + '</p>' : '') + (remediation ? '<h3>Tavsiya</h3><div class="finding-remediation">' + (Array.isArray(remediation) ? '<ol>' + remediation.map(function (r) { return '<li>' + esc(str(r)) + '</li>'; }).join('') + '</ol>' : esc(str(remediation))) + '</div>' : '') + riskHtml + riskCurrentShell(auditId) + (record ? vulnerabilityPanel(record, auditId) : '') + '<h3>Topilmani boshqarish</h3><form data-real-form="finding"' + attr('id', finding.id) + attr('audit-id', auditId) + '><fieldset' + (canWrite() ? '' : ' disabled') + '><div class="runtime-form-grid">' +
+    var body = '<div class="runtime-finding-meta">' + severity(finding.severity) + '<span>' + esc(finding.device || finding.ip || '—') + '</span>' + (finding.ip && finding.ip !== (finding.device || finding.ip) ? '<span class="mono">' + esc(finding.ip) + '</span>' : '') + '</div>' + exceptionNote(finding) + '<h3>Qayd etilgan dalil</h3>' + evidence(finding.evidence || finding.description) + (finding.impact ? '<h3>Ta’sir</h3><p>' + esc(str(finding.impact)) + '</p>' : '') + (remediation ? '<h3>Tavsiya</h3><div class="finding-remediation">' + (Array.isArray(remediation) ? '<ol>' + remediation.map(function (r) { return '<li>' + esc(str(r)) + '</li>'; }).join('') + '</ol>' : esc(str(remediation))) + '</div>' : '') + riskHtml + riskCurrentShell(auditId) + (record ? vulnerabilityPanel(record, auditId) : '') + '<h3>Topilmani boshqarish</h3><form data-real-form="finding"' + attr('id', finding.id) + attr('audit-id', auditId) + '><fieldset' + (canWrite() ? '' : ' disabled') + '><div class="runtime-form-grid">' +
       field('Holat', 'workflowStatus', select('workflowStatus', Object.entries(findingNames).filter(function (pair) { return isAdmin() || pair[0] !== 'risk_accepted' || currentStatus === 'risk_accepted'; }), currentStatus, ' data-real-change="workflow-status"'), statusHelp[findingNames[currentStatus] ? currentStatus : 'discovered']) +
       field('Mas’ul', 'workflowOwner', input('workflowOwner', wf.owner || '', ' maxlength="120" placeholder="F.I.Sh. yoki bo‘lim"')) +
  '<div>' + field('Bajarish muddati · ixtiyoriy', 'workflowDue', input('workflowDue', wf.dueDate ? String(wf.dueDate).slice(0, 10) : '', ' type="date"'), 'Tez tanlash:') + '<div class="port-chips" role="group" aria-label="Muddatni tez tanlash">' + (risk && Number(risk.recommendedDays) > 0 ? button('Tavsiya: ' + esc(risk.recommendedDays) + ' kun', 'due-preset', attr('days', risk.recommendedDays), 'pick-chip') : '') + [7, 14, 30, 90].filter(function (n) { return !(risk && Number(risk.recommendedDays) === n); }).map(function (n) { return button(n + ' kun', 'due-preset', attr('days', n), 'pick-chip'); }).join('') + '</div></div>' +
@@ -2783,18 +2816,234 @@
     if (result && result.reauthenticate) await sessionExpired();
     notify('Parol yangilandi. Yangi parol bilan kiring.');
   }
-  function showRetention() {
-    if (!isAdmin()) return;
-    setDialog('Eski audit tarixini tozalash', '<p>Belgilangan kundan eski, yakunlangan audit yozuvlari o‘chiriladi. Zarur natijalarni avval hisobot yoki zaxira sifatida saqlang.</p><form data-real-form="retention">' + field('Necha kunlik tarix saqlansin?', 'retentionDays', input('retentionDays', S.settings.retentionDays || 365, ' type="number" min="1" max="36500" required')) + '<label class="runtime-check"><input type="checkbox" name="retentionConfirmed" required><span>Ko‘rsatilgan muddatdan eski yakunlangan auditlar o‘chirilishini tasdiqlayman.</span></label>' + formError() + formButtons('Eski tarixni o‘chirish', true, true) + '</form>');
+  // ---- Settings sections SET-01 ... SET-21: data loading, actions and saving (markup: src/settings-panels.js) ----
+  function localThemeChoice() { try { var value = host.localStorage.getItem('arkon-theme'); return value === 'light' || value === 'dark' ? value : null; } catch (error) { return null; } }
+  function applyThemeSetting() {
+    var local = localThemeChoice();
+    var chosen = SP.themeToApply(S.settings && S.settings.theme, local);
+    if (!chosen) chosen = typeof host.matchMedia === 'function' && host.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    if (document.documentElement.getAttribute('data-theme') === chosen) return;
+    document.documentElement.setAttribute('data-theme', chosen);
+    var toggle = el('themeToggle'); if (toggle) toggle.setAttribute('aria-pressed', String(chosen === 'light'));
   }
-  async function pruneHistory(form) {
-    var fd = new FormData(form); if (!fd.has('retentionConfirmed')) throw new Error('Tozalashni tasdiqlang.');
-    var result = await api.post('/api/retention/prune', {days: Number(fd.get('retentionDays')), confirmed: true});
-    closeDialog(); await refreshOverview();
+  function localThemeNote() {
+    var local = localThemeChoice();
+    return local ? '<p class="runtime-muted">Bu kompyuterda shaxsiy mavzu tanlangan (' + (local === 'light' ? 'yorug‘' : 'qorong‘i') + '): u tashkilot tanlovidan ustun turadi. ' + button('Shaxsiy tanlovni olib tashlash', 'theme-reset-local', '', 'text-button') + '</p>' : '';
+  }
+  function resetLocalTheme() {
+    try { host.localStorage.removeItem('arkon-theme'); } catch (error) { /* nothing was stored */ }
+    applyThemeSetting(); preserveRender(); notify('Shaxsiy mavzu tanlovi olib tashlandi: tashkilot tanlovi qo‘llanadi.');
+  }
+  function applyTemplateType() {
+    var template = S.reportTemplate && S.reportTemplate.template;
+    if (!S.reportTypeTouched && template && reportTypes.some(function (pair) { return pair[0] === template.defaultType; })) S.reportType = template.defaultType;
+  }
+  function notifyEvent(key, message) { if (SP.notificationOn(S.settings, key)) notify(message); }
+  function announceFinished(snapshot) {
+    var id = snapshot && snapshot.auditId;
+    if (!id || S.noticed['finished-' + id]) return;
+    S.noticed['finished-' + id] = true;
+    var names = {complete: 'yakunlandi', stopped: 'to‘xtatildi', failed: 'xatolik bilan tugadi', interrupted: 'uzildi'};
+    var end = outcome(snapshot);
+    notifyEvent('auditFinished', 'Audit ' + (names[end] || 'tugadi') + (snapshot.partial || end !== 'complete' ? ': natija qisman bo‘lishi mumkin.' : '.'));
+    var high = (snapshot.findings || []).filter(function (f) { return hasSeverity(f.severity, severityList[0]) || hasSeverity(f.severity, severityList[1]); }).length;
+    if (high) setTimeout(function () { notifyEvent('highFindings', high + ' ta kritik yoki yuqori topilma aniqlandi.'); }, 4300);
+  }
+  // Notices about standing conditions are shown once per session; banners and the licence/knowledge panels always show them.
+  function announceStanding() {
+    if (!S.authenticated || !S.license) return;
+    var lines = [], state = S.license.state;
+    if ((state === 'expiring' || state === 'expired') && !S.noticed['license-' + state] && SP.notificationOn(S.settings, 'licenseExpiry')) {
+      S.noticed['license-' + state] = true;
+      lines.push(state === 'expired' ? 'Litsenziya muddati tugagan.' : 'Litsenziya muddati tugashiga ' + S.license.daysLeft + ' kundan kam qoldi.');
+    }
+    var base = S.knowledge && S.knowledge.baseState;
+    if (base && base.stale && !S.noticed['knowledge-stale'] && SP.notificationOn(S.settings, 'knowledgeStale')) { S.noticed['knowledge-stale'] = true; lines.push('Zaiflik bazasi eskirgan: yangi imzolangan paket o‘rnating.'); }
+    if (lines.length) notify(lines.join(' '));
+  }
+  function generalPanels() {
+    var html = '';
+    if (isAdmin() || S.user && S.user.role === 'auditor') html += panels.interfacePanel({listing: S.interfaces, error: S.errors['settings-general'] && !S.interfaces ? 'Interfeyslar ro‘yxati olinmadi.' : '', admin: isAdmin()});
+    if (S.reportTemplate) html += panels.templatePanel({template: S.reportTemplate.template, catalogue: S.reportTemplate, logoStored: S.reportTemplate.logoStored, admin: isAdmin()});
+    return html;
+  }
+  async function saveInterface(form) {
+    var address = String(new FormData(form).get('networkSource') || ''), choice = null;
+    if (address) {
+      var owner = list(S.interfaces && S.interfaces.interfaces).find(function (item) { return (item.addresses || []).some(function (entry) { return entry.address === address; }); });
+      choice = {name: owner ? owner.name : '', address: address};
+    }
+    S.settings = await api.put('/api/settings', {networkInterface: choice});
+    await loadSettingsTab('general');
+    notify(choice ? 'Manba manzil saqlandi: ' + address + '. Keyingi auditlar shu manzildan chiqadi.' : 'Avtomatik marshrut tanlandi.');
+  }
+  function showCredentialTest(id) {
+    var credential = S.vault.find(function (item) { return item.id === id; });
+    if (!credential) { notify('Hisob topilmadi. Ro‘yxatni yangilang.'); return; }
+    setDialog('Hisobni sinab ko‘rish', panels.credentialTestForm(credential));
+  }
+  async function runCredentialTest(form) {
+    var fd = new FormData(form), box = el('credentialTestResult');
+    if (box) box.innerHTML = banner('Ulanilmoqda. Bu bir necha soniya olishi mumkin.');
+    try {
+      var result = await api.post('/api/vault/' + enc(form.dataset.id) + '/test', {target: String(fd.get('testTarget') || '').trim(), confirmed: fd.has('testConfirmed')});
+      if (box) box.innerHTML = panels.credentialTestResult(result);
+    } catch (error) { if (box) box.innerHTML = ''; throw error; }
+  }
+  async function saveReportTemplate(form) {
+    await api.put('/api/report-template', SP.collectTemplate(formValues(form), S.reportTemplate));
+    await loadSettingsTab('general'); notify('Hisobot shabloni saqlandi.');
+  }
+  async function uploadLogo(form) {
+    var picker = form.querySelector('input[type="file"]'), file = picker && picker.files && picker.files[0];
+    var limit = S.reportTemplate && S.reportTemplate.logo && S.reportTemplate.logo.maxBytes;
+    var payload = await api.readFile(file, limit || 2 * 1024 * 1024);
+    await api.put('/api/report-template/logo', payload);
+    await loadSettingsTab('general'); notify('Logotip tekshirildi va saqlandi.');
+  }
+  async function removeLogo() { await api.remove('/api/report-template/logo'); await loadSettingsTab('general'); notify('Logotip olib tashlandi.'); }
+
+  function retentionSections() {
+    if (!isAdmin()) return '';
+    if (!S.retention) return '<section class="panel">' + banner('Saqlash muddatlari xizmatdan olinmadi.', 'error') + '</section>';
+    return panels.retentionPanel({periods: S.retention.periods, holds: S.retention.holds, audits: S.audits, admin: true, planHtml: S.retentionPlan ? panels.retentionPlanView(S.retentionPlan, S.retentionState) : ''});
+  }
+  function retentionPeriods() {
+    var form = document.querySelector('form[data-real-form="retention-settings"]'), values = form ? formValues(form) : {};
+    var periods = {auditDays: Number(values.retentionAuditDays), evidenceDays: Number(values.retentionEvidenceDays), logDays: Number(values.retentionLogDays)};
+    Object.keys(periods).forEach(function (key) { if (!Number.isInteger(periods[key]) || periods[key] < 1 || periods[key] > 3650) throw new Error('Saqlash muddatlari 1–3650 kun oralig‘ida butun son bo‘lishi kerak.'); });
+    return periods;
+  }
+  function paintRetentionPlan() { var box = el('retentionPlan'); if (box) box.innerHTML = S.retentionPlan ? panels.retentionPlanView(S.retentionPlan, S.retentionState) : ''; }
+  async function saveRetentionSettings(form) {
+    var periods = retentionPeriods();
+    S.settings = await api.put('/api/settings', {retention: periods});
+    S.retentionPlan = null; S.retentionState = {};
+    await loadSettingsTab('backup'); notify('Saqlash muddatlari saqlandi. Hech narsa o‘chirilmadi.');
+  }
+  async function showRetentionPlan() {
+    var periods = retentionPeriods();
+    S.retentionPlan = await api.get('/api/retention/plan?auditDays=' + periods.auditDays + '&evidenceDays=' + periods.evidenceDays);
+    S.retentionState = {}; paintRetentionPlan();
+  }
+  async function takeRetentionArchive() {
+    var plan = S.retentionPlan; if (!plan) throw new Error('Avval quruq sinovni bajaring.');
+    if (!SP.totalDeletable(plan)) throw new Error('Arxivga olinadigan audit yo‘q.');
+    await api.download('/api/retention/archive', 'ARKON_retention_archive.json', {classes: plan.selected, auditDays: plan.periods.auditDays, evidenceDays: plan.periods.evidenceDays});
+    S.retentionState.archived = true; S.retentionState.archiveSha256 = plan.archiveSha256; paintRetentionPlan();
+    notify('Arxiv fayli yuklandi. Endi o‘chirishni tasdiqlashingiz mumkin.');
+  }
+  function updateRetentionState(form) {
+    if (!form || !S.retentionPlan) return;
+    var values = formValues(form), state = S.retentionState;
+    state.withoutArchive = 'retentionNoArchive' in values; state.confirmWorkflow = 'retentionWorkflow' in values; state.confirmed = 'retentionConfirmed' in values;
+    var box = el('retentionBlockers');
+    if (box) { var missing = SP.retentionBlockers(S.retentionPlan, state); box.innerHTML = missing.map(function (item) { return '<li>' + esc(item) + '</li>'; }).join(''); box.hidden = !missing.length; }
+  }
+  async function applyRetention(form) {
+    var plan = S.retentionPlan, state = S.retentionState;
+    updateRetentionState(form);
+    var missing = SP.retentionBlockers(plan, state);
+    if (missing.length) throw new Error(missing.join(' '));
+    var result = await api.post('/api/retention/apply', SP.retentionApplyBody(plan, state));
+    S.retentionPlan = null; S.retentionState = {};
+    await refreshOverview();
     if (S.selectedId && !S.audits.some(function (a) { return runId(a) === S.selectedId; })) { S.selectedId = S.latest && S.latest.auditId || null; S.snapshot = S.latest; }
     await loadSettingsTab('backup');
-    var deleted = result && (result.deleted != null ? result.deleted : result.deletedCount);
-    notify(deleted != null ? deleted + ' ta eski audit yozuvi o‘chirildi.' : 'Saqlash muddati bo‘yicha tarix tozalandi.');
+    notify(result.deletedCount + ' ta audit o‘chirildi' + (result.archived ? ' (arxiv olingan)' : ' (arxivsiz)') + (result.blockedByHold ? '; ' + result.blockedByHold + ' tasi yuridik ushlab turilgani uchun saqlandi' : '') + '.');
+  }
+  async function downloadLogArchive() {
+    var periods = retentionPeriods();
+    var result = await api.download('/api/retention/logs?days=' + periods.logDays, 'ARKON_log_archive.json');
+    notify(result.filename + ' yuklandi. Jurnalning o‘zi o‘chirilmadi.');
+  }
+  async function setHold(form) {
+    var values = formValues(form);
+    await api.post('/api/retention/holds', {auditId: String(values.holdAudit || ''), reason: String(values.holdReason || '').trim()});
+    await loadSettingsTab('backup'); notify('Audit yuridik ushlab turildi: u o‘chirilmaydi.');
+  }
+  async function releaseHold(form) {
+    await api.post('/api/retention/holds/' + enc(form.dataset.id) + '/release', {reason: String(new FormData(form).get('holdReleaseReason') || '').trim()});
+    closeDialog(); await loadSettingsTab('backup'); notify('Ushlab turish olib tashlandi.');
+  }
+
+  function settingsStandards() {
+    return panels.versionsPanel({items: list(S.versions), admin: isAdmin()}) + panels.baselinesPanel(S.baselines || {});
+  }
+  async function showPolicyDiff(older, newer) {
+    var diff = await api.get('/api/policy/diff?older=' + enc(older) + '&newer=' + enc(newer));
+    setDialog('Siyosat versiyalari farqi', panels.diffView(diff) + '<div class="buttons">' + button('Yopish', 'close') + '</div>');
+    var modal = el('modal'); if (modal) modal.classList.add('runtime-dialog-wide');
+  }
+  async function showPolicyVersion(version) {
+    var record = await api.get('/api/policy/versions/' + enc(version));
+    setDialog('Siyosat versiyasi ' + version, panels.versionView(record, S.versions && S.versions.sectionLabels) + '<div class="buttons">' + button('Yopish', 'close') + '</div>');
+    var modal = el('modal'); if (modal) modal.classList.add('runtime-dialog-wide');
+  }
+  async function restorePolicy(form) {
+    var saved = await api.post('/api/policy/versions/' + enc(form.dataset.version) + '/restore', {reason: String(new FormData(form).get('restoreReason') || '').trim()});
+    S.policy = null; closeDialog(); await loadSettingsTab('standards'); notify('Versiya ' + form.dataset.version + ' mazmuni yangi versiya (' + saved.version + ') sifatida saqlandi.');
+  }
+  async function showBaseline(id, mode) {
+    var results = await Promise.all([api.get('/api/policy/baselines/' + enc(id)), api.post('/api/policy/baselines/' + enc(id) + '/preview', {mode: mode})]);
+    setDialog(results[0].title || 'Andoza', panels.baselinePreview(results[0], results[1], S.baselines && S.baselines.modes, isAdmin()));
+    var modal = el('modal'); if (modal) modal.classList.add('runtime-dialog-wide');
+  }
+  async function applyBaseline(form) {
+    var values = formValues(form);
+    var saved = await api.post('/api/policy/baselines/' + enc(form.dataset.id) + '/apply', {mode: values.baselineMode, reason: String(values.baselineReason || '').trim() || undefined});
+    S.policy = null; closeDialog(); await loadSettingsTab('standards'); notify('Andoza qo‘llandi: siyosatning yangi versiyasi ' + saved.version + '.');
+  }
+
+  function settingsRisk() {
+    var html = S.riskSettings ? panels.riskPanel(S.riskSettings, categories.slice(1).map(function (c) { return c[0]; }), categories.slice(1).reduce(function (names, c) { names[c[0]] = c[1]; return names; }, {}), isAdmin()) : banner('Xavf sozlamalari xizmatdan olinmadi.', 'error');
+    return html + (S.softwareLists ? panels.softwarePanel(S.softwareLists, isAdmin()) : banner('Dasturlar ro‘yxatlari xizmatdan olinmadi.', 'error'));
+  }
+  async function saveRiskSettings(form) {
+    var values = formValues(form);
+    var saved = await api.put('/api/policy/sections/riskSettings', {value: SP.collectRisk(values, categories.slice(1).map(function (c) { return c[0]; })), changeReason: String(values.riskReason || '').trim() || undefined});
+    S.policy = null; await loadSettingsTab('risk'); notify('Xavf sozlamalari siyosatning yangi versiyasi (' + saved.version + ') sifatida saqlandi.');
+  }
+  async function putSoftware(value, message) {
+    var saved = await api.put('/api/policy/sections/softwareLists', {value: value, changeReason: message});
+    S.policy = null; closeDialog(); await loadSettingsTab('risk');
+    notify('Dasturlar ro‘yxati saqlandi: siyosatning yangi versiyasi ' + saved.version + '.');
+  }
+  function softwareValue() { var value = S.softwareLists && S.softwareLists.value || {}; return {mode: value.mode || 'deny_only', entries: (value.entries || []).slice()}; }
+  async function saveSoftwareMode(form) { var value = softwareValue(); value.mode = String(new FormData(form).get('softwareMode')); await putSoftware(value, 'Baholash usuli o‘zgartirildi'); }
+  function syncSoftwareForm(form, kind) {
+    var special = form && form.querySelector('#softwareSpecial'); if (special) special.hidden = kind !== 'special';
+    var expiry = form && form.querySelector('#softwareExpires'); if (expiry) expiry.required = kind === 'special';
+    var reason = form && form.querySelector('#softwareReason'); if (reason) reason.required = kind !== 'allowed';
+    var owner = form && form.querySelector('#softwareOwner'); if (owner) owner.required = kind === 'special';
+  }
+  async function saveSoftwareEntry(form) {
+    var value = softwareValue(), entry = SP.softwareEntry(formValues(form), value.entries);
+    value.entries.push(entry); await putSoftware(value, 'Yozuv qo‘shildi: ' + entry.name);
+  }
+  function showSoftwareRemove(id) {
+    var entry = softwareValue().entries.find(function (item) { return item.id === id; });
+    if (!entry) { notify('Yozuv topilmadi. Ro‘yxatni yangilang.'); return; }
+    setDialog('Yozuvni olib tashlash', '<p>«' + esc(entry.name) + '» yozuvi ro‘yxatdan olib tashlanadi. Bu siyosatning yangi versiyasi bo‘ladi; eski versiyani «Andozalar va versiyalar» bo‘limidan tiklash mumkin.</p><form data-real-form="software-remove"' + attr('id', id) + '>' + formError() + formButtons('Olib tashlash', true, true) + '</form>');
+  }
+  async function removeSoftware(form) {
+    var value = softwareValue(); value.entries = value.entries.filter(function (item) { return item.id !== form.dataset.id; });
+    await putSoftware(value, 'Yozuv olib tashlandi');
+  }
+
+  function settingsExceptions() {
+    if (!S.exceptions) return banner('Istisnolar ro‘yxati xizmatdan olinmadi.', 'error');
+    return panels.exceptionsPanel({items: list(S.exceptions), maxDays: S.exceptions.maxDays, admin: isAdmin(), canRevoke: canWrite()});
+  }
+  async function saveException(form) {
+    var values = formValues(form), object = {checkId: String(values.exceptionCheck || '').trim(), device: String(values.exceptionDevice || '').trim()};
+    if (values.exceptionPort) object.port = Number(values.exceptionPort);
+    await api.post('/api/exceptions', {object: object, reason: String(values.exceptionReason || '').trim(), owner: String(values.exceptionOwner || '').trim(), expiresAt: String(values.exceptionExpires || '')});
+    closeDialog(); await refreshOverview(); await loadSettingsTab('exceptions'); notify('Istisno qo‘shildi. Muddati tugagach u o‘z-o‘zidan to‘xtaydi.');
+  }
+  async function revokeException(form) {
+    await api.post('/api/exceptions/' + enc(form.dataset.id) + '/revoke', {reason: String(new FormData(form).get('exceptionRevokeReason') || '').trim()});
+    closeDialog(); await refreshOverview(); await loadSettingsTab('exceptions'); notify('Istisno bekor qilindi: topilma yana oddiy topilma sifatida hisoblanadi.');
   }
   async function searchKnowledge(form) {
     var query = String(new FormData(form).get('knowledgeQuery') || '').trim();
@@ -2816,8 +3065,8 @@
   }
   async function saveSettings(form) {
     var fd = new FormData(form);
-    S.settings = await api.put('/api/settings', {organization: String(fd.get('organization') || '').trim(), scope: String(fd.get('defaultScope') || '').trim(), exclude: splitScope(fd.get('defaultExclude')), ports: parsePorts(fd.get('defaultPorts')), timeoutMs: Number(fd.get('defaultTimeout')), concurrency: Number(fd.get('defaultConcurrency')), maxHosts: Number(fd.get('defaultMaxHosts')), animationEnabled: fd.has('animationEnabled')});
-    renderShell(); notify('Sozlamalar saqlandi.');
+    S.settings = await api.put('/api/settings', {organization: String(fd.get('organization') || '').trim(), scope: String(fd.get('defaultScope') || '').trim(), exclude: splitScope(fd.get('defaultExclude')), ports: parsePorts(fd.get('defaultPorts')), timeoutMs: Number(fd.get('defaultTimeout')), concurrency: Number(fd.get('defaultConcurrency')), maxHosts: Number(fd.get('defaultMaxHosts')), animationEnabled: fd.has('animationEnabled'), language: String(fd.get('language') || 'uz'), theme: String(fd.get('theme') || 'system'), notifications: SP.collectGeneral(formValues(form), S.generalOptions).notifications});
+    applyThemeSetting(); renderShell(); notify('Sozlamalar saqlandi.');
   }
 
   function showImport(type) {
@@ -2874,7 +3123,7 @@
   function showReportDialog(id) {
     id = id || S.selectedId || runId(S.audits[0]);
     if (!id) { navigate('reports'); return; }
-    setDialog('Audit natijasini eksport qilish', '<form data-real-form="report"><input type="hidden" name="reportAudit" value="' + esc(id) + '">' + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(id), 'pdf')) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.filter(function (a) { return runId(a) !== id; }).map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div><p class="runtime-muted">Hisobot aynan tanlangan auditga tegishli. Qamrov cheklovlari, manba va qisman natija holati saqlanadi.</p>' + formError() + formButtons('Faylni yuklab olish') + '</form>');
+    setDialog('Audit natijasini eksport qilish', '<form data-real-form="report"><input type="hidden" name="reportAudit" value="' + esc(id) + '">' + field('Hisobot turi', 'reportKind', select('reportKind', reportTypes, S.reportType, ' data-real-change="report-type"')) + field('Fayl formati', 'reportFormat', select('reportFormat', reportFormatsFor(id), templateDefaults(id).first)) + '<div id="comparisonField"' + (S.reportType === 'comparison' ? '' : ' hidden') + '>' + field('Taqqoslanadigan audit', 'reportCompare', select('reportCompare', [['', 'Audit tanlang']].concat(S.audits.filter(function (a) { return runId(a) !== id; }).map(function (a) { return [runId(a), a.scope + ' · ' + date(a.startedAt)]; })), '')) + '</div><p class="runtime-muted">Hisobot aynan tanlangan auditga tegishli. Qamrov cheklovlari, manba va qisman natija holati saqlanadi.</p>' + defaultsButton(id) + formError() + formButtons('Faylni yuklab olish') + '</form>');
   }
   async function downloadReport(id, format, type, compareId) {
     if (!id) throw new Error('Hisobot uchun auditni tanlang.');
@@ -2890,7 +3139,7 @@
   }
 
   function showLicense() {
-    setDialog('Litsenziya holati', statusDocument(S.license, 'license') + '<p>Holat mahalliy xizmatning tekshiruv natijasidir. Litsenziya faylini Sozlamalar bo‘limida yuklashingiz mumkin.</p><div class="buttons">' + button('Yopish', 'close') + (isAdmin() ? button('So‘rov fayli', 'license-request') : '') + (isAdmin() ? button('Boshqarish', 'manage-license', '', 'primary') : '') + '</div>');
+    setDialog('Litsenziya holati', panels.licensePanel(S.license) + '<p>Holat mahalliy xizmatning tekshiruv natijasidir. Litsenziya faylini Sozlamalar bo‘limida yuklashingiz mumkin.</p><div class="buttons">' + button('Yopish', 'close') + (isAdmin() ? button('So‘rov fayli', 'license-request') : '') + (isAdmin() ? button('Boshqarish', 'manage-license', '', 'primary') : '') + '</div>');
   }
   function showNotifications() {
     var events = S.latest ? S.latest.events.slice(-30).reverse() : [];
@@ -3113,11 +3362,25 @@
       case 'requirement-delete': setDialog('Bandni o‘chirish', '<p>«' + esc(node.dataset.id) + '» bandi mezonlar ro‘yxatidan olib tashlanadi. Avvalgi audit natijalari o‘zgarmaydi.</p><form data-real-form="delete-requirement"' + attr('id', node.dataset.id) + '>' + formError() + formButtons('Bandni o‘chirish', true, true) + '</form>'); break;
       case 'token-toggle': { var tokenField = el(node.dataset.target); if (tokenField) { tokenField.value = toggleToken(tokenField.value, node.dataset.token); syncTokenChips(tokenField); } break; }
       case 'new-credential': showCredentialForm(); break;
+      case 'credential-test': showCredentialTest(node.dataset.id); break;
+      case 'theme-reset-local': resetLocalTheme(); break;
+      case 'report-logo-remove': await removeLogo(); break;
+      case 'retention-plan': await showRetentionPlan(); break;
+      case 'retention-archive': await takeRetentionArchive(); break;
+      case 'retention-log-archive': await downloadLogArchive(); break;
+      case 'hold-release': setDialog('Ushlab turishni olib tashlash', panels.holdReleaseForm(node.dataset.id)); break;
+      case 'policy-diff': await showPolicyDiff(node.dataset.older, node.dataset.newer); break;
+      case 'policy-view': await showPolicyVersion(node.dataset.version); break;
+      case 'policy-restore': setDialog('Siyosat versiyasini tiklash', panels.restoreForm(node.dataset.version)); break;
+      case 'baseline-open': await showBaseline(node.dataset.id, 'fill_missing'); break;
+      case 'software-add': setDialog('Dasturlar ro‘yxatiga yozuv', panels.softwareForm(S.softwareLists || {})); break;
+      case 'software-remove': showSoftwareRemove(node.dataset.id); break;
+      case 'exception-add': setDialog('Topilma istisnosi', panels.exceptionForm(S.exceptions || {})); break;
+      case 'exception-revoke': setDialog('Istisnoni bekor qilish', panels.revokeForm(node.dataset.id)); break;
       case 'delete-credential': setDialog('Saqlangan hisobni o‘chirish', '<p>«' + esc(node.dataset.name) + '» hisob ma’lumoti ombordan o‘chiriladi. Avvalgi audit natijalari saqlanadi.</p><form data-real-form="delete-credential"' + attr('id', node.dataset.id) + '>' + formError() + formButtons('Hisobni o‘chirish', true, true) + '</form>'); break;
       case 'new-user': showUserForm(); break;
       case 'edit-user': showUserEditor(node.dataset.id); break;
       case 'password': showPasswordForm(); break;
-      case 'retention': showRetention(); break;
       case 'import': showImport('audit'); break;
       case 'knowledge-import': showImport('knowledge'); break;
       case 'knowledge-rollback': setDialog('Oldingi bazaga qaytarish', '<p>Hozirgi bilim paketi oldingi (zaxira) paket bilan almashtiriladi. Ikkala paket ham qayta tekshiriladi; nosoz bo‘lsa, hech narsa o‘zgarmaydi. Audit ishlayotganda qaytarib bo‘lmaydi.</p><form data-real-form="knowledge-rollback">' + formError() + formButtons('Qaytarish', true, true) + '</form>'); break;
@@ -3128,6 +3391,7 @@
       case 'backup': showBackup(false); break;
       case 'restore': showBackup(true); break;
       case 'logout': await lockSession(); break;
+      case 'report-defaults': await downloadDefaults(node); break;
       case 'download-report': await downloadReport(node.dataset.id, node.dataset.format, 'technical'); break;
     }
   }
@@ -3138,11 +3402,26 @@
       case 'discover-inventory': await startDiscovery(form, submit && submit.value === 'automatic'); break;
       case 'settings': await saveSettings(form); break;
       case 'credential': await saveCredential(form); break;
+      case 'credential-test': await runCredentialTest(form); break;
+      case 'network-interface': await saveInterface(form); break;
+      case 'report-template': await saveReportTemplate(form); break;
+      case 'report-logo': await uploadLogo(form); break;
+      case 'retention-settings': await saveRetentionSettings(form); break;
+      case 'retention-apply': await applyRetention(form); break;
+      case 'hold-set': await setHold(form); break;
+      case 'hold-release': await releaseHold(form); break;
+      case 'policy-restore': await restorePolicy(form); break;
+      case 'baseline-apply': await applyBaseline(form); break;
+      case 'risk-settings': await saveRiskSettings(form); break;
+      case 'software-mode': await saveSoftwareMode(form); break;
+      case 'software-entry': await saveSoftwareEntry(form); break;
+      case 'software-remove': await removeSoftware(form); break;
+      case 'exception': await saveException(form); break;
+      case 'exception-revoke': await revokeException(form); break;
       case 'delete-credential': await api.remove('/api/vault/' + enc(form.dataset.id)); closeDialog(); await loadSettingsTab('vault'); notify('Hisob ombordan o‘chirildi.'); break;
       case 'user': await saveUser(form); break;
       case 'edit-user': await editUser(form); break;
       case 'password': await changePassword(form); break;
-      case 'retention': await pruneHistory(form); break;
       case 'finding': await saveFinding(form); break;
       case 'file-import': await importFile(form); break;
       case 'backup': await backup(form); break;
@@ -3304,6 +3583,9 @@
       var node = event.target;
       switch (node.dataset.realChange) {
         case 'category': S.category = node.value; preserveRender(); break;
+        case 'baseline-mode': caught(showBaseline)(node.dataset.id, node.value); break;
+        case 'retention-check': updateRetentionState(node.form); break;
+        case 'software-list': syncSoftwareForm(node.form, node.value); break;
         case 'column': toggleColumn(node.value, node.checked); break;
         case 'severity': S.severity = node.value; preserveRender(); break;
         case 'check-filter': S.checkFilter = node.value; preserveRender(); break;
@@ -3314,7 +3596,7 @@
           if (formatNode) formatNode.innerHTML = options(reportFormatsFor(node.value), formatNode.value);
           break;
         }
-        case 'report-type': S.reportType = node.value; { var fieldNode = node.form && node.form.querySelector('#comparisonField'); if (fieldNode) fieldNode.hidden = node.value !== 'comparison'; } break;
+        case 'report-type': S.reportType = node.value; S.reportTypeTouched = true; { var fieldNode = node.form && node.form.querySelector('#comparisonField'); if (fieldNode) fieldNode.hidden = node.value !== 'comparison'; } break;
         case 'workflow-status': if (el('riskExpiryField')) el('riskExpiryField').hidden = node.value !== 'risk_accepted'; syncWorkflowRequirements(); break;
         case 'expiry': text('authorizationExpiryText', expiryText(node.value)); break;
         case 'file-name': { var picked = node.files && node.files[0]; text(node.id + 'Name', picked ? picked.name + ' · ' + fileSize(picked.size) : 'Fayl tanlanmagan'); break; }
@@ -3391,6 +3673,7 @@
         if (S.page === 'home') renderHome();
         if (S.page === 'history' || (S.page === 'findings' && findingsChanged)) preserveRender();
         if (!isActive(snapshot)) {
+          announceFinished(snapshot);
           S.activeId = null; await refreshOverview();
           if (S.page === 'audit') { host.ARKONAuditView.update(S.snapshot, auditOptions(S.snapshot)); applyRole(); }
           else if (['home', 'history', 'devices', 'findings', 'compliance', 'topology'].includes(S.page)) preserveRender();

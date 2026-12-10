@@ -1664,28 +1664,28 @@
     {
       "id": "SET-10",
       "title": "Tayyor ARKON/Windows/Linux/AD/Network siyosatlari.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "SET-11",
       "title": "Ruxsat etilgan, taqiqlangan va maxsus ruxsatli dasturlar.",
-      "implementation": "not_implemented",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "SET-12",
       "title": "Istisnolar: obyekt, sabab, mas’ul, muddat; hisobotda ko‘rsatish.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
     {
       "id": "SET-13",
       "title": "Risk Engine sozlamalari.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1741,7 +1741,7 @@
     {
       "id": "SET-21",
       "title": "Oflayn litsenziyalash.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

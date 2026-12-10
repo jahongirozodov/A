@@ -31,6 +31,7 @@ APP_FILES = {
     "assets/fonts/OpenSans-Regular.woff": b"font",
     "assets/fonts/OpenSans-Semibold.woff": b"font",
     "docs/check-catalog.json": b"[]",
+    "baselines/arkon-default.json": b"{}",
     "requirements-windows.lock": b"pinned lock",
     "trust/README.md": b"trust instructions",
 }
@@ -202,6 +203,11 @@ class RealSourcePackagingTests(unittest.TestCase):
         "connection_methods", "connection_errors", "account_privilege",
     )
 
+    SETTINGS_MODULES = (
+        "risk_settings", "policy_versions", "software_lists", "baselines", "finding_exceptions", "general_settings",
+        "netsource", "credential_probe", "report_template", "retention", "license_state",
+    )
+
     @classmethod
     def packaged(cls):
         spec = importlib.util.spec_from_file_location("rebuild_portable_under_test", SCRIPT)
@@ -213,6 +219,25 @@ class RealSourcePackagingTests(unittest.TestCase):
         names = self.packaged()
         for module in self.SCORING_MODULES:
             self.assertIn(f"backend/arkon/{module}.py", names, module)
+
+    def test_settings_modules_and_every_builtin_baseline_are_packaged(self):
+        names = self.packaged()
+        for module in self.SETTINGS_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+        on_disk = {f"baselines/{path.name}" for path in (self.REPOSITORY / "baselines").glob("*.json")}
+        self.assertGreaterEqual(len(on_disk), 5, "ARKON default, Windows, Linux, AD and Network baselines are shipped")
+        self.assertTrue(on_disk <= names, sorted(on_disk - names))
+
+    def test_a_source_tree_without_baselines_is_refused_instead_of_packaged_without_them(self):
+        spec = importlib.util.spec_from_file_location("rebuild_portable_empty", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "backend" / "arkon").mkdir(parents=True)
+            (root / "baselines").mkdir()
+            with self.assertRaises((ValueError, FileNotFoundError, OSError)):
+                module.app_files(root)
 
     def test_risk_and_connection_modules_are_packaged(self):
         names = self.packaged()
