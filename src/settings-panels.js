@@ -210,6 +210,8 @@
         '<form data-real-form="credential-test"' + h.attr('id', credential.id) + '>' +
         h.field('Nishon IP manzili', 'testTarget', h.input('testTarget', '', ' required maxlength="64" autocomplete="off" inputmode="decimal" placeholder="Masalan: 192.168.10.20"'), 'Bitta aniq IP manzil. Hisobning ruxsat etilgan doirasida' + (scopes ? ' (' + scopes + ')' : '') + ' va istisnolardan tashqarida bo‘lishi kerak.') +
         check('testConfirmed', 'Shu qurilmaga o‘qish uchun ulanishga ruxsatim bor va sinovni boshlashni tasdiqlayman.', false, '', ' required') +
+        (credential.domainAdmin ? h.field('Parolingiz · Domain Admin hisobi uchun kerak', 'reauthPassword', h.input('reauthPassword', '', ' type="password" required autocomplete="current-password" maxlength="1024"'),
+          'Domain Admin hisobi har safar o‘zingizning parolingiz bilan tasdiqlanadi. Parol saqlanmaydi va jurnalga yozilmaydi.') : '') +
         h.formError() + '<div class="buttons"><button type="button" data-real-action="close">Yopish</button><button type="submit" class="primary">Sinab ko‘rish</button></div></form>' +
         '<div id="credentialTestResult" class="runtime-test-result" aria-live="polite"></div>';
     }

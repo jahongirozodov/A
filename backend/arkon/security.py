@@ -36,16 +36,29 @@ class Sessions:
         self._sessions: dict[str, Session] = {}
         self._attempts: dict[str, list[float]] = {}
         self._lock = threading.RLock()
+        self.on_end = None  # SEC-08: called with each session that ends (revoked, expired, lock); used to forget the person's in-memory high-privilege passwords
+
+    def _ended(self, sessions):
+        if self.on_end is None:
+            return
+        for session in sessions:
+            try:
+                self.on_end(session)
+            except Exception:
+                pass  # forgetting a secret must never turn into a login or logout failure
 
     def new(self, user=None):
         with self._lock:
             now = time.monotonic()
-            self._sessions = {k: v for k, v in self._sessions.items()
-                              if now - v.touched < self.idle_seconds
-                              and now - v.created < self.lifetime_seconds}
+            alive = {k: v for k, v in self._sessions.items()
+                     if now - v.touched < self.idle_seconds
+                     and now - v.created < self.lifetime_seconds}
+            ended = [v for k, v in self._sessions.items() if k not in alive]
+            self._sessions = alive
             if len(self._sessions) >= 256:
                 oldest = min(self._sessions, key=lambda k: self._sessions[k].touched)
-                self._sessions.pop(oldest, None)
+                ended.append(self._sessions.pop(oldest))
+            self._ended(ended)
             session = Session(secrets.token_urlsafe(32), secrets.token_urlsafe(32), user)
             self._sessions[session.token] = session
             return session
@@ -58,6 +71,7 @@ class Sessions:
                 return None
             if now - session.touched >= self.idle_seconds or now - session.created >= self.lifetime_seconds:
                 self._sessions.pop(session.token, None)
+                self._ended([session])
                 return None
             if touch:
                 session.touched = now
@@ -65,11 +79,15 @@ class Sessions:
 
     def revoke(self, token):
         with self._lock:
-            self._sessions.pop(token or "", None)
+            session = self._sessions.pop(token or "", None)
+            if session is not None:
+                self._ended([session])
 
     def revoke_all(self):
         with self._lock:
+            ended = list(self._sessions.values())
             self._sessions.clear()
+            self._ended(ended)
 
     def check_attempt(self, username):
         """Fail closed after 6 failed logins in a 5 minute interval."""

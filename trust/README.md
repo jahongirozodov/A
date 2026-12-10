@@ -4,6 +4,7 @@ Bu katalogga tashkilotning tasdiqlangan **ochiq** Ed25519 kalitlari joylanadi:
 
 - `knowledge-public.pem` — bilimlar paketi imzosi.
 - `license-public.pem` — `.arklic` litsenziya imzosi.
+- `software-public.pem` — `.arksw` dastur yangilanishi imzosi (SEC-13). Kalit berilmaganda dastur yangilanishi qabul qilinmaydi.
 
 Kalit berilmaganda import rad etiladi. Maxfiy imzolash kaliti audit kompyuteriga yoki tarqatiladigan ZIPga kirmaydi.
 

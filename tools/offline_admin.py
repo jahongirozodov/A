@@ -32,6 +32,7 @@ from arkon.knowledge import (CVE_DATA_SCHEMA, DISTRIBUTION_DATA_SCHEMA, LEGACY_D
 from arkon.knowledge_scores import SCORE_FILES
 from arkon.nuclei_templates import CATALOGUE_FILE, TEMPLATE_PATH
 from arkon.knowledge_catalog import PublishedCatalogue
+from arkon.software_update import FORMAT as SOFTWARE_FORMAT, SoftwareUpdater, build_package
 from arkon.storage import canonical, utcnow
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -374,6 +375,37 @@ def _verify_update(args):
         return KnowledgeStore(temporary, _read(args.public_key, 16384), app_version=args.app_version).install_bundle(_read(args.input))
 
 
+def _software_files(source):
+    """The application files an update may carry (the same whitelist the desktop application enforces), read from a source tree."""
+    root = Path(source).expanduser().resolve()
+    names = ["index.html", "run_arkon.py", "docs/check-catalog.json"]
+    names += [path.relative_to(root).as_posix() for pattern in ("backend/arkon/*.py", "baselines/*.json", "assets/fonts/*") for path in sorted(root.glob(pattern)) if path.is_file()]
+    return {name: _read(root / name, 16 * 1024 * 1024) for name in dict.fromkeys(names) if (root / name).is_file()}
+
+
+def _build_software(args):
+    """SEC-13: sign the application files of a source tree as a .arksw software update. The desktop application verifies it against trust/software-public.pem."""
+    files = _software_files(args.source_root)
+    fields = {"version": args.version, "minimumVersion": args.minimum_version, "sequence": args.sequence, "platform": args.platform,
+              "createdAt": args.created_at or utcnow(), "notes": args.notes or "", "delete": sorted(set(args.delete or []))}
+    if args.maximum_version:
+        fields["maximumVersion"] = args.maximum_version
+    key = _private(args)
+    blob = build_package(fields, files, key)
+    with tempfile.TemporaryDirectory(prefix="arkon-software-verify-") as temporary:  # the package must pass the very check the application will apply
+        status = SoftwareUpdater(temporary, temporary, key.public_key(), current_version=args.minimum_version, platform=args.platform if args.platform != "any" else "linux")
+        verified = status.verify_package(blob)["manifest"]
+    return {"output": _write(args.output, blob), "bytes": len(blob), "format": SOFTWARE_FORMAT, "version": verified["version"], "sequence": verified["sequence"],
+            "files": len(verified["files"]), "sha256": hashlib.sha256(blob).hexdigest()}
+
+
+def _verify_software(args):
+    updater = SoftwareUpdater(tempfile.gettempdir(), tempfile.gettempdir(), _read(args.public_key, 16384), current_version=args.current_version, platform=args.platform)
+    package = updater.verify_package(_read(args.input, 64 * 1024 * 1024))
+    manifest = package["manifest"]
+    return {"valid": True, "version": manifest["version"], "sequence": manifest["sequence"], "files": len(manifest["files"]), "sha256": package["sha256"]}
+
+
 def _verify_license(args):
     return verify_license(_read(args.input, 256 * 1024), _read(args.public_key, 16384), args.organization, args.device_id)
 
@@ -480,6 +512,26 @@ def parser():
     verify_update.add_argument("--input", required=True)
     verify_update.add_argument("--app-version", default=__version__)
     verify_update.set_defaults(handler=_verify_update)
+    software = sub.add_parser("build-software", help="Dastur fayllarini imzolangan .arksw yangilanish paketiga o‘rash (SEC-13).")
+    software.add_argument("--private-key", required=True)
+    software.add_argument("--password-env")
+    software.add_argument("--source-root", default=str(_ROOT), help="Dastur fayllari joylashgan manba katalogi.")
+    software.add_argument("--version", required=True, help="Paket o‘rnatadigan versiya (backend/arkon/__init__.py dagi __version__ bilan bir xil).")
+    software.add_argument("--minimum-version", required=True, help="Paketni qabul qila oladigan eng eski o‘rnatilgan versiya.")
+    software.add_argument("--maximum-version")
+    software.add_argument("--sequence", type=int, required=True, help="Har yangi paket uchun oshib boradigan musbat son (qaytarishdan himoya).")
+    software.add_argument("--platform", choices=("any", "windows", "linux"), default="any")
+    software.add_argument("--delete", action="append", help="O‘chiriladigan eski fayl yo‘li; bir necha marta berilishi mumkin.")
+    software.add_argument("--notes")
+    software.add_argument("--created-at")
+    software.add_argument("--output", required=True)
+    software.set_defaults(handler=_build_software)
+    verify_software = sub.add_parser("verify-software", help="Dastur yangilanishi imzosi, xeshlari va versiya shartlarini o‘rnatmasdan tekshirish.")
+    verify_software.add_argument("--public-key", required=True)
+    verify_software.add_argument("--input", required=True)
+    verify_software.add_argument("--current-version", default=__version__)
+    verify_software.add_argument("--platform", choices=("windows", "linux"), default="windows" if os.name == "nt" else "linux")
+    verify_software.set_defaults(handler=_verify_software)
     verify_license_parser = sub.add_parser("verify-license", help="Verify an offline license using a trusted public key.")
     verify_license_parser.add_argument("--public-key", required=True)
     verify_license_parser.add_argument("--input", required=True)
@@ -493,7 +545,7 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         result = args.handler(args)
-    except (ValueError, OSError, TypeError, KeyError, json.JSONDecodeError) as exc:
+    except (ValueError, OSError, TypeError, KeyError, json.JSONDecodeError) as exc:  # UpdateError is a ValueError
         print(f"Xato: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))

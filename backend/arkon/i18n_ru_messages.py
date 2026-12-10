@@ -362,7 +362,7 @@ RU = {
     "Sozlamalar noto‘g‘ri yoki juda katta.": "Неверные или слишком большие настройки.",
     "So‘nggi tegishli auditda javob kuzatilmadi; qurilma o‘chirilganligi isbotlanmagan.": "В последнем подходящем аудите ответ не наблюдался; отключение устройства не доказано.",
     "Tasdiqni bekor qilish sababi 5–300 belgi bo‘lishi kerak.": "Причина отмены утверждения должна содержать 5–300 символов.",
-    "Tashqi ishonchli checkpoint bo‘lmasa jurnal oxirini olib tashlashni aniqlash kafolatlanmaydi.": "Без внешней доверенной контрольной точки обнаружение отсечения конца журнала не гарантируется.",
+    "Tashqi ishonchli nazorat nuqtasi bo‘lmasa jurnal oxirini olib tashlashni aniqlash kafolatlanmaydi.": "Без внешней доверенной контрольной точки обнаружение отсечения конца журнала не гарантируется.",
     "Vaqt UTC offset bilan berilishi kerak.": "Время должно быть указано со смещением UTC.",
     "Windows DPAPI kalitni ocholmadi.": "Windows DPAPI не смогла расшифровать ключ.",
     "Yakunlangan audit snapshot’i o‘zgarmas; yangi audit yarating.": "Снимок завершённого аудита неизменяем; создайте новый аудит.",

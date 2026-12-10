@@ -28,6 +28,7 @@ from cryptography.exceptions import InvalidTag, InvalidKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
+from . import migrations, redaction
 from .connection_methods import normalize_settings as normalize_connection_settings
 from .inventory_identity import inventory_id, normalize_mac
 from .network_profiles import (DEVICE_PROFILES, SNMP_EQUIPMENT_PROFILES, certificate_name, expected_model, local_ca_path, model_oid,
@@ -38,6 +39,7 @@ MAX_RECORD = 32 * 1024 * 1024
 MAX_BACKUP = 128 * 1024 * 1024
 BACKUP_MAGIC = b"ARKON-BACKUP-1\n"
 SCHEMA_VERSION = 1
+CHECKPOINT_SCHEMA = "arkon-log-checkpoint-1"
 ROLES = {"admin", "auditor", "viewer"}
 FINDING_STATES = {"discovered", "reviewed", "remediation", "retest", "resolved",
                   "false_positive", "risk_accepted", "reappeared", "insufficient_evidence"}
@@ -72,8 +74,24 @@ def utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _is_hex(value, length: int) -> bool:
+    return isinstance(value, str) and len(value) == length and all(char in "0123456789abcdef" for char in value)
+
+
 def canonical(value) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+
+def backup_manifest(records, events, files) -> dict:
+    """SEC-05: the content summary stored INSIDE the encrypted backup. Restore recomputes it from what it decrypted, so a backup that is
+    cut, padded, reordered or half-written by a faulty tool is refused before any live data is touched. Unkeyed on purpose: the
+    destination installation has another key, so the check must not depend on the source one."""
+    chain = "0" * 64
+    for event in events:
+        chain = hashlib.sha256(chain.encode() + canonical(event)).hexdigest()
+    return {"algorithm": "SHA-256", "records": len(records), "events": len(events),
+            "recordsSha256": hashlib.sha256(canonical(records)).hexdigest(), "eventsChainSha256": chain,
+            "files": [{"path": item["path"], "sha256": item["sha256"]} for item in files]}
 
 
 def _date(value: str) -> datetime:
@@ -200,14 +218,22 @@ class Store:
         self._lock = threading.RLock()
         self._db = sqlite3.connect(self.directory / "arkon.sqlite3", check_same_thread=False)
         self._failures = {}
-        self._session_secrets: dict[str, tuple[str, float]] = {}  # credential id -> (password, monotonic time); never written to disk
+        self._session_secrets: dict[str, tuple[str, float, str]] = {}  # credential id -> (password, monotonic time, who entered it); never written to disk
         try:
             version = self._schema_version()
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.execute("PRAGMA synchronous=FULL")
+            # SEC-04: a migration that was interrupted is settled first (accepted if it verifies, otherwise the copy taken before it is restored).
+            if migrations.resume_pending(self, SCHEMA_VERSION):
+                version = self._schema_version()
             if version == 0:
+                if migrations.has_data(self._db):  # a database from before versioning: copy it first, then stamp it
+                    migrations.take_snapshot(self, 0, SCHEMA_VERSION)
                 self._initialize_schema()
             else:
+                if version < SCHEMA_VERSION:
+                    self._authenticate_database()  # the key must open the data before anything is copied or changed
+                    migrations.migrate(self, version, SCHEMA_VERSION)
                 self._authenticate_database()
             if os.name != "nt":
                 os.chmod(self.directory / "arkon.sqlite3", 0o600)
@@ -226,6 +252,15 @@ class Store:
         first = self._db.execute("SELECT collection,id,payload FROM records LIMIT 1").fetchone()
         if first:
             self._decode(*first)
+
+    def verify_records(self):
+        """Decrypt and authenticate every stored body (not just the first one). Returns the number checked; raises ``RuntimeError`` on the first bad one."""
+        with self._lock:
+            count = 0
+            for collection, ident, payload in self._db.execute("SELECT collection,id,payload FROM records"):
+                self._decode(collection, ident, payload)
+                count += 1
+            return count
 
     def _initialize_schema(self):
         with self._db:
@@ -333,15 +368,9 @@ class Store:
         last = self._db.execute("SELECT seq,digest FROM events ORDER BY seq DESC LIMIT 1").fetchone()
         seq, previous = (last[0] + 1, last[1]) if last else (1, "0" * 64)
         details = details or {}
-        # Never accept obvious credential fields into the audit event stream.
-        def redact(value):
-            if isinstance(value, dict):
-                return {str(k): "[redacted]" if str(k).lower() in {x.lower() for x in SECRET_FIELDS} else redact(v) for k, v in value.items()}
-            if isinstance(value, list):
-                return [redact(v) for v in value]
-            return value
-        record = {"seq": seq, "at": utcnow(), "actor": str(actor)[:128], "action": str(action)[:128],
-                  "reference": str(reference)[:256], "details": redact(details)}
+        # SEC-20: no credential field and no secret-shaped text enters the audit event stream (redaction.py is the one rule set).
+        record = {"seq": seq, "at": utcnow(), "actor": redaction.redact_text(str(actor)[:128]), "action": str(action)[:128],
+                  "reference": redaction.redact_text(str(reference)[:256]), "details": redaction.redact_value(details)}
         if len(canonical(record)) > 65536:
             raise ValueError("Audit hodisasi juda katta.")
         digest = hmac.new(self._key, previous.encode() + canonical(record), hashlib.sha256).hexdigest()
@@ -352,25 +381,127 @@ class Store:
         with self._lock, self._db:
             return self._append(actor, action, reference, details)
 
+    def event_count(self):
+        with self._lock:
+            return self._db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+
+    def collection_counts(self):
+        """How many records each collection holds (names and numbers only; used by the diagnostics bundle)."""
+        with self._lock:
+            return {name: count for name, count in self._db.execute("SELECT collection, COUNT(*) FROM records GROUP BY collection ORDER BY collection").fetchall()}
+
     def list_events(self, limit=200):
         with self._lock:
             rows = self._db.execute("SELECT seq,payload FROM events ORDER BY seq DESC LIMIT ?", (max(1, min(int(limit), 10000)),)).fetchall()
             return [self._decode("events", str(seq), payload) for seq, payload in rows]
 
-    def verify_log(self):
+    def _walk_log(self, want=None):
+        """Walk the whole HMAC chain once. Read-only: a broken chain is reported with the first broken position, never repaired.
+        ``want`` asks for the digest stored at that position (the checkpoint comparison)."""
+        previous, count = "0" * 64, 0
+        found = None
+        for seq, payload, stored_previous, digest in self._db.execute("SELECT seq,payload,previous,digest FROM events ORDER BY seq"):
+            if seq != count + 1:
+                return {"valid": False, "count": count, "brokenIndex": count + 1, "reason": "gap"}, found
+            try:
+                record = self._decode("events", str(seq), payload)
+            except RuntimeError:
+                return {"valid": False, "count": count, "brokenIndex": seq, "reason": "payload"}, found
+            if stored_previous != previous:
+                return {"valid": False, "count": count, "brokenIndex": seq, "reason": "previous"}, found
+            expected = hmac.new(self._key, previous.encode() + canonical(record), hashlib.sha256).hexdigest()
+            if not self._same_text(digest, expected):
+                return {"valid": False, "count": count, "brokenIndex": seq, "reason": "digest"}, found
+            previous, count = digest, count + 1
+            if seq == want:
+                found = digest
+        return {"valid": True, "count": count, "head": previous}, found
+
+    def verify_log(self, checkpoint=None):
+        """SEC-15: verify the tamper-evident journal. Without a checkpoint a removed tail cannot be told from a shorter honest log;
+        with a checkpoint taken earlier (and kept outside this folder) truncation and rewriting are both detected.
+
+        ``valid`` is true only when the chain is intact AND, if a checkpoint was given, the checkpoint still agrees with the chain.
+        Nothing here writes: a broken journal stays visibly broken until a person decides what to do (restore from a backup, for example)."""
         with self._lock:
-            previous, count = "0" * 64, 0
-            for seq, payload, stored_previous, digest in self._db.execute("SELECT seq,payload,previous,digest FROM events ORDER BY seq"):
-                try:
-                    record = self._decode("events", str(seq), payload)
-                    expected = hmac.new(self._key, previous.encode() + canonical(record), hashlib.sha256).hexdigest()
-                    if seq != count + 1 or stored_previous != previous or not hmac.compare_digest(digest, expected):
-                        return {"valid": False, "count": count, "brokenIndex": seq}
-                except RuntimeError:
-                    return {"valid": False, "count": count, "brokenIndex": seq}
-                previous, count = digest, count + 1
-            return {"valid": True, "count": count, "head": previous,
-                    "limitation": "Tashqi ishonchli checkpoint bo‘lmasa jurnal oxirini olib tashlashni aniqlash kafolatlanmaydi."}
+            result, found = self._walk_log(self._checkpoint_count(checkpoint))
+            result["chainValid"] = result["valid"]
+            if result["valid"]:
+                result["limitation"] = ("Tashqi ishonchli nazorat nuqtasi bo‘lmasa jurnal oxirini olib tashlashni aniqlash kafolatlanmaydi."
+                                        if checkpoint is None else "Nazorat nuqtasi bilan solishtirildi.")
+            if checkpoint is not None:
+                result["checkpoint"] = self._compare_checkpoint(checkpoint, result, found)
+                result["valid"] = bool(result["chainValid"] and result["checkpoint"]["status"] in {"match", "extended"})
+            return result
+
+    @staticmethod
+    def _same_text(left, right) -> bool:
+        """Constant-time equality of two texts that may come from a damaged or forged file: anything that is not text, or text that cannot be encoded, is simply different
+        (``hmac.compare_digest`` raises on non-ASCII text, which would turn a damaged file into an internal error instead of a verdict)."""
+        if not isinstance(left, str) or not isinstance(right, str):
+            return False
+        try:
+            return hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
+        except UnicodeError:
+            return False
+
+    @staticmethod
+    def _checkpoint_count(checkpoint):
+        count = checkpoint.get("count") if isinstance(checkpoint, dict) else None
+        return count if type(count) is int else None
+
+    def _installation_tag(self):
+        return hmac.new(self._key, b"log-checkpoint-installation", hashlib.sha256).hexdigest()[:16]
+
+    def _checkpoint_seal(self, body):
+        return hmac.new(self._key, b"log-checkpoint\0" + canonical(body), hashlib.sha256).hexdigest()
+
+    def log_checkpoint(self, actor="administrator"):
+        """SEC-15: a small sealed statement «the journal had N entries and this head». Kept outside the data folder (USB, printout),
+        it lets a later verification notice a removed tail or a rewritten past. It carries no journal content and no secret."""
+        with self._lock, self._db:
+            state, _ = self._walk_log()
+            if not state["valid"]:
+                raise RuntimeError("Audit jurnali buzilgan; nazorat nuqtasi olinmadi.")
+            self._append(actor, "log.checkpoint")
+            state, _ = self._walk_log()
+            body = {"schema": CHECKPOINT_SCHEMA, "createdAt": utcnow(), "count": state["count"], "head": state["head"],
+                    "algorithm": "HMAC-SHA256 zanjiri", "installation": self._installation_tag()}
+            return {**body, "seal": self._checkpoint_seal(body)}
+
+    def _compare_checkpoint(self, checkpoint, state, at_count):
+        """Status codes: match, extended (journal grew honestly), truncated, rewritten, foreign (other installation), invalid."""
+        fields = ("schema", "createdAt", "count", "head", "algorithm", "installation")
+        try:
+            body = {key: checkpoint[key] for key in fields}
+            seal = checkpoint["seal"]
+        except (KeyError, TypeError):
+            return {"status": "invalid"}
+        # A checkpoint file is untrusted input: every field must have the exact shape an honest checkpoint has before any of it is compared or sealed.
+        # Text outside that shape (non-ASCII, lone surrogates, NaN, objects) is "invalid", never an internal error and never a match.
+        if (body["schema"] != CHECKPOINT_SCHEMA or type(body["count"]) is not int or body["count"] < 0 or not _is_hex(seal, 64)
+                or not _is_hex(body["head"], 64) or not _is_hex(body["installation"], 16)
+                or not isinstance(body["createdAt"], str) or not isinstance(body["algorithm"], str)):
+            return {"status": "invalid"}
+        if not self._same_text(body["installation"], self._installation_tag()):
+            return {"status": "foreign", "checkpointCount": body["count"]}
+        try:
+            sealed = self._checkpoint_seal(body)
+        except (TypeError, ValueError, OverflowError, UnicodeError):  # for example a lone surrogate in createdAt
+            return {"status": "invalid", "checkpointCount": body["count"]}
+        if not self._same_text(seal, sealed):
+            return {"status": "invalid", "checkpointCount": body["count"]}
+        outcome = {"checkpointCount": body["count"], "createdAt": str(body["createdAt"])[:40]}
+        if not state["chainValid"]:
+            at = state.get("brokenIndex", 0)
+            if at <= body["count"]:
+                return {**outcome, "status": "rewritten"}
+            # The chain is only damaged after the checkpoint: the checkpointed prefix is still intact.
+        if body["count"] > state["count"]:
+            return {**outcome, "status": "truncated"}
+        if body["count"] > 0 and at_count != body["head"]:
+            return {**outcome, "status": "rewritten"}
+        return {**outcome, "status": "match" if body["count"] == state["count"] else "extended"}
 
     def get_settings(self):
         with self._lock:
@@ -969,7 +1100,7 @@ class Store:
             self._put("vault", ident, value)
             if session_only:
                 if session_secret is not None:
-                    self._session_secrets[ident] = (session_secret, time.monotonic())
+                    self._session_secrets[ident] = (session_secret, time.monotonic(), str(actor))
             else:
                 self._session_secrets.pop(ident, None)
             meta = {"kind": value["kind"], "scope": value["scope"], "domainAdmin": value["domainAdmin"]}
@@ -1038,6 +1169,19 @@ class Store:
                 if isinstance(ident, str):
                     self._session_secrets.pop(ident, None)
 
+    def vault_release_owner(self, username):
+        """SEC-08: a person's session ended (logout, lock, idle expiry, revocation): forget every in-memory high-privilege password that person entered."""
+        who = str(username)
+        with self._lock:
+            for ident in [key for key, held in self._session_secrets.items() if len(held) > 2 and held[2] == who]:
+                self._session_secrets.pop(ident, None)
+
+    def vault_is_privileged(self, ident):
+        """True when the stored profile is a Domain Admin one (using it needs the operator to confirm their own password again)."""
+        with self._lock:
+            record = self._get("vault", _identifier(ident))
+            return bool(record and record.get("domainAdmin") is True)
+
     def vault_delete(self, ident, actor="system"):
         ident = _identifier(ident)
         with self._lock, self._db:
@@ -1051,7 +1195,8 @@ class Store:
     def save_run(self, snapshot, actor="engine"):
         if not isinstance(snapshot, dict):
             raise ValueError("Audit natijasi obyekt bo‘lishi kerak.")
-        value = copy.deepcopy(snapshot)
+        # SEC-20: a snapshot never keeps a credential. A credential-named field or a private-key / hash / header shape that reached it is replaced before it is stored (evidence mode: gentle, deterministic, idempotent).
+        value = redaction.redact_value(snapshot, evidence=True)  # builds new containers; strings are immutable, so no separate deep copy is needed
         value.pop("findingWorkflow", None)
         value.pop("snapshotIntegrity", None)
         ident = _identifier(value.get("auditId") or value.get("id"), "Audit ID")
@@ -1645,7 +1790,8 @@ class Store:
                 knowledge_blob = knowledge_path.read_bytes()
                 files.append({"path": "knowledge/current.arkkb", "sha256": hashlib.sha256(knowledge_blob).hexdigest(),
                               "base64": base64.b64encode(knowledge_blob).decode("ascii")})
-            raw = canonical({"schemaVersion": "1.0", "createdAt": utcnow(), "records": records, "events": events, "files": files})
+            raw = canonical({"schemaVersion": "1.0", "createdAt": utcnow(), "records": records, "events": events, "files": files,
+                             "manifest": backup_manifest(records, events, files)})
         if len(raw) > MAX_BACKUP:
             raise ValueError("Portable zaxira 128 MiB chegarasidan katta.")
         salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
@@ -1685,6 +1831,7 @@ class Store:
         for index, event in enumerate(data["events"], 1):
             if not isinstance(event, dict) or event.get("seq") != index or not all(key in event for key in ("at", "actor", "action", "reference")) or len(canonical(event)) > 65536:
                 raise ValueError("Zaxira jurnali noto‘g‘ri.")
+        manifest_verified = self._verify_backup_manifest(data)
         users = [r["value"] for r in data["records"] if r["collection"] == "users"]
         if not users or not any(user.get("role") == "admin" and not user.get("disabled") for user in users):
             raise ValueError("Zaxirada faol administrator bo‘lishi kerak.")
@@ -1755,8 +1902,26 @@ class Store:
                 self._recover_restore()
             self._failures.clear()
             self._session_secrets.clear()
-        return {"restored": True, "records": len(seen), "createdAt": data.get("createdAt"),
-                "knowledgeRestored": knowledge_blob is not None, "sessionsMustBeRevoked": True}
+        return {"restored": True, "records": len(seen), "events": len(data["events"]), "createdAt": data.get("createdAt"),
+                "knowledgeRestored": knowledge_blob is not None, "sessionsMustBeRevoked": True, "manifestVerified": manifest_verified}
+
+    @staticmethod
+    def _verify_backup_manifest(data):
+        """True when the manifest inside the backup matches its content. A backup made before manifests existed has none: it is accepted
+        (the AES-GCM tag still proves it was not altered) but reported as NOT manifest-verified, never as verified."""
+        manifest = data.get("manifest")
+        if manifest is None:
+            return False
+        files = data.get("files", [])
+        if not isinstance(manifest, dict) or not isinstance(files, list) or not all(isinstance(item, dict) and "path" in item and "sha256" in item for item in files):
+            raise ValueError("Zaxira yaxlitligi tekshiruvidan o‘tmadi: mundarija noto‘g‘ri.")
+        try:
+            expected = backup_manifest(data["records"], data["events"], files)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Zaxira yaxlitligi tekshiruvidan o‘tmadi: mundarijani hisoblab bo‘lmadi.") from exc
+        if canonical(manifest) != canonical(expected):
+            raise ValueError("Zaxira yaxlitligi tekshiruvidan o‘tmadi: mundarija yozuvlar bilan mos emas. Hech narsa tiklanmadi.")
+        return True
 
     def close(self):
         with self._lock:

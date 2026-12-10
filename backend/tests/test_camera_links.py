@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 from backend.arkon.analysis import enrich
 from backend.arkon.camera_links import apply_camera_links
 from backend.arkon.network import check, evidence
+from backend.arkon.storage import Store
 from backend.tests import onvif_fixtures as fx
 from backend.tests.test_onvif_extended import collect
 
@@ -158,6 +162,51 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(by_id(result["devices"][1])["CAM-10"]["outcome"], "finding")
         self.assertTrue(any(item["checkId"] == "CAM-10" and "contextRisk" in item for item in result["findings"]))
         self.assertGreaterEqual(result["checkMetrics"]["planned"], sum(len(item["checks"]) for item in stored["devices"]) + 3)
+
+
+class SavedAuditTests(unittest.TestCase):
+    """SEC-20 must not change what an audit means: a saved audit gives the same CAM-08/CAM-10 answer as the live one (the ONVIF ``token`` is an identifier, not a credential)."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self.folder.name) / "data")
+        self.addCleanup(self.folder.cleanup)
+        self.addCleanup(self.store.close)
+
+    def saved(self, *receivers, audit="AUD-TOKENS"):
+        live = snapshot(device(NVR_IP, recorder_spec(*receivers)), device(CAMERA_IP, fx.device()))
+        live["auditId"] = audit
+        self.store.save_run(live, actor="test")
+        return live, enrich(self.store.get_run(audit), {})
+
+    def receiver_tokens(self, result):
+        checks = by_id(result["devices"][0])
+        return [row["token"] for row in checks["ONVIF-RECEIVERS"]["evidence"]["details"]["response"]["receivers"]]
+
+    def test_a_disconnected_camera_stays_a_finding_after_the_audit_is_saved_and_read_again(self):
+        live, loaded = self.saved((f"rtsp://{CAMERA_IP}:554/stream", "NotConnected"), ("rtsp://10.0.0.77:554/other", "Connected"))
+        for result in (enrich(live, {}), loaded):
+            camera = by_id(result["devices"][1])
+            self.assertEqual(camera["CAM-10"]["outcome"], "finding")
+            self.assertEqual([item["checkId"] for item in result["findings"] if item["checkId"] == "CAM-10"], ["CAM-10"])
+        self.assertEqual(self.receiver_tokens(loaded), ["rx1", "rx2"], "the receiver ids are stored as they were read")
+        self.assertEqual(by_id(loaded["devices"][0])["ONVIF-RECEIVERS"]["evidence"]["sha256"], by_id(live["devices"][0])["ONVIF-RECEIVERS"]["evidence"]["sha256"])
+
+    def test_a_connected_camera_stays_a_pass_after_the_audit_is_saved_and_read_again(self):
+        _live, loaded = self.saved((f"rtsp://{CAMERA_IP}:554/stream", "Connected"), ("rtsp://10.0.0.77:554/other", "NotConnected"), audit="AUD-TOKENS-OK")
+        camera = by_id(loaded["devices"][1])
+        self.assertEqual((camera["CAM-10"]["outcome"], [item for item in loaded["findings"] if item["checkId"] == "CAM-10"]), ("pass", []))
+        self.assertEqual(by_id(loaded["devices"][0])["CAM-08"]["outcome"], "observed")
+
+    def test_a_real_credential_in_the_same_record_is_still_removed(self):
+        live = snapshot(device(NVR_IP, recorder_spec((f"rtsp://{CAMERA_IP}:554/stream", "Connected"))), device(CAMERA_IP, fx.device()))
+        live["auditId"] = "AUD-TOKENS-SECRET"
+        live["devices"][0]["connection"] = {"method": "onvif", "password": "Camera-Pw-4471", "token": "rx1", "accessToken": "Opaque-Access-4471"}
+        live["devices"][0]["note"] = "Authorization: Bearer Opaque-Bearer-4471x"
+        stored = json.dumps(self.store.save_run(live, actor="test"))
+        for secret in ("Camera-Pw-4471", "Opaque-Access-4471", "Opaque-Bearer-4471x"):
+            self.assertNotIn(secret, stored)
+        self.assertEqual(self.store.get_run("AUD-TOKENS-SECRET")["devices"][0]["connection"]["token"], "rx1")
 
 
 class SegmentationTests(unittest.TestCase):

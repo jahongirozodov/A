@@ -23,6 +23,8 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 
+from . import redaction
+
 CLASSES = ("audits", "evidence", "logs")
 CLASS_LABELS = {"audits": "Tarmoq auditlari", "evidence": "Import qilingan dalillar", "logs": "Amallar jurnali"}
 DELETABLE = ("audits", "evidence")
@@ -195,6 +197,6 @@ def build_archive(runs, *, kind, created_at, created_by, periods):
 def build_log_archive(events, *, days, cutoff, created_at, created_by, verification):
     """Events older than ``cutoff`` (read-only export; nothing is removed from the log)."""
     document = {"archiveVersion": "1.0", "kind": "arkon-log-archive", "createdAt": created_at, "createdBy": created_by, "days": days, "cutoff": cutoff,
-                "count": len(events), "logIntegrity": verification, "deleted": False, "note": LOG_NOTE, "events": events}
+                "count": len(events), "logIntegrity": verification, "deleted": False, "note": LOG_NOTE, "events": redaction.redact_value(events)}
     blob = json.dumps(document, ensure_ascii=False, sort_keys=True, allow_nan=False).encode("utf-8")
     return blob, hashlib.sha256(blob).hexdigest()

@@ -29,11 +29,11 @@ from .knowledge_catalog import InventoryMatches, InventoryVersion
 from .neighbor_correlation import SOURCE as NEIGHBOR_SOURCE, neighbor_macs
 from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, stable_id, utc_now
 from .network_policy import add_policy_facts
-from . import netsource
+from . import egress, netsource, redaction
 from .local_networks import read_local_interfaces
 from .preflight import build_preflight, read_default_route
 from .printer_controls import printer_checks
-from .scope import ScopePlan, address_in_scope, parse_scope
+from .scope import ScopePlan, _interval as _scope_interval, _tokens as _scope_tokens, address_in_scope, parse_scope
 from .linux_analysis import linux_checks
 from .windows_controls import CONTROL_IDS as WINDOWS_CONTROL_IDS, windows_checks, read as read_windows_check
 from .windows_hardening import HARDENING_CONTROL_IDS as WINDOWS_HARDENING_IDS, hardening_checks
@@ -377,7 +377,17 @@ V2_REQUIRED = ("Xavfsiz tasdiqlash (V2) bajarilmadi: bu auditda yozma ruxsat yoz
                "Nuclei shablonlari faqat ruxsat yozuvi va har bir auditdagi operator tasdig‘i bilan ishga tushadi.")
 
 
+def _scope_names(raw_scope):
+    """The host names (not IP, CIDR or range) of a requested scope: the only names the guard lets the resolver look up while the scope is parsed."""
+    try:
+        return [token.rstrip(".") for token in _scope_tokens(raw_scope) if _scope_interval(token) is None]
+    except (ValueError, TypeError):
+        return []
+
+
 class _Run:
+    egress_token = None
+
     def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
         self.knowledge_matcher = knowledge_matcher
@@ -492,12 +502,15 @@ class AuditEngine:
                 raise RuntimeError("Audit engine yopilgan.")
             if self.is_busy():
                 raise RuntimeError("Bitta audit allaqachon bajarilmoqda.")
-            plan = parse_scope(raw_scope, exclusions, maximum)
+            with egress.resolving(_scope_names(raw_scope)):  # SEC-16: only the host names the operator typed may be looked up, and only now
+                plan = parse_scope(raw_scope, exclusions, maximum)
             _authorization(request.get("authorization"))  # DNS resolution may consume time.
             normalized = {"scope": raw_scope, "ports": ports, "exclusions": exclusions,
                           "maxHosts": maximum, "timeoutMs": timeout, "concurrency": concurrency,
                           "collectorTimeoutMs": collector_timeout, "credentialIds": list(dict.fromkeys(credential_ids))}
             run = _Run(plan, normalized, expiry, knowledge_matcher)
+            # SEC-16: from here on the audit may reach exactly the approved addresses (exclusions already removed); released when the audit ends.
+            run.egress_token = egress.permit(plan.addresses, plan.hostnames.values())
             run.lifecycle_lookup = lifecycle_lookup
             run.camera_lifecycle_lookup = camera_lifecycle_lookup
             run.windows_knowledge = windows_knowledge
@@ -518,7 +531,11 @@ class AuditEngine:
             self._event(run, "info", f"Audit tasdiqlandi: {len(plan.addresses)} manzil, {len(ports)} TCP port.")
         self._publish(run)
         run.thread = threading.Thread(target=self._worker, args=(run,), name="arkon-audit-" + audit_id[-6:], daemon=True)
-        run.thread.start()
+        try:
+            run.thread.start()
+        except BaseException:
+            egress.release(run.egress_token)
+            raise
         return self.snapshot(audit_id)
 
     def snapshot(self, run_id: str | None = None) -> dict:
@@ -587,7 +604,7 @@ class AuditEngine:
     def _event(self, run: _Run, kind: str, message: str, device_id: str | None = None):
         run.snapshot["eventCount"] += 1
         event = {"id": str(run.snapshot["eventCount"]), "atMs": run.elapsed_ms(),
-                 "at": utc_now(), "type": kind, "message": message}
+                 "at": utc_now(), "type": kind, "message": redaction.redact_text(message)}
         if device_id:
             event["deviceId"] = device_id
         run.snapshot["events"].append(event)
@@ -1343,6 +1360,7 @@ class AuditEngine:
                     self._stop_locked(run, "Audit koordinatori xatosi. Mavjud qisman natijalar saqlandi.")
             self._publish(run)
         finally:
+            egress.release(getattr(run, "egress_token", None))  # SEC-16: the approval of this audit's addresses ends with the audit
             # Drop this run's references to decrypted vault values.
             run.credentials.clear()
             if self._credential_release is not None:

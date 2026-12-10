@@ -41,7 +41,7 @@
   var credentialKinds = {windows: 'Windows kompyuter · WinRM HTTPS', ssh: 'Linux server · SSH', ad: 'Active Directory · LDAPS', snmp: 'Tarmoq qurilmasi · SNMPv3', onvif: 'Kamera / NVR · ONVIF HTTPS', restconf: 'Tarmoq qurilmasi · RESTCONF HTTPS (ACL)'};
   var credentialDefaults = {windows: ['5986', 'DOMAIN\\user yoki user'], ssh: ['22', 'Linux foydalanuvchi nomi'], ad: ['636', 'user@example.local'], snmp: ['161', 'SNMPv3 foydalanuvchi nomi'], onvif: ['443', 'Kamera foydalanuvchi nomi'], restconf: ['443', 'Qurilma foydalanuvchi nomi']};
   var equipmentProfiles = {'': 'Tizim va interfeyslar', 'bridge-lldp': 'VLAN va LLDP', 'bridge-lldp-cdp': 'VLAN, LLDP va CDP'};
-  var logActions = {'auth.succeeded': 'Tizimga kirildi', 'auth.failed': 'Kirish muvaffaqiyatsiz', 'auth.logout': 'Sessiya qulflandi', 'audit.started': 'Audit boshlandi', 'audit.pause': 'Audit pauzaga olindi', 'audit.resume': 'Audit davom ettirildi', 'audit.stop': 'Audit to‘xtatildi', 'audit.finalized': 'Audit yakunlandi', 'audit.imported': 'Natija import qilindi', 'report.exported': 'Hisobot yuklab olindi', 'backup.exported': 'Zaxira yaratildi', 'backup.created': 'Zaxira yaratildi', 'backup.restored': 'Zaxiradan tiklandi', 'knowledge.installed': 'Bilim paketi o‘rnatildi', 'knowledge.rolled_back': 'Bilim bazasi oldingi versiyaga qaytarildi', 'license.installed': 'Litsenziya o‘rnatildi', 'license.requested': 'Litsenziya so‘rovi yaratildi', 'finding.updated': 'Topilma holati o‘zgardi', 'retention.pruned': 'Eski tarix tozalandi', 'retention.archived': 'Saqlash arxivi olindi', 'retention.deleted': 'Muddati o‘tgan audit o‘chirildi', 'retention.applied': 'Saqlash muddati bo‘yicha tozalash bajarildi', 'retention.hold.set': 'Audit yuridik ushlab turildi', 'retention.hold.released': 'Yuridik ushlab turish olib tashlandi', 'retention.log_archived': 'Jurnal arxivi olindi', 'credential.tested': 'Hisob sinab ko‘rildi (faqat o‘qish)', 'credential.updated': 'Hisob saqlandi', 'credential.deleted': 'Hisob o‘chirildi', 'license.rejected': 'Litsenziya fayli rad etildi', 'policy.version.created': 'Siyosat versiyasi yaratildi', 'exception.created': 'Istisno qo‘shildi', 'exception.revoked': 'Istisno bekor qilindi', 'report.logo.set': 'Hisobot logotipi yuklandi', 'report.logo.removed': 'Hisobot logotipi olib tashlandi', 'settings.updated': 'Sozlamalar o‘zgartirildi', 'user.created': 'Foydalanuvchi yaratildi', 'user.updated': 'Foydalanuvchi o‘zgartirildi', 'user.password_changed': 'Parol o‘zgartirildi'};
+  var logActions = {'auth.succeeded': 'Tizimga kirildi', 'auth.failed': 'Kirish muvaffaqiyatsiz', 'auth.logout': 'Sessiya qulflandi', 'audit.started': 'Audit boshlandi', 'audit.pause': 'Audit pauzaga olindi', 'audit.resume': 'Audit davom ettirildi', 'audit.stop': 'Audit to‘xtatildi', 'audit.finalized': 'Audit yakunlandi', 'audit.imported': 'Natija import qilindi', 'report.exported': 'Hisobot yuklab olindi', 'backup.exported': 'Zaxira yaratildi', 'log.checkpoint': 'Jurnal nazorat nuqtasi olindi', 'diagnostics.exported': 'Diagnostika fayli yuklandi', 'software.staged': 'Dastur yangilanishi qabul qilindi', 'software.rejected': 'Dastur yangilanishi rad etildi', 'software.discarded': 'Kutayotgan dastur yangilanishi bekor qilindi', 'software.rolled_back': 'Dastur oldingi versiyaga qaytarildi', 'backup.created': 'Zaxira yaratildi', 'backup.restored': 'Zaxiradan tiklandi', 'knowledge.installed': 'Bilim paketi o‘rnatildi', 'knowledge.rolled_back': 'Bilim bazasi oldingi versiyaga qaytarildi', 'license.installed': 'Litsenziya o‘rnatildi', 'license.requested': 'Litsenziya so‘rovi yaratildi', 'finding.updated': 'Topilma holati o‘zgardi', 'retention.pruned': 'Eski tarix tozalandi', 'retention.archived': 'Saqlash arxivi olindi', 'retention.deleted': 'Muddati o‘tgan audit o‘chirildi', 'retention.applied': 'Saqlash muddati bo‘yicha tozalash bajarildi', 'retention.hold.set': 'Audit yuridik ushlab turildi', 'retention.hold.released': 'Yuridik ushlab turish olib tashlandi', 'retention.log_archived': 'Jurnal arxivi olindi', 'credential.tested': 'Hisob sinab ko‘rildi (faqat o‘qish)', 'credential.reauthenticated': 'Domain Admin hisobi uchun parol qayta tasdiqlandi', 'credential.reauth_failed': 'Domain Admin hisobi uchun parol tasdiqlanmadi', 'credential.updated': 'Hisob saqlandi', 'credential.deleted': 'Hisob o‘chirildi', 'license.rejected': 'Litsenziya fayli rad etildi', 'policy.version.created': 'Siyosat versiyasi yaratildi', 'exception.created': 'Istisno qo‘shildi', 'exception.revoked': 'Istisno bekor qilindi', 'report.logo.set': 'Hisobot logotipi yuklandi', 'report.logo.removed': 'Hisobot logotipi olib tashlandi', 'settings.updated': 'Sozlamalar o‘zgartirildi', 'user.created': 'Foydalanuvchi yaratildi', 'user.updated': 'Foydalanuvchi o‘zgartirildi', 'user.password_changed': 'Parol o‘zgartirildi'};
   function logDetails(value) {
     if (value == null || value === '' || typeof value === 'object' && !Object.keys(value).length) return '—';
     if (typeof value !== 'object') return String(value);
@@ -1105,24 +1105,40 @@
     try { vault = list(await api.get('/api/vault')); } catch (error) { vault = []; }
     var template = list(record.sources).some(function (src) { return src.rule === 'R-TEMPLATE' || src.rule === 'R-V2-SAFE-CHECK'; });
     if (template) { try { S.v2permissions = await api.get('/api/v2-permissions'); } catch (error) { S.v2permissions = null; } }
-    var creds = vault.length ? '<details class="runtime-details"><summary>Hisob · hisob bilan o‘qiladigan topilmalar uchun</summary><p>Faqat shu qurilma doirasidagi hisob ishlatiladi.</p><div class="runtime-credential-choices">' + vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"><span>' + esc(v.name || credentialLabel(v)) + '<small>' + esc(credentialLabel(v) + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div></details>' : '';
+    var creds = vault.length ? '<details class="runtime-details"><summary>Hisob · hisob bilan o‘qiladigan topilmalar uchun</summary><p>Faqat shu qurilma doirasidagi hisob ishlatiladi.</p><div class="runtime-credential-choices">' + vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"' + (v.domainAdmin ? ' data-privileged="1"' : '') + '><span>' + esc(v.name || credentialLabel(v)) + '<small>' + esc(credentialLabel(v) + (v.domainAdmin ? ' · Domain Admin' : '') + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div>' + reauthField(vault) + '</details>' : '';
     setDialog('Topilmani qayta tekshirish', '<p>Faqat shu qurilmadagi shu topilmani yaratgan tekshiruvlar qayta bajariladi: hech narsa o‘zgartirilmaydi, faqat o‘qiladi. Natija yangi dalil sifatida topilma tarixiga yoziladi; audit snapshoti o‘zgarmaydi. Topilma faqat yangi, yaroqli «o‘tdi» dalili bilan yopiladi; dalil yetarli bo‘lmasa, u ochiq qoladi.</p>' +
       '<p class="runtime-muted">Hamma topilma qayta tekshirilmaydi: tarmoq siyosati asosida hosil bo‘lgan topilmalar (masalan, NET-07), dastur, kamera yoki printer firmware’i bo‘yicha CVE nomzodlari va tekshiruvi aniq bog‘lanmagan yozuvlar alohida qayta tekshirilmaydi. Ular uchun yangi audit o‘tkazing; bunday urinish topilmani yopmaydi, faqat «dalil yetarli emas» deb yoziladi.</p>' +
       '<form data-real-form="retest"' + attr('audit-id', auditId) + attr('wid', wid) + '>' + group('1. Ruxsat', field('Ruxsat qachongacha amal qiladi', 'retestExpiry', input('retestExpiry', localInputDate(Date.now() + 3600000), ' type="datetime-local" required'), 'Shu kompyuterning mahalliy vaqti bilan.') +
         '<label class="runtime-check runtime-authorization"><input type="checkbox" name="retestConfirmed" required><span>Bu qurilmani qayta tekshirishga vakolatim borligini tasdiqlayman.</span></label>') + creds + v2Group(template, 'retest').replace('3. Xavfsiz', '2. Xavfsiz') +
       formError() + formButtons('Qayta tekshirish') + '</form>', false, trigger);
   }
+  // SEC-08: a Domain Admin account is used only after the operator types their own password again; the password is sent once, with this request, and never kept.
+  function reauthField(vault) {
+    if (!list(vault).some(function (v) { return v.domainAdmin; })) return '';
+    return field('Parolingiz · Domain Admin hisobi tanlansa kerak', 'reauthPassword', input('reauthPassword', '', ' type="password" autocomplete="current-password" maxlength="1024"'),
+      'Domain Admin hisobi har safar o‘zingizning parolingiz bilan tasdiqlanadi. Parol saqlanmaydi va jurnalga yozilmaydi.');
+  }
+  function reauthProof(form, fd, payload) {
+    var privileged = !!form.querySelector('input[name="credentialIds"][data-privileged]:checked');
+    var password = String(fd.get('reauthPassword') || '');
+    if (privileged && !password) throw new Error('Domain Admin hisobi uchun o‘z parolingizni kiriting.');
+    if (privileged) payload.reauthentication = {password: password};
+    return privileged;
+  }
+  function clearReauth() { var node = el('reauthPassword'); if (node) node.value = ''; }
   async function retestFinding(form) {
     var fd = new FormData(form), expiry = new Date(fd.get('retestExpiry'));
     if (!fd.has('retestConfirmed')) throw new Error('Qayta tekshirish uchun vakolatni tasdiqlang.');
     if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= Date.now()) throw new Error('Ruxsat muddati kelajakdagi vaqt bo‘lishi kerak.');
     var payload = {authorization: {confirmed: true, expiresAt: expiry.toISOString()}, credentialIds: fd.getAll('credentialIds')};
+    reauthProof(form, fd, payload);
     var v2 = v2Choice(fd);
     if (v2) payload.safeConfirmation = v2;
     var button = form.querySelector('button[type=submit]');
     if (button) { button.disabled = true; button.textContent = 'Tekshirilmoqda…'; }
     var result;
     try { result = await api.post('/api/audits/' + enc(form.dataset.auditId) + '/findings/' + enc(form.dataset.wid) + '/retest', payload); }
+    catch (error) { clearReauth(); throw error; }
     finally { if (button && button.isConnected) { button.disabled = false; button.textContent = 'Qayta tekshirish'; } }
     var entry = result.retest;
     var hashes = list(entry.sources).reduce(function (all, src) { return all.concat(list(src.evidenceSha256)); }, []);
@@ -1199,8 +1215,24 @@
       formError() + (isAdmin() ? '<div class="buttons"><button type="submit" class="primary">Nuclei sozlamalarini saqlash</button></div>' : '') + '</fieldset></form>' + (!isAdmin() ? banner('Nuclei sozlamalarini administrator o‘zgartiradi.') : '');
     return '<section class="panel">' + head + state + form + '</section>';
   }
+  var softwarePhaseNames = {unconfirmed: 'qo‘llandi; yangi versiya hali tasdiqlanmagan', confirmed: 'qo‘llandi va tasdiqlandi', rolled_back: 'oldingi versiyaga qaytarilgan'};
+  function softwarePanel() {
+    if (!isAdmin()) return '';
+    var info = S.software;
+    if (!info) return '<section class="panel">' + banner('Dastur yangilanishi holati xizmatdan olinmadi.', 'error') + '</section>';
+    var rows = [['Joriy versiya', info.currentVersion],
+      ['Ishonchli kalit', info.trustConfigured ? 'Sozlangan: imzosi tekshirilgan paketlargina qabul qilinadi' : 'Sozlanmagan: dastur yangilanish paketlari qabul qilinmaydi'],
+      ['Kutayotgan paket', info.pending ? 'Versiya ' + info.pending.version + ' · ketma-ketlik ' + info.pending.sequence + ' · dastur qayta ishga tushganda qo‘llanadi' : 'Yo‘q'],
+      ['Oxirgi qo‘llangan yangilanish', info.applied ? 'Versiya ' + info.applied.version + ' · ' + (softwarePhaseNames[info.applied.phase] || info.applied.phase) : 'Yo‘q'],
+      ['Oxirgi muvaffaqiyatsiz urinish', info.lastFailure ? info.lastFailure.reason : 'Yo‘q']];
+    var actions = (info.frozen ? '' : button(glyph('download') + 'Yangilanish yuklash', 'software-import')) + (info.pending ? button('Kutayotganini bekor qilish', 'software-discard') : '') + (info.canRollback ? button('Oldingi versiyaga qaytarish', 'software-rollback') : '');
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Dastur yangilanishi</h2><p>Imzolangan dastur paketi avval tekshiriladi, keyingi ishga tushirishda qo‘llanadi. Xato bo‘lsa yoki yangi versiya ishga tushmasa, oldingi versiya avtomatik tiklanadi. Ma’lumotlar bazasi va kalitlarga tegilmaydi.</p></div><div class="runtime-head-actions">' + actions + '</div></div>'
+      + (info.frozen ? banner('Kompilyatsiya qilingan dastur joyida yangilanmaydi: yangi installerni ishga tushiring.') : '')
+      + (info.restartRequired ? banner('O‘zgarish dastur qayta ishga tushirilganda kuchga kiradi.') : '')
+      + '<dl class="runtime-kv">' + rows.map(function (pair) { return '<div><dt>' + esc(pair[0]) + '</dt><dd>' + esc(plain(str(pair[1]))) + '</dd></div>'; }).join('') + '</dl></section>';
+  }
   function settingsKnowledge() {
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Zaifliklar (CVE) bo‘yicha solishtirish uchun oflayn paket kerak: uni ishonchli manbadan oling (masalan, USB orqali) va «Paket yuklash»ni bosing. Paket bo‘lmasa, zaifliklar solishtirilmaydi; boshqa tekshiruvlar ishlayveradi. Imzo va sxema avtomatik tekshiriladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + knowledgeBasePanel(S.knowledge) + staleDaysForm(S.knowledge) + '</section>' + knowledgeSearchPanel() + nucleiPanel() + v2Panel() + '<section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + panels.licensePanel(S.license) + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Oflayn bilim bazasi</h2><p>Zaifliklar (CVE) bo‘yicha solishtirish uchun oflayn paket kerak: uni ishonchli manbadan oling (masalan, USB orqali) va «Paket yuklash»ni bosing. Paket bo‘lmasa, zaifliklar solishtirilmaydi; boshqa tekshiruvlar ishlayveradi. Imzo va sxema avtomatik tekshiriladi.</p></div>' + (isAdmin() ? button(glyph('download') + 'Paket yuklash', 'knowledge-import') : '') + '</div>' + statusDocument(S.knowledge, 'knowledge') + knowledgeBasePanel(S.knowledge) + staleDaysForm(S.knowledge) + '</section>' + softwarePanel() + knowledgeSearchPanel() + nucleiPanel() + v2Panel() + '<section class="panel"><div class="runtime-section-head"><div><h2>Litsenziya</h2><p>Fayldagi da’volar faqat kriptografik tekshiruvdan keyin qo‘llanadi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('file') + 'So‘rov fayli', 'license-request') : '') + (isAdmin() ? button(glyph('download') + 'Litsenziya yuklash', 'license-import') : '') + '</div></div>' + panels.licensePanel(S.license) + '</section>';
   }
   // Policy and compliance form builders: pure functions without DOM access (covered by tests/policy-forms.test.mjs).
   var remediationLevels = ['Kritik', 'Yuqori', 'O‘rta', 'Past'];
@@ -1671,9 +1703,50 @@
     await refreshNormVersions();
     closeDialog(); preserveRender(); notify('Hujjat o‘chirildi. Katalogning avvalgi versiyasi saqlanadi.');
   }
+  // A checkpoint file that is damaged or belongs to another installation cannot say anything about the journal: the chain itself may be fine.
+  function checkpointUnusable(status) { return status === 'invalid' || status === 'foreign'; }
+  function journalNote(i) {
+    var cp = i.checkpoint && i.checkpoint.status, count = typeof i.count === 'number' ? i.count : null;
+    var checkpointText = {match: 'Saqlangan nazorat nuqtasi bilan to‘liq mos.', extended: 'Nazorat nuqtasi olingandan keyin yangi yozuvlar qo‘shilgan, avvalgilari o‘zgarmagan.',
+      truncated: 'Nazorat nuqtasidan keyingi yozuvlar jurnaldan olib tashlangan.', rewritten: 'Nazorat nuqtasi olingan paytdagi yozuvlar o‘zgartirilgan.',
+      foreign: 'Bu nazorat nuqtasi boshqa o‘rnatishga tegishli; solishtirib bo‘lmaydi.', invalid: 'Nazorat nuqtasi fayli yaroqsiz yoki o‘zgartirilgan; solishtirish natijasi ishonchli emas.'};
+    if (i.chainValid === false || (i.valid === false && !cp)) {
+      return 'Jurnal yaxlitligi: nomuvofiqlik aniqlandi. ' + (i.brokenIndex ? i.brokenIndex + '-yozuvdan boshlab zanjir buzilgan. ' : '') + 'Jurnal o‘zi tuzatilmaydi: ma’lumotlar papkasini tekshiring yoki ishonchli zaxiradan tiklang.' + (cp ? ' ' + (checkpointText[cp] || '') : '');
+    }
+    if (cp) return 'Jurnal yaxlitligi: ' + (i.valid === true ? 'tekshiruvdan o‘tdi' : (checkpointUnusable(cp) ? 'zanjir butun, lekin nazorat nuqtasi bilan solishtirib bo‘lmadi' : 'nomuvofiqlik aniqlandi')) + (count !== null ? ' (' + count + ' ta yozuv). ' : '. ') + (checkpointText[cp] || '');
+    if (i.valid === true || i.ok === true) return 'Jurnal yaxlitligi: tekshiruvdan o‘tdi' + (count !== null ? ' (' + count + ' ta yozuv)' : '') + '. Oxiridan yozuv olib tashlanganini faqat avval saqlab qo‘yilgan nazorat nuqtasi bilan aniqlash mumkin.';
+    if (i.valid === false || i.ok === false) return 'Jurnal yaxlitligi: nomuvofiqlik aniqlandi';
+    return 'Jurnal yaxlitligi: ' + str(i.status || i.message, 'holat qaytarildi');
+  }
+  async function verifyJournal(checkpoint) {
+    var result = await api.post('/api/logs/verify', checkpoint ? {checkpoint: checkpoint} : {});
+    S.logIntegrity = result; preserveRender();
+    var cpStatus = result.checkpoint && result.checkpoint.status;
+    if (result.valid) notify('Jurnal tekshirildi: zanjir butun.');
+    else if (result.chainValid !== false && checkpointUnusable(cpStatus)) notify('Jurnal zanjiri butun, lekin nazorat nuqtasi fayli solishtirish uchun yaroqsiz. Batafsil ma’lumot jurnal bo‘limida.');
+    else notify('Jurnalda nomuvofiqlik aniqlandi. Batafsil ma’lumot jurnal bo‘limida.');
+  }
+  async function saveDiagnostics() {
+    var result = await api.download('/api/diagnostics', 'ARKON_Diagnostics.json');
+    await loadSettingsTab('backup'); notify(result.filename + ' yuklandi. Unda hisob ma’lumotlari yo‘q.');
+  }
+  async function saveJournalCheckpoint() {
+    var result = await api.download('/api/logs/checkpoint', 'ARKON_Journal_Checkpoint.json', {});
+    await loadSettingsTab('backup'); notify(result.filename + ' yuklandi. Uni ma’lumotlar papkasidan tashqarida saqlang.');
+  }
+  function showJournalCompare() {
+    if (!isAdmin()) return;
+    setDialog('Nazorat nuqtasi bilan solishtirish', '<p>Avval saqlab qo‘yilgan nazorat nuqtasi faylini tanlang. ARKON jurnal zanjirini shu fayl bilan solishtiradi; hech narsa o‘zgartirilmaydi.</p><form data-real-form="log-compare">' + field('Nazorat nuqtasi fayli', 'checkpointFile', filePicker('checkpointFile', '.json'), 'Fayl hajmi: ko‘pi bilan 64 KB.') + formError() + formButtons('Solishtirish') + '</form>');
+  }
+  async function compareJournalCheckpoint(form) {
+    var file = await api.readFile(new FormData(form).get('checkpointFile'), 64 * 1024), checkpoint;
+    try { checkpoint = JSON.parse(atob(file.contentBase64)); } catch (_) { throw new Error('Nazorat nuqtasi fayli yaroqsiz.'); }
+    if (!checkpoint || typeof checkpoint !== 'object' || Array.isArray(checkpoint)) throw new Error('Nazorat nuqtasi fayli yaroqsiz.');
+    closeDialog(); await verifyJournal(checkpoint);
+  }
   function settingsBackup() {
     var integrity = S.logIntegrity;
-    return '<section class="panel"><div class="runtime-section-head"><div><h2>Zaxira nusxasi</h2><p>Shifrlangan fayl va uni ochish paroli alohida saqlanadi. Tiklash mavjud ma’lumotlarni almashtiradi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('download') + 'Zaxira yaratish', 'backup') + button('Tiklash', 'restore') : '') + '</div></div>' + (!isAdmin() ? banner('Zaxira va tiklash administrator uchun.') : '') + '</section>' + retentionSections() + '<section class="panel"><div class="runtime-section-head"><div><h2>Amallar jurnali</h2><p>Kirish, audit, eksport va boshqaruv hodisalari.</p></div>' + button(glyph('refresh') + 'Yangilash', 'settings-tab', attr('tab', 'backup')) + '</div>' + (integrity ? banner('Jurnal yaxlitligi: ' + (integrity.valid === true || integrity.ok === true ? 'tekshiruvdan o‘tdi' : integrity.valid === false || integrity.ok === false ? 'nomuvofiqlik aniqlandi' : str(integrity.status || integrity.message, 'holat qaytarildi')), integrity.valid === false || integrity.ok === false ? 'error' : '') : '') + table(['Vaqt', 'Foydalanuvchi', 'Amal', 'Tafsilot'], S.logs.slice(0, S.logLimit).map(function (l) { var code = l.action || l.event || l.type; return [esc(date(l.createdAt || l.timestamp || l.at)), esc(l.username || l.actor || l.user || 'Tizim'), '<strong>' + esc(logActions[code] || code) + '</strong>' + (logActions[code] ? '<small class="runtime-cell-note mono">' + esc(code) + '</small>' : ''), '<div class="runtime-inline-evidence" title="' + esc(str(l.details || l.detail || l.message)) + '">' + esc(logDetails(l.details || l.detail || l.message)) + '</div>']; }), 'Jurnal yozuvlari yo‘q.') + (S.logs.length > S.logLimit ? '<p class="runtime-muted">Eng so‘nggi ' + S.logLimit + ' ta yozuv ko‘rsatildi (jami ' + S.logs.length + ' ta).</p><div class="buttons">' + button('Yana 50 ta ko‘rsatish', 'log-more') + '</div>' : '') + '</section>';
+    return '<section class="panel"><div class="runtime-section-head"><div><h2>Zaxira nusxasi</h2><p>Shifrlangan fayl va uni ochish paroli alohida saqlanadi. Tiklash mavjud ma’lumotlarni almashtiradi.</p></div><div class="runtime-head-actions">' + (isAdmin() ? button(glyph('download') + 'Zaxira yaratish', 'backup') + button('Tiklash', 'restore') + button(glyph('download') + 'Diagnostika faylini yuklash', 'diagnostics') : '') + '</div></div>' + (!isAdmin() ? banner('Zaxira va tiklash administrator uchun.') : banner('Diagnostika fayli faqat versiyalar, holatlar va sanoqlarni o‘z ichiga oladi: hisoblar, parollar, kalitlar, audit natijalari, manzillar va foydalanuvchi nomlari unga kirmaydi.')) + '</section>' + retentionSections() + '<section class="panel"><div class="runtime-section-head"><div><h2>Amallar jurnali</h2><p>Kirish, audit, eksport va boshqaruv hodisalari.</p></div><div class="runtime-head-actions">' + button(glyph('refresh') + 'Yangilash', 'settings-tab', attr('tab', 'backup')) + button('Zanjirni tekshirish', 'log-verify') + (isAdmin() ? button(glyph('download') + 'Nazorat nuqtasini saqlash', 'log-checkpoint') + button('Nazorat nuqtasi bilan solishtirish', 'log-compare') : '') + '</div></div>' + (integrity ? banner(journalNote(integrity), integrity.valid === false || integrity.ok === false ? 'error' : '') : '') + table(['Vaqt', 'Foydalanuvchi', 'Amal', 'Tafsilot'], S.logs.slice(0, S.logLimit).map(function (l) { var code = l.action || l.event || l.type; return [esc(date(l.createdAt || l.timestamp || l.at)), esc(l.username || l.actor || l.user || 'Tizim'), '<strong>' + esc(logActions[code] || code) + '</strong>' + (logActions[code] ? '<small class="runtime-cell-note mono">' + esc(code) + '</small>' : ''), '<div class="runtime-inline-evidence" title="' + esc(str(l.details || l.detail || l.message)) + '">' + esc(logDetails(l.details || l.detail || l.message)) + '</div>']; }), 'Jurnal yozuvlari yo‘q.') + (S.logs.length > S.logLimit ? '<p class="runtime-muted">Eng so‘nggi ' + S.logLimit + ' ta yozuv ko‘rsatildi (jami ' + S.logs.length + ' ta).</p><div class="buttons">' + button('Yana 50 ta ko‘rsatish', 'log-more') + '</div>' : '') + '</section>';
   }
   function renderSettings() {
     var tabs = [['general', 'Umumiy'], ['vault', 'Hisoblar ombori'], ['users', 'Foydalanuvchilar'], ['knowledge', 'Bilim va litsenziya'], ['policy', 'Siyosat va mezonlar'], ['standards', 'Andozalar va versiyalar'], ['risk', 'Xavf va dasturlar'], ['exceptions', 'Istisnolar'], ['backup', 'Zaxira va jurnal']];
@@ -1684,7 +1757,7 @@
   }
   async function loadSettingsTab(tab) {
     S.settingsTab = tab;
-    var endpoints = {general: [['settings', '/api/settings'], ['generalOptions', '/api/general/options'], ['reportTemplate', '/api/report-template']].concat(isAdmin() || S.user.role === 'auditor' ? [['interfaces', '/api/network/interfaces']] : []), standards: [['versions', '/api/policy/versions'], ['baselines', '/api/policy/baselines']], risk: [['riskSettings', '/api/risk/settings'], ['softwareLists', '/api/policy/software-lists']], exceptions: [['exceptions', '/api/exceptions']], vault: canWrite() ? [['vault', '/api/vault']] : [], users: isAdmin() ? [['users', '/api/users']] : [], knowledge: [['knowledge', '/api/knowledge'], ['license', '/api/license'], ['nuclei', '/api/nuclei'], ['v2permissions', '/api/v2-permissions']], policy: [['policy', '/api/policy'], ['compliance', '/api/compliance'], ['normVersions', '/api/compliance/versions'], ['catalog', '/api/catalog']], backup: (canWrite() ? [['logs', '/api/logs']] : []).concat(isAdmin() ? [['retention', '/api/retention/plan']] : [])};
+    var endpoints = {general: [['settings', '/api/settings'], ['generalOptions', '/api/general/options'], ['reportTemplate', '/api/report-template']].concat(isAdmin() || S.user.role === 'auditor' ? [['interfaces', '/api/network/interfaces']] : []), standards: [['versions', '/api/policy/versions'], ['baselines', '/api/policy/baselines']], risk: [['riskSettings', '/api/risk/settings'], ['softwareLists', '/api/policy/software-lists']], exceptions: [['exceptions', '/api/exceptions']], vault: canWrite() ? [['vault', '/api/vault']] : [], users: isAdmin() ? [['users', '/api/users']] : [], knowledge: [['knowledge', '/api/knowledge'], ['license', '/api/license'], ['nuclei', '/api/nuclei'], ['v2permissions', '/api/v2-permissions']].concat(isAdmin() ? [['software', '/api/software-update']] : []), policy: [['policy', '/api/policy'], ['compliance', '/api/compliance'], ['normVersions', '/api/compliance/versions'], ['catalog', '/api/catalog']], backup: (canWrite() ? [['logs', '/api/logs']] : []).concat(isAdmin() ? [['retention', '/api/retention/plan']] : [])};
     var requests = endpoints[tab] || [], errors = [];
     var results = await Promise.allSettled(requests.map(function (pair) { return api.get(pair[1]); }));
     results.forEach(function (result, index) {
@@ -1911,7 +1984,7 @@
         field('Javob kutish vaqti (ms)', 'auditTimeout', input('auditTimeout', s.timeoutMs || 500, ' type="number" min="100" max="10000" required'), 'Bir ulanish uchun, 100–10000. Sekin tarmoqda oshiring.') +
         field('Bir vaqtdagi ulanishlar', 'auditConcurrency', input('auditConcurrency', s.concurrency || 16, ' type="number" min="1" max="64" required'), '1–64. Kam bo‘lsa, tarmoqqa yengilroq.') +
         field('Manzillar soni chegarasi', 'auditMaxHosts', input('auditMaxHosts', s.maxHosts || 4096, ' type="number" min="1" max="65536" required'), 'Doira shundan katta bo‘lsa, audit boshlanmaydi.') + '</div></details>' +
-      (S.vault.length ? '<details class="runtime-details"><summary>Saqlangan hisoblar · ixtiyoriy</summary><p>Faqat mos doiraga tegishli hisob ishlatiladi. Yangi hisob Sozlamalar bo‘limida qo‘shiladi.</p><div class="runtime-credential-choices">' + S.vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"><span>' + esc(v.name || credentialLabel(v)) + '<small>' + esc(credentialLabel(v) + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div></details>' : '<p class="runtime-muted">Hisob tanlanmagan. Hisobsiz tekshiruvlar bilan davom etiladi; ruxsat talab qiladigan natijalar alohida belgilanadi.</p>') +
+      (S.vault.length ? '<details class="runtime-details"><summary>Saqlangan hisoblar · ixtiyoriy</summary><p>Faqat mos doiraga tegishli hisob ishlatiladi. Yangi hisob Sozlamalar bo‘limida qo‘shiladi.</p><div class="runtime-credential-choices">' + S.vault.map(function (v) { return '<label class="runtime-check"><input type="checkbox" name="credentialIds" value="' + esc(v.id) + '"' + (v.domainAdmin ? ' data-privileged="1"' : '') + '><span>' + esc(v.name || credentialLabel(v)) + '<small>' + esc(credentialLabel(v) + (v.domainAdmin ? ' · Domain Admin' : '') + ' · ' + (v.scope || (v.scopes || []).join(', '))) + '</small></span></label>'; }).join('') + '</div>' + reauthField(S.vault) + '</details>' : '<p class="runtime-muted">Hisob tanlanmagan. Hisobsiz tekshiruvlar bilan davom etiladi; ruxsat talab qiladigan natijalar alohida belgilanadi.</p>') +
       group('2. Ruxsat', field('Ruxsat qachongacha amal qiladi', 'authorizationExpiry', input('authorizationExpiry', localInputDate(), ' type="datetime-local" required data-real-change="expiry"'), 'Vaqt shu kompyuterning mahalliy vaqti bilan. Tez tanlash:') +
         '<div class="port-chips" role="group" aria-label="Muddatni tez tanlash">' + expiryPresets.map(function (pair) { return button(esc(pair[1]), 'expiry-preset', attr('hours', pair[0]), 'pick-chip'); }).join('') + '</div>' +
         '<p id="authorizationExpiryText" class="runtime-muted" role="status">' + esc(expiryText(localInputDate())) + '</p>' +
@@ -1948,9 +2021,12 @@
     if (!fd.has('authorizationConfirmed')) throw new Error('Audit doirasi uchun vakolatni tasdiqlang.');
     if (Number.isNaN(expiry.getTime()) || expiry.getTime() <= Date.now()) throw new Error('Ruxsat muddati kelajakdagi vaqt bo‘lishi kerak.');
     var payload = {scope: String(fd.get('auditScopeInput') || '').trim().replace(/–/g, '-'), exclusions: splitScope(fd.get('auditExclusions')), ports: parsePorts(fd.get('auditPorts')), timeoutMs: Number(fd.get('auditTimeout')), concurrency: Number(fd.get('auditConcurrency')), maxHosts: Number(fd.get('auditMaxHosts')), authorization: {confirmed: true, expiresAt: expiry.toISOString()}, credentialIds: fd.getAll('credentialIds')};
+    reauthProof(form, fd, payload);
     var v2 = v2Choice(fd);
     if (v2) payload.safeConfirmation = v2;
-    var snapshot = prepareSnapshot(await api.post('/api/audits', payload));
+    var snapshot;
+    try { snapshot = prepareSnapshot(await api.post('/api/audits', payload)); }
+    catch (error) { clearReauth(); throw error; }
     if (!snapshot) throw new Error('Xizmat audit identifikatorini qaytarmadi. Auditlar ro‘yxatini yangilang.');
     closeDialog(); S.snapshot = S.latest = snapshot; S.selectedId = snapshot.auditId; S.activeId = isActive(snapshot) ? snapshot.auditId : null;
     S.audits.unshift(snapshot); await navigate('audit'); renderHome(); schedulePoll();
@@ -3044,9 +3120,12 @@
     var fd = new FormData(form), box = el('credentialTestResult');
     if (box) box.innerHTML = banner('Ulanilmoqda. Bu bir necha soniya olishi mumkin.');
     try {
-      var result = await api.post('/api/vault/' + enc(form.dataset.id) + '/test', {target: String(fd.get('testTarget') || '').trim(), confirmed: fd.has('testConfirmed')});
+      var payload = {target: String(fd.get('testTarget') || '').trim(), confirmed: fd.has('testConfirmed')};
+      if (fd.has('reauthPassword')) payload.reauthentication = {password: String(fd.get('reauthPassword') || '')};  // SEC-08: Domain Admin profiles need the operator's own password
+      var result = await api.post('/api/vault/' + enc(form.dataset.id) + '/test', payload);
       if (box) box.innerHTML = panels.credentialTestResult(result);
     } catch (error) { if (box) box.innerHTML = ''; throw error; }
+    finally { clearReauth(); }
   }
   async function saveReportTemplate(form) {
     await api.put('/api/report-template', SP.collectTemplate(formValues(form), S.reportTemplate));
@@ -3232,7 +3311,7 @@
     var formats = inventoryPage
       ? 'Windows qo‘shnilar keshi eksport qilingan CSV faylini tanlang. Nmap XML, boshqa CSV, JSON, XLSX va IP manzillari ro‘yxati (TXT) ham qabul qilinadi.'
       : 'Nmap XML, CSV, JSON, XLSX yoki IP manzillari ro‘yxati (TXT) faylini tanlang.';
-    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.arkupd,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
+    var meta = {audit: [inventoryPage ? 'Qurilmalarni import qilish' : 'Natijani import qilish', '.xml,.csv,.json,.xlsx,.txt', formats + ' Platforma va qurilma konfiguratsiyasining JSON dalillari audit tarixida saqlanadi.'], knowledge: ['Bilim bazasini yuklash', '.arkupd,.arkkb,.zip', 'Ishonchli nashriyotning oflayn paketini tanlang. Xizmat imzo va sxemani tekshiradi.'], 'software-update': ['Dastur yangilanishini yuklash', '.arksw', 'Ishonchli nashriyotning imzolangan dastur paketini tanlang. Xizmat imzo, fayl xeshlari va versiyani tekshiradi; paket dastur qayta ishga tushganda qo‘llanadi.'], license: ['Litsenziya faylini yuklash', '.json,.arklic', 'Ushbu o‘rnatish uchun berilgan litsenziya faylini tanlang. Noto‘g‘ri yoki muddati tugagan fayl faol deb ko‘rsatilmaydi.']}[type];
     if (!meta) return;
     setDialog(meta[0], '<p>' + esc(meta[2]) + '</p><form data-real-form="file-import" data-import-type="' + esc(type) + '">' + field('Fayl', 'importFile', filePicker('importFile', meta[1]), 'Ruxsat etilgan turlar: ' + meta[1].replace(/,/g, ', ') + '.') + (type === 'audit' ? field('Manba doirasi · ixtiyoriy', 'importScope', input('importScope', '', ' maxlength="4096" placeholder="Faylda doira bo‘lmasa kiriting"')) : '') + formError() + formButtons('Tekshirib import qilish') + '</form>');
   }
@@ -3257,7 +3336,7 @@
       } else await navigate('history');
       notify(offlineEvidence ? offlineEvidence + ' dalili import qilindi.' : fromInventory ? 'Qurilmalar inventarga yuklandi.' : 'Natija import qilindi. Manba: import.');
       if (snapshot && snapshot.importSummary) showImportSummary(snapshot.importSummary, fromInventory);
-    } else { await loadSettingsTab('knowledge'); renderShell(); notify(type === 'knowledge' ? 'Bilim paketi tekshirilib qabul qilindi.' : 'Litsenziya fayli tekshirilib qabul qilindi.'); }
+    } else { await loadSettingsTab('knowledge'); renderShell(); notify(type === 'knowledge' ? 'Bilim paketi tekshirilib qabul qilindi.' : type === 'software-update' ? 'Dastur yangilanishi tekshirildi va saqlandi. U dastur qayta ishga tushirilganda qo‘llanadi.' : 'Litsenziya fayli tekshirilib qabul qilindi.'); }
   }
   function showBackup(restore) {
     if (!isAdmin()) return;
@@ -3549,6 +3628,10 @@
       case 'v2-revoke': await revokeV2(node.dataset.id); break;
       case 'settings-tab': S.settingsTab = node.dataset.tab; preserveRender(); await loadSettingsTab(S.settingsTab); break;
       case 'log-more': S.logLimit += 50; preserveRender(); break;
+      case 'log-verify': await verifyJournal(); break;
+      case 'log-checkpoint': await saveJournalCheckpoint(); break;
+      case 'diagnostics': await saveDiagnostics(); break;
+      case 'log-compare': showJournalCompare(); break;
       case 'requirement-new': showRequirementForm(); break;
       case 'requirement-edit': showRequirementForm(node.dataset.id); break;
       case 'requirement-delete': setDialog('Bandni o‘chirish', '<p>«' + esc(node.dataset.id) + '» bandi mezonlar ro‘yxatidan olib tashlanadi. Avvalgi audit natijalari o‘zgarmaydi.</p><form data-real-form="delete-requirement"' + attr('id', node.dataset.id) + '>' + formError() + formButtons('Bandni o‘chirish', true, true) + '</form>'); break;
@@ -3575,6 +3658,9 @@
       case 'password': showPasswordForm(); break;
       case 'import': showImport('audit'); break;
       case 'knowledge-import': showImport('knowledge'); break;
+      case 'software-import': showImport('software-update'); break;
+      case 'software-discard': setDialog('Kutayotgan yangilanishni bekor qilish', '<p>Saqlangan dastur paketi o‘chiriladi va qo‘llanmaydi. Dastur o‘zgarmaydi.</p><form data-real-form="software-discard">' + formError() + formButtons('Bekor qilish', true, true) + '</form>'); break;
+      case 'software-rollback': setDialog('Oldingi dastur versiyasiga qaytarish', '<p>Yangilanishdan oldingi fayllar qayta yoziladi. O‘zgarish dastur qayta ishga tushirilganda kuchga kiradi. Ma’lumotlar bazasi, kalitlar va sozlamalar o‘zgarmaydi. Audit ishlayotganda qaytarib bo‘lmaydi.</p><form data-real-form="software-rollback">' + formError() + formButtons('Qaytarish', true, true) + '</form>'); break;
       case 'knowledge-rollback': setDialog('Oldingi bazaga qaytarish', '<p>Hozirgi bilim paketi oldingi (zaxira) paket bilan almashtiriladi. Ikkala paket ham qayta tekshiriladi; nosoz bo‘lsa, hech narsa o‘zgarmaydi. Audit ishlayotganda qaytarib bo‘lmaydi.</p><form data-real-form="knowledge-rollback">' + formError() + formButtons('Qaytarish', true, true) + '</form>'); break;
       case 'license-import': showImport('license'); break;
       case 'license-request': { var request = await api.download('/api/license/request', 'ARKON-license-request.arkreq'); notify(request.filename + ' yuklandi.'); break; }
@@ -3636,11 +3722,14 @@
       case 'file-import': await importFile(form); break;
       case 'backup': await backup(form); break;
       case 'restore': await restore(form); break;
+      case 'log-compare': await compareJournalCheckpoint(form); break;
       case 'report': await submitReport(form); break;
       case 'json-document': await saveJsonDocument(form); break;
       case 'policy': await savePolicy(form); break;
       case 'knowledge-search': await searchKnowledge(form); break;
       case 'knowledge-rollback': await rollbackKnowledge(); break;
+      case 'software-discard': await api.remove('/api/software-update'); closeDialog(); await loadSettingsTab('knowledge'); notify('Kutayotgan yangilanish bekor qilindi.'); break;
+      case 'software-rollback': await api.post('/api/software-update/rollback', {}); closeDialog(); await loadSettingsTab('knowledge'); notify('Oldingi versiya fayllari tiklandi. Dastur qayta ishga tushirilganda kuchga kiradi.'); break;
       case 'nuclei': await saveNuclei(form); break;
       case 'retest': await retestFinding(form); break;
       case 'risk-asset': await saveRiskAsset(form); break;

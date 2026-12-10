@@ -269,3 +269,18 @@ Manba/laboratoriya rejimi `development`; faol tijorat litsenziyasi deb ko‘rsat
 UI alohida kamida 12 belgili parol bilan `.arkbak` yaratadi. Parolni fayldan alohida saqlang. Backup sirlarni ham shifrlangan holda o‘z ichiga oladi. Knowledge fayli backupda bo‘lsa restore trusted public key bilan qayta tekshiradi; bir xil sequence faqat bir xil hash bo‘lganda qabul qilinadi. Restore barcha sessiyalarni chiqaradi; tiklangan hisob bilan qayta kiriladi.
 
 128 MiB dan katta backup ushbu formatning operatsion chegarasidan tashqarida. Katta tashkilotda retention/arxivlash yoki keyingi streaming backup integratsiyasi zarur. Bu tijorat qurilma soni cheklovi emas.
+
+## Dastur yangilanishi paketi (SEC-13, SEC-14)
+
+Imzolangan dastur paketi (`.arksw`) bilim paketidan alohida kalit bilan tekshiriladi: Ed25519 ochiq kalit `trust/software-public.pem` ga qo‘yiladi, maxfiy kalit emitentda qoladi va hech qachon mahsulotga, ZIPga yoki repozitoriyga kirmaydi. Kalit qo‘yilmagan bo‘lsa har qanday paket rad etiladi.
+
+```
+python tools/offline_admin.py build-software --private-key C:/issuer/software-private.pem --source-root . --version 2.0.2 --minimum-version 2.0.1 --sequence 3 --output C:/issuer/ARKON_2.0.2.arksw
+python tools/offline_admin.py verify-software --public-key C:/issuer/software-public.pem --input C:/issuer/ARKON_2.0.2.arksw --current-version 2.0.1
+```
+
+Paket faqat ruxsat etilgan yo‘llarni (`backend/arkon/*.py`, `baselines/*.json`, `assets/fonts/*`, `index.html`, `run_arkon.py`, `docs/check-catalog.json`) o‘z ichiga oladi; `trust/`, ma’lumot papkasi, vault va asosiy kalitga tegmaydi. Imzo manifest baytlari ustidan olinadi, har fayl SHA-256 bilan tekshiriladi, `sequence` oshib borishi shart (eski yoki takroriy paket rad etiladi), versiya oralig‘i (`minimumVersion`, `maximumVersion`) va platforma mos kelishi kerak.
+
+Qo‘llash tartibi: **Sozlamalar → Bilim va litsenziya → Yangilanish yuklash** (administrator) orqali paket qabul qilinadi (`POST /api/software-update`) va faqat saqlanadi; ilova yopilib qayta ishga tushganda `run_arkon.py` dastur kodi import qilinishidan oldin uni qayta tekshiradi, o‘zgaradigan fayllarni `previous/` ga nusxalaydi va almashtiradi. Yangi versiya xizmat holatiga yetsa tasdiqlanadi (brauzer rejimida API `lifespan`i, `--native` rejimda `run_arkon.attach_native` o‘rnatgan NiceGUI ishga tushirish ilgagi); yetmasa (qo‘llagan start va undan keyingi bitta start ham yetmasa) uchinchi ishga tushirishda oldingi fayllar qaytariladi. Administrator tasdiqlangan versiyani ham qaytarishi mumkin (`POST /api/software-update/rollback`).
+
+Chegaralar: kompilyatsiya qilingan (PyInstaller) dastur fayllarini joyida almashtirib bo‘lmaydi, bunday tuzilmada paket qabul qilinmaydi va yangi installer ishga tushiriladi; haqiqiy imzolash kalitini yaratish, saqlash va aylantirish jarayoni tashkilot ishi; Windowsda qo‘llash va qaytarish yo‘li bu muhitda sinalmagan.

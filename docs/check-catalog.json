@@ -1944,7 +1944,7 @@
     {
       "id": "SEC-08",
       "title": "Yuqori vakolatli hisoblar himoyasi; vaqtinchalik sessiya.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1972,7 +1972,7 @@
     {
       "id": "SEC-12",
       "title": "Raqamli imzolangan installer va bajariladigan fayllar.",
-      "implementation": "not_implemented",
+      "implementation": "partial",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },
@@ -1993,7 +1993,7 @@
     {
       "id": "SEC-15",
       "title": "O‘zgartirilganligi aniqlanadigan audit jurnali.",
-      "implementation": "partial",
+      "implementation": "implemented",
       "validated": false,
       "acceptanceNote": "To‘liq TZ qabul sinovi hali tasdiqlanmagan; VALIDATION.md va REQUIREMENTS_STATUS.md chegaralarini ko‘ring."
     },

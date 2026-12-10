@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import account_privilege, connection_errors, connection_methods, netsource
+from . import account_privilege, connection_errors, connection_methods, netsource, redaction
 from .ad_directory import collect_directory
 from .ad_policy import evaluate_domain_policy, evaluate_ldaps_verification, evaluate_root_dse
 from .linux_commands import ABSENT, DENIED, SSH_COMMANDS
@@ -108,7 +108,7 @@ def _safe_error(error: BaseException, credential: dict) -> str:
         secret = credential.get(key)
         if isinstance(secret, str) and secret:
             text = text.replace(secret, "[redacted]")
-    return text
+    return redaction.redact_text(text)
 
 
 # This script is constant. JSON credentials/target arrive over stdin, never in
