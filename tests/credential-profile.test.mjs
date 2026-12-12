@@ -34,11 +34,11 @@ test('the AD account form offers the directory read as a checked option that is 
 });
 
 test('the directory option names the read-only method and what is never read, and Domain Admin stays optional', () => {
-  assert.match(runtime, /Oddiy domen hisobi yetarli\. Faqat o‘qish qidiruvlari ishlatiladi: LDAPS, sahifalab, ruxsat etilgan atributlar bilan; parol va kalit atributlari o‘qilmaydi/);
-  assert.match(runtime, /Shart emas\. Domain Admin paroli standart holda faqat shu dastur xotirasida saqlanadi/);
-  assert.match(runtime, /diskka, shifrlangan omborga, snapshotga va eksportga yozilmaydi/);
+  assert.match(runtime, /Oddiy domen hisobi yetarli; faqat LDAPS orqali o‘qiladi, parol va kalit atributlari o‘qilmaydi/);
+  assert.match(runtime, /Domain Admin hisobi · ixtiyoriy<small>Shart emas\. Parol faqat xotirada/);
+  assert.match(runtime, /diskka, omborga, natija va eksportga yozilmaydi/);
   assert.doesNotMatch(runtime, /doimiy saqlanmaydi/);
-  assert.match(runtime, /katalogga tayangan AD nazoratlari \(domen tuzilmasi, imtiyozli hisoblar, parol siyosati, Kerberos, sertifikat shablonlari, LAPS va guruh siyosati\) baholanmaydi/);
+  assert.match(runtime, /Belgi olib tashlansa, AD nazoratlari baholanmaydi/);
   assert.doesNotMatch(runtime, /katalogga tayangan AD nazoratlari \(AD-/, 'the checkbox copy does not list technical control codes');
 });
 

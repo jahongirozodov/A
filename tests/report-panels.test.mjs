@@ -111,7 +111,7 @@ test('REP-11: the options panel locks the five mandatory sections and offers the
   const html = panels.optionsPanel({catalogue, type: 'technical', opts: RP.initialOptions(template), versions: [], open: false});
   for (const label of ['Audit doirasi', 'Qamrov ko‘rsatkichlari', 'Metodologiya', 'Ma’lumotlar sanasi', 'Qamrov va cheklovlar']) inside(html, label);
   assert.equal((html.match(/name="locked-[A-Za-z]+" checked disabled/g) || []).length, 5);
-  inside(html, 'Majburiy: hisobotdan olib tashlab bo‘lmaydi');
+  inside(html, '<small>Majburiy</small>');
   inside(html, 'name="section-findings" checked');
   outside(html, 'name="section-summary" checked');
   inside(html, 'data-real-action="report-section-up" data-key="assets"');
@@ -120,15 +120,15 @@ test('REP-11: the options panel locks the five mandatory sections and offers the
   inside(html, '<option value="__template__" selected>Shablondagi belgi («Maxfiy»)</option>');
   inside(html, 'name="mask-ip" checked');
   outside(html, 'name="mask-hostname" checked');
-  inside(html, 'erkin matn ichidagi boshqa nomlar topilmasligi mumkin');
-  inside(html, 'Hisob parollari va kalitlar hisobotga hech qachon kiritilmaydi');
+  inside(html, 'Erkin matndagi nomlar niqoblanmasligi mumkin.');
+  inside(html, 'Parol va kalitlar hech qachon kirmaydi.');
   outside(html, 'Bu tur uchun odatdagi tartibga qaytish');
   const custom = panels.optionsPanel({catalogue, type: 'technical', opts: {...RP.initialOptions(template), custom: RP.moveSection(RP.sectionRows(catalogue, 'technical', null), 'assets', -1)}, versions: [{version: 2, savedAt: '2026-01-02T10:00:00Z'}], open: true});
   inside(custom, 'Bu tur uchun odatdagi tartibga qaytish');
   inside(custom, '<details class="runtime-details" id="reportOptions" open>');
   inside(custom, '<option value="2">v2 · 2026-01-02</option>');
   const register = panels.optionsPanel({catalogue, type: 'risk_register', opts: RP.initialOptions(template), versions: [], open: false});
-  inside(register, 'qat’iy tuzilishiga ega');
+  inside(register, 'Bu turda bo‘limlar tanlanmaydi.');
   outside(register, 'report-section-up');
 });
 
@@ -155,7 +155,7 @@ test('REP-16, 20: stored versions list hash, signature state, approval state and
   const viewer = panels.copiesPanel({items: [copy], storage: {}}, {catalogue, canApprove: false});
   outside(viewer, 'copy-approve');
   inside(viewer, 'copy-download');
-  inside(panels.copiesPanel({items: [], storage: {}}, {catalogue, canApprove: true}), 'saqlangan hisobot yo‘q');
+  inside(panels.copiesPanel({items: [], storage: {}}, {catalogue, canApprove: true}), 'Saqlangan hisobot yo‘q.');
   inside(panels.copiesPanel(null, {catalogue}), 'Yuklanmoqda');
 });
 
@@ -172,7 +172,7 @@ test('REP-01: the automatic report states what was made, what failed and why, an
   const running = panels.jobPanel({state: 'running', stateLabel: 'Bajarilmoqda', items: [], note: 'Avtomatik hisobotlar tayyorlanmoqda.'}, {catalogue, canRun: true});
   outside(running, 'data-real-action="report-set"');
   inside(running, 'tayyorlanmoqda');
-  inside(panels.jobPanel({state: 'none', stateLabel: 'Hali bajarilmagan', items: []}, {catalogue, canRun: true}), 'hali tayyorlanmagan');
+  inside(panels.jobPanel({state: 'none', stateLabel: 'Hali bajarilmagan', items: []}, {catalogue, canRun: true}), 'Avtomatik hisobot hali yo‘q.');
   assert.equal(panels.jobPanel(null, {catalogue}), '');
 });
 
@@ -241,7 +241,7 @@ test('REP-17: a verification that did not pass is shown as not passed and an uns
   inside(bad, 'Imzo YAROQSIZ');
   inside(bad, 'O‘tmadi: Fayl xeshi mos emas');
   outside(bad, 'Imzo to‘g‘ri');
-  inside(panels.verifyView({valid: true, signature: 'valid', checks: []}), 'bu sertifikat emas');
+  inside(panels.verifyView({valid: true, signature: 'valid', checks: []}), 'Imzo sertifikat emas.');
 });
 
 test('REP-15: the four states, coverage and compliance are shown apart and unknown is not called compliant', () => {
@@ -264,7 +264,7 @@ test('REP-15: the four states, coverage and compliance are shown apart and unkno
   inside(html, '<option value="3">v3');
   assert.deepEqual(plain(RP.stateCounts(result)), {compliant: 2, finding: 1, not_checked: 4, not_applicable: 1});
   const empty = panels.complianceView({version: 1, requirements: []}, {});
-  inside(empty, 'baholanmagan yoki katalogda bandlar yo‘q');
+  inside(empty, 'Normativ katalog bo‘yicha baholanmagan.');
   outside(empty, '%');
   assert.equal(RP.stateCounts({}), null);
   const noPercent = panels.complianceView({...result, summary: {...result.summary, coveragePercent: null, compliancePercent: null, known: 0, applicable: 0}}, {});
@@ -281,7 +281,7 @@ test('REP-13, 14: documents and clauses are entered in plain forms and read back
   inside(html, 'data-real-action="document-delete" data-id="D1"');
   inside(html, 'data-real-action="document-new"');
   outside(panels.documentsPanel({documents}, false), 'document-new');
-  inside(panels.documentsPanel({documents: []}, true), 'Normativ hujjat kiritilmagan');
+  inside(panels.documentsPanel({documents: []}, true), 'Hujjat yo‘q.');
   const form = panels.documentForm(documents[0]);
   inside(form, 'name="docId" value="D1"');
   inside(form, 'readonly');
@@ -330,8 +330,8 @@ test('REP-12, 17, 01: the template form carries requisites, marking, masking, au
   inside(html, 'name="order-checks" value="1"');
   inside(html, 'name="order-findings" value="2"');
   inside(html, 'name="order-summary" value=""');
-  inside(html, 'Majburiy bo‘limlar (Audit doirasi, Qamrov ko‘rsatkichlari, Metodologiya, Ma’lumotlar sanasi, Qamrov va cheklovlar)');
-  inside(html, 'Excel, CSV va JSONda rasm o‘rniga nomi va SHA-256 qiymati yoziladi');
+  inside(html, 'Majburiy: Audit doirasi, Qamrov ko‘rsatkichlari, Metodologiya, Ma’lumotlar sanasi, Qamrov va cheklovlar.');
+  inside(html, 'Excel, CSV va JSONda logotip o‘rniga nomi va SHA-256.');
   const body = plain(SP.collectTemplate({templateOrganization: 'Namuna', templateLanguage: 'uz', templateType: 'technical', 'format-pdf': 'on', templateMarking: 'Xizmat uchun', templateNotice: ' Ichki ', 'requisite-address': ' Toshkent ',
                                          'mask-ip': 'on', 'mask-username': 'on', 'auto-enabled': 'on', 'auto-type-technical': 'on', 'auto-format-json': 'on', 'order-assets': '1', 'order-summary': '3', 'order-checks': '3', 'order-actions': 'x'}, {...catalogue, sections: []}));
   assert.deepEqual(body.requisites, {address: 'Toshkent', taxId: ''});

@@ -139,7 +139,7 @@ test('links table: sortable headers, device buttons, evidence cell, escaped host
   inside(html, '&lt;img src=x onerror=alert(1)&gt; (auditda yo‘q)');
   // The unresolved neighbour text is not a device: it is plain text, never a button that selects something.
   assert.ok(!/data-id="unresolved/.test(html));
-  inside(html, 'Ro‘yxatda yo‘q juftlik «ulanmagan» degani emas');
+  inside(html, 'Ro‘yxatda yo‘q juftlik — noma’lum, «ulanmagan» emas.');
 });
 
 test('with the interface formatter the evidence time is shown in the office zone; without it the stored text is cut, never invented', () => {
@@ -151,11 +151,11 @@ test('with the interface formatter the evidence time is shown in the office zone
 
 test('links table: an audit with no link evidence says "not read", not "not connected"; a filter with no match says so', () => {
   const none = panels.linksPanel(view({links: []}), {});
-  inside(none, 'Bu auditda bog‘lanish dalili o‘qilmagan.');
+  inside(none, 'Bog‘lanish dalili o‘qilmagan.');
   outside(none, 'ulanmagan deb');
   const filtered = panels.linksPanel(view(), {hidden: {physical: true, logical: true, estimated: true, unknown: true}});
   inside(filtered, 'Tanlangan filtrga mos bog‘lanish yo‘q.');
-  inside(panels.linksPanel(null, {}), 'Bu auditda bog‘lanish dalili o‘qilmagan.');
+  inside(panels.linksPanel(null, {}), 'Bog‘lanish dalili o‘qilmagan.');
 });
 
 test('links table pages by 50 with an honest count and a more button; sorting uses the interface sorter', () => {
@@ -179,7 +179,7 @@ test('links table pages by 50 with an honest count and a more button; sorting us
 
 test('matrix: no zones is said plainly; with cells each state is a word, and «Mos» / «Bloklangan» are explained as not given', () => {
   const none = panels.matrixPanel(view());
-  inside(none, 'Tashkilot siyosatida zonalar belgilanmagan');
+  inside(none, 'Siyosatda zonalar belgilanmagan.');
   inside(none, 'Mos berilmaydi.');
   inside(none, 'Bloklangan berilmaydi.');
   const cells = ['violation', 'observed_clean', 'not_checked', 'out_of_scope'].map((state, i) => ({from: 'ofis', to: 'server', port: 445 + i, service: 'TCP/' + (445 + i), serviceHint: i ? null : 'SMB', state, reason: 'Sabab ' + state}));
@@ -189,7 +189,7 @@ test('matrix: no zones is said plainly; with cells each state is a word, and «M
   inside(html, 'TCP/445');
   inside(html, 'SMB');
   const empty = panels.matrixPanel(view({matrix: {zones: ['ofis'], cells: [], defined: true, compliant: {}, blocked: {}}}));
-  inside(empty, 'taqiqlangan yo‘nalish ko‘rsatilmagan');
+  inside(empty, 'Taqiqlangan yo‘nalish belgilanmagan.');
 });
 
 test('selection card rows: classification with its level and reasons, the links of the device, VLAN names; nothing for a missing node', () => {
@@ -223,7 +223,7 @@ test('an unknown classification is said once, as a word, not as a confidence chi
 
 test('a stored «Turi» next to an unknown class is explained as a stored value, not as a finding; a known class or no stored type adds no line', () => {
   const unknown = {id: 'a', role: 'unknown', roleLabel: 'Noma’lum', confidence: 'unknown', confidenceLabel: 'Noma’lum', reasons: ['Yetarli dalil yo‘q.']};
-  inside(panels.cardRows(view(), {...unknown, type: 'Switch'}), '<dt>«Turi» haqida</dt><dd>Yuqoridagi «Turi» yozuvda saqlangan qiymat; ARKON uni dalil asosidagi tasnif deb hisoblamaydi.</dd>');
+  inside(panels.cardRows(view(), {...unknown, type: 'Switch'}), '<dt>«Turi» haqida</dt><dd>«Turi» — saqlangan qiymat, dalil emas.</dd>');
   for (const type of ['Noma’lum', 'Boshqa', '', null, undefined, 5]) outside(panels.cardRows(view(), {...unknown, type}), '«Turi» haqida');
   outside(panels.cardRows(view(), {...unknown, role: 'switch', roleLabel: 'Switch', confidence: 'likely', confidenceLabel: 'Ehtimoliy', type: 'Switch'}), '«Turi» haqida');
   outside(panels.cardRows(view(), {...unknown, type: '<img src=x>'}), '<img', 'the stored type text itself is never repeated in the line');

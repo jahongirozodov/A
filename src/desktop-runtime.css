@@ -427,6 +427,9 @@ body.motion-off .topo-world.is-animated{transition:none}
 .inline-note{margin-left:8px;font-size:13px;color:var(--muted-foreground)}
 .table-panel .data-table td{white-space:nowrap}
 .table-panel .data-table td:first-child{white-space:normal}
+/* Findings: the title wraps so the action column fits at 1280 px without sideways scrolling. */
+.runtime-findings-table .data-table td:nth-child(2){white-space:normal;min-width:200px}
+#inventoryPanel .data-table td:nth-child(4),#inventoryPanel .data-table td:nth-child(5){white-space:normal;min-width:140px}
 .table-panel .data-table td{vertical-align:middle}
 .detail>.tabs{display:flex;width:max-content;max-width:100%;margin:0 auto 16px 0}
 .runtime-settings-tabs{flex-wrap:wrap;overflow-x:visible}

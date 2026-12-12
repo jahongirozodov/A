@@ -73,27 +73,25 @@
     /** Why a direction is not (fully) checked: the reasons the checks recorded, and what a read of the direction needs. Only directions with something to say are listed. */
     function notes(view) {
       var items = rows(view).filter(function (row) { return row.state === 'no_results' || arr(row.reasons).length || (row.state === 'imported'); });
-      if (!items.length) return '<p class="runtime-muted">Barcha yo‘nalishlar bo‘yicha natijalar bor va sabab yozilmagan.</p>';
+      if (!items.length) return '<p class="runtime-muted">Hamma yo‘nalishda natija bor.</p>';
       return '<div class="runtime-direction-notes">' + items.map(function (row) {
-        var why = row.state === 'no_results' ? '<p>Bu yo‘nalish bo‘yicha natija yo‘q: u tekshirilmagan. Bu «mos» degani emas.</p>' :
-          row.state === 'imported' ? '<p>Bu import qilingan natija: ARKON uni jonli tekshirmagan.</p>' : '';
+        var why = row.state === 'no_results' ? '<p>Natija yo‘q: tekshirilmagan, «mos» emas.</p>' :
+          row.state === 'imported' ? '<p>Import: jonli tekshirilmagan.</p>' : '';
         var reasons = arr(row.reasons).map(function (reason) { return '<li>' + esc(reason.text) + ' <span class="runtime-muted">(' + num(reason.count) + ' ta)</span></li>'; }).join('');
-        return '<section class="kv-group"><h3>' + esc(row.label) + '</h3>' + why + (reasons ? '<p class="runtime-muted">Tekshirilmagan natijalarning eng ko‘p uchragan sabablari:</p><ul>' + reasons + '</ul>' : '') +
+        return '<section class="kv-group"><h3>' + esc(row.label) + '</h3>' + why + (reasons ? '<p class="runtime-muted">Asosiy sabablar:</p><ul>' + reasons + '</ul>' : '') +
           (row.state === 'has_results' ? '' : '<p class="runtime-muted"><span>Kerak:</span> <span>' + esc(row.needs || '') + '</span></p>') + '</section>';
       }).join('') + '</div>';
     }
 
     function limits(view) {
-      return '<ul class="runtime-muted topo-limits">' + arr(view && view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>';
+      return '<details class="runtime-details"><summary>Cheklovlar</summary><ul class="runtime-muted topo-limits">' + arr(view && view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul></details>';
     }
 
     /** The whole page body for one loaded view. */
     function panel(view) {
-      return '<section class="panel" id="directionsPanel"><div class="runtime-section-head"><div><h2>Yo‘nalishlar bo‘yicha natija</h2>' +
-        '<p>Qamrov — bajarilgan tekshiruvlar ulushi. Muvofiqlik — faqat «mos» yoki «mos emas» aniq bo‘lganlardan hisoblanadi. Ikkalasi alohida.</p></div></div>' +
+      return '<section class="panel" id="directionsPanel"><p class="runtime-muted">Qamrov va muvofiqlik alohida hisoblanadi.</p>' +
         table(view) + limits(view) + '</section>' +
-        '<section class="panel" id="directionNotes"><div class="runtime-section-head"><div><h2>Nima uchun to‘liq tekshirilmadi</h2>' +
-        '<p>Sabablar tekshiruvlarning o‘zi yozgan matndan olingan; yangi sabab o‘ylab topilmaydi.</p></div></div>' + notes(view) + '</section>';
+        '<section class="panel" id="directionNotes"><div class="runtime-section-head"><div><h2>Tekshirilmagan sabablar</h2></div></div>' + notes(view) + '</section>';
     }
 
     /** How many check rows fall in each result group (``failed``, ``pass``, ``na``, ``other``) among the rows of the chosen direction, or among all rows when no direction is chosen.

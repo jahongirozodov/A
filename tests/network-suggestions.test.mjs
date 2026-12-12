@@ -55,7 +55,7 @@ test('one clear network pre-fills an empty field, says so, and only reads', asyn
   assert.equal(t.target.value, '192.168.1.0/24');
   assert.deepEqual(t.calls, ['/api/network/local']);
   assert.match(t.box.innerHTML, /avtomatik aniqlandi/);
-  assert.match(t.box.innerHTML, /audit o‘zi boshlanmaydi/);
+  assert.match(t.box.innerHTML, /Audit o‘zi boshlanmaydi/);
   assert.match(t.box.innerHTML, /data-real-action="use-network"/);
   assert.match(t.box.innerHTML, /192\.168\.1\.0\/24/);
   assert.match(t.box.innerHTML, /Wi-Fi · 254 ta manzil/);

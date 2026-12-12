@@ -12,10 +12,10 @@
   var KINDS = ['physical', 'logical', 'estimated', 'unknown'];
   var KIND_LABELS = {physical: 'Tasdiqlangan fizik', logical: 'Mantiqiy', estimated: 'Taxminiy', unknown: 'Noma’lum'};
   var KIND_HELP = {
-    physical: 'Ikkala qurilma ham bir-birini LLDP yoki CDP orqali e’lon qilgan. Xaritada qalin uzluksiz chiziq.',
-    logical: 'Marshrut yoki NVR kanali asosida. Xaritada uzun uzilishli chiziq.',
-    estimated: 'Faqat bir tomon e’lon qilgan yoki import fayli ko‘rsatgan: da’vo, fakt emas. Xaritada nuqtali chiziq.',
-    unknown: 'Qo‘shni nomi auditdagi birorta qurilmaga aniq mos kelmadi. Xaritada chizilmaydi, faqat ro‘yxatda.'
+    physical: 'Ikki tomon LLDP/CDP orqali tasdiqlagan.',
+    logical: 'Marshrut yoki NVR kanali asosida.',
+    estimated: 'Bir tomon yoki fayl aytgan: da’vo, fakt emas.',
+    unknown: 'Qo‘shni aniqlanmadi; xaritada yo‘q.'
   };
   var CERTAINTY_LABELS = {confirmed: 'tasdiqlangan', policy: 'siyosat', estimated: 'taxminiy'};
   var STATE_LABELS = {violation: 'Zid', observed_clean: 'Ochiq kuzatilmadi', not_checked: 'Tekshirilmagan', out_of_scope: 'Qamrovdan tashqari'};
@@ -172,12 +172,12 @@
         return ['<span class="lk-badge lk-' + kind + '"><i class="lk-sample lk-' + kind + '" aria-hidden="true"></i>' + esc(KIND_LABELS[kind]) + '</span>' + (link.directed ? '<br><span class="runtime-muted">A → B</span>' : ''),
           deviceButton(index, link.a), esc(link.portA || '—'), deviceButton(index, link.b), esc(link.portB || '—'), esc(link.basisText || ''), evidenceCell(link)];
       });
-      var empty = !all.length ? 'Bu auditda bog‘lanish dalili o‘qilmagan. Bog‘lanish LLDP/CDP jadvali (SNMPv3), NVR kanallari, marshrut jadvali yoki import qilingan bog‘lanishlar bo‘lsa ko‘rinadi.' :
+      var empty = !all.length ? 'Bog‘lanish dalili o‘qilmagan.' :
         'Tanlangan filtrga mos bog‘lanish yo‘q.';
       var more = rows.length > shown.length ? '<p class="runtime-muted topo-more">' + shown.length + ' / ' + rows.length + ' ko‘rsatilmoqda. ' + button('Yana ' + Math.min(PAGE, rows.length - shown.length) + ' ta ko‘rsatish', 'topo-more', '', 'secondary') + '</p>' : '';
       return '<section class="panel topo-links-panel" id="topoLinks"><div class="runtime-section-head"><div><h2>Dalili bor bog‘lanishlar</h2>' +
-        '<p>Faqat auditda o‘qilgan dalilga tayangan bog‘lanishlar. Ro‘yxatda yo‘q juftlik «ulanmagan» degani emas: u shunchaki ma’lum emas.</p></div></div>' +
-        '<ul class="topo-kind-help">' + KINDS.map(function (kind) { return '<li><span class="lk-badge lk-' + kind + '"><i class="lk-sample lk-' + kind + '" aria-hidden="true"></i>' + esc(KIND_LABELS[kind]) + '</span> ' + esc(KIND_HELP[kind]) + '</li>'; }).join('') + '</ul>' +
+        '<p>Ro‘yxatda yo‘q juftlik — noma’lum, «ulanmagan» emas.</p></div></div>' +
+        '<details class="runtime-details"><summary>Bog‘lanish turlari</summary><ul class="topo-kind-help">' + KINDS.map(function (kind) { return '<li><span class="lk-badge lk-' + kind + '"><i class="lk-sample lk-' + kind + '" aria-hidden="true"></i>' + esc(KIND_LABELS[kind]) + '</span> ' + esc(KIND_HELP[kind]) + '</li>'; }).join('') + '</ul></details>' +
         h.table(headers, body, empty) + more + limitsNote(view) + '</section>';
     }
 
@@ -187,23 +187,22 @@
       var note = [matrix.compliant, matrix.blocked].filter(function (item) { return item && item.reason; }).map(function (item) { return '<li>' + esc(item.reason) + '</li>'; }).join('');
       var body;
       if (!matrix.defined) {
-        body = '<p class="runtime-muted">Tashkilot siyosatida zonalar belgilanmagan, shuning uchun zonalararo matritsa tuzilmadi. Zonalar Sozlamalardagi «Segmentatsiya zonalari» maydonida kiritiladi.</p>';
+        body = '<p class="runtime-muted">Siyosatda zonalar belgilanmagan.</p>';
       } else if (!cells.length) {
-        body = '<p class="runtime-muted">Siyosatda zonalar bor, lekin taqiqlangan yo‘nalish ko‘rsatilmagan. Matritsada ko‘rsatiladigan narsa yo‘q.</p>';
+        body = '<p class="runtime-muted">Taqiqlangan yo‘nalish belgilanmagan.</p>';
       } else {
         body = h.table(['Qayerdan', 'Qayerga', 'Port', 'Holat', 'Sabab'], cells.map(function (cell) {
           return ['<span translate="no">' + esc(cell.from) + '</span>', '<span translate="no">' + esc(cell.to) + '</span>', '<span class="mono">' + esc(cell.service) + '</span>' + (cell.serviceHint ? ' <span class="runtime-muted">' + esc(cell.serviceHint) + '</span>' : ''),
             '<span class="status-badge ' + (STATE_BADGE[cell.state] || 'stopped') + '">' + esc(STATE_LABELS[cell.state] || cell.state) + '</span>', esc(cell.reason || '')];
         }), 'Yozuv topilmadi.');
       }
-      return '<section class="panel topo-matrix-panel" id="topoMatrix"><div class="runtime-section-head"><div><h2>Zonalararo matritsa (taqiqlangan portlar)</h2>' +
-        '<p>Tashkilot siyosatidagi taqiqlangan yo‘nalishlar va bu audit nuqtasidan kuzatilgan natija.</p></div></div>' + body + (note ? '<ul class="runtime-muted topo-matrix-note">' + note + '</ul>' : '') + '</section>';
+      return '<section class="panel topo-matrix-panel" id="topoMatrix"><div class="runtime-section-head"><div><h2>Zonalararo taqiqlar</h2></div></div>' + body + (note ? '<ul class="runtime-muted topo-matrix-note">' + note + '</ul>' : '') + '</section>';
     }
 
     /** What the server says it cannot know, as the footer note of the links panel. */
     function limitsNote(view) {
       var items = arr(view && view.limits);
-      return items.length ? '<ul class="runtime-muted topo-limits">' + items.map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>' : '';
+      return items.length ? '<details class="runtime-details"><summary>Cheklovlar</summary><ul class="runtime-muted topo-limits">' + items.map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul></details>' : '';
     }
 
     /** The links and VLAN rows of a device (shared by the map card and the inventory card). */
@@ -238,7 +237,7 @@
       if (reasons.length) rows += '<div><dt>Sabab</dt><dd><ul class="topo-reasons">' + reasons.map(function (reason) { return '<li>' + esc(reason) + '</li>'; }).join('') + '</ul></dd></div>';
       // The stored «Turi» above the card is a value kept on the record (an import or an operator wrote it); it is not an evidence-based class while the class is unknown.
       var stored = typeof node.type === 'string' && node.type && node.type !== 'Noma’lum' && node.type !== 'Boshqa';
-      if (node.role === 'unknown' && stored) rows += '<div><dt>«Turi» haqida</dt><dd>Yuqoridagi «Turi» yozuvda saqlangan qiymat; ARKON uni dalil asosidagi tasnif deb hisoblamaydi.</dd></div>';
+      if (node.role === 'unknown' && stored) rows += '<div><dt>«Turi» haqida</dt><dd>«Turi» — saqlangan qiymat, dalil emas.</dd></div>';
       rows += linkRows(view, node);
       return rows;
     }

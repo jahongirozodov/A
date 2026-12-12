@@ -751,10 +751,10 @@ class AuditEngine:
             self._module_failed(device, "AUTHENTICATED")
         else:
             device["checks"].append(check("AUTH-NOT-CONFIGURED", "Ichki konfiguratsiya auditi", "not_checked",
-                reason="Bu IP uchun mos scope ichidagi hisob tanlanmagan."))
+                reason="Bu IP uchun doiraga mos hisob tanlanmagan."))
             if device.get("responsive"):
                 device["status"] = "limited"
-                device["coverageReason"] = "Tarmoq kuzatuvlari bajarildi; mos scope ichidagi hisob tanlanmagani sababli ichki konfiguratsiya tekshirilmadi."
+                device["coverageReason"] = "Tarmoq kuzatuvlari bajarildi; doiraga mos hisob yo‘qligi sababli ichki konfiguratsiya tekshirilmadi."
         for item in device["findings"]:
             item["deviceId"], item["device"], item["ip"] = device["id"], device["name"], device["ip"]
         self._correlate_neighbor(run, device)

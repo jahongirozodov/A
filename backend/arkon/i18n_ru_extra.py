@@ -974,6 +974,7 @@ RU = {
     "{0}: Tarmoq va dalil qaytargan autentifikatsiyali tekshiruvlar bajarildi; qamrov tekshiruvlar ro‘yxatida ko‘rsatilgan.": "{0}: Выполнены сетевые проверки и проверки с аутентификацией, вернувшие доказательства; охват показан в списке проверок.",
     "{0}: Tanlangan tekshiruvlarning bir qismi ruxsat, connector yoki ulanish cheklovi sabab bajarilmadi.": "{0}: Часть выбранных проверок не выполнена из-за ограничения доступа, коннектора или подключения.",
     "{0}: Tarmoq kuzatuvlari bajarildi; mos scope ichidagi hisob tanlanmagani sababli ichki konfiguratsiya tekshirilmadi.": "{0}: Сетевые наблюдения выполнены; внутренняя конфигурация не проверялась, так как учётная запись из подходящей области проверки не выбрана.",
+    "{0}: Tarmoq kuzatuvlari bajarildi; doiraga mos hisob yo‘qligi sababli ichki konfiguratsiya tekshirilmadi.": "{0}: Сетевые наблюдения выполнены; внутренняя конфигурация не проверялась, так как учётная запись из подходящей области проверки не выбрана.",
     "{0}: Modullardan biri kutilmagan xato bilan to‘xtadi; uning nazoratlari baholanmadi. Tekshiruvlar ro‘yxatida ko‘rsatilgan.": "{0}: Один из модулей остановлен неожиданной ошибкой; его контроли не оценены. Это показано в списке проверок.",
     "{0}: Tekshiruv moduli xato bilan yakunlandi; boshqa IP tekshiruvlari davom etadi.": "{0}: Модуль проверки завершился с ошибкой; проверки других IP продолжаются.",
     "Hisob bilan tekshiruv moduli": "Модуль проверок с учётной записью",

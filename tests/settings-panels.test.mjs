@@ -37,7 +37,7 @@ test('SET-01: only the available language is offered and no other is faked', () 
   inside(html, '<option value="dark" selected>');
   inside(html, 'name="notify-auditFinished" checked');
   outside(html, 'name="notify-knowledgeStale" checked');
-  inside(html, 'doim ko‘rinadi');
+  inside(html, 'Ogohlantirishlar doim ko‘rinadi.');
 });
 
 test('SET-01: preferences are read back from the form and applied', () => {
@@ -67,8 +67,8 @@ test('SET-03: the interface list is a read-only select with an automatic choice;
   outside(html, 'value="127.0.0.1"');
   outside(html, 'value="fe80::1"');
   inside(html, 'o‘chiq');
-  inside(html, 'operatsion tizimning tarmoq sozlamalarini o‘zgartirmaydi');
-  inside(html, 'WinRM/CIM');
+  inside(html, 'ARKON tizim sozlamalarini o‘zgartirmaydi');
+  inside(html, 'WinRM, Nuclei va IPv6 bu tanlovga bo‘ysunmaydi.');
   inside(html, 'Nuclei');
   inside(html, 'IPv6');
 });
@@ -78,7 +78,7 @@ test('SET-03: a saved choice that disappeared is shown as missing and never sile
   const html = panels.interfacePanel({listing: gone, admin: true});
   inside(html, 'value="203.0.113.5" selected');
   inside(html, 'topilmadi');
-  inside(html, 'Auditlar shu holatda boshlanmaydi');
+  inside(html, 'Audit boshlanmaydi: boshqasini yoki «Avtomatik»ni tanlang.');
   const unreadable = panels.interfacePanel({listing: {available: false, interfaces: [], message: 'o‘qib bo‘lmadi', selected: null}, admin: true});
   inside(unreadable, 'o‘qib bo‘lmadi');
   inside(panels.interfacePanel({listing, admin: false}), '<fieldset disabled>');
@@ -94,7 +94,7 @@ test('SET-08: only the account kinds the probe can test get a Tekshirish form; t
   inside(html, 'data-id="c1"');
   inside(html, 'id="testTarget" name="testTarget" value="" required');
   inside(html, 'name="testConfirmed" required');
-  inside(html, 'hech narsa yozilmaydi');
+  inside(html, 'Faqat o‘qiladi, natija saqlanmaydi.');
   inside(html, '192.0.2.0/24');
   outside(html, 'password');
 });
@@ -326,7 +326,7 @@ test('SET-09: an old version can be read whole: every section with its name, lon
   const record = {version: 2, at: '2026-12-01T10:00:00Z', by: 'admin', reason: 'muddat', sha256: 'a'.repeat(64),
     policy: {version: 2, windowsPolicy: {passwordMinLength: 12}, notes: '<img src=x onerror=alert(1)>', riskSettings: {epssStaleAfterDays: 30}, long: 'x'.repeat(4000)}};
   const html = panels.versionView(record, {windowsPolicy: 'Windows siyosati', riskSettings: 'Xavf dvigateli sozlamalari'});
-  for (const text of ['Versiya <strong>2</strong>', '2026-12-01 10:00', 'Windows siyosati', 'Xavf dvigateli sozlamalari', '{&quot;passwordMinLength&quot;:12}', 'qisqartirildi', '«Tiklash»']) inside(html, text);
+  for (const text of ['Versiya <strong>2</strong>', '2026-12-01 10:00', 'Windows siyosati', 'Xavf dvigateli sozlamalari', '{&quot;passwordMinLength&quot;:12}', 'qisqartirildi', 'SHA-256: <code>']) inside(html, text);
   outside(html, '<img');
   outside(html, '<input');
   outside(html, 'x'.repeat(1600));
@@ -339,7 +339,7 @@ const preview = {mode: 'fill_missing', willChange: true, counts: {add: 2, keep: 
 
 test('SET-10: baselines are described as starting points, never as certified, and preview rows say what would happen', () => {
   const html = panels.baselinesPanel({items: [baseline], problems: []});
-  inside(html, 'CIS yoki boshqa tashkilot sertifikati emas');
+  inside(html, 'CIS sertifikati emas');
   inside(html, 'data-real-action="baseline-open" data-id="windows"');
   const view = panels.baselinePreview(baseline, preview, [{id: 'fill_missing', label: 'Faqat yo‘q maydonlarni to‘ldirish'}, {id: 'replace_fields', label: 'Almashtirish'}], true);
   for (const text of ['CIS sertifikati emas.', 'windowsPolicy.passwordMinLength', 'Qo‘shiladi', 'Joriysi saqlanadi', 'Windows siyosati', 'Uzunroq parol', 'Yangi versiya sifatida qo‘llash']) inside(view, text);
@@ -378,7 +378,7 @@ const software = {value: {mode: 'deny_only', entries: [
 
 test('SET-11: three lists, owner and expiry visible, an expired special permission is marked, nothing is shown as allowed by omission', () => {
   const html = panels.softwarePanel(software, true);
-  for (const text of ['Taqiqlangan (1)', 'Ruxsat etilgan (1)', 'Maxsus ruxsatli (1)', 'uTorrent', 'Mas’ul: Aliyev', 'Muddati tugagan', '192.0.2.5', 'Ro‘yxatga kirmagan dastur ruxsat etilgan deb hisoblanmaydi']) inside(html, text);
+  for (const text of ['Taqiqlangan (1)', 'Ruxsat etilgan (1)', 'Maxsus ruxsatli (1)', 'uTorrent', 'Mas’ul: Aliyev', 'Muddati tugagan', '192.0.2.5', 'Ro‘yxatda yo‘q dastur ruxsatli hisoblanmaydi.']) inside(html, text);
   inside(html, 'data-real-action="software-remove" data-id="pro-torrent"');
   inside(html, '<option value="deny_only" selected>');
   const viewer = panels.softwarePanel(software, false);
@@ -403,8 +403,8 @@ test('SET-11: a new entry gets a readable unique identifier and the special-only
   inside(form, 'id="softwareSpecial" hidden');
   inside(form, 'data-real-change="software-list"');
   // The backend matches the whole name, or the beginning when the pattern ends in one «*»: the hint must say exactly that, never "a part of the name".
-  inside(form, 'Nom to‘liq yozilishi kerak');
-  inside(form, 'oxiriga bitta «*» qo‘ying, masalan «TeamViewer*»');
+  inside(form, 'To‘liq nom; boshi bo‘yicha: «TeamViewer*».');
+  inside(form, '«TeamViewer*»');
   outside(form, 'bir qismi ham mos keladi');
   outside(form, 'belgisi ishlatilmaydi');
 });
@@ -420,7 +420,7 @@ test('SET-12: exceptions show object, reason, owner, expiry and state; only acti
   outside(panels.exceptionsPanel({items, admin: false, canRevoke: false}), 'exception-add');
   inside(panels.exceptionsPanel({items: [], admin: true, canRevoke: true}), 'Istisno qo‘shilmagan');
   const form = panels.exceptionForm({maxDays: 730});
-  for (const text of ['730 kunga', 'id="exceptionCheck"', 'id="exceptionOwner"', 'id="exceptionExpires"', 'minlength="5"']) inside(form, text);
+  for (const text of ['Ko‘pi bilan 730 kun.', 'id="exceptionCheck"', 'id="exceptionOwner"', 'id="exceptionExpires"', 'minlength="5"']) inside(form, text);
   inside(panels.revokeForm('e1'), 'data-id="e1"');
   inside(panels.holdReleaseForm('AUD-1'), 'AUD-1');
 });

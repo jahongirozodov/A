@@ -82,7 +82,7 @@ test('the credential form offers only the allowed Windows methods, Negotiate che
   assert.doesNotMatch(sandbox().api2.sshConnectionFields(), refused);
   assert.match(html, /Basic, Digest, CredSSP va shifrlanmagan HTTP hech qachon ishlatilmaydi/);
   assert.match(sandbox().api2.sshConnectionFields(), /Klaviatura-interaktiv, SSH agent va autentifikatsiyasiz kirish hech qachon ishlatilmaydi/);
-  assert.match(source, /Active Directory hisobi har doim domen hisobi bo‘lib, tekshirilgan LDAPS orqali ulanadi/);
+  assert.match(source, /Domen hisobi, faqat tekshirilgan LDAPS orqali/);
 });
 
 test('the saved account sends the allowed methods, HTTPS only for Windows and the account type only when chosen', () => {

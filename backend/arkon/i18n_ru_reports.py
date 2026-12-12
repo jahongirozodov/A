@@ -351,6 +351,7 @@ RU = {
     "Bitta dalil manbasi; birlashtirilmagan.": "Один источник доказательств; не объединено.",
     "Boshqa / noma’lum": "Прочее / неизвестно",
     "Bu IP uchun mos scope ichidagi hisob tanlanmagan.": "Для этого IP не выбрана учётная запись из подходящей области.",
+    "Bu IP uchun doiraga mos hisob tanlanmagan.": "Для этого IP не выбрана учётная запись из подходящей области.",
     "Daraja": "Уровень",
     "Darajalar ikkala auditda saqlangan baholardan olingan, qayta hisoblanmagan.": "Уровни взяты из оценок, сохранённых в обоих аудитах, и не пересчитывались.",
     "Disklar va shifrlash": "Диски и шифрование",

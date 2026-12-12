@@ -10,9 +10,9 @@
   var STATE_ORDER = ['compliant', 'finding', 'not_checked', 'not_applicable'];
   var STATE_LABELS = {compliant: 'Mos', finding: 'Zid', not_checked: 'Tekshirilmagan', not_applicable: 'Tatbiq etilmaydi'};
   var STATE_BADGE = {compliant: 'complete', finding: 'paused', not_checked: 'stopped', not_applicable: 'stopped'};
-  var STATE_HELP = {compliant: 'Bog‘langan barcha tekshiruvlar o‘tdi.', finding: 'Kamida bitta bog‘langan tekshiruv kamchilik topdi.',
-                    not_checked: 'Natija noma’lum: tekshiruv bajarilmagan, ruxsat yo‘q, dalil to‘liq emas yoki band hech narsaga bog‘lanmagan. «Mos» deb sanalmaydi.',
-                    not_applicable: 'Tashkilot bu bandni o‘ziga tegishli emas deb belgilagan.'};
+  var STATE_HELP = {compliant: 'Hamma tekshiruv o‘tdi.', finding: 'Kamchilik topildi.',
+                    not_checked: 'Natija noma’lum, «mos» emas.',
+                    not_applicable: 'Tegishli emas deb belgilangan.'};
   var JOB_BADGE = {running: 'running', ok: 'complete', partial: 'paused', failed: 'paused', disabled: 'stopped', none: 'stopped'};
   var PREVIEW_MARKING = '__template__';
 
@@ -119,24 +119,24 @@
       var catalogue = model.catalogue || {}, opts = model.opts, rows = sectionRows(catalogue, model.type, opts.custom);
       var markings = [[PREVIEW_MARKING, 'Shablondagi belgi' + (opts.templateMarking ? ' («' + opts.templateMarking + '»)' : ' (belgi yo‘q)')], ['', 'Belgisiz']].concat(arr(catalogue.markings).map(function (item) { return [item, item]; }));
       var mandatory = arr(catalogue.mandatory).map(function (item) {
-        return '<li class="runtime-locked">' + check('locked-' + item.key, item.label, true, ' disabled', 'Majburiy: hisobotdan olib tashlab bo‘lmaydi') + '</li>';
+        return '<li class="runtime-locked">' + check('locked-' + item.key, item.label, true, ' disabled', 'Majburiy') + '</li>';
       }).join('');
       var content = model.type === 'risk_register'
-        ? note('Xavf registri hisoboti o‘zining qat’iy tuzilishiga ega; bu turda bo‘limlarni tanlab bo‘lmaydi.')
+        ? note('Bu turda bo‘limlar tanlanmaydi.')
         : '<ol class="runtime-section-list">' + rows.map(function (row, index) {
           return '<li class="runtime-section-item">' + check('section-' + row.key, row.label, row.on, ' data-real-change="report-section" data-key="' + esc(row.key) + '"') +
             '<span class="runtime-section-move">' + h.button('Yuqoriga', 'report-section-up', h.attr('key', row.key) + h.attr('focus-key', 'sec-up-' + row.key) + (index === 0 ? ' disabled' : '') + ' aria-label="' + esc(row.label + ' bo‘limini yuqoriga ko‘chirish') + '"', 'text-button') +
             h.button('Pastga', 'report-section-down', h.attr('key', row.key) + h.attr('focus-key', 'sec-down-' + row.key) + (index === rows.length - 1 ? ' disabled' : '') + ' aria-label="' + esc(row.label + ' bo‘limini pastga ko‘chirish') + '"', 'text-button') + '</span></li>';
         }).join('') + '</ol>' + (opts.custom ? actions([h.button('Bu tur uchun odatdagi tartibga qaytish', 'report-sections-reset', '', 'text-button')]) : '');
       var versions = arr(model.versions);
-      var versionField = versions.length ? h.field('Normativ katalog versiyasi', 'reportComplianceVersion', h.select('reportComplianceVersion', [['', 'Audit baholangan versiya (odatda)']].concat(versions.map(function (item) { return [String(item.version), 'v' + item.version + ' · ' + dateOnly(item.savedAt || item.createdAt || item.at)]; })), String(opts.complianceVersion || ''), ' data-real-change="report-opt" data-opt="complianceVersion"'), 'Muvofiqlik qismi shu versiya bo‘yicha qayta hisoblanadi; saqlangan audit o‘zgarmaydi.') : '';
-      return '<details class="runtime-details" id="reportOptions"' + (model.open ? ' open' : '') + '><summary>Qo‘shimcha sozlamalar: bo‘limlar, maxfiylik belgisi, niqoblash</summary>' +
-        h.group('Bo‘limlar va tartib', '<p class="runtime-muted">Hisobotga kiradigan bo‘limlarni va ularning tartibini tanlang. Quyidagi besh bo‘lim har doim hisobotda bo‘ladi.</p><ul class="runtime-check-grid runtime-locked-list">' + mandatory + '</ul>' + content) +
-        h.group('Maxfiylik belgisi', '<div class="runtime-form-grid">' + h.field('Belgi', 'reportMarking', h.select('reportMarking', markings, opts.marking, ' data-real-change="report-opt" data-opt="marking"'), 'Belgi hisobotning har bir sahifasida yoki sarlavhasida chiqadi.') +
+      var versionField = versions.length ? h.field('Normativ katalog versiyasi', 'reportComplianceVersion', h.select('reportComplianceVersion', [['', 'Audit baholangan versiya (odatda)']].concat(versions.map(function (item) { return [String(item.version), 'v' + item.version + ' · ' + dateOnly(item.savedAt || item.createdAt || item.at)]; })), String(opts.complianceVersion || ''), ' data-real-change="report-opt" data-opt="complianceVersion"'), '') : '';
+      return '<details class="runtime-details" id="reportOptions"' + (model.open ? ' open' : '') + '><summary>Qo‘shimcha sozlamalar</summary>' +
+        h.group('Bo‘limlar va tartib', '<ul class="runtime-check-grid runtime-locked-list">' + mandatory + '</ul>' + content) +
+        h.group('Maxfiylik belgisi', '<div class="runtime-form-grid">' + h.field('Belgi', 'reportMarking', h.select('reportMarking', markings, opts.marking, ' data-real-change="report-opt" data-opt="marking"'), '') +
           h.field('Izoh', 'reportNotice', h.input('reportNotice', opts.notice || '', ' maxlength="' + esc(catalogue.noticeMax || 300) + '" data-real-change="report-opt" data-opt="notice" placeholder="Masalan: Faqat ichki foydalanish uchun"')) + '</div>' + versionField) +
-        h.group('Niqoblash', '<p class="runtime-muted">Tanlangan ma’lumotlar hisobotda taxallus bilan almashtiriladi (IP-001, HOST-001, USER-001). Hisob parollari va kalitlar hisobotga hech qachon kiritilmaydi.</p><div class="runtime-check-grid">' +
+        h.group('Niqoblash', '<p class="runtime-muted">Parol va kalitlar hech qachon kirmaydi.</p><div class="runtime-check-grid">' +
           arr(catalogue.masking).map(function (item) { return check('mask-' + item.key, item.label, opts.mask && opts.mask[item.key] === true, ' data-real-change="report-mask" data-key="' + esc(item.key) + '"'); }).join('') + '</div>' +
-          note('Niqoblash audit maydonlari va IPv4 shakli bo‘yicha ishlaydi: erkin matn ichidagi boshqa nomlar topilmasligi mumkin. Tashqariga berishdan oldin hisobotni ko‘zdan kechiring.')) + '</details>';
+          note('Erkin matndagi nomlar niqoblanmasligi mumkin.')) + '</details>';
     }
 
     // REP-01: the automatic report ------------------------------------------------------------------------------------------
@@ -149,11 +149,11 @@
                 item.version ? 'v' + esc(item.version) : '—', esc(item.error || '—')];
       });
       var running = job.state === 'running';
-      return '<section class="panel" id="reportJob"><div class="runtime-section-head"><div><h2>Avtomatik hisobot</h2><p>Audit tugagach (yakunlangan, to‘xtatilgan yoki xatolik bilan) shablondagi hisobotlar to‘plami shu kompyuterda avtomatik tayyorlanadi va xeshi bilan saqlanadi.</p></div>' +
-        '<div class="runtime-head-actions">' + badge(tone, job.stateLabel || job.state) + (model.canRun && !running ? h.button('To‘plamni qayta tayyorlash', 'report-set', '', '') : '') + h.button(h.glyph('refresh') + 'Yangilash', 'report-refresh', '', '') + '</div></div>' +
+      return '<section class="panel" id="reportJob"><div class="runtime-section-head"><div><h2>Avtomatik hisobot</h2></div>' +
+        '<div class="runtime-head-actions">' + badge(tone, job.stateLabel || job.state) + (model.canRun && !running ? h.button('Qayta tayyorlash', 'report-set', '', '') : '') + h.button(h.glyph('refresh') + 'Yangilash', 'report-refresh', '', '') + '</div></div>' +
         (job.note ? h.banner(job.note, job.state === 'failed' || job.state === 'partial' ? 'warn' : '') : '') +
         (rows.length ? h.table(['Hisobot turi', 'Format', 'Holat', 'Versiya', 'Izoh'], rows, '') : '') +
-        (job.state === 'none' ? note('Bu audit uchun avtomatik hisobot hali tayyorlanmagan (u audit tugaganda tayyorlanadi).') : '') +
+        (job.state === 'none' ? note('Avtomatik hisobot hali yo‘q.') : '') +
         (job.finishedAt ? note('Tugagan vaqt: ' + dateTime(job.finishedAt) + (job.trigger === 'manual' ? ' · qo‘lda ishga tushirilgan' : '')) : '') + '</section>';
     }
 
@@ -181,8 +181,8 @@
                   (model.canApprove ? (item.approved ? h.button('Tasdiqni bekor qilish', 'copy-revoke', h.attr('id', item.id), 'text-button runtime-danger-text') : h.button('Tasdiqlash', 'copy-approve', h.attr('id', item.id), 'text-button')) : '') + '</div>'];
       });
       var storage = data.storage || {};
-      return '<section class="panel" id="reportCopies"><div class="runtime-section-head"><div><h2>Saqlangan hisobotlar</h2><p>Har bir yaratilgan hisobot o‘zgarmas versiya sifatida saqlanadi. Qayta yaratish yangi versiya beradi; eskisi o‘zgarmaydi.</p></div></div>' +
-        h.table(['Hisobot', 'Yaratilgan', 'SHA-256', 'Imzo', 'Tasdiq', ''], rows, 'Bu audit uchun saqlangan hisobot yo‘q. Yuqoridagi tugma bilan hisobot yarating.') +
+      return '<section class="panel" id="reportCopies"><div class="runtime-section-head"><div><h2>Saqlangan hisobotlar</h2></div></div>' +
+        h.table(['Hisobot', 'Yaratilgan', 'SHA-256', 'Imzo', 'Tasdiq', ''], rows, 'Saqlangan hisobot yo‘q.') +
         (storage.bytes != null ? note('Hisobotlar uchun band joy: ' + size(storage.bytes) + (storage.limitBytes ? ' / ' + size(storage.limitBytes) : '') + '. Joy tugasa yangi hisobot rad etiladi va sababi yoziladi.') : '') + '</section>';
     }
 
@@ -191,16 +191,16 @@
       var signature = result && result.signature, label = {valid: 'Imzo to‘g‘ri', invalid: 'Imzo YAROQSIZ', not_signed: 'Imzolanmagan'}[signature] || '—';
       return '<p>' + (result && result.valid ? badge('complete', 'Yaxlitlik tasdiqlandi') : badge('paused', 'Yaxlitlik tasdiqlanmadi')) + ' ' + badge(signature === 'valid' ? 'complete' : signature === 'invalid' ? 'paused' : 'stopped', label) + '</p>' +
         '<ul class="runtime-list">' + checks.map(function (item) { return '<li>' + esc((item.name === 'signature' && signature === 'not_signed' ? 'Imzo holati: ' : item.ok ? 'O‘tdi: ' : 'O‘tmadi: ') + (item.text || item.name)) + '</li>'; }).join('') + '</ul>' +
-        (signature === 'not_signed' ? note('Bu hisobot imzolanmagan: xesh faqat fayl o‘zgarmaganini ko‘rsatadi, muallifni isbotlamaydi.') : '') +
-        (signature === 'valid' ? note('Imzo faqat shu ARKON o‘rnatilmasining kaliti bilan tuzilganini ko‘rsatadi; bu sertifikat emas.') : '');
+        (signature === 'not_signed' ? note('Imzosiz: xesh muallifni isbotlamaydi.') : '') +
+        (signature === 'valid' ? note('Imzo sertifikat emas.') : '');
     }
 
     function approveForm(item) {
-      return '<p>«' + esc(item.typeLabel || item.type) + ' · ' + esc(String(item.format || '').toUpperCase()) + ' · v' + esc(item.version) + '» hisoboti tasdiqlanadi. Tasdiq faylning SHA-256 qiymatiga bog‘lanadi va hisobotni o‘zgartirmaydi.</p>' +
+      return '<p>«' + esc(item.typeLabel || item.type) + ' · ' + esc(String(item.format || '').toUpperCase()) + ' · v' + esc(item.version) + '» hisoboti tasdiqlanadi.</p>' +
         '<form data-real-form="copy-approve"' + h.attr('id', item.id) + '>' + h.field('Izoh · ixtiyoriy', 'approveComment', h.textarea('approveComment', '', ' rows="2" maxlength="300"'), 'Ko‘pi bilan 300 belgi.') + h.formError() + h.formButtons('Tasdiqlash') + '</form>';
     }
     function revokeForm(item) {
-      return '<p>Tasdiq bekor qilinadi; yozuv tarixda qoladi. Hisobot faylining o‘zi o‘zgarmaydi.</p><form data-real-form="copy-revoke"' + h.attr('id', item.id) + '>' +
+      return '<p>Tasdiq bekor qilinadi; yozuv tarixda qoladi.</p><form data-real-form="copy-revoke"' + h.attr('id', item.id) + '>' +
         h.field('Bekor qilish sababi', 'revokeReason', h.textarea('revokeReason', '', ' rows="2" required minlength="5" maxlength="300"'), '5–300 belgi.') + h.formError() + h.formButtons('Tasdiqni bekor qilish', true, true) + '</form>';
     }
 
@@ -221,32 +221,32 @@
         return [esc(dateTime(item.at)), esc(item.by || '—'), esc(copyName(item)), esc(exportChannelLabel(item.channel)),
                 item.approvedAtExport ? badge('complete', 'Tasdiqlangan', 'approval') : badge('stopped', 'Tasdiqlanmagan', 'approval'), '<code class="mono">' + esc(short(item.sha256)) + '</code>'];
       });
-      return '<section class="panel" id="reportHistory"><div class="runtime-section-head"><div><h2>Tasdiq va eksport tarixi</h2><p>Kim qaysi versiyani qachon tasdiqlagan va hisobotlar qaysi yo‘l bilan chiqarilgan. Har bir eksport amallar jurnaliga ham yoziladi.</p></div></div>' +
+      return '<section class="panel" id="reportHistory"><div class="runtime-section-head"><div><h2>Tasdiq va yuklab olish tarixi</h2></div></div>' +
         '<h3>Tasdiqlar</h3>' + h.table(['Holat', 'Hisobot', 'Kim', 'Qachon', 'Izoh', 'SHA-256'], approvalRows, 'Hali hech bir hisobot tasdiqlanmagan.') +
         '<h3>Eksportlar</h3>' + h.table(['Qachon', 'Kim', 'Hisobot', 'Yo‘l', 'Tasdiq holati', 'SHA-256'], exportRows, 'Bu auditning hisobotlari hali chiqarilmagan.') +
-        (exports_.length > 100 ? note('Eng so‘nggi 100 ta eksport ko‘rsatildi; to‘liq ro‘yxat amallar jurnalida.') : '') + '</section>';
+        (exports_.length > 100 ? note('Oxirgi 100 tasi; qolgani jurnalda.') : '') + '</section>';
     }
 
     // REP-17: the optional signing key --------------------------------------------------------------------------------------
     function signingPanel(state, admin) {
       var configured = state && state.configured;
-      return '<section class="panel" id="reportSigning"><div class="runtime-section-head"><div><h2>Elektron imzo kaliti</h2><p>Ixtiyoriy. Kalit sozlangan bo‘lsa, hisobotlarning yaxlitlik ko‘rsatmasi shu kompyuterdagi kalit bilan imzolanadi.</p></div>' +
+      return '<section class="panel" id="reportSigning"><div class="runtime-section-head"><div><h2>Imzo kaliti</h2></div>' +
         '<div class="runtime-head-actions">' + badge(configured ? 'complete' : 'stopped', configured ? 'Sozlangan' : 'Sozlanmagan') + '</div></div>' +
         (configured ? '<dl class="runtime-kv"><div><dt>Algoritm</dt><dd>' + esc(state.algorithm || '—') + '</dd></div><div><dt>Barmoq izi (SHA-256)</dt><dd class="mono">' + esc(state.fingerprint || '—') + '</dd></div><div><dt>Yaratilgan</dt><dd>' + esc(dateTime(state.createdAt)) + ' · ' + esc(state.createdBy || '—') + '</dd></div></dl>' :
-          h.banner(state && state.reason || 'Imzo kaliti sozlanmagan: hisobotlar «Imzolanmagan» deb belgilanadi.')) +
-        note('Imzo sertifikat emas va muallifning shaxsini tasdiqlamaydi: u faqat hisobot shu ARKON o‘rnatilmasining kaliti bilan tuzilganini ko‘rsatadi. Maxfiy kalit hech qachon ko‘rsatilmaydi va hisobotga kirmaydi.') +
+          h.banner(state && state.reason || 'Kalit yo‘q: hisobotlar imzosiz.')) +
+        note('Imzo sertifikat emas. Maxfiy kalit ko‘rsatilmaydi.') +
         (admin ? actions(configured ? [h.button('Kalitni o‘chirish', 'signing-remove', '', 'text-button runtime-danger-text')] : [h.button('Imzo kalitini yaratish', 'signing-generate', '', 'primary')]) : (configured ? '' : note('Kalitni administrator sozlaydi.'))) + '</section>';
     }
 
     // REP-05, 15: the compliance of one audit, four states, coverage and compliance apart -----------------------------------
     function complianceView(result, model) {
       if (!result || !result.summary) {
-        return '<section class="panel"><div class="runtime-section-head"><div><h2>Normativ hujjatlar bo‘yicha muvofiqlik</h2></div></div>' + h.banner('Bu audit normativ katalog bo‘yicha baholanmagan yoki katalogda bandlar yo‘q. Muvofiqlik foizi hisoblanmaydi; qamrov va muvofiqlik alohida ko‘rsatiladi.') + '</section>';
+        return '<section class="panel"><div class="runtime-section-head"><div><h2>Normativ muvofiqlik</h2></div></div>' + h.banner('Normativ katalog bo‘yicha baholanmagan.') + '</section>';
       }
       var counts = stateCounts(result), summary = result.summary;
       var stats = '<div class="runtime-stat-row">' + STATE_ORDER.map(function (key) { return '<div><span>' + esc(STATE_LABELS[key]) + '</span><strong>' + esc(counts[key]) + '</strong></div>'; }).join('') + '</div>';
-      var split = '<dl class="runtime-kv"><div><dt>Normativ qamrov (natijasi aniq / tatbiq etiladigan bandlar)</dt><dd>' + esc(percentText(summary.coveragePercent)) + ' · ' + esc(summary.known) + ' / ' + esc(summary.applicable) + '</dd></div>' +
-        '<div><dt>Muvofiqlik (mos / natijasi aniq bandlar)</dt><dd>' + esc(percentText(summary.compliancePercent)) + '</dd></div>' +
+      var split = '<dl class="runtime-kv"><div><dt>Qamrov (aniq / tegishli)</dt><dd>' + esc(percentText(summary.coveragePercent)) + ' · ' + esc(summary.known) + ' / ' + esc(summary.applicable) + '</dd></div>' +
+        '<div><dt>Muvofiqlik (mos / aniq)</dt><dd>' + esc(percentText(summary.compliancePercent)) + '</dd></div>' +
         '<div><dt>Noma’lum bandlar</dt><dd>' + esc(summary.unknown) + ' ta · «Mos» deb sanalmaydi</dd></div>' +
         '<div><dt>Avtomatik / qo‘lda baholangan</dt><dd>' + esc(summary.automatic && summary.automatic.total) + ' / ' + esc(summary.manual && summary.manual.total) + '</dd></div></dl>';
       var docRows = arr(summary.documents).map(function (item) {
@@ -258,10 +258,10 @@
         return ['<strong>' + esc(item.id) + '</strong><small class="runtime-cell-note">' + esc(item.title) + '</small>', esc([item.documentName || item.documentId, item.clause].filter(Boolean).join(' · ') || '—'),
                 badge(STATE_BADGE[item.status] || 'stopped', item.stateLabel || STATE_LABELS[item.status] || item.status) + '<small class="runtime-cell-note">' + esc(item.origin === 'manual' ? 'Qo‘lda baho' : 'Tekshiruv natijasi bo‘yicha') + '</small>', esc(item.reason || '—')];
       });
-      var versionSelect = arr(model && model.versions).length ? '<div class="runtime-toolbar">' + h.field('Katalog versiyasi', 'complianceVersion', h.select('complianceVersion', [['', 'Audit baholangan versiya']].concat(arr(model.versions).map(function (item) { return [String(item.version), 'v' + item.version + ' · ' + dateOnly(item.savedAt || item.createdAt || item.at)]; })), String(model.chosen || ''), ' data-real-change="compliance-version"'), 'Tanlangan versiya bo‘yicha qayta hisoblanadi; saqlangan natija o‘zgarmaydi.') + '</div>' : '';
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Normativ hujjatlar bo‘yicha muvofiqlik</h2><p>Katalog versiyasi ' + esc(result.version || '—') + (result.sha256 ? ' · SHA-256 ' + esc(short(result.sha256)) : '') + (result.recomputed ? ' · qayta hisoblangan ko‘rinish' : '') + '</p></div></div>' + versionSelect +
+      var versionSelect = arr(model && model.versions).length ? '<div class="runtime-toolbar">' + h.field('Katalog versiyasi', 'complianceVersion', h.select('complianceVersion', [['', 'Audit baholangan versiya']].concat(arr(model.versions).map(function (item) { return [String(item.version), 'v' + item.version + ' · ' + dateOnly(item.savedAt || item.createdAt || item.at)]; })), String(model.chosen || ''), ' data-real-change="compliance-version"'), '') + '</div>' : '';
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Normativ muvofiqlik</h2><p>Katalog versiyasi ' + esc(result.version || '—') + (result.sha256 ? ' · SHA-256 ' + esc(short(result.sha256)) : '') + (result.recomputed ? ' · qayta hisoblangan ko‘rinish' : '') + '</p></div></div>' + versionSelect +
         '<p class="runtime-muted">' + STATE_ORDER.map(function (key) { return '<strong>' + esc(STATE_LABELS[key]) + '</strong> — ' + esc(STATE_HELP[key]); }).join(' ') + '</p>' + stats + split +
-        h.banner(result.note || 'Bu rasmiy ekspertiza yoki sertifikatlash xulosasi emas.') +
+        h.banner(result.note || 'Sertifikatlash xulosasi emas.') +
         '<h3>Hujjatlar bo‘yicha</h3>' + h.table(['Hujjat', 'Mos', 'Zid', 'Tekshirilmagan', 'Tatbiq etilmaydi', 'Qamrov', 'Muvofiqlik'], docRows, 'Katalogda normativ hujjat kiritilmagan: bandlar hujjatsiz hisoblanadi.') +
         '<h3>Bandlar</h3>' + h.table(['Band', 'Hujjat · band raqami', 'Holat', 'Sabab'], reqRows, 'Katalogda band yo‘q.') + '</section>';
     }
@@ -274,13 +274,13 @@
         return ['<strong>' + esc(item.name) + '</strong><small class="runtime-cell-note">' + esc(item.id) + '</small>', esc([item.number, item.version].filter(Boolean).join(' · ') || '—'), esc(item.date || '—'), esc(item.scope || '—'), esc(clauses),
                 admin ? h.button('Tahrirlash', 'document-edit', h.attr('id', item.id), 'text-button') + h.button('O‘chirish', 'document-delete', h.attr('id', item.id), 'text-button runtime-danger-text') : '—'];
       });
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Normativ hujjatlar</h2><p>Tashkilot amal qiladigan hujjatlar (nomi, raqami, sanasi, tahriri, amal doirasi). Bandlar shu hujjatlarga bog‘lanadi; hisobot va muvofiqlik hujjatlar kesimida chiqadi.</p></div>' +
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Normativ hujjatlar</h2></div>' +
         (admin ? '<div class="runtime-head-actions">' + h.button(h.glyph('plus') + 'Hujjat qo‘shish', 'document-new', '', 'primary') + '</div>' : '') + '</div>' +
-        h.table(['Hujjat', 'Raqam · tahrir', 'Sana', 'Amal doirasi', 'Bandlar', ''], rows, 'Normativ hujjat kiritilmagan. «Hujjat qo‘shish» tugmasi bilan birinchisini kiriting.') + '</section>';
+        h.table(['Hujjat', 'Raqam · tahrir', 'Sana', 'Amal doirasi', 'Bandlar', ''], rows, 'Hujjat yo‘q.') + '</section>';
     }
     function documentForm(current) {
       current = current || {};
-      return '<p>Hujjat — masalan, ichki siyosat, standart yoki me’yoriy akt. Keyin uning bandlarini kiritib, tekshiruvlarga bog‘laysiz.</p><form data-real-form="document"' + (current.id ? h.attr('editing', current.id) : '') + '>' +
+      return '<form data-real-form="document"' + (current.id ? h.attr('editing', current.id) : '') + '>' +
         h.field('Hujjat belgisi (ID)', 'docId', h.input('docId', current.id || '', ' required maxlength="64" pattern="[A-Za-z0-9._:\\- ]{1,64}"' + (current.id ? ' readonly' : ' autofocus') + ' placeholder="Masalan: IB-SIYOSAT"'), current.id ? 'Belgini o‘zgartirib bo‘lmaydi.' : 'Lotin harflari, raqam va . _ : - belgilari.') +
         h.field('Hujjat nomi', 'docName', h.input('docName', current.name || '', ' required maxlength="300"' + (current.id ? ' autofocus' : ''))) +
         '<div class="runtime-form-grid">' + h.field('Raqami · ixtiyoriy', 'docNumber', h.input('docNumber', current.number || '', ' maxlength="100"')) +
@@ -305,7 +305,7 @@
       return '<div class="runtime-form-grid">' + h.field('Normativ hujjat · ixtiyoriy', 'reqDocument', h.select('reqDocument', rows, current.documentId || current.document || '')) +
         h.field('Hujjatdagi band raqami · ixtiyoriy', 'reqClause', h.input('reqClause', current.clause || '', ' maxlength="60" placeholder="Masalan: 4.2.1"')) + '</div>' +
         h.field('Qanday baholanadi', 'reqAutomation', h.select('reqAutomation', [['auto', 'Avtomatik: bog‘langan tekshiruvlar natijasi bo‘yicha'], ['manual', 'Qo‘lda: mutaxassis bahosi (tekshiruv bog‘lanmaydi)']], automation, ' data-real-change="requirement-automation"'),
-          'Qo‘lda baho muallifi va vaqti server tomonidan yoziladi. Baho kiritilmasa band «Tekshirilmagan» bo‘lib qoladi.') +
+          'Baho bo‘lmasa — «Tekshirilmagan».') +
         '<div id="reqManualFields"' + (automation === 'manual' ? '' : ' hidden') + '><div class="runtime-form-grid">' + h.field('Qo‘lda baho', 'reqManualState', h.select('reqManualState', [['', 'Baho yo‘q (tekshirilmagan)'], ['compliant', 'Mos'], ['finding', 'Zid']], manual.state || '')) +
         h.field('Baho izohi', 'reqManualNote', h.input('reqManualNote', manual.note || '', ' maxlength="1000"'), 'Baho kiritilsa izoh shart.') + '</div></div>' +
         h.field('Tatbiq etilmaslik sababi · ixtiyoriy', 'reqReason', h.input('reqReason', current.notApplicableReason || '', ' maxlength="500"'), 'Band tashkilotga tegishli bo‘lmasa, sababini yozing.');
@@ -332,7 +332,7 @@
         return ['<strong>v' + esc(item.version) + '</strong>' + (item.current ? '<small class="runtime-cell-note">Amaldagi</small>' : ''), esc(dateTime(item.at || item.savedAt || item.createdAt)), esc(item.by || '—'), esc(origin || '—'),
                 '<code class="mono">' + esc(short(item.sha256)) + '</code>', content + '<small class="runtime-cell-note">' + (item.previousVersion ? esc(changes + ' ta o‘zgarish (v' + item.previousVersion + ' ga nisbatan)') : 'Birinchi yozilgan versiya') + '</small>'];
       });
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Katalog versiyalari</h2><p>Katalog har saqlanganda yangi o‘zgarmas versiya bo‘ladi. Audit o‘zi baholangan versiyani saqlaydi, shu sababli eski hisobot katalog tahrirlanganda o‘zgarmaydi.</p></div></div>' +
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Katalog versiyalari</h2></div></div>' +
         h.table(['Versiya', 'Qachon', 'Kim', 'Sabab', 'SHA-256', 'Tarkibi'], rows, 'Katalog hali saqlanmagan.') + '</section>';
     }
 

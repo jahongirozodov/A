@@ -79,9 +79,9 @@ test('hostile device names and values are escaped as text', () => {
 });
 
 test('empty states are honest: fewer than two live audits, no difference, or a filter with no match', () => {
-  inside(panels.changesPanel(view([], {audits: ['A1']}), {}), 'Taqqoslash uchun kamida ikkita jonli audit kerak.');
-  inside(panels.changesPanel(view([], {audits: []}), {}), 'Taqqoslash uchun kamida ikkita jonli audit kerak.');
-  inside(panels.changesPanel(view([], {audits: ['A1', 'A2']}), {}), 'Jonli auditlar orasida o‘zgarish kuzatilmadi.');
+  inside(panels.changesPanel(view([], {audits: ['A1']}), {}), 'Taqqoslash uchun ikkita jonli audit kerak.');
+  inside(panels.changesPanel(view([], {audits: []}), {}), 'Taqqoslash uchun ikkita jonli audit kerak.');
+  inside(panels.changesPanel(view([], {audits: ['A1', 'A2']}), {}), 'O‘zgarish kuzatilmadi.');
   inside(panels.changesPanel(view([row('new_asset')]), {hidden: {new_asset: true}}), 'Tanlangan filtrga mos o‘zgarish yo‘q.');
 });
 
@@ -146,8 +146,8 @@ test('certificateRows reports only what the probe recorded, with the chain state
 });
 
 test('the certificate panel is honest when nothing was observed and escapes certificate text', () => {
-  inside(panels.certificatePanel([]), 'Sertifikat kuzatilmagan');
-  inside(panels.certificatePanel([{port: 80, name: 'HTTP'}]), 'Sertifikat kuzatilmagan');
+  inside(panels.certificatePanel([]), 'Sertifikat o‘qilmagan');
+  inside(panels.certificatePanel([{port: 80, name: 'HTTP'}]), 'Sertifikat o‘qilmagan');
   const html = panels.certificatePanel([tlsService(443, {verified: true, certificate: certificate({subject: '<img src=x onerror=alert(1)>'})})]);
   inside(html, 'data-headers="Port|Sertifikat|Amal qilish|Holat"');
   inside(html, '&lt;img src=x onerror=alert(1)&gt;');
@@ -161,8 +161,8 @@ test('observed-only certificates say that nothing was sent after the handshake',
 });
 
 test('the interface panel lists SNMP interfaces and says so plainly when there are none', () => {
-  inside(panels.interfacePanel({}), 'Interfeys ro‘yxati o‘qilmagan');
-  inside(panels.interfacePanel(null), 'Interfeys ro‘yxati o‘qilmagan');
+  inside(panels.interfacePanel({}), 'Interfeyslar o‘qilmagan');
+  inside(panels.interfacePanel(null), 'Interfeyslar o‘qilmagan');
   const html = panels.interfacePanel({snmpInterfaces: [{ifIndex: 1, ifName: 'Gi0/1', ifHighSpeedMbps: 1000, ifAlias: '<b>uplink</b>'}, {ifIndex: 2}, null, 7]});
   inside(html, 'data-headers="Interfeys|Tezlik (Mbit/s)|Izoh"');
   inside(html, 'Gi0/1');
@@ -180,7 +180,7 @@ test('the profile group shows owner, location and criticality with their source,
   inside(writer, '<span translate="no">IT bo‘limi</span>');
   inside(writer, '<span>operator kiritgan</span><span translate="no">: admin, 2026-12-10 10:00</span>');
   inside(writer, 'Kiritilmagan');
-  inside(writer, 'Qurilma darajasida belgilanmagan');
+  inside(writer, 'Belgilanmagan («Xavf» bo‘limiga qarang)');
   inside(writer, 'data-real-form="asset-profile" data-asset-id="asset-abc"');
   inside(writer, 'id="assetOwner"');
   inside(writer, 'value="IT bo‘limi"');
@@ -247,7 +247,7 @@ test('a partial list says it is incomplete and a list with a failed source never
 
 test('a list that was not read says so: no program rows are invented and an empty list is not "no programs"', () => {
   const notRead = panels.softwarePanel(softwareView([], {sources: [sourceRow('not_read', {reason: 'Dasturlar ro‘yxati o‘qilmadi: hisobda ruxsat yo‘q.', rows: 0})], complete: false}), {});
-  inside(notRead, 'Dasturlar ro‘yxati olinmadi. Ro‘yxat yo‘qligi dasturlar yo‘qligini bildirmaydi.');
+  inside(notRead, 'Dasturlar o‘qilmagan. Bu dastur yo‘q degani emas.');
   inside(notRead, 'O‘qilmadi');
   inside(notRead, 'hisobda ruxsat yo‘q');
   inside(notRead, 'Ko‘rsatish uchun dastur qatori yo‘q.');
@@ -262,8 +262,8 @@ test('a list that was not read says so: no program rows are invented and an empt
 
 test('no source at all (no Windows or Linux read) gives the plain "not read" note and still lists the limits', () => {
   const none = panels.softwarePanel({schema: 'arkon-software-1', sources: [], items: [], total: 0, limits: ['Cheklov matni.']}, {});
-  inside(none, 'dasturlar ro‘yxati o‘qilmagan');
-  inside(none, 'dasturlar yo‘qligini bildirmaydi');
+  inside(none, 'Dasturlar o‘qilmagan. Bu dastur yo‘q degani emas.');
+  inside(none, 'Bu dastur yo‘q degani emas.');
   inside(none, 'Cheklov matni.');
   outside(none, 'data-real-input');
   inside(panels.softwarePanel(null, {}), 'o‘qilmagan');
@@ -330,7 +330,7 @@ test('classificationRows: the stored «Turi» is explained only while the eviden
   const rows = JSON.parse(JSON.stringify(IP.classificationRows({type: 'Router', classification: unknown}))).filter(pair => pair[1]);
   assert.deepEqual(rows.map(pair => pair[0]), ['Aniqlangan tur', 'Sabab', '«Turi» haqida', 'Hisoblash']);
   assert.equal(rows[0][1], 'Noma’lum', 'an unknown class shows no confidence word');
-  assert.ok(rows[2][1].includes('dalil asosidagi tasnif deb hisoblamaydi'));
+  assert.ok(rows[2][1].includes('saqlangan qiymat, dalil emas'));
   for (const type of ['Noma’lum', 'Boshqa', '', null, undefined, 5]) {
     const plain = JSON.parse(JSON.stringify(IP.classificationRows({type, classification: unknown}))).filter(pair => pair[1]);
     assert.deepEqual(plain.map(pair => pair[0]), ['Aniqlangan tur', 'Sabab', 'Hisoblash'], 'no stored type to explain: ' + String(type));

@@ -71,8 +71,8 @@
     var level = cls.confidence && cls.confidence !== 'unknown' && cls.confidenceLabel ? ' · ' + cls.confidenceLabel : '';
     var stored = typeof device.type === 'string' && device.type && device.type !== 'Noma’lum' && device.type !== 'Boshqa';
     return [['Aniqlangan tur', cls.label + level], ['Sabab', arr(cls.reasons).join(' ')],
-            ['«Turi» haqida', cls.role === 'unknown' && stored ? 'Yuqoridagi «Turi» yozuvda saqlangan qiymat; ARKON uni dalil asosidagi tasnif deb hisoblamaydi.' : ''],
-            ['Hisoblash', cls.computedOnRead ? 'Ko‘rish paytida saqlangan dalildan hisoblandi; audit natijasi o‘zgarmagan.' : '']];
+            ['«Turi» haqida', cls.role === 'unknown' && stored ? '«Turi» — saqlangan qiymat, dalil emas.' : ''],
+            ['Hisoblash', cls.computedOnRead ? 'Saqlangan dalildan hisoblandi.' : '']];
   }
 
   var SOFTWARE_STATE = {read: ['To‘liq o‘qildi', 'running'], partial: ['Qisman o‘qildi', 'paused'], not_read: ['O‘qilmadi', 'stopped'],
@@ -108,11 +108,11 @@
       var p = profile && typeof profile === 'object' ? profile : null;
       if (!p) return '';
       var level = p.criticality && p.criticality.level ? esc(p.criticality.name || ('Daraja ' + p.criticality.level)) + ' <span class="runtime-muted" translate="no">· ' + esc((p.criticality.by || '') + (p.criticality.at ? ', ' + dateTime(p.criticality.at) : '')) + '</span>' :
-        '<span class="runtime-muted">Qurilma darajasida belgilanmagan (guruh va qiymatni «Xavf» yorlig‘idan qarang)</span>';
+        '<span class="runtime-muted">Belgilanmagan («Xavf» bo‘limiga qarang)</span>';
       var rows = '<dl class="kv"><div><dt>Mas’ul</dt><dd>' + provenance(p.owner) + '</dd></div><div><dt>Joy</dt><dd>' + provenance(p.location) + '</dd></div><div><dt>Muhimlik</dt><dd>' + level + '</dd></div></dl>';
       var form = canWrite ? '<form data-real-form="asset-profile"' + attr('asset-id', assetId) + '><div class="runtime-form-grid">' +
-        h.field('Mas’ul', 'assetOwner', h.input('assetOwner', p.owner && p.owner.source === 'operator' ? p.owner.value : '', ' maxlength="120" autocomplete="off" placeholder="F.I.Sh. yoki bo‘lim"'), 'Bo‘sh qoldirilsa, operator qiymati o‘chadi.') +
-        h.field('Joy', 'assetLocation', h.input('assetLocation', p.location && p.location.source === 'operator' ? p.location.value : '', ' maxlength="120" autocomplete="off" placeholder="Xona, shkaf yoki filial"'), 'Muallif va sana avtomatik yoziladi.') +
+        h.field('Mas’ul', 'assetOwner', h.input('assetOwner', p.owner && p.owner.source === 'operator' ? p.owner.value : '', ' maxlength="120" autocomplete="off" placeholder="F.I.Sh. yoki bo‘lim"'), '') +
+        h.field('Joy', 'assetLocation', h.input('assetLocation', p.location && p.location.source === 'operator' ? p.location.value : '', ' maxlength="120" autocomplete="off" placeholder="Xona, shkaf yoki filial"'), '') +
         '</div><p class="form-error" role="alert" hidden></p><div class="buttons"><button type="submit" class="primary">Saqlash</button></div></form>' : '';
       return '<section class="kv-group" id="assetProfile"><h3>Mas’ul va joylashuv</h3>' + rows + form + '</section>';
     }
@@ -120,14 +120,14 @@
     /** The interface table of the card; an honest note when the device was not read over SNMP. */
     function interfacePanel(hardware) {
       var rows = interfaceRows(hardware);
-      if (!rows.length) return '<p class="runtime-muted">Interfeys ro‘yxati o‘qilmagan: u faqat SNMP orqali o‘qilgan qurilmalar uchun mavjud. Qurilmaning manzili va MAC «Tarmoq» bo‘limida.</p>';
+      if (!rows.length) return '<p class="runtime-muted">Interfeyslar o‘qilmagan (faqat SNMP orqali).</p>';
       return h.table(['Interfeys', 'Tezlik (Mbit/s)', 'Izoh'], rows.map(function (row) { return ['<span class="mono">' + esc(row.name) + '</span>', esc(row.speed || '—'), esc(row.alias || '—')]; }), '');
     }
 
     /** TLS certificates seen on the device's services. Only the public certificate was observed; no credential or application data was sent. */
     function certificatePanel(services) {
       var rows = certificateRows(services);
-      if (!rows.length) return '<p class="runtime-muted">Sertifikat kuzatilmagan: TLS xizmati topilmagan yoki sertifikat o‘qilmadi.</p>';
+      if (!rows.length) return '<p class="runtime-muted">Sertifikat o‘qilmagan.</p>';
       return h.table(['Port', 'Sertifikat', 'Amal qilish', 'Holat'], rows.map(function (row) {
         return ['<span class="mono cert-port">' + esc(row.port) + '</span>',
           '<span translate="no">' + esc(row.subject || '—') + '</span><br><span class="runtime-muted">Beruvchi:</span> <span translate="no">' + esc(row.issuer || '—') + '</span><br><span class="runtime-muted">SHA-256:</span> <span class="mono" title="SHA-256">' + esc(short(row.fingerprint)) + '</span>',
@@ -161,15 +161,15 @@
       var opts = options || {};
       if (!view) return '';
       var all = arr(view.rows), rows = visibleRows(view, opts.hidden), limit = Math.max(PAGE, opts.limit || PAGE), shown = rows.slice(0, limit);
-      var empty = !all.length ? (arr(view.audits).length < 2 ? 'Taqqoslash uchun kamida ikkita jonli audit kerak. Hozircha o‘zgarish ko‘rsatilmaydi.' : 'Jonli auditlar orasida o‘zgarish kuzatilmadi.') : 'Tanlangan filtrga mos o‘zgarish yo‘q.';
+      var empty = !all.length ? (arr(view.audits).length < 2 ? 'Taqqoslash uchun ikkita jonli audit kerak.' : 'O‘zgarish kuzatilmadi.') : 'Tanlangan filtrga mos o‘zgarish yo‘q.';
       var body = shown.map(function (row) {
         return ['<span class="num">' + esc(dateTime(row.at)) + '</span>', '<span class="status-badge ' + (KIND_BADGE[row.kind] || 'stopped') + '">' + esc(row.label) + '</span>',
           (row.name && row.name !== row.ip ? esc(row.name) + ' ' : '') + '<span class="mono">' + esc(row.ip || '—') + '</span>', detailCell(row), esc(row.reason || ''), evidenceCell(row)];
       });
       return '<section class="panel" id="inventoryChanges"><div class="runtime-section-head"><div><h2>Inventar o‘zgarishlari</h2>' +
-        '<p>Jonli auditlar orasidagi farq. Ko‘rsatilgan narsa faqat kuzatilgan farq; sababi aytilmaydi.</p></div></div>' + kindChips(view, opts.hidden) +
+        '</div></div>' + kindChips(view, opts.hidden) +
         h.table(['Vaqt', 'Tur', 'Qurilma', 'Tafsilot', 'Asos', 'Dalil'], body, empty) + more(h, shown.length, rows.length, 'change-more') +
-        '<ul class="runtime-muted topo-limits">' + arr(view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul></section>';
+        (arr(view.limits).length ? '<details class="runtime-details"><summary>Cheklovlar</summary><ul class="runtime-muted topo-limits">' + arr(view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul></details>' : '') + '</section>';
     }
 
     /** One line per read source of the software list: what was read, how far, and the reason when it was not (or not all). */
@@ -200,11 +200,11 @@
     function softwarePanel(view, options) {
       var opts = options || {};
       if (!view || typeof view !== 'object' || !arr(view.sources).length) {
-        return '<p class="runtime-muted">Bu qurilma uchun dasturlar ro‘yxati o‘qilmagan: Windows hisobi (WinRM) yoki Linux SSH hisobi bilan o‘qilmagan yoki qurilma shunday turdagi emas. Ro‘yxat yo‘qligi dasturlar yo‘qligini bildirmaydi.</p>' +
+        return '<p class="runtime-muted">Dasturlar o‘qilmagan. Bu dastur yo‘q degani emas.</p>' +
           '<ul class="runtime-muted topo-limits">' + arr(view && view.limits).map(function (text) { return '<li>' + esc(text) + '</li>'; }).join('') + '</ul>';
       }
       var total = typeof view.total === 'number' ? view.total : softwareRows(view, '').length, listed = softwareRows(view, '').length;
-      var headline = !listed ? 'Dasturlar ro‘yxati olinmadi. Ro‘yxat yo‘qligi dasturlar yo‘qligini bildirmaydi.' : view.complete ? total + ' ta dastur to‘liq o‘qildi.' : total + ' ta dastur qatori ko‘rsatilmoqda; ro‘yxat to‘liq emas, qolgan dasturlar noma’lum.';
+      var headline = !listed ? 'Dasturlar o‘qilmagan. Bu dastur yo‘q degani emas.' : view.complete ? total + ' ta dastur to‘liq o‘qildi.' : total + ' ta dastur qatori ko‘rsatilmoqda; ro‘yxat to‘liq emas, qolgan dasturlar noma’lum.';
       var cut = view.viewLimited ? '<p class="runtime-muted">Ko‘rinish ' + listed + ' qatorgacha cheklangan; qolganlari bu yerda ko‘rsatilmaydi.</p>' : '';
       var repeated = view.repeated > 0 ? '<p class="runtime-muted">Takrorlangan qatorlar bir marta ko‘rsatilgan (jami ' + view.repeated + ' ta takror).</p>' : '';
       return '<p><b>' + esc(headline) + '</b></p>' + softwareSources(view) + cut + repeated +

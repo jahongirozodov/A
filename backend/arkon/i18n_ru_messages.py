@@ -596,6 +596,7 @@ RU = {
     "Scope va vakolat": "Область проверки и полномочия",
     "Tanlangan hisoblardan biri ochilmadi yoki scope belgilanmagan.": "Одна из выбранных учётных записей не открылась или область проверки не задана.",
     "Tarmoq kuzatuvlari bajarildi; mos scope ichidagi hisob tanlanmagani sababli ichki konfiguratsiya tekshirilmadi.": "Сетевые наблюдения выполнены; внутренняя конфигурация не проверялась, так как учётная запись из подходящей области проверки не выбрана.",
+    "Tarmoq kuzatuvlari bajarildi; doiraga mos hisob yo‘qligi sababli ichki konfiguratsiya tekshirilmadi.": "Сетевые наблюдения выполнены; внутренняя конфигурация не проверялась, так как учётная запись из подходящей области проверки не выбрана.",
     "Tarmoq qurilmasi": "Сетевое устройство",
     "Tarmoq va dalil qaytargan autentifikatsiyali tekshiruvlar bajarildi; qamrov tekshiruvlar ro‘yxatida ko‘rsatilgan.": "Выполнены сетевые проверки и проверки с аутентификацией, вернувшие доказательства; охват показан в списке проверок.",
     "Tayyorgarlik ma’lumotlari o‘qilmadi.": "Данные готовности не прочитаны.",

@@ -66,7 +66,7 @@ test('rows ignores damaged entries and a missing view', () => {
 test('a direction without results is shown as not checked with what it needs, never as compliant', () => {
   const html = panels.panel(view([row('camera', {state: 'no_results'})]));
   inside(html, 'Natija yo‘q');
-  inside(html, 'Bu yo‘nalish bo‘yicha natija yo‘q: u tekshirilmagan. Bu «mos» degani emas.');
+  inside(html, 'Natija yo‘q: tekshirilmagan, «mos» emas.');
   inside(html, '<span>Kerak:</span> <span>Kerak camera</span>');
   outside(html, 'direction-open');
   outside(html, '100%');
@@ -99,7 +99,7 @@ test('the reasons of unread results are listed with their counts and the server 
 test('an imported audit says it is not a live check', () => {
   const html = panels.panel(view([row('ad', {state: 'imported', results: 3, notChecked: 3, coveragePercent: 0})], {source: 'import'}));
   inside(html, 'Import: jonli emas');
-  inside(html, 'Bu import qilingan natija: ARKON uni jonli tekshirmagan.');
+  inside(html, 'Import: jonli tekshirilmagan.');
 });
 
 test('labels and notes coming from the server are escaped', () => {

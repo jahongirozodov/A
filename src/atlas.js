@@ -50,7 +50,7 @@
     }).join('') + '</div>' : '';
     var head = '<header class="atlas-map-head"><div><h1>Kuzatuv markazi</h1>' + (model.eyebrow ? '<p class="atlas-eyebrow">' + esc(model.eyebrow) + '</p>' : '') + '</div>' + modes + '</header>';
     if (!groups.length) {
-      return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Qurilmalar ro‘yxati hozircha bo‘sh', model.emptyText || 'Tarmoq tekshirilgach yoki fayl yuklangach qurilmalar shu yerda ko‘rinadi.') + '</div>';
+      return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Qurilma yo‘q', model.emptyText || 'Audit o‘tkazing yoki fayl yuklang.') + '</div>';
     }
     var W = 1060, H = 700, cx = 530, cy = 350, R = 290;
     var weights = groups.map(function (g) { return Math.sqrt(Math.max(1, num(g.count))); }), weightSum = total(weights);
@@ -83,17 +83,20 @@
         var dotLabel = [device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ');
         dots += '<circle class="atlas-dot sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + size + '"' + (device.worst < 4 && device.attrs ? ' tabindex="0" role="button" data-atlas-key aria-label="' + esc(dotLabel) + '"' : '') + (device.attrs || '') + '><title>' +
           esc([device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ')) + '</title></circle>';
-        if (device.worst <= 1 && labelled < 6 && device.name) {
-          labelled++;
+        // A name tag only where it fits: a tag that would cover another tag or the centre is left out (the dot keeps its tooltip).
+        if (device.worst <= 1 && labelled < 5 && device.name) {
           var right = pt[0] >= cx, text = String(device.name).slice(0, 14), tw = text.length * 9.3 + 16;
           var bx = right ? pt[0] + 13 : pt[0] - 13 - tw, by = pt[1] - 12;
-          [0, -28, 28, -56, 56].some(function (shift) {
+          var placed = [0, -28, 28, -56, 56].some(function (shift) {
             var y = pt[1] - 12 + shift;
-            var clash = boxes.some(function (b) { return bx < b[0] + b[2] + 4 && bx + tw + 4 > b[0] && y < b[1] + 28 && y + 28 > b[1]; }) ||
+            var clash = bx < 4 || bx + tw > W - 4 || y < 4 || y + 24 > H - 4 ||
+              boxes.some(function (b) { return bx < b[0] + b[2] + 4 && bx + tw + 4 > b[0] && y < b[1] + 28 && y + 28 > b[1]; }) ||
               (bx < cx + 52 && bx + tw > cx - 52 && y < cy + 52 && y + 24 > cy - 52);
             if (!clash) by = y;
             return !clash;
           });
+          if (!placed) return;
+          labelled++;
           boxes.push([bx, by, tw]);
           tags += '<g class="radar-tag sv-' + SEV[device.worst] + '"><rect x="' + fx(bx) + '" y="' + fx(by) + '" width="' + fx(tw) + '" height="24"/><text x="' + fx(bx + 8) + '" y="' + fx(by + 17) + '">' + esc(text) + '</text></g>';
         }
@@ -110,9 +113,9 @@
       (pct ? '<circle class="value" cx="28" cy="28" r="22" transform="rotate(-90 28 28)" style="stroke-dasharray:' + fx(pct / 100 * c) + ' ' + fx(c) + '"/>' : '') +
       '</svg><div><span>Tekshirilgan qismi</span><strong>' + (pct == null ? '—' : pct + '%') + '</strong><small>' + esc(coverage.note || '') + '</small></div></div>';
     var chips = (model.chips || []).map(function (chip) { return '<span>' + esc(chip) + '</span>'; }).join('');
-    var hidden = grandTotal > QUIET_LIMIT ? ' Topilmasi yo‘q qurilmalar ko‘p bo‘lgani uchun nuqta qilib chizilmadi.' : '';
+    var hidden = grandTotal > QUIET_LIMIT ? ' Topilmasizlar chizilmadi.' : '';
     var legend = '<div class="atlas-legend"><span class="atlas-key sv-critical">Kritik</span><span class="atlas-key sv-high">Yuqori</span><span class="atlas-key sv-medium">O‘rta</span><span class="atlas-key sv-low">Past</span><span class="atlas-key sv-none">Topilma yo‘q</span>' +
-      '<span class="atlas-note">Nuqta joyi shartli: xavfi yuqorisi markazga yaqin. Kabel ulanishi yoki masofani bildirmaydi.' + hidden + '</span></div>';
+      '<span class="atlas-note">Markazga yaqin — xavfliroq. Joy shartli.' + hidden + '</span></div>';
     return head + '<div class="atlas-stage"><svg class="atlas-svg" viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Qurilmalar radari">' + svg + '</svg>' +
       '<div class="atlas-under"><div class="atlas-info" aria-live="polite">' + cards + '</div><div class="atlas-chips">' + chips + '</div>' + ring + '</div></div>' + legend;
   }
@@ -136,7 +139,7 @@
 
   function renderHeat(model) {
     var heat = model.heat || {}, devices = heat.devices || [];
-    if (!devices.length) return emptyBlock('Qurilma yo‘q', 'Qurilma qo‘shilgach har biri shu yerda bitta katak bo‘lib ko‘rinadi.');
+    if (!devices.length) return emptyBlock('Qurilma yo‘q', '');
     var shown = devices.slice(0, HEAT_LIMIT), counts = [0, 0, 0, 0, 0];
     devices.forEach(function (d) { counts[d.worst]++; });
     var size = shown.length <= 28 ? 'l' : shown.length <= 90 ? 'm' : 's';

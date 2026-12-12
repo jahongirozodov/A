@@ -156,12 +156,12 @@
       var themeRows = themes.map(function (item) { return [item.code, item.name]; });
       return h.group('Til, mavzu va xabarlar',
         '<div class="runtime-form-grid">' +
-        h.field('Til', 'language', h.select('language', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], settings && settings.language || 'uz'), 'Tanlangan til darhol qo‘llanadi. Rus tilidagi matnlarni ona tilida so‘zlashuvchi hali tekshirmagan; tarjimasi yo‘q matnlar o‘zbekcha ko‘rsatiladi. «Sozlamalarni saqlash» bosilsa, shu til tashkilotning standart tili bo‘ladi.') +
-        h.field('Mavzu', 'theme', h.select('theme', themeRows.length ? themeRows : [['system', 'Tizim tanlovi']], settings && settings.theme || 'system'), 'Tashkilot uchun odatdagi mavzu. Yuqori burchakdagi tugma bilan shu kompyuterda tanlangan mavzu birinchi o‘rinda turadi.') +
+        h.field('Til', 'language', h.select('language', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], settings && settings.language || 'uz'), 'Saqlansa, tashkilot tili bo‘ladi.') +
+        h.field('Mavzu', 'theme', h.select('theme', themeRows.length ? themeRows : [['system', 'Tizim tanlovi']], settings && settings.theme || 'system'), '') +
         '</div>' +
-        '<p class="runtime-field-title" id="notifyTitle">Ekran burchagidagi qisqa xabarlar</p>' +
+        '<p class="runtime-field-title" id="notifyTitle">Xabarlar</p>' +
         '<div role="group" aria-labelledby="notifyTitle" class="runtime-check-grid">' + kinds.map(function (item) { return check('notify-' + item.key, item.label, notifications[item.key] !== false); }).join('') + '</div>',
-        'Bu tanlovlar faqat ARKON oynasidagi qisqa xabarlarga tegishli. Ogohlantirish bannerlari (eskirgan baza, tugagan litsenziya, yetarli bo‘lmagan dalil) doim ko‘rinadi.');
+        'Ogohlantirishlar doim ko‘rinadi.');
     }
 
     // SET-03 ---------------------------------------------------------------------------------------------------------------
@@ -182,16 +182,16 @@
     }
     function interfacePanel(model) {
       var listing = model.listing, admin = model.admin;
-      var body = '<section class="panel"><h2>Tarmoq interfeysi</h2><p class="runtime-muted">Audit ulanishlari qaysi manzildan chiqishi. Ro‘yxat faqat o‘qiladi: ARKON operatsion tizimning tarmoq sozlamalarini o‘zgartirmaydi.</p>';
+      var body = '<section class="panel"><h2>Tarmoq interfeysi</h2><p class="runtime-muted">Faqat o‘qiladi: ARKON tizim sozlamalarini o‘zgartirmaydi.</p>';
       if (model.error) return body + h.banner(model.error, 'error') + '</section>';
       if (!listing) return body + h.banner('Interfeyslar ro‘yxati hali olinmadi.') + '</section>';
-      if (listing.available === false) body += h.banner(listing.message || 'Bu kompyuterning interfeyslarini o‘qib bo‘lmadi. «Avtomatik» tanlov ishlayveradi.', 'warn');
-      if (listing.selectedState && listing.selectedState.ok === false) body += h.banner(listing.selectedState.message + ' Auditlar shu holatda boshlanmaydi; boshqa interfeysni tanlang yoki «Avtomatik»ni qoldiring.', 'error');
+      if (listing.available === false) body += h.banner(listing.message || 'Interfeyslar o‘qilmadi. «Avtomatik» ishlaydi.', 'warn');
+      if (listing.selectedState && listing.selectedState.ok === false) body += h.banner(listing.selectedState.message + ' Audit boshlanmaydi: boshqasini yoki «Avtomatik»ni tanlang.', 'error');
       body += '<form data-real-form="network-interface"><fieldset' + (admin ? '' : ' disabled') + '>' +
         h.field('Manba manzil', 'networkSource', h.select('networkSource', interfaceOptions(listing), listing.selected ? listing.selected.address : ''),
                 'Tanlangan manzil mavjud va yoqilgan bo‘lmasa, audit boshlanmaydi: ARKON boshqa marshrutga o‘tib ketmaydi.') + h.formError() +
         actions(['<button type="submit" class="primary">Tanlovni saqlash</button>']) + '</fieldset></form>';
-      body += '<p class="runtime-muted">Tanlov faqat ARKON o‘zi ochadigan ulanishlarga qo‘llanadi (TCP/TLS, SSH, LDAPS, SNMP, ONVIF, RESTCONF). Windows WinRM/CIM ulanishini Windows PowerShell, Nuclei tekshiruvini esa alohida Nuclei dasturi o‘zi ochadi va IPv6 nishonlar ham shu tanlovsiz ishlaydi: bu har bir audit natijasida alohida yoziladi.</p>';
+      body += '<p class="runtime-muted">WinRM, Nuclei va IPv6 bu tanlovga bo‘ysunmaydi.</p>';
       if (!admin) body += h.banner('Interfeysni administrator tanlaydi.');
       var rows = [];
       arr(listing.interfaces).forEach(function (item) {
@@ -206,7 +206,7 @@
     function canTest(credential) { return credentialTestKinds.indexOf(credential && credential.kind) !== -1; }
     function credentialTestForm(credential) {
       var scopes = arr(credential.scopes).length ? credential.scopes.join(', ') : credential.scope || '';
-      return '<p>«' + esc(credential.name || credential.username || credential.id) + '» hisobi bitta qurilmada sinab ko‘riladi. Sinov faqat o‘qiydi: hech narsa yozilmaydi, parol taxmin qilinmaydi, zaifroq usulga o‘tilmaydi va natija saqlanmaydi.</p>' +
+      return '<p>«' + esc(credential.name || credential.username || credential.id) + '» hisobi bitta qurilmada sinaladi. Faqat o‘qiladi, natija saqlanmaydi.</p>' +
         '<form data-real-form="credential-test"' + h.attr('id', credential.id) + '>' +
         h.field('Nishon IP manzili', 'testTarget', h.input('testTarget', '', ' required maxlength="64" autocomplete="off" inputmode="decimal" placeholder="Masalan: 192.168.10.20"'), 'Bitta aniq IP manzil. Hisobning ruxsat etilgan doirasida' + (scopes ? ' (' + scopes + ')' : '') + ' va istisnolardan tashqarida bo‘lishi kerak.') +
         check('testConfirmed', 'Shu qurilmaga o‘qish uchun ulanishga ruxsatim bor va sinovni boshlashni tasdiqlayman.', false, '', ' required') +
@@ -244,18 +244,18 @@
       var mandatory = arr(catalogue.mandatory).map(function (item) { return item.label; }).join(', ');
       return h.group('Tashkilot rekvizitlari', '<div class="runtime-form-grid">' + arr(catalogue.requisites).map(function (item) {
           return h.field(item.label + ' · ixtiyoriy', 'requisite-' + item.key, h.input('requisite-' + item.key, requisites[item.key] || '', ' maxlength="' + esc(item.maxLength) + '"'));
-        }).join('') + '</div>', 'Rekvizitlar hisobotning har bir formatida (PDF, Word, Excel, HTML, CSV, JSON) tashkilot nomi ostida chiqadi. Logotip rasm sifatida PDF, Word, HTML, SVG va PNG da; Excel, CSV va JSONda rasm o‘rniga nomi va SHA-256 qiymati yoziladi.') +
-        h.group('Maxfiylik belgisi', '<div class="runtime-form-grid">' + h.field('Standart belgi', 'templateMarking', h.select('templateMarking', markingRows, confidentiality.marking || ''), 'Hisobotning har bir sahifasida yoki sarlavhasida chiqadi. Eksport oynasida o‘zgartirish mumkin.') +
+        }).join('') + '</div>', 'Excel, CSV va JSONda logotip o‘rniga nomi va SHA-256.') +
+        h.group('Maxfiylik belgisi', '<div class="runtime-form-grid">' + h.field('Standart belgi', 'templateMarking', h.select('templateMarking', markingRows, confidentiality.marking || ''), '') +
           h.field('Izoh · ixtiyoriy', 'templateNotice', h.input('templateNotice', confidentiality.notice || '', ' maxlength="' + esc(catalogue.noticeMax || 300) + '"')) + '</div>') +
         h.group('Standart niqoblash', '<div class="runtime-check-grid">' + arr(catalogue.masking).map(function (item) { return check('mask-' + item.key, item.label, masking[item.key] === true); }).join('') + '</div>',
                 'Yoqilgan bo‘lsa hisobotlarda taxallus (IP-001, HOST-001, USER-001) ko‘rinadi. Hisob parollari va kalitlar niqoblashdan qat’i nazar hisobotga kiritilmaydi.') +
-        h.group('Avtomatik hisobot', check('auto-enabled', 'Audit tugagach hisobotlarni avtomatik tayyorlash', auto.enabled !== false, 'Yakunlangan, to‘xtatilgan va xatolik bilan tugagan auditdan keyin. Natija auditning hisobotlar sahifasida ko‘rinadi.') +
+        h.group('Avtomatik hisobot', check('auto-enabled', 'Audit tugagach hisobotlarni avtomatik tayyorlash', auto.enabled !== false, '') +
           '<p class="runtime-field-title" id="autoTypesTitle">Hisobot turlari</p><div role="group" aria-labelledby="autoTypesTitle" class="runtime-check-grid">' +
           arr(catalogue.types).map(function (item) { return check('auto-type-' + item.key, item.label, arr(auto.types).indexOf(item.key) !== -1); }).join('') + '</div>' +
           '<p class="runtime-field-title" id="autoFormatsTitle">Formatlar</p><div role="group" aria-labelledby="autoFormatsTitle" class="runtime-check-grid">' +
           arr(catalogue.formats).map(function (item) { return check('auto-format-' + item.key, item.label, arr(auto.formats).indexOf(item.key) !== -1); }).join('') + '</div>',
           'Format tanlanmasa, yuqoridagi standart eksport formatlari ishlatiladi.') +
-        h.group('Bo‘limlar tartibi', '<p class="runtime-muted">Majburiy bo‘limlar (' + esc(mandatory) + ') hisobotdan olib tashlanmaydi va tartibga bog‘liq emas. Quyida qolgan bo‘limlar uchun tartib raqami: kichigi oldin chiqadi, bo‘sh qolsa turning odatdagi tartibi saqlanadi.</p><div class="runtime-form-grid">' +
+        h.group('Bo‘limlar tartibi', '<p class="runtime-muted">Kichik raqam oldin chiqadi. Majburiy: ' + esc(mandatory) + '.</p><div class="runtime-form-grid">' +
           arr(catalogue.content).map(function (item) {
             var at = order.indexOf(item.key);
             return h.field(item.label, 'order-' + item.key, h.input('order-' + item.key, at === -1 ? '' : at + 1, ' type="number" min="1" max="' + esc(arr(catalogue.content).length) + '"'));
@@ -274,15 +274,15 @@
           actions(['<button type="submit" class="primary">Logotipni yuklash</button>'].concat(logo ? [h.button('Logotipni olib tashlash', 'report-logo-remove', '', 'text-button runtime-danger-text')] : [])) + '</fieldset></form>' : ''));
       var form = '<form data-real-form="report-template"><fieldset' + (admin ? '' : ' disabled') + '>' +
         h.group('Sarlavha va standartlar', '<div class="runtime-form-grid">' +
-          h.field('Hisobotdagi tashkilot nomi', 'templateOrganization', h.input('templateOrganization', template.organizationName || '', ' maxlength="200" placeholder="Bo‘sh bo‘lsa, Umumiy bo‘limdagi tashkilot nomi ishlatiladi"'), 'Hisobot sarlavhasi va ostki yozuvida chiqadi.') +
-          h.field('Hisobot tili', 'templateLanguage', h.select('templateLanguage', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], template.defaultLanguage || 'uz'), 'Hisobot o‘zbekcha yoki ruscha tayyorlanadi. Tarjimasi yo‘q matnlar o‘zbekcha qoladi va hisobotdagi cheklovlarda ko‘rsatiladi.') +
-          h.field('Standart hisobot turi', 'templateType', h.select('templateType', typeRows, template.defaultType || 'technical'), 'Eksport oynasida shu tur oldindan tanlanadi.') + '</div>' +
+          h.field('Hisobotdagi tashkilot nomi', 'templateOrganization', h.input('templateOrganization', template.organizationName || '', ' maxlength="200" placeholder="Bo‘sh bo‘lsa, Umumiy bo‘limdagi tashkilot nomi ishlatiladi"'), '') +
+          h.field('Hisobot tili', 'templateLanguage', h.select('templateLanguage', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], template.defaultLanguage || 'uz'), '') +
+          h.field('Standart hisobot turi', 'templateType', h.select('templateType', typeRows, template.defaultType || 'technical'), '') + '</div>' +
           '<p class="runtime-field-title" id="formatTitle">Standart eksport formatlari</p><div role="group" aria-labelledby="formatTitle" class="runtime-check-grid">' +
           arr(catalogue.formats).map(function (item) { return check('format-' + item.key, item.label, formats.indexOf(item.key) !== -1); }).join('') + '</div>') +
         h.group('Hisobot bo‘limlari', arr(catalogue.sections).map(function (item) { return check('section-' + item.key, item.label, sections[item.key] !== false); }).join(''),
                 'O‘chirilgan jadval hisobotda ko‘rinmaydi va hisobotning «Cheklovlar» qismida nomi bilan yoziladi. ' + (catalogue.kept || '')) +
         reportExtras(model, template, catalogue) + h.formError() + actions(['<button type="submit" class="primary">Shablonni saqlash</button>']) + '</fieldset></form>';
-      return '<section class="panel"><h2>Hisobot shabloni</h2><p class="runtime-muted">Hisobotlarning sarlavhasi, logotipi va standart tanlovlari. Natijalar, topilmalar va xulosa shablonga bog‘liq emas.</p>' + form + logoBlock + (!admin ? h.banner('Shablonni administrator o‘zgartiradi.') : '') + '</section>';
+      return '<section class="panel"><h2>Hisobot shabloni</h2>' + form + logoBlock + (!admin ? h.banner('Shablonni administrator o‘zgartiradi.') : '') + '</section>';
     }
 
     // SET-19 ---------------------------------------------------------------------------------------------------------------
@@ -301,13 +301,13 @@
               ['Topilma jarayoni yozuvlari bilan', String(part.needsWorkflowConfirmation) + (part.workflowRecords ? ' (' + part.workflowRecords + ' yozuv)' : '')],
               ['Saqlanadi: davom etayotgan / yangi / sanasiz', part.retainedRunning + ' / ' + part.retainedRecent + ' / ' + part.retainedUndated]]) +
           (part.moreCount ? h.banner('Bir bosishda ' + part.shownCount + ' tagacha audit ko‘riladi; yana ' + part.moreCount + ' ta audit keyingi tozalashga qoladi.') : '') +
-          (first.length ? h.table(['Audit', 'Yakunlangan', 'Doira', 'Topilmalar', 'Jarayon yozuvlari', 'Holat'], first, '') : '<p class="runtime-muted">Bu sinf bo‘yicha muddatdan eski yakunlangan audit yo‘q.</p>');
+          (first.length ? h.table(['Audit', 'Yakunlangan', 'Doira', 'Topilmalar', 'Jarayon yozuvlari', 'Holat'], first, '') : '<p class="runtime-muted">Muddati o‘tgan audit yo‘q.</p>');
       }).join('');
       var logs = plan.logs ? '<h3>Amallar jurnali · ' + esc(plan.logs.days) + ' kundan eski</h3>' + kv([['Jami yozuv', String(plan.logs.eventCount)], ['Muddatdan eski', String(plan.logs.olderCount)]]) + note(plan.logs.note) : '';
       var blockers = retentionBlockers(plan, state || {});
       return h.banner('Bu quruq sinov: hech narsa o‘chirilmadi. ' + (plan.asOf ? 'Hisob vaqti: ' + dateTime(plan.asOf) + '.' : ''), '') + parts + logs +
         '<form data-real-form="retention-apply" class="runtime-retention-apply"><fieldset>' + h.group('O‘chirishni tasdiqlash',
-          '<p class="runtime-muted">Avval arxiv faylini oling: u aynan shu ro‘yxatga bog‘lanadi (SHA-256: <code>' + esc(String(plan.archiveSha256 || '').slice(0, 16)) + '…</code>). Ro‘yxat o‘zgarsa, arxiv yaroqsiz bo‘ladi va qayta olinadi.</p>' +
+          '<p class="runtime-muted">Avval arxivni oling (SHA-256: <code>' + esc(String(plan.archiveSha256 || '').slice(0, 16)) + '…</code>).</p>' +
           '<div class="buttons">' + h.button(h.glyph('download') + 'Arxiv faylini olish', 'retention-archive', '', '') + '</div>' +
           (state && state.archived ? h.banner('Arxiv olindi. O‘chirish shu arxivga bog‘lanadi.') : '') +
           check('retentionNoArchive', 'Arxivsiz o‘chirish: o‘chirilgan auditlar qaytarilmasligini tushunaman.', !!(state && state.withoutArchive), '', ' data-real-change="retention-check"' + (state && state.archived ? ' disabled' : '')) +
@@ -327,16 +327,16 @@
         return ['<strong>' + esc(item.auditId) + '</strong>', esc(item.reason || '—'), esc(item.releasedBy || item.by || '—') + '<small class="runtime-cell-note">' + esc(dateOnly(item.releasedAt)) + '</small>'];
       });
       var auditOptions = arr(model.audits).filter(function (item) { return !holds.some(function (hold) { return hold.auditId === item.id; }); }).map(function (item) { return [item.id, item.id + ' · ' + (item.scope || '—') + ' · ' + dateOnly(item.finishedAt || item.startedAt)]; });
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Saqlash muddatlari va tozalash</h2><p>Eski yozuvlar faqat sinov ko‘rsatilgandan, arxiv olingandan va aniq tasdiqlangandan keyin o‘chiriladi. Yuridik ushlab turilgan audit hech qachon o‘chirilmaydi.</p></div></div>' +
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Saqlash muddatlari</h2><p>Sinov, arxiv va tasdiqdan keyingina o‘chiriladi.</p></div></div>' +
         '<form data-real-form="retention-settings"><fieldset' + (admin ? '' : ' disabled') + '><div class="runtime-form-grid runtime-form-grid-3">' +
         h.field('Tarmoq auditlari (kun)', 'retentionAuditDays', h.input('retentionAuditDays', periods.auditDays, ' type="number" min="1" max="3650" step="1" required'), '1–3650 kun.') +
         h.field('Import qilingan dalillar (kun)', 'retentionEvidenceDays', h.input('retentionEvidenceDays', periods.evidenceDays, ' type="number" min="1" max="3650" step="1" required'), 'Fayldan yuklangan natijalar.') +
-        h.field('Amallar jurnali (kun)', 'retentionLogDays', h.input('retentionLogDays', periods.logDays, ' type="number" min="1" max="3650" step="1" required'), 'Jurnal o‘chirilmaydi: muddatdan eskisi faqat arxiv faylga olinadi.') + '</div>' + h.formError() +
-        actions(['<button type="submit" class="primary">Muddatlarni saqlash</button>'].concat(admin ? [h.button('Quruq sinov: nima o‘chirilardi', 'retention-plan', '', ''), h.button(h.glyph('download') + 'Jurnal arxivi', 'retention-log-archive', '', '')] : [])) +
+        h.field('Amallar jurnali (kun)', 'retentionLogDays', h.input('retentionLogDays', periods.logDays, ' type="number" min="1" max="3650" step="1" required'), 'Jurnal o‘chirilmaydi, arxivlanadi.') + '</div>' + h.formError() +
+        actions(['<button type="submit" class="primary">Muddatlarni saqlash</button>'].concat(admin ? [h.button('Quruq sinov', 'retention-plan', '', ''), h.button(h.glyph('download') + 'Jurnal arxivi', 'retention-log-archive', '', '')] : [])) +
         '</fieldset></form>' + (!admin ? h.banner('Saqlash muddatlarini administrator boshqaradi.') : '') + '<div id="retentionPlan" class="runtime-retention-plan" aria-live="polite">' + (model.planHtml || '') + '</div></section>' +
-        '<section class="panel"><div class="runtime-section-head"><div><h2>Yuridik ushlab turish</h2><p>Ushlab turilgan audit muddati o‘tsa ham o‘chirilmaydi va qo‘lda ham, avtomatik ham tozalanmaydi, to‘xtatish olib tashlanmaguncha.</p></div></div>' +
+        '<section class="panel"><div class="runtime-section-head"><div><h2>Yuridik ushlab turish</h2><p>Ushlab turilgan audit o‘chirilmaydi.</p></div></div>' +
         h.table(['Audit', 'Sabab', 'Kim va qachon', ''], holdRows, 'Ushlab turilgan audit yo‘q.') +
-        (releasedRows.length ? '<h3>Olib tashlangan ushlab turishlar · tarix (' + releasedRows.length + ')</h3><p class="runtime-muted">Bu auditlar endi himoyalanmagan: muddati o‘tsa, tozalashda o‘chirilishi mumkin.</p>' + h.table(['Audit', 'Sabab', 'Kim va qachon olib tashladi'], releasedRows, '') : '') +
+        (releasedRows.length ? '<h3>Olib tashlangan ushlab turishlar · tarix (' + releasedRows.length + ')</h3><p class="runtime-muted">Bu auditlar endi himoyalanmagan.</p>' + h.table(['Audit', 'Sabab', 'Kim va qachon olib tashladi'], releasedRows, '') : '') +
         (admin ? '<form data-real-form="hold-set" class="runtime-inline-form"><fieldset><div class="runtime-form-grid">' + h.field('Audit', 'holdAudit', auditOptions.length ? h.select('holdAudit', auditOptions, auditOptions[0][0], ' required') : h.select('holdAudit', [['', 'Ushlab turiladigan audit yo‘q']], '', ' required disabled')) +
           h.field('Sabab', 'holdReason', h.input('holdReason', '', ' required minlength="5" maxlength="500" placeholder="Masalan: tergov yoki nazorat so‘rovi"'), '5–500 belgi.') + '</div>' + h.formError() +
           actions(['<button type="submit" class="primary"' + (auditOptions.length ? '' : ' disabled') + '>Ushlab turish</button>']) + '</fieldset></form>' : '') + '</section>';
@@ -379,7 +379,7 @@
                 h.button('Ko‘rish', 'policy-view', h.attr('version', item.version), 'text-button') + h.button('Farqi', 'policy-diff', h.attr('older', older ? older.version : item.version) + h.attr('newer', item.version), 'text-button') +
                   (!item.current && admin ? h.button('Tiklash', 'policy-restore', h.attr('version', item.version), 'text-button') : '')];
       });
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Siyosat versiyalari</h2><p>Har saqlash yangi versiya yaratadi: muallif, sana, sabab va o‘zgarishlar yoziladi, eski versiyalar o‘chirilmaydi. Auditlar qaysi versiya bilan bajarilgani natijada yoziladi.</p></div></div>' +
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Siyosat versiyalari</h2></div></div>' +
         h.table(['Versiya', 'Sana', 'Muallif', 'Sabab va manba', 'O‘zgarish', ''], rows, 'Siyosat versiyalari topilmadi.') + '</section>';
     }
     // A list-type field (software entries, zones, port lists ...) is reported by the backend as the entries that were added and removed, not as two
@@ -418,7 +418,7 @@
         return ['<strong>' + esc(names[key] || key) + '</strong><small class="runtime-cell-note"><code>' + esc(key) + '</code></small>', '<code>' + esc(text.length > 1500 ? text.slice(0, 1500) + ' … (qisqartirildi)' : text) + '</code>'];
       });
       return '<p>Versiya <strong>' + esc(record.version) + '</strong> · ' + esc(dateTime(record.at)) + ' · ' + esc(record.by || 'muallif noma’lum') + (record.reason ? ' · Sabab: ' + esc(record.reason) : '') + '</p>' +
-        (record.sha256 ? '<p class="runtime-muted">SHA-256: <code>' + esc(String(record.sha256).slice(0, 16)) + '…</code> · Bu versiya o‘zgarmaydi; uni joriy qilish uchun «Tiklash» ni tanlang.</p>' : '') +
+        (record.sha256 ? '<p class="runtime-muted">SHA-256: <code>' + esc(String(record.sha256).slice(0, 16)) + '…</code></p>' : '') +
         h.table(['Bo‘lim', 'Qiymat'], rows, 'Bu versiyada mazmun yo‘q.');
     }
     function textOf(value) {
@@ -427,7 +427,7 @@
       try { return JSON.stringify(value); } catch (error) { return String(value); }
     }
     function restoreForm(version) {
-      return '<p>Versiya ' + esc(version) + ' mazmuni <strong>yangi versiya</strong> sifatida saqlanadi: tarix o‘chmaydi, yangi yozuvda qaysi versiyadan tiklangani ko‘rsatiladi.</p><form data-real-form="policy-restore"' + h.attr('version', version) + '>' +
+      return '<p>Versiya ' + esc(version) + ' <strong>yangi versiya</strong> sifatida tiklanadi.</p><form data-real-form="policy-restore"' + h.attr('version', version) + '>' +
         h.field('Tiklash sababi', 'restoreReason', h.textarea('restoreReason', '', ' rows="2" required minlength="5" maxlength="500"'), '5–500 belgi. Versiyalar jadvalida ko‘rinadi.') + h.formError() +
         '<div class="buttons"><button type="button" data-real-action="close">Bekor qilish</button><button type="submit" class="primary">Yangi versiya sifatida tiklash</button></div></form>';
     }
@@ -437,7 +437,7 @@
         return ['<strong>' + esc(item.title) + '</strong><small class="runtime-cell-note">' + esc(item.summary || '') + '</small>', esc(item.platform || '—'), esc((item.version || '—') + ' · ' + dateOnly(item.date)),
                 esc(item.fieldCount) + ' maydon', h.button('Ko‘rish va qo‘llash', 'baseline-open', h.attr('id', item.id), 'text-button')];
       });
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Tayyor andozalar</h2><p>ARKON andozalari — boshlang‘ich nuqta. Ular CIS yoki boshqa tashkilot sertifikati emas va ularni qo‘llash tashkilotning o‘z qarori. Qo‘llash siyosatning yangi versiyasini yaratadi; avval nima o‘zgarishi ko‘rsatiladi.</p></div></div>' +
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Tayyor andozalar</h2><p>Boshlang‘ich nuqta; CIS sertifikati emas.</p></div></div>' +
         (problems.length ? h.banner(problems.length + ' ta andoza fayli o‘qilmadi va ro‘yxatga kiritilmadi.', 'warn') : '') + h.table(['Andoza', 'Platforma', 'Versiya va sana', 'Hajmi', ''], rows, 'Andozalar topilmadi.') + '</section>';
     }
     function baselinePreview(baseline, preview, modes, admin) {
@@ -446,7 +446,7 @@
       return '<p>' + esc(baseline.summary || '') + '</p>' + (baseline.notice ? h.banner(baseline.notice) : '') +
         '<form data-real-form="baseline-apply"' + h.attr('id', baseline.id) + '><fieldset' + (admin ? '' : ' disabled') + '>' +
         h.field('Qo‘llash usuli', 'baselineMode', h.select('baselineMode', arr(modes).map(function (item) { return [item.id, item.label]; }), preview.mode, ' data-real-change="baseline-mode"' + h.attr('id', baseline.id))) +
-        (preview.willChange ? '<p>' + esc(Object.keys(counts).map(function (key) { return (actionLabels[key] || key) + ': ' + counts[key]; }).join(' · ')) + '</p>' : h.banner('Joriy siyosat bu andoza bilan allaqachon mos: yangi versiya yaratilmaydi.')) +
+        (preview.willChange ? '<p>' + esc(Object.keys(counts).map(function (key) { return (actionLabels[key] || key) + ': ' + counts[key]; }).join(' · ')) + '</p>' : h.banner('Siyosat allaqachon mos.')) +
         h.table(['Maydon', 'Hozir', 'Andozada', 'Amal', 'Asos'], rows, 'O‘zgarish yo‘q.') +
         (preview.willChange ? h.field('Sabab · ixtiyoriy', 'baselineReason', h.input('baselineReason', '', ' maxlength="500"'), 'Bo‘sh bo‘lsa, andoza nomi yoziladi.') : '') + h.formError() +
         '<div class="buttons"><button type="button" data-real-action="close">Yopish</button>' + (admin && preview.willChange ? '<button type="submit" class="primary">Yangi versiya sifatida qo‘llash</button>' : '') + '</div></fieldset></form>';
@@ -474,9 +474,9 @@
         h.group('Qurilma turi bo‘yicha standart muhimlik', '<div class="runtime-form-grid runtime-form-grid-3">' + arr(categories).map(function (category) {
           return h.field(categoryNames[category] || category, 'riskCriticality-' + category, h.select('riskCriticality-' + category, critRows, defaults[category] ? String(defaults[category]) : ''), '');
         }).join('') + '</div>', hint('criticalityDefaults')) +
-        h.field('O‘zgartirish sababi · ixtiyoriy', 'riskReason', h.input('riskReason', '', ' maxlength="500"'), 'Siyosat versiyalari jadvalida ko‘rinadi.') + h.formError() +
-        actions(['<button type="submit" class="primary">Yangi versiya sifatida saqlash</button>']) + '</fieldset></form>' + (!admin ? h.banner('Sozlamalarni administrator o‘zgartiradi.') : '') +
-        '<p class="runtime-muted">Siyosat versiyasi: ' + esc(model.policyVersion) + '. Xavf formulasi o‘zgarmaydi; faqat shu raqamlar sozlanadi.</p></section>';
+        h.field('O‘zgartirish sababi · ixtiyoriy', 'riskReason', h.input('riskReason', '', ' maxlength="500"'), '') + h.formError() +
+        actions(['<button type="submit" class="primary">Saqlash</button>']) + '</fieldset></form>' + (!admin ? h.banner('Sozlamalarni administrator o‘zgartiradi.') : '') +
+        '<p class="runtime-muted">Siyosat versiyasi: ' + esc(model.policyVersion) + '</p></section>';
     }
 
     // SET-11 ---------------------------------------------------------------------------------------------------------------
@@ -493,9 +493,9 @@
         });
         return '<h3>' + esc(labels[kind] || kind) + ' (' + rows.length + ')</h3>' + h.table(['Dastur', 'Versiya', 'Platforma', 'Sabab', kind === 'special' ? 'Muddat' : '—', ''], rows, 'Yozuv yo‘q.');
       }).join('');
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Dasturlar ro‘yxatlari</h2><p>Windows va Linux dasturlar inventarizatsiyasi shu ro‘yxatlar bilan solishtiriladi. Ro‘yxatga kirmagan dastur ruxsat etilgan deb hisoblanmaydi; inventarizatsiya to‘liq bo‘lmasa, natija «tekshirilmadi» bo‘ladi.</p></div>' +
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Dasturlar ro‘yxatlari</h2><p>Ro‘yxatda yo‘q dastur ruxsatli hisoblanmaydi.</p></div>' +
         (admin ? '<div class="runtime-head-actions">' + h.button(h.glyph('plus') + 'Yozuv qo‘shish', 'software-add', '', 'primary') + '</div>' : '') + '</div>' +
-        '<form data-real-form="software-mode"><fieldset' + (admin ? '' : ' disabled') + '>' + h.field('Baholash usuli', 'softwareMode', h.select('softwareMode', modeRows, value.mode || 'deny_only'), 'Taqiqlangan dastur har doim topilma. «Ruxsat etilgan ro‘yxat» usulida ro‘yxatda yo‘q dasturlar ham topilma bo‘ladi: ro‘yxat to‘liq bo‘lsagina yoqing.') + h.formError() +
+        '<form data-real-form="software-mode"><fieldset' + (admin ? '' : ' disabled') + '>' + h.field('Baholash usuli', 'softwareMode', h.select('softwareMode', modeRows, value.mode || 'deny_only'), '«Ruxsat ro‘yxati»ni ro‘yxat to‘liq bo‘lsa yoqing.') + h.formError() +
         actions(['<button type="submit" class="primary">Usulni saqlash</button>']) + '</fieldset></form>' +
         (summary.text ? note(summary.text) : '') + sections + (!admin ? h.banner('Ro‘yxatlarni administrator o‘zgartiradi.') : '') + '</section>';
     }
@@ -504,13 +504,13 @@
       return '<form data-real-form="software-entry">' +
         '<div class="runtime-form-grid">' + h.field('Ro‘yxat', 'softwareList', h.select('softwareList', listRows, 'prohibited', ' data-real-change="software-list"')) +
         h.field('Platforma', 'softwarePlatform', h.select('softwarePlatform', [['any', 'Windows va Linux'], ['windows', 'Windows'], ['linux', 'Linux']], 'any')) + '</div>' +
-        h.field('Dastur nomi', 'softwareName', h.input('softwareName', '', ' required maxlength="200"'), 'Nom to‘liq yozilishi kerak (katta-kichik harf farqsiz). Nomning boshlanishiga moslash uchun oxiriga bitta «*» qo‘ying, masalan «TeamViewer*».') +
+        h.field('Dastur nomi', 'softwareName', h.input('softwareName', '', ' required maxlength="200"'), 'To‘liq nom; boshi bo‘yicha: «TeamViewer*».') +
         '<div class="runtime-form-grid">' + h.field('Ishlab chiqaruvchi · ixtiyoriy', 'softwarePublisher', h.input('softwarePublisher', '', ' maxlength="200"')) +
         h.field('Versiya boshlanishi · ixtiyoriy', 'softwareVersion', h.input('softwareVersion', '', ' maxlength="64"'), 'Masalan: «15» yozuvi 15.4.2 ga ham mos.') + '</div>' +
-        h.field('Sabab', 'softwareReason', h.textarea('softwareReason', '', ' rows="2" maxlength="500" minlength="5"'), 'Taqiqlangan va maxsus ruxsatli yozuvlar uchun majburiy (5–500 belgi).') +
-        h.field('Mas’ul', 'softwareOwner', h.input('softwareOwner', '', ' maxlength="120"'), 'Maxsus ruxsatli yozuv uchun majburiy; boshqa ro‘yxatlarda ixtiyoriy.') +
-        '<div id="softwareSpecial" hidden>' + h.field('Amal qilish muddati', 'softwareExpires', h.input('softwareExpires', '', ' type="date"'), 'Muddati tugagach ruxsat o‘z-o‘zidan to‘xtaydi.') +
-        h.field('Qurilmalar · ixtiyoriy', 'softwareDevices', h.textarea('softwareDevices', '', ' rows="2" maxlength="2000"'), 'Har satrda bitta IP yoki nom. Bo‘sh bo‘lsa, hamma qurilmaga.') + '</div>' +
+        h.field('Sabab', 'softwareReason', h.textarea('softwareReason', '', ' rows="2" maxlength="500" minlength="5"'), '5–500 belgi.') +
+        h.field('Mas’ul', 'softwareOwner', h.input('softwareOwner', '', ' maxlength="120"'), '') +
+        '<div id="softwareSpecial" hidden>' + h.field('Amal qilish muddati', 'softwareExpires', h.input('softwareExpires', '', ' type="date"'), '') +
+        h.field('Qurilmalar · ixtiyoriy', 'softwareDevices', h.textarea('softwareDevices', '', ' rows="2" maxlength="2000"'), 'Bo‘sh — hamma qurilma.') + '</div>' +
         h.formError() + '<div class="buttons"><button type="button" data-real-action="close">Bekor qilish</button><button type="submit" class="primary">Qo‘shish</button></div></form>';
     }
 
@@ -525,23 +525,23 @@
                 esc(item.createdBy || '—') + '<small class="runtime-cell-note">' + esc(dateOnly(item.createdAt)) + '</small>',
                 item.state === 'active' && canRevoke ? h.button('Bekor qilish', 'exception-revoke', h.attr('id', item.id), 'text-button runtime-danger-text') : '—'];
       });
-      return '<section class="panel"><div class="runtime-section-head"><div><h2>Topilma istisnolari</h2><p>Bilib turib qabul qilingan xavf. Istisno muddatli: muddat tugagach u qo‘llanishdan to‘xtaydi va topilma oddiy topilma sifatida qaytadi. Istisno topilmani o‘chirmaydi, hisobotlarda alohida ko‘rsatiladi.</p></div>' +
+      return '<section class="panel"><div class="runtime-section-head"><div><h2>Topilma istisnolari</h2><p>Muddat tugagach qo‘llanishdan to‘xtaydi; topilma o‘chmaydi.</p></div>' +
         (admin ? '<div class="runtime-head-actions">' + h.button(h.glyph('plus') + 'Istisno qo‘shish', 'exception-add', '', 'primary') + '</div>' : '') + '</div>' +
-        h.table(['Obyekt', 'Sabab', 'Mas’ul', 'Muddat', 'Holat', 'Kim qo‘shgan', ''], rows, 'Istisno qo‘shilmagan.') + (!admin ? h.banner('Istisnoni administrator qo‘shadi; administrator va auditor bekor qila oladi.') : '') + '</section>';
+        h.table(['Obyekt', 'Sabab', 'Mas’ul', 'Muddat', 'Holat', 'Kim qo‘shgan', ''], rows, 'Istisno qo‘shilmagan.') + (!admin ? h.banner('Istisnoni administrator qo‘shadi.') : '') + '</section>';
     }
     function exceptionForm(model, prefill) {
       prefill = prefill || {};
-      return '<p>Istisno faqat shu aniq obyekt uchun amal qiladi va ko‘pi bilan ' + esc(model.maxDays || 730) + ' kunga beriladi.</p><form data-real-form="exception">' +
-        h.field('Tekshiruv kodi', 'exceptionCheck', h.input('exceptionCheck', prefill.checkId || '', ' required maxlength="128" placeholder="Masalan: WIN-POLICY-SOFTWARE-DENIED"'), 'Topilmaning tekshiruv kodi (topilma oynasida ko‘rinadi).') +
+      return '<p>Ko‘pi bilan ' + esc(model.maxDays || 730) + ' kun.</p><form data-real-form="exception">' +
+        h.field('Tekshiruv kodi', 'exceptionCheck', h.input('exceptionCheck', prefill.checkId || '', ' required maxlength="128" placeholder="Masalan: WIN-POLICY-SOFTWARE-DENIED"'), '') +
         '<div class="runtime-form-grid">' + h.field('Qurilma', 'exceptionDevice', h.input('exceptionDevice', prefill.device || '', ' required maxlength="255" placeholder="IP, nom yoki * (hamma qurilma)"'), 'Hamma qurilma uchun «*» yozing.') +
         h.field('Port · ixtiyoriy', 'exceptionPort', h.input('exceptionPort', prefill.port || '', ' type="number" min="1" max="65535"')) + '</div>' +
-        h.field('Sabab', 'exceptionReason', h.textarea('exceptionReason', '', ' rows="3" required minlength="5" maxlength="500"'), 'Nima uchun xavf qabul qilinadi (5–500 belgi).') +
+        h.field('Sabab', 'exceptionReason', h.textarea('exceptionReason', '', ' rows="3" required minlength="5" maxlength="500"'), '5–500 belgi.') +
         '<div class="runtime-form-grid">' + h.field('Mas’ul shaxs', 'exceptionOwner', h.input('exceptionOwner', '', ' required minlength="2" maxlength="120"')) +
         h.field('Amal qilish muddati', 'exceptionExpires', h.input('exceptionExpires', '', ' type="date" required'), 'Kelajakdagi sana.') + '</div>' + h.formError() +
         '<div class="buttons"><button type="button" data-real-action="close">Bekor qilish</button><button type="submit" class="primary">Istisno qo‘shish</button></div></form>';
     }
     function revokeForm(id) {
-      return '<p>Bekor qilingach, topilma yana oddiy topilma sifatida hisoblanadi. Istisno yozuvi tarixda qoladi.</p><form data-real-form="exception-revoke"' + h.attr('id', id) + '>' +
+      return '<p>Yozuv tarixda qoladi.</p><form data-real-form="exception-revoke"' + h.attr('id', id) + '>' +
         h.field('Bekor qilish sababi', 'exceptionRevokeReason', h.textarea('exceptionRevokeReason', '', ' rows="2" required minlength="5" maxlength="500"'), '5–500 belgi.') + h.formError() +
         '<div class="buttons"><button type="button" data-real-action="close">Yopish</button><button type="submit" class="primary danger">Istisnoni bekor qilish</button></div></form>';
     }
