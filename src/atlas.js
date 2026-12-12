@@ -41,22 +41,21 @@
   }
   function polar(cx, cy, r, angle) { return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]; }
 
-  /* Radar: each group owns a sector. A device with a worse finding sits nearer the centre.
+  /* Map: each group owns a sector. A device with a worse finding sits nearer the centre; the rings only mark those bands.
      Position is a drawing convention only; it never means distance, cabling or routing. */
   function renderMap(model) {
     var groups = model.groups || [];
     var modes = model.groupModes ? '<div class="atlas-modes" role="group" aria-label="Guruhlash">' + model.groupModes.map(function (mode) {
       return '<button type="button" class="' + (mode[0] === model.groupMode ? 'active' : '') + '" aria-pressed="' + (mode[0] === model.groupMode) + '"' + (mode[2] || '') + '>' + esc(mode[1]) + '</button>';
     }).join('') + '</div>' : '';
-    var head = '<header class="atlas-map-head"><div><p class="atlas-eyebrow">' + esc(model.eyebrow || '') + '</p><h1>Kuzatuv markazi</h1></div>' + modes + '</header>';
+    var head = '<header class="atlas-map-head"><div><h1>Kuzatuv markazi</h1>' + (model.eyebrow ? '<p class="atlas-eyebrow">' + esc(model.eyebrow) + '</p>' : '') + '</div>' + modes + '</header>';
     if (!groups.length) {
       return head + '<div class="atlas-stage is-empty">' + emptyBlock(model.emptyTitle || 'Qurilmalar ro‘yxati hozircha bo‘sh', model.emptyText || 'Tarmoq tekshirilgach yoki fayl yuklangach qurilmalar shu yerda ko‘rinadi.') + '</div>';
     }
     var W = 1060, H = 700, cx = 530, cy = 350, R = 290;
     var weights = groups.map(function (g) { return Math.sqrt(Math.max(1, num(g.count))); }), weightSum = total(weights);
     var grandTotal = total(groups.map(function (g) { return g.count; }));
-    var svg = '<defs><linearGradient id="radarSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sweep-a"/><stop offset="1" class="sweep-b"/></linearGradient></defs>';
-    svg += '<circle class="radar-disc" cx="' + cx + '" cy="' + cy + '" r="' + R + '"/>';
+    var svg = '<circle class="radar-disc" cx="' + cx + '" cy="' + cy + '" r="' + R + '"/>';
     [0.25, 0.5, 0.75].forEach(function (k) { svg += '<circle class="radar-ring" cx="' + cx + '" cy="' + cy + '" r="' + fx(R * k) + '"/>'; });
     var sectors = '', dots = '', tags = '', boxes = [], cards = '', selected = 0, best = 5, start = -Math.PI / 2, labelled = 0;
     groups.forEach(function (group, i) {
@@ -81,7 +80,6 @@
         var band = [[0.3, 0.48], [0.42, 0.64], [0.56, 0.8], [0.7, 0.93], [0.3, 0.96]][device.worst];
         var radius = R * (band[0] + hash('r' + seed) * (band[1] - band[0])), pt = polar(cx, cy, radius, angle);
         var size = device.worst === 0 ? 8 : device.worst < 4 ? 6.5 : 3.4;
-        if (device.worst < 4) dots += '<circle class="radar-halo sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + (size + 6) + '"/>';
         var dotLabel = [device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ');
         dots += '<circle class="atlas-dot sv-' + SEV[device.worst] + '" cx="' + fx(pt[0]) + '" cy="' + fx(pt[1]) + '" r="' + size + '"' + (device.worst < 4 && device.attrs ? ' tabindex="0" role="button" data-atlas-key aria-label="' + esc(dotLabel) + '"' : '') + (device.attrs || '') + '><title>' +
           esc([device.name, device.ip, SEV_LABEL[device.worst]].filter(Boolean).join(' · ')) + '</title></circle>';
@@ -100,13 +98,11 @@
           tags += '<g class="radar-tag sv-' + SEV[device.worst] + '"><rect x="' + fx(bx) + '" y="' + fx(by) + '" width="' + fx(tw) + '" height="24"/><text x="' + fx(bx + 8) + '" y="' + fx(by + 17) + '">' + esc(text) + '</text></g>';
         }
       });
-      cards += '<div class="atlas-card" data-atlas-card="' + i + '"' + (i === selected ? '' : ' hidden') + '><span class="atlas-card-eyebrow">Guruh</span><strong>' + esc(group.label) + '</strong>' +
+      cards += '<div class="atlas-card" data-atlas-card="' + i + '"' + (i === selected ? '' : ' hidden') + '><strong>' + esc(group.label) + '</strong>' +
         stack(group.sev || [], 'wide', true) + '<p>' + esc(group.summary || '') + '</p></div>';
       start = end;
     });
-    svg += sectors + '<line class="radar-axis" x1="' + cx + '" y1="' + (cy - R) + '" x2="' + cx + '" y2="' + (cy + R) + '"/><line class="radar-axis" x1="' + (cx - R) + '" y1="' + cy + '" x2="' + (cx + R) + '" y2="' + cy + '"/>';
-    var s0 = polar(cx, cy, R, -1.05), s1 = polar(cx, cy, R, 0);
-    svg += '<g class="radar-sweep"><path d="M' + cx + ' ' + cy + ' L' + fx(s0[0]) + ' ' + fx(s0[1]) + ' A' + R + ' ' + R + ' 0 0 1 ' + fx(s1[0]) + ' ' + fx(s1[1]) + ' Z" fill="url(#radarSweep)"/><line x1="' + cx + '" y1="' + cy + '" x2="' + fx(s1[0]) + '" y2="' + fx(s1[1]) + '"/></g>';
+    svg += sectors;
     svg += '<circle class="radar-rim" cx="' + cx + '" cy="' + cy + '" r="' + R + '"/>' + dots;
     svg += '<g class="atlas-source"><circle cx="' + cx + '" cy="' + cy + '" r="48"/><text class="atlas-source-count" x="' + cx + '" y="' + (cy + 6) + '">' + esc(model.source.count) + '</text><text class="atlas-source-label" x="' + cx + '" y="' + (cy + 27) + '">' + esc(model.source.label) + '</text></g>' + tags;
     var coverage = model.coverage || {}, pct = coverage.percent, c = 2 * Math.PI * 22;

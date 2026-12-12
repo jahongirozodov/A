@@ -89,8 +89,8 @@ const styles = await readFile(new URL('../src/styles.css', import.meta.url), 'ut
 
 test('a keyboard-focused checkbox has its own visible outline that follows the generic input rule', () => {
   const generic = styles.indexOf('input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}');
-  const checkbox = styles.search(/input\[type=checkbox\]:focus-visible,input\[type=radio\]:focus-visible\{outline:2px solid var\(--accent-text\);outline-offset:2px\}/);
+  const checkbox = styles.search(/input\[type=checkbox\]:focus-visible,input\[type=radio\]:focus-visible\{outline:2px solid var\(--primary-text\);outline-offset:2px\}/);
   assert.ok(generic >= 0, 'generic input focus rule not found');
   assert.ok(checkbox > generic, 'checkbox outline rule must come after the rule that removes the outline');
-  assert.match(built, /input\[type=checkbox\]:focus-visible,input\[type=radio\]:focus-visible\{outline:2px solid var\(--accent-text\)/);
+  assert.match(built, /input\[type=checkbox\]:focus-visible,input\[type=radio\]:focus-visible\{outline:2px solid var\(--primary-text\)/);
 });

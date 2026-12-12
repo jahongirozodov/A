@@ -45,7 +45,8 @@ class BaseStateTests(unittest.TestCase):
                 self.assertEqual((value["state"], value["stale"], value["ageDays"]), ("unknown", False, None))
                 self.assertIn("kelajakda", value["text"])
                 self.assertIn("ishonchli emas", value["text"])
-        self.assertEqual(base_state(status(-3), threshold_days=30)["state"], "unknown")  # the live banner (no reference moment) too
+        ahead = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat().replace("+00:00", "Z")
+        self.assertEqual(base_state({**status(0), "createdAt": ahead}, threshold_days=30)["state"], "unknown")  # the live banner (no reference moment) too, measured on the real clock
 
     def test_a_package_a_few_hours_ahead_is_time_zone_slack_and_stays_fresh(self):
         self.assertEqual(base_state(status(0), threshold_days=30, at=NOW - timedelta(hours=5))["state"], "fresh")
