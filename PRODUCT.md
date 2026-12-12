@@ -6,6 +6,10 @@ Foydalanuvchi tasdiqlangan desktop dizaynini saqlab, GitHub bo‘lmasdan shu ish
 
 Interfeys `DESIGN.md` v3 dizayn tizimiga asoslanadi: to‘q “Radar” va yorug‘ mavzular, mahalliy Inter, Rajdhani va JetBrains Mono, guruhlangan yig‘iladigan navigatsiya, bosh sahifadagi “Kuzatuv markazi” (guruhlar bo‘yicha qurilmalar radari, qurilmalar to‘ri, jarayon va qolgan ishlar), saralanadigan zich jadvallar, tabli qurilma paneli va pan/zoom topologiya xaritasi. Xaritada faqat kuzatuv va mantiqiy guruhlar ko‘rsatiladi; fizik ulanish chizilmaydi. Shell CSS grid bilan oyna o‘lchamiga moslashadi; `design/approved-reference.png` (v1.3, 1672 × 941) tarixiy namuna sifatida saqlanadi. Animatsiyalar qisqa, o‘chiriladigan va reduced-motion afzalligini hurmat qiladi.
 
+## Til
+
+Interfeys, API xabarlari va hisobotlar o‘zbek (lotin, standart) va rus tillarida beriladi. Til sarlavhadagi tugma yoki Sozlamalar → Umumiy orqali darhol almashadi, hisobot tili esa Hisobotlar sahifasi va eksport oynasidagi «Hisobot tili» tanlovida, so‘rovda yoki shablonda tanlanadi (fayl tili interfeys tiliga bog‘liq emas); bitta auditdan ikki tilda hisobot olish mumkin. Saqlangan audit, snapshot va JSON kalitlari o‘zgarmaydi. Katalogsiz matn o‘zbekcha ko‘rsatiladi va hisobotda sanaladi, uydirma yoki bo‘sh tarjima qo‘yilmaydi. Ruscha matn ona tilida so‘zlashuvchi ko‘rigidan o‘tmagan, dalil gaplarining bir qismi hali o‘zbekcha (`docs/I18N.md`).
+
 ## Haqiqiy audit
 
 Bir Start: ruxsatli scope → preflight → discovery → mavjud read-only collectorlar → dalillar → qamrov → tarix/hisobot. Har bir tekshiruvda manba, vaqt, dalil va cheklov bor. Ochiq port to‘liq ichki audit emas. Hisob berilmagan aktiv limited, javob yo‘qligi unreachable, noma’lum nazorat pass emas. CVE versiya mosligi candidate bo‘lib qoladi.

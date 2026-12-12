@@ -250,6 +250,17 @@ class SnmpTests(unittest.TestCase):
         self.assertNotIn("local-test-priv-key", json.dumps(result))
         self.assertNotIn("category", result["inventory"])
 
+    def test_sys_services_is_read_in_the_same_system_request_and_stays_a_hint(self):
+        from pysnmp.proto import rfc1902
+        with snmp_agent(extra_records={(1, 3, 6, 1, 2, 1, 1, 7, 0): rfc1902.Integer32(72)}) as state:
+            result = collect_snmp("127.0.0.1", credential(state["port"]), timeout=5)
+        self.assertEqual(result["inventory"]["snmpSystem"]["sysServices"], 72)
+        self.assertIn("1.3.6.1.2.1.1.7.0", result["checks"][0]["evidence"]["details"]["oids"])
+        self.assertNotIn("category", result["inventory"])
+        with snmp_agent() as state:  # an agent without the object (noSuchInstance) reports no value at all
+            result = collect_snmp("127.0.0.1", credential(state["port"]), timeout=5)
+        self.assertNotIn("sysServices", result["inventory"]["snmpSystem"])
+
     def test_actual_large_table_is_bounded_and_partial(self):
         with snmp_agent(interface_count=100) as state:
             result = collect_snmp("127.0.0.1", credential(state["port"]), timeout=8)

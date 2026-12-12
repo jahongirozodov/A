@@ -1,7 +1,7 @@
 """SET-01: ``Umumiy`` sozlamalar — til, mavzu va ilova ichidagi bildirishnoma tanlovlari.
 
-* ``language``: faqat ``uz`` (o‘zbek, lotin). Boshqa til uchun tarjima yo‘q; uni «tanlangan» qilib ko‘rsatish soxta bo‘lardi,
-  shuning uchun saqlash rad etiladi va ro‘yxatda boshqa til yo‘q.
+* ``language`` (REP-10, QA-18): ``uz`` (o‘zbek, lotin — manba va standart) yoki ``ru`` (rus). Tanlov interfeysga darhol qo‘llanadi va API xabarlari tilini belgilaydi;
+  hisobot tili alohida (hisobot shablonidagi standart til va har bir hisobotdagi tanlov). Boshqa til saqlanmaydi.
 * ``theme``: ``system`` (operatsion tizim tanlovi), ``light`` yoki ``dark``. Bu tashkilot standarti; har bir kompyuter
   o‘z tanlovini brauzerda alohida saqlashi mumkin (interfeys shuni ko‘rsatadi).
 * ``notifications``: faqat ilova ichidagi qisqa xabarlar. Ogohlantirish bannerlari (eskirgan baza, tugagan litsenziya,
@@ -9,9 +9,9 @@
 """
 from __future__ import annotations
 
-LANGUAGES = (
-    {"code": "uz", "name": "O‘zbekcha (lotin)", "available": True},
-)
+from . import i18n
+
+LANGUAGES = tuple({"code": code, "name": i18n.NAMES[code], "available": True} for code in i18n.LANGUAGES)
 AVAILABLE_LANGUAGES = {item["code"] for item in LANGUAGES if item["available"]}
 THEMES = ("system", "light", "dark")
 THEME_NAMES = {"system": "Tizim tanlovi", "light": "Yorug‘", "dark": "Qorong‘i"}
@@ -31,7 +31,7 @@ LICENSE_WARNING_DAYS = 30
 
 def validate_language(value):
     if not isinstance(value, str) or value not in AVAILABLE_LANGUAGES:
-        raise ValueError("Hozircha faqat o‘zbek tili mavjud. Boshqa til tarjimasi tayyor emas, shu sababli uni tanlab bo‘lmaydi.")
+        raise ValueError("Til «uz» (o‘zbekcha) yoki «ru» (ruscha) bo‘lishi kerak.")
     return value
 
 

@@ -202,8 +202,10 @@ class SessionOnlyAuditTests(unittest.TestCase):
 
     def run_audit(self, credential_id):
         expires = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        # SEC-08: a Domain Admin profile is only used after the operator typed their own password again
         response = self.post("/api/audits", {"scope": "127.0.0.1", "ports": [1], "timeoutMs": 200, "concurrency": 1, "collectorTimeoutMs": 2000,
-                                             "credentialIds": [credential_id], "authorization": {"confirmed": True, "expiresAt": expires}})
+                                             "credentialIds": [credential_id], "authorization": {"confirmed": True, "expiresAt": expires},
+                                             "reauthentication": {"password": DATA_PASSWORD}})
         self.assertEqual(response.status_code, 200, response.text)
         ident = response.json()["auditId"]
         end = time.monotonic() + 20

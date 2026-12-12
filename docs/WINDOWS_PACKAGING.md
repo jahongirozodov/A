@@ -40,7 +40,7 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/build_setup.ps
   -Layout compiled -StageDir 'dist/ARKON_Desktop' -OutputDir 'D:/release'
 ```
 
-Installer yig‘ish uchun mahalliy Inno Setup joyini `-IsccPath` bilan berish mumkin. Paket ichidagi default versiya compiled layoutda `ARKON_BUILD.json`dan olinadi. Ushbu ishlab chiqish yig‘imida ARKON Authenticode imzosi qo‘llanmagan. Tijorat maqsadi uchun Inno Setup nashriyotining litsenziya tavsiyalarini ko‘ring. [Inno Setup](https://jrsoftware.org/inno-setup/purchase)
+Installer yig‘ish uchun mahalliy Inno Setup joyini `-IsccPath` bilan berish mumkin. Paket ichidagi default versiya compiled layoutda `ARKON_BUILD.json`dan olinadi. Ushbu ishlab chiqish yig‘imida ARKON Authenticode imzosi qo‘llanmagan. Imzolangan yig‘im uchun `build_windows.ps1` va `build_setup.ps1` ga `-CertificateThumbprint <40 hex>` (sertifikat joriy foydalanuvchi omborida, shaxsiy kalit bilan), ixtiyoriy `-TimestampServer <https://…>` va majburiylik uchun `-RequireSigned` beriladi: `-RequireSigned` sertifikatsiz darhol to‘xtaydi, imzodan keyin `scripts/verify_signatures.ps1` imzo holati (`Valid`), imzolovchi izi va (vaqt serveri berilsa) vaqt tamg‘asini tekshiradi, birortasi yetishmasa yig‘im xato bilan tugaydi. `scripts/sign_release.ps1` va `scripts/verify_signatures.ps1` alohida ham ishlaydi (kod imzolash EKU, sertifikat muddati va shaxsiy kalit tekshiriladi). Bu skriptlar Linuxdagi statik testlardan o‘tgan, Windowsda ishga tushirilmagan; sertifikat va imzolangan fayl yo‘q (SEC-12 `partial`). Tijorat maqsadi uchun Inno Setup nashriyotining litsenziya tavsiyalarini ko‘ring. [Inno Setup](https://jrsoftware.org/inno-setup/purchase)
 
 ## Yangilash va orqaga qaytish
 

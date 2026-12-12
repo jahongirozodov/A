@@ -1,0 +1,269 @@
+{
+  "note": "Shared by backend/tests/test_i18n.py and tests/i18n.test.mjs: the Python Catalog (backend/arkon/i18n.py) and the JavaScript Catalog (src/i18n.js) are one algorithm and must give the same answer for every case. A null result means: no translation, the text stays as it is.",
+  "entries": {
+    "Saqlash": "Сохранить",
+    "Audit yakunlandi": "Аудит завершён",
+    "Saqlandi.": "Сохранено.",
+    "{0} ta yozuv": "Записей: {0}",
+    "Tarmoq": "Сеть",
+    "Kritik": "Критическая",
+    "Yuqori": "Высокая",
+    "O‘rta": "Средняя",
+    "kaliti": "ключ",
+    "imzo algoritmi": "алгоритм подписи",
+    "Server": "Сервер",
+    "{0} ta qurilma": "Устройств: {0}",
+    "Qurilma: {0}": "Устройство: {0}",
+    "Qurilma konteksti: {0}": "Контекст устройства: {0}",
+    "Sertifikat muammolari: {0}.": "Проблемы сертификата: {0}.",
+    "{0} kaliti {1} bit": "Ключ {0}: {1} бит",
+    "imzo algoritmi {0}": "алгоритм подписи {0}",
+    "Tashqi: {0}": "Внешний: {0}",
+    " ta qurilma topildi": " устройств найдено",
+    " ham to‘liq emas.": " тоже неполно.",
+    " Qolgan manbalar: {0}.": " Остальные источники: {0}.",
+    "Saytlar: ": "Сайты: ",
+    "Audit boshlandi.": "Аудит начат.",
+    "Audit tugadi.": "Аудит завершён.",
+    "{0} ta hisob bor ({1}). ": "Учётных записей: {0} ({1}). ",
+    "Eski {0} ta hisob": "Старые учётные записи: {0}",
+    "Eski hisob ": "Старая учётная запись ",
+    "ishonch, nom yoki muddat tekshiruvidan o‘tmadi": "не прошёл проверку доверия, имени или срока",
+    "Mahalliy audit ilovasi · v{0}": "Локальное приложение аудита · v{0}",
+    "{0} kritik": "{0} крит.",
+    "{0} yuqori": "{0} выс.",
+    "{0} o‘rta": "{0} сред.",
+    "· {0} · {1}": "· {0} · {1}",
+    "Birinchi gap. Ikkinchi gap.": "Первое предложение. Второе предложение.",
+    "Uchinchi gap.": "Третье предложение.",
+    "{0} kun": "{0} дн.",
+    "{0} ({1}; yoshi {2}, chegara {3})": "{0} ({1}; возраст: {2}, порог: {3})",
+    "dolzarb": "актуальна",
+    "noma’lum": "неизвестно",
+    "server ": "сервер: ",
+    " maydonlari bo‘lishi mumkin.": ".",
+    "Dastur ro‘yxati yozuvida faqat ": "В записи списка программ допустимы только поля ",
+    "Kamera / NVR": "Камера / NVR",
+    "Kamera / NVR · {0}": "Камера / NVR · {0}",
+    "{0} · {1} ta topilma": "{0} · находок: {1}",
+    "{0} ta hisob: cheklanmagan": "Учётных записей: {0} — без ограничений",
+    "{0} ta kompyuter: cheklanmagan": "Компьютеров: {0} — без ограничений",
+    "Domen {0}; ildiz {1}.": "Домен {0}; корень {1}.",
+    "Sozlangan manbalar: {0}.": "Настроенные источники: {0}."
+  },
+  "cases": [
+    {
+      "name": "exact",
+      "text": "Saqlash",
+      "expect": "Сохранить"
+    },
+    {
+      "name": "template",
+      "text": "5 ta qurilma",
+      "expect": "Устройств: 5"
+    },
+    {
+      "name": "a captured label is translated, a captured name is data",
+      "text": "Qurilma: Kritik",
+      "expect": "Устройство: Критическая"
+    },
+    {
+      "name": "a device name stays as it is",
+      "text": "Qurilma: WS-101",
+      "expect": "Устройство: WS-101"
+    },
+    {
+      "name": "an ending with a changing part",
+      "text": "12 ta qurilma topildi",
+      "expect": "12 устройств найдено"
+    },
+    {
+      "name": "two sentences",
+      "text": "Audit boshlandi. Audit tugadi.",
+      "expect": "Аудит начат. Аудит завершён."
+    },
+    {
+      "name": "a comma list",
+      "text": "Kritik, Yuqori, O‘rta",
+      "expect": "Критическая, Высокая, Средняя"
+    },
+    {
+      "name": "a semicolon list of lists",
+      "text": "Kritik, Yuqori; Tarmoq",
+      "expect": "Критическая, Высокая; Сеть"
+    },
+    {
+      "name": "a list joined by the middle dot keeps a product name",
+      "text": "Hikvision · Server",
+      "expect": "Hikvision · Сервер"
+    },
+    {
+      "name": "a list that has no translated item at all is left alone",
+      "text": "Hikvision · Dahua",
+      "expect": null
+    },
+    {
+      "name": "an unknown Uzbek item makes the whole list unknown",
+      "text": "Kritik, Noma’lum so‘z bilan",
+      "expect": null
+    },
+    {
+      "name": "a template that captures a middle-dot list",
+      "text": "Qurilma konteksti: Hikvision · Server",
+      "expect": "Контекст устройства: Hikvision · Сервер"
+    },
+    {
+      "name": "a semicolon list inside a template",
+      "text": "Sertifikat muammolari: ishonch, nom yoki muddat tekshiruvidan o‘tmadi; RSA kaliti 1024 bit; imzo algoritmi SHA1.",
+      "expect": "Проблемы сертификата: не прошёл проверку доверия, имени или срока; Ключ RSA: 1024 бит; алгоритм подписи SHA1."
+    },
+    {
+      "name": "a glued ending after a known text",
+      "text": "Kritik ham to‘liq emas.",
+      "expect": "Критическая тоже неполно."
+    },
+    {
+      "name": "a glued beginning before data",
+      "text": "Saytlar: Branch, Default-First-Site-Name.",
+      "expect": "Сайты: Branch, Default-First-Site-Name."
+    },
+    {
+      "name": "two endings in a row: the known text, its glued ending, a template ending with a translated list",
+      "text": "Kritik ham to‘liq emas. Qolgan manbalar: kaliti, imzo algoritmi.",
+      "expect": "Критическая тоже неполно. Остальные источники: ключ, алгоритм подписи."
+    },
+    {
+      "name": "a key with a trailing space also matches the sentence cut at the full stop",
+      "text": "3 ta hisob bor (Tarmoq).",
+      "expect": "Учётных записей: 3 (Сеть)."
+    },
+    {
+      "name": "the full text of such a key still matches with its glue space",
+      "text": "3 ta hisob bor (Tarmoq). ",
+      "expect": "Учётных записей: 3 (Сеть). "
+    },
+    {
+      "name": "a template wins over a shorter glued beginning",
+      "text": "Eski 4 ta hisob",
+      "expect": "Старые учётные записи: 4"
+    },
+    {
+      "name": "the glued beginning still works for data after it",
+      "text": "Eski hisob WS-1",
+      "expect": "Старая учётная запись WS-1"
+    },
+    {
+      "name": "a version in a product line",
+      "text": "Mahalliy audit ilovasi · v2.0.1",
+      "expect": "Локальное приложение аудита · v2.0.1"
+    },
+    {
+      "name": "a sentence with an unknown part is never half translated",
+      "text": "Audit boshlandi. Noma’lum gap bilan davom etdi.",
+      "expect": null
+    },
+    {
+      "name": "unknown prose stays unknown",
+      "text": "Bu matn katalogda yo‘q.",
+      "expect": null
+    },
+    {
+      "name": "a captured Uzbek prose without an entry is the last resort and is reported",
+      "text": "Tashqi: Noma’lum gap bilan davom etdi",
+      "expect": "Внешний: Noma’lum gap bilan davom etdi",
+      "dirty": true
+    },
+    {
+      "name": "a clean template is not reported",
+      "text": "Tashqi: Kritik",
+      "expect": "Внешний: Критическая",
+      "dirty": false
+    },
+    {
+      "name": "the space glued before an ending belongs to the sentence",
+      "text": "1 kritik · 1 yuqori · 1 o‘rta",
+      "expect": "1 крит. · 1 выс. · 1 сред."
+    },
+    {
+      "name": "an entry may span two sentences of a longer text",
+      "text": "Birinchi gap. Ikkinchi gap. Uchinchi gap.",
+      "expect": "Первое предложение. Второе предложение. Третье предложение."
+    },
+    {
+      "name": "a number with a unit that a template captured is translated too (no Uzbek unit left inside)",
+      "text": "2026-01-01 (dolzarb; yoshi 12 kun, chegara 30 kun)",
+      "expect": "2026-01-01 (актуальна; возраст: 12 дн., порог: 30 дн.)",
+      "dirty": false
+    },
+    {
+      "name": "a number with a unit next to an unknown age",
+      "text": "— (dolzarb; yoshi noma’lum, chegara 30 kun)",
+      "expect": "— (актуальна; возраст: неизвестно, порог: 30 дн.)",
+      "dirty": false
+    },
+    {
+      "name": "a glued beginning with a colon does not make the bare word read with the colon",
+      "text": "server",
+      "expect": null
+    },
+    {
+      "name": "a glued beginning is still used in front of its data",
+      "text": "server TLS 1.0",
+      "expect": "сервер: TLS 1.0"
+    },
+    {
+      "name": "a glued ending that is only a full stop does not make the bare text vanish",
+      "text": "maydonlari bo‘lishi mumkin.",
+      "expect": null
+    },
+    {
+      "name": "a glued ending that is only a full stop still closes the sentence it ends",
+      "text": "Dastur ro‘yxati yozuvida faqat ip, mac maydonlari bo‘lishi mumkin.",
+      "expect": "В записи списка программ допустимы только поля ip, mac."
+    },
+    {
+      "name": "a more specific template whose captured part is unknown does not hide a less specific one that fits completely",
+      "text": "Kamera / NVR · 2 ta topilma",
+      "expect": "Камера / NVR · находок: 2",
+      "dirty": false
+    },
+    {
+      "name": "an entry that starts with a placeholder does not swallow the first items of a list: the list is read item by item",
+      "text": "1 ta hisob: cheklanmagan; 1 ta kompyuter: cheklanmagan",
+      "expect": "Учётных записей: 1 — без ограничений; Компьютеров: 1 — без ограничений",
+      "dirty": false
+    },
+    {
+      "name": "an entry for one sentence is not used for several sentences: the paragraph stays as it is when one of them has no entry",
+      "text": "Domen a.test; ildiz a.test. Noma’lum gap davom etdi.",
+      "expect": null
+    },
+    {
+      "name": "one sentence closed with a full stop is read through the entry that names it without one",
+      "text": "Audit yakunlandi.",
+      "expect": "Аудит завершён.",
+      "dirty": false
+    },
+    {
+      "name": "the full stop is not doubled when the entry already ends with one",
+      "text": "Saqlandi..",
+      "expect": null
+    },
+    {
+      "name": "a template is read through the full stop that closes the sentence",
+      "text": "3 ta yozuv.",
+      "expect": "Записей: 3.",
+      "dirty": false
+    },
+    {
+      "name": "a text that has no entry stays as it is even when it ends with a full stop",
+      "text": "Bu gap katalogda yo‘q va uchun faqat o‘zbekcha.",
+      "expect": null
+    },
+    {
+      "name": "an entry for one sentence still translates that sentence inside a paragraph whose other sentences are known",
+      "text": "Domen a.test; ildiz a.test. Sozlangan manbalar: 10.0.0.5.",
+      "expect": "Домен a.test; корень a.test. Настроенные источники: 10.0.0.5."
+    }
+  ]
+}

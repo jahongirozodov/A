@@ -19,7 +19,7 @@ import json
 from datetime import datetime, timezone
 from typing import Callable
 
-from . import netsource
+from . import egress, netsource
 from .scope import address_in_scope
 
 TESTABLE = ("windows", "ssh", "ad")
@@ -128,7 +128,7 @@ def run(credential: dict, target, settings: dict, *, confirmed, timeout: float =
         from .collectors import collect_for_host as collector
     source = (network or {}).get("sourceAddress")
     at = (now or (lambda: datetime.now(timezone.utc)))().isoformat(timespec="seconds").replace("+00:00", "Z")
-    with netsource.bound(source):
+    with egress.allowed([ip]), netsource.bound(source):  # SEC-16: exactly this one operator-chosen, in-scope target, only for this test
         collected = collector(ip, [dict(credential)], timeout, lambda: True)
     entries = [item for item in collected.get("connections", []) if isinstance(item, dict)]
     if entries:

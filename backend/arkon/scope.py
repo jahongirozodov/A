@@ -7,6 +7,7 @@ import re
 import socket
 import threading
 from dataclasses import dataclass, field
+from collections.abc import Iterable as IterableABC
 from typing import Callable, Iterable
 
 MAX_HOSTS = 65536
@@ -40,6 +41,8 @@ def _valid_ip(value: str):
 def _tokens(value: str | Iterable[str]) -> list[str]:
     if isinstance(value, str):
         values = re.split(r"[,;\n\r]+", value)
+    elif isinstance(value, (dict, bytes, bytearray)) or not isinstance(value, IterableABC):
+        raise ValueError("Doira matn yoki matnlar ro‘yxati bo‘lishi kerak.")
     else:
         values = [part for item in value for part in re.split(r"[,;\n\r]+", str(item))]
     return [value.strip().replace("–", "-").replace("—", "-") for value in values if value.strip()]

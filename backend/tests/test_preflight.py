@@ -75,6 +75,45 @@ class RouteReaderTests(unittest.TestCase):
         self.assertEqual(self.read(None), "unknown")
 
 
+class GatewayReaderTests(unittest.TestCase):
+    HEADER = "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT\n"
+
+    def read(self, text):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "route"
+            if text is not None:
+                path.write_text(text)
+            with patch.object(preflight, "_PROC_ROUTE", path):
+                return preflight.read_default_gateway()
+
+    def test_the_single_best_default_route_gives_its_next_hop(self):
+        self.assertEqual(self.read(self.HEADER + "eth0 00000000 0100010A 0003 0 0 0 00000000 0 0 0\n"), "10.1.0.1")
+        rows = ("eth0 00000000 0100010A 0003 0 0 100 00000000 0 0 0\n" "wlan0 00000000 0200010A 0003 0 0 600 00000000 0 0 0\n")
+        self.assertEqual(self.read(self.HEADER + rows), "10.1.0.1")  # the lower metric wins
+
+    def test_no_gateway_is_guessed_from_an_unclear_table(self):
+        tie = "eth0 00000000 0100010A 0003 0 0 100 00000000 0 0 0\n" "eth1 00000000 0200010A 0003 0 0 100 00000000 0 0 0\n"
+        self.assertIsNone(self.read(self.HEADER + tie))  # two equal best routes
+        self.assertIsNone(self.read(self.HEADER + "eth0 00000000 0100010A 0002 0 0 0 00000000 0 0 0\n"))  # not up
+        self.assertIsNone(self.read(self.HEADER + "eth0 00000000 00000000 0001 0 0 0 00000000 0 0 0\n"))  # on-link default: no next hop
+        self.assertIsNone(self.read(self.HEADER + "eth0 0001010A 0100010A 0003 0 0 0 00FFFFFF 0 0 0\n"))  # not a default route
+        self.assertIsNone(self.read(self.HEADER + "eth0 00000000 ZZZZ 0003 0 0 0 00000000 0 0 0\n"))
+        self.assertIsNone(self.read(self.HEADER + "short row\n"))
+        self.assertIsNone(self.read(None))
+
+
+class GatewayRecordTests(unittest.TestCase):
+    def record(self, gateway, route="present"):
+        return build_preflight(plan("10.1.0.20"), {}, NOW + timedelta(minutes=120), ETH, route, NOW, default_gateway=gateway)
+
+    def test_the_gateway_is_kept_only_when_the_route_exists_and_the_address_is_a_unicast_ipv4(self):
+        self.assertEqual(self.record("10.1.0.1")["defaultGateway"], "10.1.0.1")
+        for value, route in (("10.1.0.1", "absent"), ("10.1.0.1", "unknown"), (None, "present"), ("0.0.0.0", "present"), ("127.0.0.1", "present"),
+                             ("224.0.0.1", "present"), ("255.255.255.255", "present"), ("fe80::1", "present"), ("nonsense", "present"), (7, "present")):
+            self.assertIsNone(self.record(value, route)["defaultGateway"], (value, route))
+        self.assertIsNone(build_preflight(plan("10.1.0.20"), {}, NOW + timedelta(minutes=120), ETH, "present", NOW)["defaultGateway"])
+
+
 class EngineTests(unittest.TestCase):
     def run_audit(self, reader):
         engine = AuditEngine(preflight_reader=reader)
@@ -89,6 +128,12 @@ class EngineTests(unittest.TestCase):
         run = self.run_audit(lambda: ([], "absent"))
         self.assertEqual(run["preflight"]["adapterCount"], 0)
         self.assertTrue(any(event["message"].startswith("Tayyorgarlik:") for event in run["events"]))
+
+    def test_a_reader_that_also_reports_the_gateway_is_stored_and_a_two_value_reader_still_works(self):
+        run = self.run_audit(lambda: (ETH, "present", "10.1.0.1"))
+        self.assertEqual(run["preflight"]["defaultGateway"], "10.1.0.1")
+        self.assertIsNone(self.run_audit(lambda: (ETH, "present"))["preflight"]["defaultGateway"])
+        self.assertIsNone(self.run_audit(lambda: (ETH, "absent", "10.1.0.1"))["preflight"]["defaultGateway"])
 
     def test_unreadable_sources_never_stop_the_audit(self):
         def broken():

@@ -77,6 +77,15 @@ test('REP-11: the request names the sections only when the operator changed the 
   assert.equal(risk.sections, undefined, 'the risk register has a fixed structure');
 });
 
+test('REP-10: the language of one export goes to the request only when the form chose one; the template default applies otherwise', () => {
+  const base = RP.initialOptions(template);
+  assert.equal(RP.reportParams({...base, type: 'technical', format: 'pdf'}, catalogue).language, undefined);
+  assert.equal(RP.reportParams({...base, type: 'technical', format: 'pdf', language: ''}, catalogue).language, undefined);
+  const ru = RP.reportParams({...base, type: 'technical', format: 'pdf', language: 'ru'}, catalogue);
+  assert.equal(ru.language, 'ru');
+  assert.match(RP.queryString(ru), /(^|&)language=ru(&|$)/);
+});
+
 test('REP-17: marking, notice and masking go to the request as the operator chose them', () => {
   const base = RP.initialOptions(template);
   assert.equal(base.marking, RP.PREVIEW_MARKING);

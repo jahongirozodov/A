@@ -157,6 +157,11 @@ def _finding_source(source, before_device, before_snapshot, fresh_device):
     missing = producers - {item.get("id") for item in rows}
     if missing or not rows:
         return {"state": "insufficient", "reason": "Topilmani yaratgan tekshiruv (" + ", ".join(sorted(map(str, producers))) + ") qayta bajarilmadi.", "checks": [_brief(i) for i in rows], "evidence": []}
+    # QA-15 / rule 3: the same check (and port) answering twice is duplicated evidence; two passes never add up to a closure.
+    repeated = sorted({str(item.get("id")) for item in rows if sum(1 for other in rows if other.get("id") == item.get("id") and other.get("port") == item.get("port")) > 1})
+    if repeated:
+        return {"state": "insufficient", "reason": "Tekshiruv natijasi takror yozilgan (" + ", ".join(repeated) + "); takroriy dalil topilmani yopmaydi.",
+                "checks": [_brief(i) for i in rows], "evidence": []}
     bad = [item for item in rows if str(item.get("outcome", item.get("status"))).lower() not in PASS or not _valid(item.get("evidence"))]
     if bad:
         first = bad[0]

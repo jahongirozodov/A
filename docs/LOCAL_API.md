@@ -21,19 +21,33 @@ Bu namuna avtomatik ishga tushmaydi. Haqiqiy ruxsatli doira va kelajakdagi timez
 
 Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt`, `scope`, `coverage`, `devices`, `findings`, `events`, `modules`, `partial`, `complete`, `resultStatus`, `checkMetrics`, `risk`, `compliance`, `snapshotIntegrity`, `findingWorkflow`. `source=network` real collector, `source=import` tashqi dalil. Haqiqiy API demo snapshot yaratmaydi.
 
+## Til (REP-10)
+
+Interfeys har so‘rovda `Accept-Language: uz` yoki `ru` yuboradi. Xato va holat xabarlari shu tilda qaytadi; sarlavha bo‘lmasa yoki tanilmasa sozlamadagi `language`, u ham bo‘lmasa o‘zbekcha olinadi. Saqlangan audit, snapshot va JSON maydon nomlari tilga bog‘liq emas, ular har doim o‘zbekcha manba holida qoladi; tarjima faqat javob va hisobot ko‘rsatilganda qilinadi. Katalogsiz matn o‘zbekcha qoladi. Batafsil: [I18N.md](I18N.md).
+
+## Noto‘g‘ri tuzilgan so‘rovlar (TZ 22)
+
+Hech bir yozuv yo‘li noto‘g‘ri tuzilgan so‘rovga `500` bermaydi; sabab o‘zbekcha (yoki `Accept-Language` bo‘yicha ruscha) xabar bilan `4xx` bo‘ladi (`backend/tests/test_input_robustness.py` barcha yozuv yo‘llarini 21 xil buzilgan tana bilan sinaydi). `ValueError` `400`, topilmagan obyekt `404`, holatga mos kelmaydigan amal `409`. JSON tana yaroqsiz bayt, UTF-8 xatosi yoki obyekt/ro‘yxat bo‘lmagan qiymat bo‘lsa `400` («JSON so‘rovi noto‘g‘ri.»); 64 darajadan chuqur o‘ralgan hujjat `400` («JSON so‘rovi juda chuqur o‘ralgan.»). Maydon turi noto‘g‘ri bo‘lsa (masalan, `scope` yoki `action` matn emas, saqlash muddati butun son emas, hisobot turi matn emas) ham `400`. `POST /api/import` buzilgan XLSX uchun «XLSX fayli o‘qilmadi.», buzilgan CSV uchun «CSV formati noto‘g‘ri.» bilan `400` qaytaradi; javobdagi `importSummary.unassignedFindings` bitta qurilmaga aniq bog‘lanmagani uchun import qilinmagan topilmalar sonini beradi (qurilma topilmagan yoki bir IP manzilda bir nechta qurilma bor), va shu haqda `limitations` ichida qator bo‘ladi.
+
 ## Endpointlar va vakolat
 
 | Endpoint | Amal | Vakolat |
 |---|---|---|
-| `/api/bootstrap` | Lokal capability, auth holati, CSRF | Anonymous |
+| `/api/bootstrap` | Lokal capability, auth holati, CSRF; `language` (sozlamadagi til) va `languages` (`["uz", "ru"]`) | Anonymous |
+| `/api/i18n/catalog?lang=ru` | `{language, source: "uz", entries}`: servis matnlarining (tekshiruv sarlavhalari, sabablar, tavsiyalar, xabarlar) ruscha katalogi; noma’lum til `400` | Auth |
 | `/api/setup`, `/api/login` | Birinchi admin / kirish | Anonymous + CSRF |
 | `/api/logout`, `/api/password`, `/api/activity` | Chiqish, parol, haqiqiy faollik | Auth + CSRF |
 | `/api/audits` GET | Tarix | Barcha hisoblar |
 | `/api/network/local` GET | Shu kompyuterning o‘z IPv4 interfeyslari asosida doira taklifi (quyiga qarang) | Admin, auditor |
 | `/api/audits` POST, `/{id}/control` | Yangi audit / boshqarish | Admin, auditor |
 | `/api/inventory`, `/api/findings` | Dalillar | Barcha hisoblar |
+| `/api/audits/{id}/topology` GET | Saqlangan auditdan hosil qilingan segmentlar, tugunlar, dalilli bog‘lanishlar va segment matritsasi (quyiga qarang: «Topologiya, tasnif, o‘zgarishlar va inventar kartasi») | Barcha hisoblar |
+| `/api/audits/{id}/directions` GET | Audit yo‘nalishlari bo‘yicha qamrov va muvofiqlik (TZ 21.1; quyiga qarang) | Barcha hisoblar |
+| `/api/audits/{id}/devices/{deviceId}/software` GET | Qurilma dasturlar ro‘yxati ko‘rinishi (TZ 20 software_inventory; quyiga qarang) | Barcha hisoblar |
+| `/api/inventory/changes` GET | Jonli auditlar orasidagi inventar o‘zgarishlari (LAN-07) | Barcha hisoblar |
+| `/api/inventory/{id}/profile` PUT | Inventar kartasidagi mas’ul va joy (LAN-06) | Admin, auditor (CSRF) |
 | `/api/audits/{id}/findings/{findingId}` PATCH | Workflow | Admin, auditor; risk acceptance faqat admin |
-| `/api/audits/{id}/report` | `format`, `type`, `compareId`, `sections`, `exclude`, `marking`, `notice`, `mask`, `complianceVersion` (quyiga qarang: «Hisobotlar, normativ katalog va yaxlitlik»); har yaratilgan hisobot o‘zgarmas versiya sifatida saqlanadi | Barcha hisoblar |
+| `/api/audits/{id}/report` | `format`, `type`, `compareId`, `sections`, `exclude`, `marking`, `notice`, `mask`, `complianceVersion`, `language` (quyiga qarang: «Hisobotlar, normativ katalog va yaxlitlik»); har yaratilgan hisobot o‘zgarmas versiya sifatida saqlanadi | Barcha hisoblar |
 | `/api/compare?older=...&newer=...` | Konservativ taqqoslash | Barcha hisoblar |
 | `/api/vault` GET | Faqat redacted metadata | Admin, auditor |
 | `/api/vault` POST/DELETE | Scoped sirlar | Admin |
@@ -51,10 +65,27 @@ Snapshot: `schemaVersion`, `auditId`, `source`, `demo`, `startedAt`, `finishedAt
 | `/api/risk/*`, `/api/audits/{id}/risk`, `/risk/register`, `/reassessments` | Xavf formulasi, muhimlik, himoya choralari, reyestr, tarix, qayta baholash ([RISK-01…16](#xavf-modeli-muhimlik-himoya-choralari-reyestr-tarix-va-qayta-baholash-risk-0116)) | GET auth; yozish admin, auditor; himoya chorasi qo‘shish faqat admin |
 | `/api/connection-methods` GET | Ruxsat etilgan va rad etilgan ulanish usullari katalogi ([CON-02…09](#ulanish-usullari-hisob-turi-va-vakolat-con-0209)) | Admin, auditor, viewer |
 | `/api/license/request` | `.arkreq` | Admin |
-| `/api/logs` | Audit chain | Admin; auditor o‘z cheklangan amallari |
+| `/api/logs` | Audit zanjiri; javob ichidagi `integrity` zanjirni shu zahoti tekshiradi (`valid`, `count`, `head`, `reason` = `gap`, `payload`, `previous` yoki `digest`, `brokenIndex`, `limitation`) va buzilishni ko‘rsatadi: jurnal jimgina tuzatilmaydi. Matn va tafsilotlar yuborilishidan oldin `redaction.py` qoidalaridan o‘tadi | Admin; auditor o‘z cheklangan amallari |
+| `/api/logs/verify` POST | Jurnal zanjirini hozir tekshiradi; ixtiyoriy `checkpoint` (oldin yuklab olingan fayl) bilan solishtiradi: `checkpoint.status` = `match`, `extended`, `truncated`, `rewritten`, `foreign` (boshqa o‘rnatish) yoki `invalid`; faqat `match` va `extended` da `valid=true`. Buzilgan yoki soxtalashtirilgan fayl (ASCII bo‘lmagan matn, noto‘g‘ri uzunlik, `NaN`, obyekt, boshqa shakldagi maydon) `500` emas, `status=invalid` va `valid=false` beradi; zanjirning o‘zi butun bo‘lsa `chainValid=true` qoladi. Hech narsa yozmaydi va tuzatmaydi | Admin, auditor (CSRF) |
+| `/api/logs/checkpoint` POST | O‘rnatishning maxfiy kaliti bilan HMAC-SHA256 orqali muhrlangan nazorat nuqtasi (yozuvlar soni va zanjir boshi; jurnal mazmuni va sir yo‘q) `ARKON_Journal_Checkpoint.json` fayli sifatida; administrator uni ma’lumot papkasidan tashqarida saqlaydi | Admin (CSRF) |
+| `/api/diagnostics` GET | `ARKON_Diagnostics.json`: faqat nomlangan faktlar (versiya, platforma, modul bor-yo‘qligi, sozlama qiymatlari soni, jurnal yaxlitligi, yozuvlar soni, egress holati, oxirgi 50 jurnal qatorining `seq`, `at`, `action` maydonlari); manzil, hisob nomi, parol, kalit va sozlama matni kirmaydi, natija yana bir bor `redaction.py` dan o‘tadi; `diagnostics.exported` jurnalga yoziladi | Admin |
+| `/api/software-update` GET | Dastur yangilash holati: `currentVersion`, `trustConfigured` (mahkamlangan kalit bor-yo‘qligi), kutayotgan paket (`pending`), oxirgi qo‘llangan yangilanish (`applied`), `canRollback`, `restartRequired`, `lastFailure`, `history`, `frozen` (kompilyatsiya qilingan dastur joyida yangilanmaydi) | Admin |
+| `/api/software-update` POST | Imzolangan dastur paketini qabul qilish (`filename`, `contentBase64`): imzo, mahkamlangan ochiq kalit, SHA-256, versiya, fayl ro‘yxati va yo‘llar tekshiriladi; paket faqat keyingi ishga tushirishda qo‘llash uchun saqlanadi. Audit ketayotganda `409`, tekshiruvdan o‘tmagan paket `400` va `software.rejected` jurnalga yoziladi | Admin (CSRF) |
+| `/api/software-update` DELETE | Kutayotgan paketni bekor qilish | Admin (CSRF) |
+| `/api/software-update/rollback` POST | Oxirgi yangilashdan oldin saqlangan fayllarni qaytarish; ishlayotgan jarayon qayta ishga tushgunga qadar eski kodni ushlab turadi | Admin (CSRF) |
 | `/api/catalog` | TZ implementatsiya holati | Auth |
 
 Oddiy importlar32 MiB, restore128 MiB. `filename` faqat basename, `contentBase64` valid base64. XML entity/DTD, archive traversal va unsupported formats rad etiladi.
+
+### Yuqori vakolatli hisob va qayta autentifikatsiya (SEC-08)
+
+`domainAdmin` belgisi bor hisobdan (Domain Admin) har foydalanishda operator o‘z parolini yana kiritadi: `POST /api/audits` (`credentialIds` ichida shunday hisob bo‘lsa), topilmani qayta tekshirish (`.../retest`, hisob kerak bo‘lsa) va `POST /api/vault/{id}/test` shu shartga bo‘ysunadi. Tekshiruv tanasida `reauthentication: {"password": "…"}` bo‘ladi; u so‘rovdan birinchi bo‘lib olib tashlanadi, shuning uchun dvigatelga, jurnalga yoki snapshotga yetib bormaydi. Parol yo‘q yoki noto‘g‘ri bo‘lsa `403` (audit boshlanmaydi, hisob ishlatilmaydi), urinishlar ko‘p bo‘lsa kirishdagi kabi `429`, 1024 belgidan uzun bo‘lsa `400`. Jurnalga faqat `credential.reauthenticated` yoki `credential.reauth_failed` (hisob identifikatori bilan, parolsiz) yoziladi. Domain Admin parolining xotiradagi nusxasi (standart holda) sessiya tugashi bilan (chiqish, parol almashtirish, bo‘sh turish yoki umr muddati tugashi, sessiya siqib chiqarilishi) ham o‘chiriladi; 1 soatlik umumiy chegara saqlanadi. Imtiyozli bo‘lmagan hisoblar uchun `reauthentication` e’tiborga olinmaydi va talab qilinmaydi.
+
+### Jurnal, diagnostika va dastur yangilash (SEC-13, 14, 15, 20)
+
+* `/api/logs` va `/api/logs/verify` jurnalni o‘zgartirmaydi; buzilgan zanjir `valid=false` bilan ko‘rinib turadi va avtomatik tuzatilmaydi. Tashqi nazorat nuqtasi bo‘lmasa jurnal oxirini olib tashlash aniqlanmasligi mumkin (`limitation` matni shuni aytadi).
+* `/api/diagnostics` va jurnal, xato javoblari hamda hisobotlardagi matn `redaction.py` qoidalaridan o‘tadi: maydon nomi bo‘yicha (parol, kalit, token, community…) va matn shakli bo‘yicha (PEM blok, `Authorization`, `user:parol@manzil`, NTLM xesh, `kalit=qiymat`). Qoidalar tasvirlamagan shakldagi sirni topa olmaydi.
+* `/api/software-update` faqat Ed25519 imzolangan va mahkamlangan `trust/software-public.pem` kaliti bilan tasdiqlangan paketni qabul qiladi (kalit sozlanmagan bo‘lsa har qanday paket rad etiladi). Kompilyatsiya qilingan (`frozen`) dastur uchun paket qabul qilinmaydi: yangi installerni ishga tushirish kerak. Paket faqat keyingi ishga tushirishda `run_arkon.py` (`software_update.launcher_start`) orqali qo‘llanadi: avval oldingi fayllar saqlanadi, so‘ng almashtiriladi; yarim qolgan almashtirish keyingi ishga tushirishda oldingi fayllarga qaytariladi; xizmat holatiga yetmagan yangi versiya esa qo‘llagan start va undan keyingi bitta startdan keyin, uchinchi startda qaytariladi (yangi versiya xizmat holatiga yetganda tasdiqlanadi: brauzer rejimida API `lifespan`i, `--native` rejimda `run_arkon.attach_native` o‘rnatgan NiceGUI ilgagi). Bir xil paket qayta qo‘llanmaydi.
 
 ### Mahalliy tarmoqni taklif sifatida aniqlash
 
@@ -92,6 +123,35 @@ Windowsda **Qurilmalar → Qurilmalarni aniqlash** oynasida IP, CIDR yoki IP ora
 Windows IP Helper qo‘shnilar jadvali mavjud kuzatuvlardan o‘qiladi. Yozuvlar `source=neighbor_cache` hamda `provenance.format=windows_neighbor_cache` bilan saqlanadi. Qo‘shnilar jadvali ushbu kompyuter kuzatgan IPv4 va interfeysga bog‘lanmagan IPv6 qurilmalarini qamrab oladi. Tekshirilgan qurilmalar soni nol, tarmoqning to‘liq qamrovi aniqlanmagan. Inventar saqlangan tavsiflarni va «Oldingi dalil» havolasini ko‘rsatadi. Oxirgi kesh kuzatuvi oldingi tekshiruv natijasidan alohida ko‘rsatiladi. [Microsoft IP Helper hujjati](https://learn.microsoft.com/en-us/windows/win32/api/netioapi/nf-netioapi-getipnettable2)
 
 Dalil `GET /api/audits/{auditId}` orqali ID bo‘yicha ochiladi. «Auditlar» bosh ro‘yxati va xavfsizlik ko‘rsatkichlari audit natijalarini tanlashda shu passiv kuzatuvlarni hisobga olmaydi.
+
+## Topologiya, tasnif, o‘zgarishlar va inventar kartasi
+
+Bu bo‘lim TZ 6.1, 20 va 21, shuningdek LAN-05…08 uchun. Hammasi saqlangan auditlardan o‘qishda hosil qilinadi: hech narsa tarmoqqa yuborilmaydi va saqlangan snapshot o‘zgarmaydi (faqat `assetprofile` yozuvi mas’ul va joy uchun yoziladi).
+
+**`GET /api/audits/{auditId}/topology`** — javob `schema`, `auditId`, `source`, `snapshotSha256`, `observer` (audit kompyuteri adapterlari), `segments`, `nodes`, `unresolved`, `links`, `matrix`, `counts`, `kinds`, `limits`.
+
+| Maydon | Ma’no |
+| --- | --- |
+| `links[].kind` | `physical` — faqat tarmoqdan olingan va ikki tomon bir-birini LLDP/CDP orqali e’lon qilgan, nomi bir qiymatli moslashgan bog‘lanish; `logical` — shlyuz yoki NVR kanali; `estimated` — bir tomonlama e’lon yoki import da’vosi (`basis=import_declared`; importdan hech qachon `physical` chiqmaydi); `unknown` — qo‘shni nomi auditdagi qurilmaga aniq mos kelmadi: `unresolved` ro‘yxatida, xaritada chizilmaydi |
+| `links[].evidence` | Dalil havolalari: `checkId`, `sha256`, vaqt (8 tagacha); bir juftlik va tur takrorlansa yangi chiziq emas, dalil qo‘shiladi |
+| `nodes[]` | Qurilma, segment, `classification` (rol, ishonch darajasi, sabab, muqobil), `reasons`, `conflict` |
+| `segments[]` | Segment: `kind` (`adapter`, `zone`, `prefix`), `certainty` (`confirmed` — audit kompyuterining adapter tarmog‘i; `policy` — siyosatdagi zona; `estimated` — faqat manzil prefiksi bo‘yicha guruhlash), `basis`, `cidrs` |
+| `matrix` | Zonalar kesishmasi: `violation`, `observed_clean` («Ochiq kuzatilmadi» — hech qachon «mos» emas), `not_checked`, `out_of_scope`. `compliant` va `blocked` holatlari ataylab berilmaydi (`blocked.available=false`): ochiq portning kuzatilmasligi to‘siq borligini isbotlamaydi |
+| `limits` | Cheklovlar matni; dalil yo‘q joyda «ulanmagan» emas, «ma’lum emas» deyiladi; LLDP/CDP qo‘shni nomlari tekshirilmaydi (qurilma boshqa qurilma nomini yozishi mumkin), shu sabab «tasdiqlangan fizik» faqat ikki tomon yozgan matnning mosligi, kabelni ko‘rib tekshirish emas |
+
+Oflayn konfiguratsiya snapshoti uchun `400` («Oflayn konfiguratsiya dalilidan tarmoq topologiyasi shakllanmaydi»). SVG va PNG eksport hisobot oxirgi nuqtasining `format=svg` yoki `format=png` qiymati bilan olinadi (`report_topology.py`): faqat dalilli bog‘lanishlar chiziladi va ular jadvalda ham sanaladi; `unknown` bog‘lanish chizilmaydi.
+
+**Qurilma tasnifi (LAN-05).** `GET /api/inventory` va auditdagi har qurilma `classification` maydoniga ega: `role` (`domain_controller`, `server`, `endpoint`, `network_device`, `router`, `switch`, `firewall`, `access_point`, `camera`, `nvr`, `printer`, `nas`, `virtualization`, `it_iot`, `unknown`), `confidence` (`confirmed`, `likely`, `tentative`, `unknown`), `reasons`, `evidence`, `alternatives`, `conflict`, `rulesVersion`. Rol port, banner yoki MAC prefiksidan olinmaydi; faqat qurilma o‘zi deklaratsiya qilgan dalildan (Windows domen roli, LDAP rootDSE, SNMP sysServices/sysDescr, importdagi da’vo — importdan faqat `tentative`). Ikki tasdiqlangan dalil zid bo‘lsa natija `unknown` va `conflict=true`. Eski auditda saqlanmagan bo‘lsa, javobda `computedOnRead=true` bilan hozir hisoblangan qiymat beriladi, snapshot o‘zgarmaydi. `sysDescr` matnidagi so‘zlar (firewall, AP, NAS, virtualizatsiya, router, switch) faqat `tentative`: mahsulot nomi to‘liq so‘z bo‘lishi, `router`/`switch` kabi umumiy so‘z esa yolg‘iz turishi kerak (`router-config-tool` rol bermaydi). Hisobsiz oddiy tarmoq auditida port va banner rol bermagani uchun ko‘p qurilma `unknown` qoladi.
+
+**`GET /api/inventory/changes` (LAN-07)** — `{schema, origin: "live", audits, kinds, counts, total, truncated, rows, limits}`. `kinds`: `new_asset`, `reappeared`, `not_observed`, `ip_changed` (bir MAC boshqa IPda; yozuvlar birlashtirilmaydi, «nomzod»), `mac_on_several_addresses` (bir MAC bir vaqtda bir nechta manzilda: xulosasiz), `service_opened`, `service_closed`, `version_changed` (xizmat yoki OS versiyasi, ikki tomon ham o‘qilgan bo‘lsa). Faqat jonli (`network`) auditlar taqqoslanadi; birinchi jonli audit boshlang‘ich holat hisoblanadi, o‘zgarish emas. Timeout, javob bermagan qurilma, import, demo, qo‘shni suratlari va buzilgan kirish hech qachon o‘zgarish bo‘lmaydi. Har qator ikki tomonning dalil SHA-256 qiymatini keltiradi. Taqqoslanmaydi: o‘rnatilgan dasturlar ro‘yxati va UDP.
+
+**`PUT /api/inventory/{assetId}/profile` (LAN-06)** — admin yoki auditor, CSRF. Tana: `{"owner": "…", "location": "…"}` (ikkalasi ixtiyoriy, har biri 120 belgigacha, bosma belgilar; bo‘sh qiymat maydonni tozalaydi; boshqa maydon yoki o‘zgarishsiz so‘rov `400`). Qurilma inventarda bo‘lmasa `400`. Javob — yangilangan inventar yozuvi: `profile` ichida `owner` va `location` (`value`, `source` = `operator` yoki `evidence`, `by`, `at`, almashtirilgan import qiymati `evidenceValue`), `history` (oxirgi 20 o‘zgarish) va `criticality` (riskasset). Audit jurnaliga faqat `inventory.profile.updated` va o‘zgargan maydon nomlari yoziladi.
+
+**`GET /api/audits/{auditId}/directions` (TZ 21.1)** — saqlangan auditdan hosil qilingan «Audit yo‘nalishlari» ko‘rinishi: `{schema: "arkon-directions-1", auditId, source, snapshotSha256, directions, limits}`. `directions[]`: `key` (`ad`, `windows`, `linux`, `endpoint_protection`, `camera`, `network`, `printer_iot`, `web`), `label`, `section`, `needs` (nima kerakligi), `devices`, `results`, `outcomes`, `compliant`, `failed`, `observed`, `notChecked`, `notApplicable`, `coveragePercent`, `compliancePercent`, `catalogCodes`, `codesWithResult`, `codesExecuted`, `reasons` (eng ko‘p uchragan uchta sabab, tekshiruvlarning o‘z matnidan), `state` (`no_results`, `imported`, `has_results`). Qamrov (bajarilgan / qo‘llanadigan) va muvofiqlik (mos / mos yoki mos emas aniq bo‘lganlar) `analysis.check_metrics` bilan bir xil va alohida hisoblanadi; muvofiqlikni hisoblash uchun aniq natija yo‘q bo‘lsa `compliancePercent` `null`. Faqat katalog kodli natijalar sanaladi (xom o‘qish yozuvlari, masalan `WIN-COMPUTER`, sanalmaydi); import qilingan snapshotda hamma natija «tekshirilmagan». Natijasi yo‘q yo‘nalish `no_results` bo‘lib qoladi, hech qachon «mos» emas. Sessiya talab qilinadi; auditi yo‘q bo‘lsa `404`.
+
+**`GET /api/audits/{auditId}/devices/{deviceId}/software` (TZ 20 software_inventory)** — bir qurilmaning dasturlar ro‘yxati, faqat saqlangan dalildan (`WIN-SOFTWARE`, `LIN-PACKAGES`): `{schema: "arkon-software-1", deviceId, sources, items, total, repeated, viewLimited, complete, limits}`. `sources[]`: `kind` (`windows`, `linux`), `label`, `state` (`read`, `partial`, `not_read`, `not_applicable`, `invalid`), `reason`, `evidence` (`checkId`, `sha256`, `observedAt`), `rows`, qo‘shimcha `skipped` / `invalid` / `manager`. `items[]`: `name`, `version`, `publisher`, `arch`, `origin`, `repeats` (aynan bir xil qator bir marta ko‘rsatiladi, takror soni aytiladi). Bo‘sh javob «dasturlar yo‘q» emas, `not_read`; kesilgan yoki yaroqsiz yozuvli ro‘yxat `partial` va `complete=false`; Windowsda asosiy 64-bit `Uninstall` bo‘limidan hech narsa o‘qilmasa ro‘yxat `not_read`. Ro‘yxat tashkilot ruxsat/taqiq ro‘yxati yoki CVE bilan solishtirilmaydi va zaiflik xulosasi chiqarilmaydi (`limits`). Ko‘rinish `5000` qatorgacha (`viewLimited`). Auditda qurilma bo‘lmasa `404`; javobda hisob ma’lumoti yo‘q.
+
+**Import turlari (LAN-08).** `POST /api/import` javobidagi `importSummary` `kind` va `kindLabel` ni qaytaradi. CSV da `DnsHostName` va `DistinguishedName`/`SamAccountName`/`ObjectClass`/`OperatingSystem` ustunlari bo‘lsa `ad_computers`, `IPAddress` va `ClientId` bilan `LeaseExpiryTime`/`AddressState`/`ScopeId` bo‘lsa `dhcp_leases` deb tanib olinadi; boshqa jadval umumiy CSV bo‘ladi. IP ustunisiz MAC jadvali rad etiladi (DNS yoki ARP so‘rovi yuborilmaydi). JSON faylda yuqori darajadagi `links: [{"from": "10.1.0.1", "to": "10.1.0.5", "portA": "Gi0/1", "portB": "eth0"}]` ro‘yxati bo‘lishi mumkin: uchlari noyob IP yoki fayldagi noyob identifikator bo‘yicha topiladi; topilmagan, takroriy va o‘ziga qaytgan juftliklar sanaladi (`importSummary.links`: `declared`, `imported`, `unresolved`, `duplicates`, `truncated`), 500 tagacha saqlanadi va xaritada faqat `estimated` bo‘ladi. `links` ro‘yxat bo‘lmasa `400`.
 
 ## Platforma nazoratlari mezonlari
 
@@ -793,7 +853,7 @@ Barcha yozuvlar admin uchun, CSRF bilan; GET lar, boshqacha aytilmagan bo‘lsa,
 | Endpoint | Amal | Vakolat |
 |---|---|---|
 | `/api/general/options` GET | Mavjud tillar (faqat `uz`), mavzular va xabar turlari | Auth |
-| `/api/settings` PUT | `language` (faqat `uz`; boshqa qiymat rad etiladi), `theme` (`system`, `light`, `dark`), `notifications` (`auditFinished`, `highFindings`, `licenseExpiry`, `knowledgeStale`: `true` yoki `false`) va `networkInterface` (`{name, address}` yoki `null`) | Admin |
+| `/api/settings` PUT | `language` (`uz` yoki `ru`; boshqa qiymat rad etiladi; interfeysning tashkilot standarti, API xabarlari tili uchun `Accept-Language` bo‘lmaganda ishlatiladi), `theme` (`system`, `light`, `dark`), `notifications` (`auditFinished`, `highFindings`, `licenseExpiry`, `knowledgeStale`: `true` yoki `false`) va `networkInterface` (`{name, address}` yoki `null`) | Admin |
 | `/api/network/interfaces` GET | Shu kompyuterning interfeyslari: nom, holat, manzillar (`selectable`: faqat IPv4, loopback emas), saqlangan tanlov va uning holati (`selectedState`). Hech narsa o‘zgartirilmaydi va yuborilmaydi | Admin, auditor |
 | `/api/vault/{id}/test` POST | Saqlangan bitta hisobni bitta nishonda faqat o‘qish bilan sinash: `{target, confirmed: true}` | Admin |
 | `/api/policy/versions` GET, `/api/policy/versions/{n}` GET | Siyosat versiyalari ro‘yxati (`items`, `current` va bo‘lim nomlari `sectionLabels`; manba «bo‘lim» bo‘lsa `source.sectionLabel`) va bitta versiya (to‘liq siyosat bilan). Sozlamalar sahifasida «Ko‘rish» eski versiyani o‘zgartirmasdan to‘liq ko‘rsatadi | Auth |
@@ -847,6 +907,7 @@ Hisobot faqat saqlangan auditdan, shu kompyuterda tuziladi; tarmoqqa hech narsa 
 | `exclude` | Vergul bilan: odatdagi to‘plamdan olib tashlanadigan bo‘limlar. Olib tashlangan bo‘limlar hisobotning «Cheklovlar» qismida nomi bilan yoziladi. |
 | `marking`, `notice` | Maxfiylik belgisi (masalan, `Maxfiy`) va izoh; hisobotning har sahifasi yoki sarlavhasida chiqadi. Berilmasa shablondagi belgi ishlatiladi; bo‘sh qiymat belgisiz degani. |
 | `mask` | Vergul bilan `ip`, `hostname`, `username`: tanlanganlar taxallus bilan almashtiriladi (`IP-001`, `HOST-001`, `USER-001`). Bo‘sh qiymat shablondagi niqoblashni o‘chiradi. Boshqa qiymat `400`. Hisob parollari, kalitlar va tokenlar niqoblashdan qat’i nazar hech qachon hisobotga kirmaydi. |
+| `language` | Hisobot tili: `uz` yoki `ru`. Berilmasa hisobot shablonidagi `defaultLanguage` olinadi; boshqa qiymat `400`. Rus hisobotida fayl nomiga `_ru` qo‘shiladi, JSON kalitlari o‘zgarmaydi (`language` va `textLanguages` qo‘shiladi). Katalogsiz matn o‘zbekcha qoladi va «Cheklovlar» bo‘limida sanaladi. |
 | `complianceVersion` | Normativ katalogning saqlangan versiyasi bo‘yicha muvofiqlikni qayta hisoblash (audit va uning saqlangan natijasi o‘zgarmaydi). Musbat butun son; boshqa qiymat yoki mavjud bo‘lmagan versiya `400` (o‘zbekcha izoh). |
 | `compareId` | `comparison` turi uchun oldingi audit; `management` turida berilmasa oldingi mos audit o‘zi tanlanadi. Taqqoslab bo‘lmaydigan juftlik sababi bilan `400`. |
 
@@ -857,7 +918,7 @@ Niqoblash audit maydonlari va IPv4 shakli bo‘yicha ishlaydi; erkin matn ichida
 | Endpoint | Vazifasi | Vakolat |
 | --- | --- | --- |
 | `/api/audits/{id}/report-copies` GET | `items` (nusxa xulosalari: `version`, `generatedAt`, `trigger`, `file{size, sha256}`, `signature`, `approved`, `approval`), `job`, `defaults`, `storage`, `signing` | Auth |
-| `/api/audits/{id}/report-copies` POST | `{type, format, options}` yangi versiya yaratadi (`options`: `sections`, `exclude`, `confidentiality`, `masking`, `complianceVersion`, `compareId`) | Admin, auditor |
+| `/api/audits/{id}/report-copies` POST | `{type, format, options}` yangi versiya yaratadi (`options`: `sections`, `exclude`, `confidentiality`, `masking`, `complianceVersion`, `compareId`, `language`); nusxa yozuvida `language` va `untranslated` (tarjima qilinmagan matnlar soni) | Admin, auditor |
 | `/api/report-copies/{cid}` GET | Bitta nusxa: manifest, tasdiqlar, eksportlar | Auth |
 | `/api/report-copies/{cid}/download` GET | Saqlangan baytlar; eksport jurnalga yoziladi; sarlavhalarda `X-Content-SHA256`, `X-Report-Version`, `X-Report-Signed` | Auth |
 | `/api/report-copies/{cid}/manifest` GET | Manifest JSON | Auth |

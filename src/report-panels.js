@@ -68,6 +68,7 @@
   function reportParams(opts, catalogue) {
     var type = opts.type || 'technical', params = {format: opts.format || 'pdf', type: type};
     if (opts.compareId) params.compareId = opts.compareId;
+    if (opts.language) params.language = String(opts.language);  // REP-10: the language of this export; without it the template's default language applies
     var rows = sectionRows(catalogue, type, opts.custom);
     var chosen = rows.filter(function (row) { return row.on; }).map(function (row) { return row.key; });
     var usual = arr(catalogue && catalogue.typeSections && catalogue.typeSections[type]);
@@ -105,7 +106,8 @@
 
   function create(h) {
     var esc = h.esc;
-    function badge(kind, text) { return '<span class="status-badge ' + esc(kind) + '">' + esc(text) + '</span>'; }
+    // ``context`` names the meaning of an Uzbek word that has two (``Tasdiqlangan`` is "approved" for a report copy, "confirmed" for evidence): src/i18n.js
+    function badge(kind, text, context) { return '<span class="status-badge ' + esc(kind) + '"' + (context ? ' data-i18n-ctx="' + esc(context) + '"' : '') + '>' + esc(text) + '</span>'; }
     function check(name, label, checked, extra, hint) {
       return '<label class="runtime-check"><input type="checkbox" name="' + esc(name) + '"' + (checked ? ' checked' : '') + (extra || '') + '><span>' + esc(label) + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</span></label>';
     }
@@ -160,9 +162,9 @@
       return item.signature === 'signed' ? badge('complete', 'Imzolangan') : badge('stopped', 'Imzolanmagan');
     }
     function approvalCell(item) {
-      if (!item.approved) return badge('stopped', 'Tasdiqlanmagan');
+      if (!item.approved) return badge('stopped', 'Tasdiqlanmagan', 'approval');
       var a = item.approval || {};
-      return badge('complete', 'Tasdiqlangan') + '<small class="runtime-cell-note">' + esc((a.by || '—') + ' · ' + dateTime(a.at)) + '</small>';
+      return badge('complete', 'Tasdiqlangan', 'approval') + '<small class="runtime-cell-note">' + esc((a.by || '—') + ' · ' + dateTime(a.at)) + '</small>';
     }
     function copiesPanel(data, model) {
       if (!data) return '<section class="panel"><h2>Saqlangan hisobotlar</h2>' + note('Yuklanmoqda…') + '</section>';
@@ -212,12 +214,12 @@
       arr(model && model.catalogue && model.catalogue.types).forEach(function (item) { typeLabel[item.key] = item.label; });
       function copyName(item) { return (typeLabel[item.type] || item.type || '') + ' · ' + String(item.format || '').toUpperCase() + ' · v' + (item.version || '?'); }
       var approvalRows = approvals.map(function (item) {
-        return [item.kind === 'revocation' ? badge('paused', 'Bekor qilingan') : badge('complete', 'Tasdiqlangan'), esc(copyName(item)), esc(item.by || '—'), esc(dateTime(item.at)),
+        return [item.kind === 'revocation' ? badge('paused', 'Bekor qilingan') : badge('complete', 'Tasdiqlangan', 'approval'), esc(copyName(item)), esc(item.by || '—'), esc(dateTime(item.at)),
                 esc(item.comment || item.reason || '—'), '<code class="mono">' + esc(short(item.sha256)) + '</code>'];
       });
       var exportRows = exports_.slice(0, 100).map(function (item) {
         return [esc(dateTime(item.at)), esc(item.by || '—'), esc(copyName(item)), esc(exportChannelLabel(item.channel)),
-                item.approvedAtExport ? badge('complete', 'Tasdiqlangan') : badge('stopped', 'Tasdiqlanmagan'), '<code class="mono">' + esc(short(item.sha256)) + '</code>'];
+                item.approvedAtExport ? badge('complete', 'Tasdiqlangan', 'approval') : badge('stopped', 'Tasdiqlanmagan', 'approval'), '<code class="mono">' + esc(short(item.sha256)) + '</code>'];
       });
       return '<section class="panel" id="reportHistory"><div class="runtime-section-head"><div><h2>Tasdiq va eksport tarixi</h2><p>Kim qaysi versiyani qachon tasdiqlagan va hisobotlar qaysi yo‘l bilan chiqarilgan. Har bir eksport amallar jurnaliga ham yoziladi.</p></div></div>' +
         '<h3>Tasdiqlar</h3>' + h.table(['Holat', 'Hisobot', 'Kim', 'Qachon', 'Izoh', 'SHA-256'], approvalRows, 'Hali hech bir hisobot tasdiqlanmagan.') +

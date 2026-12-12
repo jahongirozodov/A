@@ -14,6 +14,7 @@ import copy
 import ipaddress
 import re
 
+from . import redaction
 from .storage import SECRET_FIELDS
 
 REDACTED = "[redacted]"
@@ -27,12 +28,8 @@ _SECRET_KEYS = {item.lower() for item in SECRET_FIELDS}
 
 
 def scrub(value):
-    """A copy of ``value`` with every credential-named field replaced; the first line of defence of REP-17 (always applied)."""
-    if isinstance(value, dict):
-        return {key: REDACTED if str(key).lower() in _SECRET_KEYS and item not in (None, "", False) else scrub(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [scrub(item) for item in value]
-    return value
+    """A copy of ``value`` with every credential-named field and every secret-shaped text replaced (``redaction.py``, SEC-20); the first line of defence of REP-17 (always applied)."""
+    return redaction.redact_value(value)
 
 
 def _walk_strings(value):

@@ -8,16 +8,21 @@ from backend.tests.settings_fixtures import SettingsApiCase
 
 
 class ValidationTests(unittest.TestCase):
-    def test_only_the_available_language_is_accepted(self):
+    def test_only_the_available_languages_are_accepted(self):
         self.assertEqual(gs.validate_language("uz"), "uz")
-        for bad in ("ru", "en", "UZ", "", None, 5, ["uz"]):
+        self.assertEqual(gs.validate_language("ru"), "ru")  # REP-10: the Russian catalogue exists
+        for bad in ("de", "en", "UZ", "", None, 5, ["uz"]):
             with self.assertRaises(ValueError, msg=repr(bad)) as raised:
                 gs.validate_language(bad)
-            self.assertIn("faqat o‘zbek", str(raised.exception))
+            self.assertIn("«uz»", str(raised.exception))
+            self.assertIn("«ru»", str(raised.exception))
 
     def test_the_language_list_never_claims_a_translation_that_does_not_exist(self):
         listed = {item["code"]: item["available"] for item in gs.catalogue()["languages"]}
-        self.assertEqual(listed, {"uz": True})
+        self.assertEqual(listed, {"uz": True, "ru": True})
+        from arkon import i18n
+        self.assertEqual(set(listed), set(i18n.LANGUAGES))
+        self.assertTrue(i18n.entries("ru"), "a language is listed as available only with a loaded catalogue")
 
     def test_theme_must_be_one_of_the_three(self):
         for good in gs.THEMES:
@@ -61,7 +66,7 @@ class ApiTests(SettingsApiCase):
         self.assertTrue(any(event["action"] == "settings.updated" and "theme" in event["details"]["fields"] for event in self.store.list_events()))
 
     def test_bad_values_are_refused_and_nothing_is_stored(self):
-        for payload, text in (({"language": "ru"}, "faqat o‘zbek"), ({"theme": "pink"}, "Mavzu"),
+        for payload, text in (({"language": "de"}, "«ru»"), ({"theme": "pink"}, "Mavzu"),
                               ({"notifications": {"nope": True}}, "nope"), ({"notifications": {"highFindings": "yes"}}, "highFindings"),
                               ({"notifications": "all"}, "obyekt")):
             made = self.put("/api/settings", payload)
@@ -83,7 +88,7 @@ class ApiTests(SettingsApiCase):
         options = self.get("/api/general/options")
         self.assertEqual(options.status_code, 200)
         self.assertEqual([item["code"] for item in options.json()["themes"]], ["system", "light", "dark"])
-        self.assertEqual([item["code"] for item in options.json()["languages"] if item["available"]], ["uz"])
+        self.assertEqual([item["code"] for item in options.json()["languages"] if item["available"]], ["uz", "ru"])
         self.login_admin()
         self.assertEqual(self.get("/api/settings").json()["theme"], "system")
 

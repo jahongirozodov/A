@@ -213,6 +213,10 @@ class RealSourcePackagingTests(unittest.TestCase):
         "report_masking", "report_integrity", "report_service",
     )
 
+    TOPOLOGY_MODULES = (
+        "topology", "device_classification", "inventory_changes", "asset_profiles", "directions", "software_inventory",
+    )
+
     @classmethod
     def packaged(cls):
         spec = importlib.util.spec_from_file_location("rebuild_portable_under_test", SCRIPT)
@@ -247,6 +251,11 @@ class RealSourcePackagingTests(unittest.TestCase):
     def test_report_and_normative_modules_are_packaged(self):
         names = self.packaged()
         for module in self.REPORT_MODULES:
+            self.assertIn(f"backend/arkon/{module}.py", names, module)
+
+    def test_topology_inventory_direction_and_software_modules_are_packaged(self):
+        names = self.packaged()
+        for module in self.TOPOLOGY_MODULES:
             self.assertIn(f"backend/arkon/{module}.py", names, module)
 
     def test_risk_and_connection_modules_are_packaged(self):

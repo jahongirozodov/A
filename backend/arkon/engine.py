@@ -29,11 +29,12 @@ from .knowledge_catalog import InventoryMatches, InventoryVersion
 from .neighbor_correlation import SOURCE as NEIGHBOR_SOURCE, neighbor_macs
 from .network import DEFAULT_PORTS, check, clean_text, evidence, inspect_host, stable_id, utc_now
 from .network_policy import add_policy_facts
-from . import netsource
+from . import egress, netsource, redaction
 from .local_networks import read_local_interfaces
-from .preflight import build_preflight, read_default_route
+from .device_classification import apply_classification
+from .preflight import build_preflight, read_default_gateway, read_default_route
 from .printer_controls import printer_checks
-from .scope import ScopePlan, address_in_scope, parse_scope
+from .scope import ScopePlan, _interval as _scope_interval, _tokens as _scope_tokens, address_in_scope, parse_scope
 from .linux_analysis import linux_checks
 from .windows_controls import CONTROL_IDS as WINDOWS_CONTROL_IDS, windows_checks, read as read_windows_check
 from .windows_hardening import HARDENING_CONTROL_IDS as WINDOWS_HARDENING_IDS, hardening_checks
@@ -52,6 +53,16 @@ KnowledgeMatcher = Callable[[list[InventoryVersion]], InventoryMatches]
 # The raw checks of optional components (TPM, RSoP, VSS, Run keys ...) are excluded too: a machine without one must not make the module "limited".
 WINDOWS_DERIVED_IDS = frozenset(WINDOWS_CONTROL_IDS) | frozenset(WINDOWS_HARDENING_IDS) | WINDOWS_OPTIONAL_RAW_IDS | {"WIN-05", "WIN-DCSETTINGS"}
 AD_DERIVED_IDS = frozenset(AD_CONTROL_IDS)  # AD-001 ... AD-024 are judged from the raw AD-DIR-* checks, which decide the module status themselves
+# QA-24: the derived-control modules a host passes through after collection. A module that stops with an unexpected error shows up as ``MODULE-<NAME>``.
+MODULE_TITLES = {
+    "AUTHENTICATED": "Hisob bilan tekshiruv moduli", "KNOWLEDGE": "Oflayn ma’lumotlar bazasi bilan solishtirish moduli", "NUCLEI": "Nuclei shablonlari moduli", "LIFECYCLE": "Qurilma hayot sikli moduli",
+    "CAMERA": "Kamera nazoratlari moduli", "DEVICE": "Printer va IoT nazoratlari moduli", "WINDOWS": "Windows nazoratlari moduli",
+    "AD": "Active Directory nazoratlari moduli", "LINUX": "Linux nazoratlari moduli", "CLASSIFICATION": "Qurilma rolini aniqlash moduli",
+    "POLICY": "Siyosat faktlari moduli",
+}
+MODULE_FAILED = ("Modul kutilmagan xato bilan to‘xtadi; uning natijasi saqlanmadi va «o‘tdi» deb hisoblanmaydi. "
+                 "Boshqa modullar va boshqa qurilmalar tekshiruvi davom etdi.")
+MODULE_FAILED_COVERAGE = "Modullardan biri kutilmagan xato bilan to‘xtadi; uning nazoratlari baholanmadi. Tekshiruvlar ro‘yxatida ko‘rsatilgan."
 
 
 def _integer(value, name: str, minimum: int, maximum: int) -> int:
@@ -107,7 +118,8 @@ def _read_preflight_sources():
         interfaces = read_local_interfaces()
     except Exception:
         interfaces = []
-    return interfaces, read_default_route()
+    route = read_default_route()
+    return interfaces, route, read_default_gateway() if route == "present" else None
 
 
 def _inventory_proof(checks, check_id, method):
@@ -377,7 +389,17 @@ V2_REQUIRED = ("Xavfsiz tasdiqlash (V2) bajarilmadi: bu auditda yozma ruxsat yoz
                "Nuclei shablonlari faqat ruxsat yozuvi va har bir auditdagi operator tasdig‘i bilan ishga tushadi.")
 
 
+def _scope_names(raw_scope):
+    """The host names (not IP, CIDR or range) of a requested scope: the only names the guard lets the resolver look up while the scope is parsed."""
+    try:
+        return [token.rstrip(".") for token in _scope_tokens(raw_scope) if _scope_interval(token) is None]
+    except (ValueError, TypeError):
+        return []
+
+
 class _Run:
+    egress_token = None
+
     def __init__(self, plan: ScopePlan, request: dict, expiry: datetime, knowledge_matcher: KnowledgeMatcher | None):
         self.plan, self.request, self.expiry = plan, request, expiry
         self.knowledge_matcher = knowledge_matcher
@@ -444,7 +466,7 @@ class AuditEngine:
     def __init__(self, on_snapshot: Callable[[dict], None] | None = None,
                  credential_lookup: Callable[[str], dict] | None = None,
                  neighbor_reader: Callable[[], list] | None = None,
-                 preflight_reader: Callable[[], tuple[list, str]] | None = None,
+                 preflight_reader: Callable[[], tuple] | None = None,
                  credential_release: Callable[[list], None] | None = None):
         self._on_snapshot = on_snapshot
         self._preflight_reader = preflight_reader or _read_preflight_sources
@@ -492,12 +514,15 @@ class AuditEngine:
                 raise RuntimeError("Audit engine yopilgan.")
             if self.is_busy():
                 raise RuntimeError("Bitta audit allaqachon bajarilmoqda.")
-            plan = parse_scope(raw_scope, exclusions, maximum)
+            with egress.resolving(_scope_names(raw_scope)):  # SEC-16: only the host names the operator typed may be looked up, and only now
+                plan = parse_scope(raw_scope, exclusions, maximum)
             _authorization(request.get("authorization"))  # DNS resolution may consume time.
             normalized = {"scope": raw_scope, "ports": ports, "exclusions": exclusions,
                           "maxHosts": maximum, "timeoutMs": timeout, "concurrency": concurrency,
                           "collectorTimeoutMs": collector_timeout, "credentialIds": list(dict.fromkeys(credential_ids))}
             run = _Run(plan, normalized, expiry, knowledge_matcher)
+            # SEC-16: from here on the audit may reach exactly the approved addresses (exclusions already removed); released when the audit ends.
+            run.egress_token = egress.permit(plan.addresses, plan.hostnames.values())
             run.lifecycle_lookup = lifecycle_lookup
             run.camera_lifecycle_lookup = camera_lifecycle_lookup
             run.windows_knowledge = windows_knowledge
@@ -518,7 +543,11 @@ class AuditEngine:
             self._event(run, "info", f"Audit tasdiqlandi: {len(plan.addresses)} manzil, {len(ports)} TCP port.")
         self._publish(run)
         run.thread = threading.Thread(target=self._worker, args=(run,), name="arkon-audit-" + audit_id[-6:], daemon=True)
-        run.thread.start()
+        try:
+            run.thread.start()
+        except BaseException:
+            egress.release(run.egress_token)
+            raise
         return self.snapshot(audit_id)
 
     def snapshot(self, run_id: str | None = None) -> dict:
@@ -587,7 +616,7 @@ class AuditEngine:
     def _event(self, run: _Run, kind: str, message: str, device_id: str | None = None):
         run.snapshot["eventCount"] += 1
         event = {"id": str(run.snapshot["eventCount"]), "atMs": run.elapsed_ms(),
-                 "at": utc_now(), "type": kind, "message": message}
+                 "at": utc_now(), "type": kind, "message": redaction.redact_text(message)}
         if device_id:
             event["deviceId"] = device_id
         run.snapshot["events"].append(event)
@@ -683,8 +712,13 @@ class AuditEngine:
                               run.request["timeoutMs"] / 1000, gate=gate, server_name=run.plan.hostnames.get(ip))
         selected = [credential for credential in run.credentials
                     if "authenticated" in stages and address_in_scope(ip, credential.get("scope") or credential.get("scopes") or [])]
+        auth, auth_failed = None, False
         if selected and gate():
-            auth = collect_for_host(ip, selected, run.request["collectorTimeoutMs"] / 1000, gate)
+            try:
+                auth = collect_for_host(ip, selected, run.request["collectorTimeoutMs"] / 1000, gate)
+            except Exception:
+                auth_failed = True  # QA-24: the network results of this host are kept; only the credentialed part is lost
+        if auth is not None:
             device["checks"].extend(auth["checks"])
             device["findings"].extend(auth["findings"])
             device["limitations"].extend(auth["limitations"])
@@ -713,6 +747,8 @@ class AuditEngine:
             if any(item["outcome"] in {"not_checked", "error", "permission_denied"} for item in auth["checks"]):
                 device["status"] = "limited"
                 device["coverageReason"] = "Tanlangan tekshiruvlarning bir qismi ruxsat, connector yoki ulanish cheklovi sabab bajarilmadi."
+        elif auth_failed:
+            self._module_failed(device, "AUTHENTICATED")
         else:
             device["checks"].append(check("AUTH-NOT-CONFIGURED", "Ichki konfiguratsiya auditi", "not_checked",
                 reason="Bu IP uchun mos scope ichidagi hisob tanlanmagan."))
@@ -722,24 +758,62 @@ class AuditEngine:
         for item in device["findings"]:
             item["deviceId"], item["device"], item["ip"] = device["id"], device["name"], device["ip"]
         self._correlate_neighbor(run, device)
+        # QA-24: the modules below only derive controls from the checks already stored for this device. Each one is isolated: an unexpected error in
+        # one is recorded as an error check of that module (never a pass), its partial output is dropped, and the other modules and hosts go on.
         if "knowledge" in stages:
-            self._match_knowledge(run, device)
+            self._module(device, "KNOWLEDGE", self._match_knowledge, run, device)
         else:
             device["advisories"] = []
         if "nuclei" in stages:
-            self._nuclei_scan(run, device)
-        lifecycle, lifecycle_findings = lifecycle_checks(ip, device["checks"], run.lifecycle_lookup)
+            self._module(device, "NUCLEI", self._nuclei_scan, run, device)
+        self._module(device, "LIFECYCLE", self._lifecycle_controls, run, device)
+        self._module(device, "CAMERA", self._camera_controls, run, device)
+        self._module(device, "DEVICE", self._device_controls, run, device)
+        self._module(device, "WINDOWS", self._windows_controls, run, device)
+        self._module(device, "AD", self._ad_controls, run, device)
+        self._module(device, "LINUX", self._linux_controls, device)
+        if device.get("responsive"):
+            # LAN-05: the role, its reason and its confidence, derived from the checks stored above; before the policy facts read the category
+            self._module(device, "CLASSIFICATION", apply_classification, device)
+        self._module(device, "POLICY", add_policy_facts, device)
+        return device
+
+    @staticmethod
+    def _module(device: dict, name: str, action, *args):
+        """Run one derived-control module of a host; contain its failure (QA-24).
+
+        The module's partial output is removed (half a module is not a result) and one error check says it stopped. An error is never a pass and is
+        counted as not checked in coverage, so nothing it would have judged is reported as compliant."""
+        before = {key: len(device[key]) if isinstance(device.get(key), list) else 0 for key in ("checks", "findings", "advisories")}
+        try:
+            action(*args)
+        except Exception:
+            for key, size in before.items():
+                if isinstance(device.get(key), list):
+                    del device[key][size:]
+                else:
+                    device[key] = []
+            AuditEngine._module_failed(device, name)
+
+    @staticmethod
+    def _module_failed(device: dict, name: str):
+        title = MODULE_TITLES[name]
+        device["checks"].append(check(f"MODULE-{name}", title, "error", reason=MODULE_FAILED))
+        notice = f"{title} kutilmagan xato bilan to‘xtadi; uning nazoratlari baholanmadi."
+        limitations = device.setdefault("limitations", [])
+        if notice not in limitations:
+            limitations.append(notice)
+        if device.get("status") == "checked":
+            device["status"] = "limited"
+            device["coverageReason"] = MODULE_FAILED_COVERAGE
+
+    def _lifecycle_controls(self, run: _Run, device: dict):
+        """Lifecycle checks (support status, end of life) of the observed versions; derived from the stored checks and the pinned lifecycle records."""
+        lifecycle, lifecycle_findings = lifecycle_checks(device["ip"], device["checks"], run.lifecycle_lookup)
         device["checks"].extend(lifecycle)
         for item in lifecycle_findings:
             item["device"] = device["name"]
         device["findings"].extend(lifecycle_findings)
-        self._camera_controls(run, device)
-        self._device_controls(run, device)
-        self._windows_controls(run, device)
-        self._ad_controls(run, device)
-        self._linux_controls(device)
-        add_policy_facts(device)
-        return device
 
     def _camera_controls(self, run: _Run, device: dict):
         """CAM-* controls of a device read through ONVIF; derived only from the checks already stored for it."""
@@ -1243,8 +1317,10 @@ class AuditEngine:
                     return
                 run.snapshot["localHost"] = _local_inventory()
                 try:
-                    interfaces, route = self._preflight_reader()
-                    run.snapshot["preflight"] = build_preflight(run.plan, run.request, run.expiry, interfaces, route)
+                    sources = self._preflight_reader()  # (interfaces, route) or (interfaces, route, gateway)
+                    interfaces, route = sources[0], sources[1]
+                    run.snapshot["preflight"] = build_preflight(run.plan, run.request, run.expiry, interfaces, route,
+                                                                default_gateway=sources[2] if len(sources) > 2 else None)
                 except Exception:
                     run.snapshot["preflight"] = {"status": "unknown", "warnings": ["Tayyorgarlik ma’lumotlari o‘qilmadi."], "networkRequests": False}
                 for warning in run.snapshot["preflight"]["warnings"]:
@@ -1343,6 +1419,7 @@ class AuditEngine:
                     self._stop_locked(run, "Audit koordinatori xatosi. Mavjud qisman natijalar saqlandi.")
             self._publish(run)
         finally:
+            egress.release(getattr(run, "egress_token", None))  # SEC-16: the approval of this audit's addresses ends with the audit
             # Drop this run's references to decrypted vault values.
             run.credentials.clear()
             if self._credential_release is not None:

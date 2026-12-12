@@ -6,10 +6,17 @@ param(
     [string]$Version,
     [string]$IsccPath,
     [string]$WebView2Installer,
-    [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$WebView2Sha256
+    [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$WebView2Sha256,
+    [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$CertificateThumbprint,
+    [string]$TimestampServer,
+    [switch]$RequireSigned
 )
 
 $ErrorActionPreference = 'Stop'
+# SEC-12: a release installer that must be signed stops here, before anything is built, when no certificate was named.
+if ($RequireSigned -and -not $CertificateThumbprint) {
+    throw "Imzo talab qilingan (-RequireSigned), lekin sertifikat ko'rsatilmadi (-CertificateThumbprint). Imzosiz installer yaratilmaydi."
+}
 $stage = Get-Item -LiteralPath $StageDir
 if (-not $stage.PSIsContainer -or ($stage.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'StageDir haqiqiy paket papkasi bo''lishi kerak.'
@@ -99,4 +106,16 @@ $compileArgs = @(
 if ($Layout -eq 'compiled') { $compileArgs += '/DAppExe=ARKON_Desktop.exe' }
 $compileArgs += $webViewArgs + @(Join-Path $PSScriptRoot 'arkon_setup.iss')
 & $iscc @compileArgs
-exit $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ($CertificateThumbprint) {
+    $signArguments = @{ Path = (Join-Path $output "$filename.exe"); CertificateThumbprint = $CertificateThumbprint }
+    if ($TimestampServer) { $signArguments['TimestampServer'] = $TimestampServer } else { $signArguments['NoTimestamp'] = $true }
+    & (Join-Path $PSScriptRoot 'sign_release.ps1') @signArguments
+}
+if ($RequireSigned) {
+    & (Join-Path $PSScriptRoot 'verify_signatures.ps1') -Path (Join-Path $output "$filename.exe") -RequireSigned -RequireTimestamp:([bool]$TimestampServer) -ExpectedThumbprint $CertificateThumbprint
+    if ($LASTEXITCODE -ne 0) { throw 'Imzo tekshiruvi o''tmadi (verify_signatures.ps1).' }
+} elseif (-not $CertificateThumbprint) {
+    Write-Warning 'Installer imzosiz.'
+}
+exit 0

@@ -156,7 +156,7 @@
       var themeRows = themes.map(function (item) { return [item.code, item.name]; });
       return h.group('Til, mavzu va xabarlar',
         '<div class="runtime-form-grid">' +
-        h.field('Til', 'language', h.select('language', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], settings && settings.language || 'uz'), 'Hozircha faqat o‘zbek tili bor: boshqa tillarning tarjimasi tayyor emas, shu sababli ular ro‘yxatda ko‘rsatilmaydi.') +
+        h.field('Til', 'language', h.select('language', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], settings && settings.language || 'uz'), 'Tanlangan til darhol qo‘llanadi. Rus tilidagi matnlarni ona tilida so‘zlashuvchi hali tekshirmagan; tarjimasi yo‘q matnlar o‘zbekcha ko‘rsatiladi. «Sozlamalarni saqlash» bosilsa, shu til tashkilotning standart tili bo‘ladi.') +
         h.field('Mavzu', 'theme', h.select('theme', themeRows.length ? themeRows : [['system', 'Tizim tanlovi']], settings && settings.theme || 'system'), 'Tashkilot uchun odatdagi mavzu. Yuqori burchakdagi tugma bilan shu kompyuterda tanlangan mavzu birinchi o‘rinda turadi.') +
         '</div>' +
         '<p class="runtime-field-title" id="notifyTitle">Ekran burchagidagi qisqa xabarlar</p>' +
@@ -210,6 +210,8 @@
         '<form data-real-form="credential-test"' + h.attr('id', credential.id) + '>' +
         h.field('Nishon IP manzili', 'testTarget', h.input('testTarget', '', ' required maxlength="64" autocomplete="off" inputmode="decimal" placeholder="Masalan: 192.168.10.20"'), 'Bitta aniq IP manzil. Hisobning ruxsat etilgan doirasida' + (scopes ? ' (' + scopes + ')' : '') + ' va istisnolardan tashqarida bo‘lishi kerak.') +
         check('testConfirmed', 'Shu qurilmaga o‘qish uchun ulanishga ruxsatim bor va sinovni boshlashni tasdiqlayman.', false, '', ' required') +
+        (credential.domainAdmin ? h.field('Parolingiz · Domain Admin hisobi uchun kerak', 'reauthPassword', h.input('reauthPassword', '', ' type="password" required autocomplete="current-password" maxlength="1024"'),
+          'Domain Admin hisobi har safar o‘zingizning parolingiz bilan tasdiqlanadi. Parol saqlanmaydi va jurnalga yozilmaydi.') : '') +
         h.formError() + '<div class="buttons"><button type="button" data-real-action="close">Yopish</button><button type="submit" class="primary">Sinab ko‘rish</button></div></form>' +
         '<div id="credentialTestResult" class="runtime-test-result" aria-live="polite"></div>';
     }
@@ -273,7 +275,7 @@
       var form = '<form data-real-form="report-template"><fieldset' + (admin ? '' : ' disabled') + '>' +
         h.group('Sarlavha va standartlar', '<div class="runtime-form-grid">' +
           h.field('Hisobotdagi tashkilot nomi', 'templateOrganization', h.input('templateOrganization', template.organizationName || '', ' maxlength="200" placeholder="Bo‘sh bo‘lsa, Umumiy bo‘limdagi tashkilot nomi ishlatiladi"'), 'Hisobot sarlavhasi va ostki yozuvida chiqadi.') +
-          h.field('Hisobot tili', 'templateLanguage', h.select('templateLanguage', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], template.defaultLanguage || 'uz'), 'Hozircha faqat o‘zbek tili: boshqa tilda hisobot berilmaydi.') +
+          h.field('Hisobot tili', 'templateLanguage', h.select('templateLanguage', languageRows.length ? languageRows : [['uz', 'O‘zbekcha (lotin)']], template.defaultLanguage || 'uz'), 'Hisobot o‘zbekcha yoki ruscha tayyorlanadi. Tarjimasi yo‘q matnlar o‘zbekcha qoladi va hisobotdagi cheklovlarda ko‘rsatiladi.') +
           h.field('Standart hisobot turi', 'templateType', h.select('templateType', typeRows, template.defaultType || 'technical'), 'Eksport oynasida shu tur oldindan tanlanadi.') + '</div>' +
           '<p class="runtime-field-title" id="formatTitle">Standart eksport formatlari</p><div role="group" aria-labelledby="formatTitle" class="runtime-check-grid">' +
           arr(catalogue.formats).map(function (item) { return check('format-' + item.key, item.label, formats.indexOf(item.key) !== -1); }).join('') + '</div>') +

@@ -23,6 +23,38 @@ MAX_ROWS = 10000
 MAX_CELLS = 128
 MAX_NEIGHBOR_OBSERVATIONS = 32
 NEIGHBOR_CSV_FORMAT = "windows_neighbor_csv"
+MAX_IMPORT_LINKS = 500
+MAX_DECLARED_LINK_ROWS = 50000
+# LAN-08: CSV exports recognised by their documented column names (never by file name). Each kind only adds the column aliases that mean the same
+# thing in the generic row; what the file does not contain (an address for an AD computer, a MAC table without IPs) is refused, never guessed.
+IMPORT_KINDS = {
+    "ad_computers": "Active Directory kompyuter ro‘yxati (Get-ADComputer CSV)",
+    "dhcp_leases": "DHCP ijaralari (Get-DhcpServerv4Lease CSV)",
+}
+KIND_LIMITATIONS = {
+    "ad_computers": "AD kompyuter hisobi qurilma hozir tarmoqda ekanini yoki aynan shu IP manzilda turganini isbotlamaydi; IP manzil faylda berilgan bo‘lsa olinadi, DNS orqali aniqlanmaydi.",
+    "dhcp_leases": "DHCP ijarasi qurilma hozir tarmoqda ekanini isbotlamaydi: u faqat server bu MAC ga manzil bergan deydi.",
+}
+_KIND_ALIASES = {
+    "ad_computers": {"dnshostname": "name", "ipv4address": "ip", "operatingsystemversion": "version"},
+    "dhcp_leases": {"clientid": "mac"},
+}
+
+
+def _csv_kind(fieldnames):
+    """The recognised kind of a CSV header, or None. Documented column names only; a header that fits none stays a generic CSV."""
+    keys = {_key(name) for name in fieldnames}
+    if "dnshostname" in keys and keys & {"distinguishedname", "samaccountname", "objectclass", "operatingsystem"}:
+        return "ad_computers"
+    if {"ipaddress", "clientid"} <= keys and keys & {"leaseexpirytime", "addressstate", "scopeid"}:
+        return "dhcp_leases"
+    return None
+
+
+def _mac_table_without_addresses(fieldnames):
+    """A switch MAC-address table lists MAC, VLAN and port but no IP: it cannot name a device ARKON may check or show."""
+    keys = {_key(name) for name in fieldnames}
+    return bool({"macaddress", "mac"} & keys and "vlan" in keys and keys & {"port", "interface", "ifname", "switchport"} and not keys & {"ip", "ipaddress", "ipv4address", "address"})
 
 
 def _text(blob):
@@ -131,7 +163,7 @@ def _finding_device(item, parent_key, accepted, unique_by_address, keys_by_sourc
     return accepted[key]
 
 
-def _row(row):
+def _row(row, extra_aliases=None):
     aliases = {
         "ip": "ip", "ipaddress": "ip", "address": "ip", "ipmanzil": "ip",
         "hostname": "name", "host": "name", "name": "name", "computername": "name",
@@ -142,6 +174,7 @@ def _row(row):
         "status": "status", "services": "services", "findings": "findings",
         "model": "model", "serialnumber": "serialNumber",
     }
+    aliases.update(extra_aliases or {})
     result = {}
     for name, value in row.items():
         normalized = aliases.get(_key(name))
@@ -263,8 +296,50 @@ def _spreadsheet(blob):
             return result, []
         finally:
             workbook.close()
-    except (zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
+    except ValueError:
+        raise
+    except Exception as exc:  # openpyxl reports a damaged workbook with many kinds of exceptions (OSError, InvalidFileException, zip and XML errors)
         raise ValueError("XLSX fayli o‘qilmadi.") from exc
+
+
+def _link_endpoint(value, accepted, unique_by_address, keys_by_source_id):
+    """The imported device a link end names: a unique address, or a unique declared id. Anything else is unresolved; nothing is guessed or looked up."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 253:
+        return None
+    text = value.strip()
+    try:
+        key = unique_by_address.get(str(ipaddress.ip_address(text)))
+    except ValueError:
+        candidates = [key for key in keys_by_source_id.get(text, ()) if key in accepted]
+        key = candidates[0] if len(candidates) == 1 else None
+    return accepted[key]["id"] if key is not None and key in accepted else None
+
+
+def _declared_links(declared, accepted, unique_by_address, keys_by_source_id, source_hash, now):
+    """JSON ``links`` as snapshot links. Every one stays an operator statement: the topology shows it as an estimate that ARKON did not check."""
+    links, seen, unresolved, duplicates, capped = [], set(), 0, 0, False
+    if not isinstance(declared, list):
+        return links, {"declared": 0, "imported": 0, "unresolved": 0, "duplicates": 0, "truncated": False}
+    for position, row in enumerate(declared[:MAX_DECLARED_LINK_ROWS], 1):
+        if not isinstance(row, dict):
+            unresolved += 1
+            continue
+        a = _link_endpoint(row.get("from"), accepted, unique_by_address, keys_by_source_id)
+        b = _link_endpoint(row.get("to"), accepted, unique_by_address, keys_by_source_id)
+        if a is None or b is None or a == b:
+            unresolved += 1
+            continue
+        pair = tuple(sorted((a, b)))
+        if pair in seen:
+            duplicates += 1
+            continue
+        if len(links) >= MAX_IMPORT_LINKS:
+            capped = True
+            break
+        seen.add(pair)
+        ports = {name: str(row[name])[:64] for name in ("portA", "portB") if isinstance(row.get(name), (str, int)) and not isinstance(row.get(name), bool) and str(row[name]).strip()}
+        links.append({"a": a, "b": b, **ports, "sha256": source_hash, "observedAt": now, "source": "import", "row": position})
+    return links, {"declared": len(declared), "imported": len(links), "unresolved": unresolved, "duplicates": duplicates, "truncated": capped or len(declared) > MAX_DECLARED_LINK_ROWS}
 
 
 def parse_import(filename, blob, scope=None):
@@ -275,6 +350,8 @@ def parse_import(filename, blob, scope=None):
     findings = []
     windows_neighbor = False
     configuration_format = None
+    csv_kind = None
+    declared_links = None
     if extension == ".xlsx":
         rows, findings = _spreadsheet(blob)
     elif extension == ".xml":
@@ -291,6 +368,9 @@ def parse_import(filename, blob, scope=None):
         else:
             rows = parsed.get("devices", parsed.get("assets")) if isinstance(parsed, dict) else parsed
             findings = parsed.get("findings", []) if isinstance(parsed, dict) else []
+            declared_links = parsed.get("links") if isinstance(parsed, dict) else None
+            if declared_links is not None and not isinstance(declared_links, list):
+                raise ValueError("JSON links maydoni {from, to} yozuvlari ro‘yxati bo‘lishi kerak.")
         if not isinstance(rows, list) or not isinstance(findings, list):
             raise ValueError("JSON qurilmalar ro‘yxati yoki {devices:[...]} bo‘lishi kerak.")
     elif extension == ".csv":
@@ -303,9 +383,16 @@ def parse_import(filename, blob, scope=None):
         except csv.Error:
             dialect = csv.excel
         reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-        if not reader.fieldnames or len(reader.fieldnames) > MAX_CELLS:
+        try:
+            header = reader.fieldnames  # the first row is read here, and a damaged one raises csv.Error
+        except csv.Error as exc:
+            raise ValueError("CSV formati noto‘g‘ri.") from exc
+        if not header or len(header) > MAX_CELLS:
             raise ValueError("CSV sarlavhasi yo‘q yoki ustunlar juda ko‘p.")
         windows_neighbor = {"ipaddress", "linklayeraddress"} <= {_key(name) for name in reader.fieldnames}
+        if _mac_table_without_addresses(reader.fieldnames):
+            raise ValueError("Bu kommutator MAC-jadvaliga o‘xshaydi: unda IP manzil yo‘q, shuning uchun qurilma yozuvi yaratilmaydi (DNS yoki ARP so‘rovi yuborilmaydi). IP va MAC ustunli ARP jadvalini yoki JSON ro‘yxatni yuklang.")
+        csv_kind = None if windows_neighbor else _csv_kind(reader.fieldnames)
         rows = []
         try:
             for row in reader:
@@ -331,7 +418,7 @@ def parse_import(filename, blob, scope=None):
             raise ValueError("Import filtri DNS so‘rovisiz IP/CIDR/oraliq bo‘lishi kerak.")
     accepted, invalid, duplicates, out_of_scope = {}, [], 0, 0
     source_hash = hashlib.sha256(blob).hexdigest()
-    format_provenance = {"format": NEIGHBOR_CSV_FORMAT} if windows_neighbor else {}
+    format_provenance = {"format": NEIGHBOR_CSV_FORMAT} if windows_neighbor else ({"importKind": csv_kind} if csv_kind else {})
     if configuration_format:
         format_provenance = {"format": configuration_format}
     keys_by_source_id = defaultdict(set)
@@ -358,7 +445,7 @@ def parse_import(filename, blob, scope=None):
                 row, evidence = {"mac": original.get("mac")}, {}
                 sections = configuration_sections(original, configuration_format)
             else:
-                row, evidence = normalize_neighbor_row(original) if windows_neighbor else (_row(original), {})
+                row, evidence = normalize_neighbor_row(original) if windows_neighbor else (_row(original, _KIND_ALIASES.get(csv_kind)), {})
                 address = str(_device_address(row.get("ip", "")))
             if scope and not address_in_scope(address, scope):
                 out_of_scope += 1
@@ -420,10 +507,11 @@ def parse_import(filename, blob, scope=None):
     imported_findings = [(item, None, None) for item in findings if isinstance(item, dict)]
     imported_findings.extend(row_findings)
 
-    normalized_findings, finding_ids = [], set()
+    normalized_findings, finding_ids, unassigned_findings = [], set(), 0
     for item, parent_key, position in imported_findings:
         device = _finding_device(item, parent_key, accepted, unique_by_address, keys_by_source_id)
         if device is None:
+            unassigned_findings += 1  # QA-14: never guessed onto one of several devices that share an address, but counted and said so
             continue
         provenance = {"filename": filename, "sha256": source_hash, "verifiedByScanner": False}
         if position is not None:
@@ -442,6 +530,7 @@ def parse_import(filename, blob, scope=None):
             finding_ids.add(finding["id"])
             device["findings"].append(finding)
     now = utcnow()
+    links, link_summary = _declared_links(declared_links, accepted, unique_by_address, keys_by_source_id, source_hash, now) if declared_links is not None else ([], None)
     devices = list(accepted.values())
     unreachable = sum(item["status"] == "unreachable" for item in devices)
     coverage = {"planned": len(unique_by_address), "discovered": len(devices) - unreachable, "checked": 0,
@@ -457,6 +546,12 @@ def parse_import(filename, blob, scope=None):
         coverage = dict.fromkeys(coverage, 0)
         limitations = ["Sozlamalar operator taqdim etgan qurilma konfiguratsiyasi faylidan olingan.",
                        "Fayl dalili jonli qamrov, muvofiqlik, topologiya yoki yozuvlarning amaldagi saqlash muddatini tasdiqlamaydi."]
+    if csv_kind:
+        limitations.append(KIND_LIMITATIONS[csv_kind])
+    if unassigned_findings:
+        limitations.append(f"{unassigned_findings} ta topilma bitta qurilmaga aniq bog‘lanmagani uchun import qilinmadi (qurilma topilmadi yoki bir IP manzilda bir nechta qurilma bor).")
+    if link_summary is not None:
+        limitations.append("Importdagi bog‘lanishlar operator bayonoti: ARKON ularni jonli tekshirmagan, xaritada ular «taxminiy» sifatida ko‘rsatiladi.")
     return {"schemaVersion": "2.0", "auditId": "import-" + uuid4().hex, "scope": scope or ", ".join(unique_by_address),
             "source": "import", "demo": False, "networkRequests": False, "startedAt": now, "finishedAt": now,
             "elapsedMs": 0, "progress": 100, "phase": {"key": "imported", "label": "Import yakunlandi", "index": 7},
@@ -465,6 +560,8 @@ def parse_import(filename, blob, scope=None):
             "modules": [], "partial": False, "complete": True, "coverageComplete": False, "resultStatus": "complete",
             "provenance": {"filename": filename, "sha256": source_hash, "importedAt": now,
                            "verifiedByScanner": False, **format_provenance},
+            **({"links": links} if link_summary is not None else {}),
             "importSummary": {"totalRows": len(rows), "imported": len(devices), "invalid": len(invalid), "duplicates": duplicates,
-                              "outOfScope": out_of_scope, "errors": invalid[:200], "errorsTruncated": len(invalid) > 200},
+                              "outOfScope": out_of_scope, "unassignedFindings": unassigned_findings, "errors": invalid[:200], "errorsTruncated": len(invalid) > 200,
+                              **({"kind": csv_kind, "kindLabel": IMPORT_KINDS[csv_kind]} if csv_kind else {}), **({"links": link_summary} if link_summary is not None else {})},
             "limitations": limitations}

@@ -19,18 +19,20 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from .nuclei_adapter import NucleiSession, validate_settings as validate_nuclei_settings
 from .safe_confirmation import confirmation_from_request, validate_permission
-from . import baselines as baseline_sets, credential_probe, finding_exceptions, general_settings, license_state, netsource, policy_versions, report_template, retention, risk_settings, software_lists
+from . import baselines as baseline_sets, diagnostics, egress, redaction, credential_probe, finding_exceptions, general_settings, i18n, license_state, netsource, policy_versions, report_template, retention, risk_settings, software_lists
 from . import normative, report_integrity
 from .analysis import DEFAULT_COMPLIANCE, DEFAULT_POLICY, check_metrics, compare_runs, enrich, validate_compliance, validate_policy
-from .configuration_evidence import configuration_snapshot_format
+from .configuration_evidence import configuration_snapshot_format, is_configuration_snapshot
 from .engine import AuditEngine
 from .imports import parse_import
 from .neighbor_correlation import read_neighbor_rows
 from .knowledge import KnowledgeStore
+from .software_update import MAX_PACKAGE as MAX_SOFTWARE_PACKAGE, SoftwareUpdater
 from .knowledge_age import base_state, stale_days, with_threshold
 from .local_networks import local_network_suggestions
 from .neighbor_inventory import capture_neighbors
@@ -49,6 +51,10 @@ from .vuln_records import apply_workflow, build_records
 from .vuln_web import web_services
 from .security import COOKIE, LocalBoundary, Sessions, attach_cookie
 from .storage import Store, utcnow
+from .directions import build_directions
+from .inventory_changes import build_changes
+from .software_inventory import device_software
+from .topology import build_topology
 from .windows_neighbors import NeighborTableError, read_windows_neighbors
 
 REPORT_TYPES = {"management", "technical", "inventory", "compliance", "comparison", "action_plan", "risk_register"}
@@ -81,6 +87,27 @@ def machine_binding():
     if not value:
         raise ValueError("Qurilma identifikatori olinmadi; litsenziya bog‘lash yakunlanmadi.")
     return hashlib.sha256(("ARKON-v1:" + value).encode()).hexdigest()
+
+
+MAX_JSON_DEPTH = 64
+
+
+def json_depth(value):
+    """How deeply objects and lists are nested in a parsed request body (iterative: a hostile body cannot exhaust the stack here either)."""
+    deepest, pending = 0, [(value, 1)]
+    while pending:
+        item, depth = pending.pop()
+        if isinstance(item, dict):
+            children = item.values()
+        elif isinstance(item, list):
+            children = item
+        else:
+            continue
+        deepest = max(deepest, depth)
+        if deepest > MAX_JSON_DEPTH:
+            return deepest
+        pending.extend((child, depth + 1) for child in children if isinstance(child, (dict, list)))
+    return deepest
 
 
 def decode_file(payload, maximum=32 * 1024 * 1024):
@@ -127,6 +154,8 @@ class Application:
         self.data_dir = Path(data_dir).resolve()
         self.store = Store(self.data_dir)
         self.sessions = Sessions(idle_seconds=self.store.get_settings().get("sessionMinutes", 30) * 60)
+        # SEC-08: when a person's session ends (logout, idle expiry, revocation) the high-privilege passwords that person typed are forgotten with it.
+        self.sessions.on_end = lambda ended: self.store.vault_release_owner(ended.user["username"]) if ended.user else None
         self.native = native
         self.enforce_license = enforce_license
         self.lock = threading.RLock()
@@ -141,6 +170,8 @@ class Application:
         update_key = trust / "knowledge-public.pem"
         self.license_key = (trust / "license-public.pem").read_bytes() if (trust / "license-public.pem").exists() else None
         self.knowledge = KnowledgeStore(self.data_dir / "knowledge", public_key=update_key.read_bytes() if update_key.exists() else None)
+        software_key = trust / "software-public.pem"  # SEC-13: pinned by the operator; no key, no software update
+        self.software = SoftwareUpdater(self.root, self.data_dir, public_key=software_key.read_bytes() if software_key.exists() else None)
         self.engine = AuditEngine(on_snapshot=self.checkpoint, credential_lookup=self.store.vault_get,
                                   neighbor_reader=read_neighbor_rows, credential_release=self.store.vault_release_session)
         # Restart restores evidence, never re-launches a scan.
@@ -224,7 +255,13 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
 
     @asynccontextmanager
     async def lifespan(app):
-        yield
+        # SEC-14: reaching "serving" is what makes a freshly applied software update the trusted version; a start that never gets here is rolled back.
+        await run_in_threadpool(context.software.confirm_boot)
+        egress.install()  # SEC-16: from "serving" on, only loopback and the audit being run may be reached
+        try:
+            yield
+        finally:
+            egress.uninstall()
         await run_in_threadpool(context.close)
 
     app = FastAPI(title="ARKON Desktop", version=__version__, docs_url=None, redoc_url=None,
@@ -232,21 +269,39 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     app.state.arkon = context
     app.add_middleware(LocalBoundary, allow_test_host=allow_test_host)
 
+    def request_language(request):
+        """REP-10: the language of the messages of this answer: the ``Accept-Language`` the interface sends, else the language of the settings, else Uzbek."""
+        header = request.headers.get("accept-language") if request is not None else None
+        if i18n.from_accept_language(header):
+            return i18n.from_accept_language(header)
+        try:
+            return i18n.normalise(context.store.get_settings().get("language")) or i18n.DEFAULT
+        except Exception:
+            return i18n.DEFAULT
+
+    def say(request, text):
+        # SEC-20: whatever an exception text carried, a secret-shaped part never reaches the answer.
+        return i18n.tr(redaction.redact_text(text), request_language(request)) if isinstance(text, str) else text
+
     @app.exception_handler(ValueError)
     async def bad_value(request, exc):
-        return JSONResponse({"detail": str(exc), "code": "invalid_input"}, 400)
+        return JSONResponse({"detail": say(request, str(exc)), "code": "invalid_input"}, 400)
 
     @app.exception_handler(KeyError)
     async def not_found(request, exc):
-        return JSONResponse({"detail": "So‘ralgan yozuv topilmadi.", "code": "not_found"}, 404)
+        return JSONResponse({"detail": say(request, "So‘ralgan yozuv topilmadi."), "code": "not_found"}, 404)
 
     @app.exception_handler(RuntimeError)
     async def conflict(request, exc):
-        return JSONResponse({"detail": str(exc), "code": "conflict"}, 409)
+        return JSONResponse({"detail": say(request, str(exc)), "code": "conflict"}, 409)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, exc):
+        return JSONResponse({"detail": say(request, exc.detail)}, exc.status_code, headers=getattr(exc, "headers", None))
 
     @app.exception_handler(Exception)
     async def internal_error(request, exc):
-        return JSONResponse({"detail": "Amal yakunlanmadi. Lokal xizmat holati va diskni tekshiring.", "code": "internal_error"}, 500)
+        return JSONResponse({"detail": say(request, "Amal yakunlanmadi. Lokal xizmat holati va diskni tekshiring."), "code": "internal_error"}, 500)
 
     def session_for(request, *, roles=None, write=False, anonymous=False, renew=True):
         session = context.sessions.get(request.cookies.get(COOKIE), touch=write and renew)
@@ -268,14 +323,16 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             raise HTTPException(415, "JSON so‘rovi kerak.")
         try:
             value = await request.json()
-        except (ValueError, UnicodeError) as exc:
+        except (ValueError, UnicodeError, RecursionError) as exc:
             raise ValueError("JSON so‘rovi noto‘g‘ri.") from exc
         if not isinstance(value, dict):
             raise ValueError("JSON obyekti kerak.")
+        if json_depth(value) > MAX_JSON_DEPTH:
+            raise ValueError("JSON so‘rovi juda chuqur o‘ralgan.")
         return value
 
     def bootstrap_value(session):
-        return {"version": __version__, "mode": "local", "setupRequired": not context.store.has_users(),
+        return {"version": __version__, "mode": "local", "language": i18n.normalise(context.store.get_settings().get("language")) or i18n.DEFAULT, "languages": list(i18n.LANGUAGES), "setupRequired": not context.store.has_users(),
                 "authenticated": bool(session.user), "user": session.user, "csrf": session.csrf,
                 "capabilities": {"native": native, "network": True, "encryptedStorage": True,
                     "windows": os.name == "nt", "winrm": os.name == "nt",
@@ -291,6 +348,35 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         choice = netsource.check_choice(settings.get("networkInterface"), at_start=True)
         return netsource.description(choice) if choice else None
 
+    def privileged_ids(ids):
+        """The Domain Admin (high-privilege) profiles among the chosen credential ids."""
+        return [ident for ident in ids if isinstance(ident, str) and context.store.vault_is_privileged(ident)]
+
+    def reauthenticate(session, ids, payload):
+        """SEC-08: using a Domain Admin profile needs the operator to type their own password again, every time. The proof is taken out of the payload before
+        anything else sees it (so it can reach neither the engine nor the journal) and is checked like a login: same lockout, same failure counter, id must match
+        the signed-in person. Without privileged profiles among ``ids`` it changes nothing."""
+        proof = payload.pop("reauthentication", None)
+        chosen = privileged_ids(ids)
+        if not chosen:
+            return False
+        username = session.user["username"]
+        password = proof.get("password") if isinstance(proof, dict) else None
+        if not isinstance(password, str) or not password:
+            raise HTTPException(403, "Domain Admin hisobidan foydalanish uchun o‘z parolingizni qayta kiriting.")
+        if len(password) > 1024:
+            raise ValueError("Hisob maydonlari noto‘g‘ri.")
+        if not context.sessions.check_attempt(username):
+            raise HTTPException(429, "Kirish urinishlari ko‘p. 5 daqiqadan so‘ng qayta urinib ko‘ring.")
+        user = context.store.authenticate(username, password)
+        if not user or str(user.get("username", "")).casefold() != str(username).casefold():
+            context.sessions.failed(username)
+            context.store.log_event(username, "credential.reauth_failed", chosen[0], {"credentials": chosen})
+            raise HTTPException(403, "Parol noto‘g‘ri: Domain Admin hisobi ishlatilmadi.")
+        context.sessions.succeeded(username)
+        context.store.log_event(username, "credential.reauthenticated", chosen[0], {"credentials": chosen})
+        return True
+
     def public_settings():
         settings = context.store.get_settings()
         return {key: value for key, value in settings.items() if key not in {"licenseBlob"}}
@@ -303,6 +389,16 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
             html = html.replace('<html lang="uz">', '<html lang="uz" data-window-frame="native">', 1)
         marker = '<script>window.ARKON_LOCAL_REQUIRED=true;</script><style id="arkon-boot-mask">#stage{visibility:hidden}body::before{content:"ARKON · Lokal xizmatga ulanmoqda…";position:fixed;top:45%;left:0;width:100%;text-align:center;color:#b8c9ec;font:18px sans-serif}</style>'
         return HTMLResponse(html.replace("<head>", "<head>" + marker, 1))
+
+    @app.get("/api/i18n/catalog")
+    def i18n_catalog(request: Request, lang: str = "ru"):
+        """The Russian texts of everything the service itself writes (check titles, reasons, recommendations, labels), keyed by their Uzbek source text.
+        The interface applies it to the data it shows; it is read-only and holds no audit data."""
+        session_for(request)
+        language = i18n.normalise(lang)
+        if language is None:
+            raise ValueError("Til «uz» yoki «ru» bo‘lishi kerak.")
+        return {"language": language, "source": "uz", "entries": i18n.entries(language)}
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
@@ -421,8 +517,9 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                 if not isinstance(ids, list) or len(ids) > 32:
                     raise ValueError("credentialIds ro‘yxati noto‘g‘ri.")
                 for ident in ids:
-                    if context.store.vault_get(ident) is None:
+                    if not isinstance(ident, str) or context.store.vault_get(ident) is None:
                         raise ValueError("Tanlangan audit hisobi mavjud emas.")
+                reauthenticate(session, ids, payload)  # SEC-08: a Domain Admin profile needs the operator's own password again
                 network = source_network(settings)  # SET-03: refuses to start when the chosen interface is gone or down
                 knowledge_status, catalogue = context.knowledge.pin()
                 nuclei = nuclei_session(settings, catalogue)
@@ -458,12 +555,45 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         session_for(request)
         return context.snapshot(ident)
 
+    @app.get("/api/audits/{ident}/topology")
+    def audit_topology(ident: str, request: Request):
+        """TZ 6.1: segments, evidenced links and the zone matrix of one stored audit, derived on read; nothing is connected to and nothing is stored."""
+        session_for(request)
+        run = context.snapshot(ident)
+        if is_configuration_snapshot(run):
+            raise ValueError("Oflayn konfiguratsiya dalilidan tarmoq topologiyasi shakllanmaydi.")
+        try:
+            return build_topology(run)
+        except (TypeError, AttributeError, KeyError, ValueError, IndexError):  # a stored result that was damaged outside the application: say so instead of failing with a server error
+            raise ValueError("Saqlangan audit natijasi shikastlangan: topologiyani hisoblab bo‘lmadi.") from None
+
+    @app.get("/api/audits/{ident}/directions")
+    def audit_directions(ident: str, request: Request):
+        """TZ 21.1: the results of one stored audit grouped by audit direction (AD, Windows, Linux, antivirus/EDR, camera, network, printer/IoT, web); derived on read."""
+        session_for(request)
+        path = context.root / "docs" / "check-catalog.json"
+        try:
+            items = json.loads(path.read_text(encoding="utf-8")).get("items") if path.exists() else None
+        except (OSError, ValueError, AttributeError):
+            items = None
+        return build_directions(context.snapshot(ident), items)
+
+    @app.get("/api/audits/{ident}/devices/{device_id}/software")
+    def device_software_view(ident: str, device_id: str, request: Request):
+        """TZ 20/21.1: the programs and packages one device of a stored audit reported (registry read, dpkg or rpm), from stored evidence only; nothing is connected to."""
+        session_for(request)
+        run = context.snapshot(ident)
+        device = next((item for item in run.get("devices", []) if isinstance(item, dict) and item.get("id") == device_id), None)
+        if device is None:
+            raise KeyError("Qurilma bu auditda topilmadi.")
+        return device_software(device)
+
     @app.post("/api/audits/{ident}/control")
     async def control(ident: str, request: Request):
         session = session_for(request, roles={"admin", "auditor"}, write=True)
         payload = await body(request)
         action = payload.get("action")
-        if action not in {"pause", "resume", "stop"}:
+        if not isinstance(action, str) or action not in {"pause", "resume", "stop"}:
             raise ValueError("Amal pause, resume yoki stop bo‘lishi kerak.")
         snapshot = context.engine.control(ident, action)
         context.store.log_event(session.user["username"], "audit." + action, ident)
@@ -473,6 +603,24 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     def inventory(request: Request):
         session_for(request)
         return {"items": context.store.get_inventory()}
+
+    @app.get("/api/inventory/changes")
+    def inventory_changes(request: Request):
+        """LAN-07: what changed between live audits (new / not observed / reappeared assets, IP candidates, service and version changes), from stored evidence only."""
+        session_for(request)
+        runs = [run for run in context.store.list_runs(10000) if isinstance(run, dict) and run.get("source") == "network"]
+        return build_changes(runs, context.store.get_inventory())
+
+    @app.put("/api/inventory/{asset_id}/profile")
+    async def inventory_profile(asset_id: str, request: Request):
+        """LAN-06: the owner and location an operator writes on an inventory card. The asset must exist; stored audits are never changed."""
+        session = session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        asset = next((item for item in context.store.get_inventory() if item.get("id") == asset_id), None)
+        if asset is None:
+            raise ValueError("Qurilma inventarda topilmadi: mas’ul va joy faqat audit ko‘rgan qurilmaga yoziladi.")
+        context.store.set_asset_profile(asset_id, payload, actor=session.user["username"])
+        return next(item for item in context.store.get_inventory() if item.get("id") == asset_id)
 
     @app.post("/api/inventory/discover")
     async def discover_inventory(request: Request):
@@ -639,6 +787,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         for item in ids:
             if context.store.vault_get(item) is None:
                 raise ValueError("Tanlangan audit hisobi mavjud emas.")
+        reauthenticate(session, ids if plan["needsCredentials"] else [], payload)  # SEC-08
         network = source_network(settings)
         knowledge_status, catalogue = context.knowledge.pin()
         confirmation = None
@@ -830,12 +979,14 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
 
     @app.get("/api/audits/{ident}/report")
     def report(ident: str, request: Request, format: str = "json", type: str = "technical", compareId: str | None = None, sections: str | None = None, exclude: str | None = None,
-               marking: str | None = None, notice: str | None = None, mask: str | None = None, complianceVersion: str | None = None):
+               marking: str | None = None, notice: str | None = None, mask: str | None = None, complianceVersion: str | None = None, language: str | None = None):
         """One report as a file. It is also stored as the next immutable version of this audit's report of this type and format (REP-16) and the download is logged (REP-20)."""
         session = session_for(request)
         if type not in REPORT_TYPES:
             raise ValueError("Hisobot turi noto‘g‘ri.")
         options = report_options(sections, exclude, marking, notice, mask, complianceVersion, compareId)
+        if language:
+            options["language"] = language  # REP-10: validated with the other options; the template's default language applies when it is absent
         meta, blob = context.reports.generate(ident, type, format, options, actor=session.user["username"], trigger="manual")
         context.store.record_report_export(meta["id"], session.user["username"], "direct")
         return Response(blob, media_type=meta["file"]["mime"], headers=copy_headers(meta, blob))
@@ -1051,8 +1202,8 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         """SET-08: one read-only connection and privilege check of one stored account against one operator-chosen target (see ``credential_probe``)."""
         session = session_for(request, roles={"admin"}, write=True)
         payload = await body(request)
-        if set(payload) - {"target", "confirmed"}:
-            raise ValueError("Sinov faqat «target» va «confirmed» maydonlarini qabul qiladi.")
+        if set(payload) - {"target", "confirmed", "reauthentication"}:
+            raise ValueError("Sinov faqat «target», «confirmed» va «reauthentication» maydonlarini qabul qiladi.")
 
         def probe_exclusive():
             if not context.retest_lock.acquire(blocking=False):  # the same exclusivity as a retest: one network action of this kind at a time
@@ -1064,6 +1215,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                 credential = context.store.vault_get(ident)
                 if credential is None:
                     raise KeyError(ident)
+                reauthenticate(session, [ident], payload)  # SEC-08: testing a Domain Admin profile is a use of it
                 settings = context.store.get_settings()
                 network = source_network(settings)
                 result = credential_probe.run(credential, payload.get("target"), settings, confirmed=payload.get("confirmed"), network=network)
@@ -1095,7 +1247,34 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         items = context.store.list_events()
         if session.user["role"] != "admin":
             items = [i for i in items if i.get("actor") == session.user["username"] and i.get("action", "").startswith(("audit.", "report.", "finding."))]
-        return {"items": items, "integrity": context.store.verify_log()}
+        return {"items": redaction.redact_value(items), "integrity": context.store.verify_log()}
+
+    @app.get("/api/diagnostics")
+    def diagnostics_bundle(request: Request):
+        """SEC-20: the diagnostics bundle (see ``diagnostics``): named facts only, redacted once more, as a download. Administrator only; nothing is written."""
+        session = session_for(request, roles={"admin"})
+        bundle = diagnostics.collect(context)
+        context.store.log_event(session.user["username"], "diagnostics.exported")
+        return Response(json.dumps(bundle, ensure_ascii=False, indent=2).encode("utf-8"), media_type="application/json",
+                        headers={"Content-Disposition": 'attachment; filename="ARKON_Diagnostics.json"'})
+
+    @app.post("/api/logs/verify")
+    async def verify_logs(request: Request):
+        """SEC-15: verify the journal chain now, optionally against a checkpoint file saved earlier. Read-only: nothing is repaired or rewritten."""
+        session_for(request, roles={"admin", "auditor"}, write=True)
+        payload = await body(request)
+        checkpoint = payload.get("checkpoint")
+        if checkpoint is not None and not isinstance(checkpoint, dict):
+            raise ValueError("Nazorat nuqtasi JSON obyekti bo‘lishi kerak.")
+        return await run_in_threadpool(context.store.verify_log, checkpoint)
+
+    @app.post("/api/logs/checkpoint")
+    async def log_checkpoint(request: Request):
+        """SEC-15: a sealed checkpoint (entry count + chain head) for the administrator to keep outside the data folder."""
+        session = session_for(request, roles={"admin"}, write=True)
+        value = await run_in_threadpool(context.store.log_checkpoint, session.user["username"])
+        return Response(json.dumps(value, ensure_ascii=False, indent=2).encode("utf-8"), media_type="application/json",
+                        headers={"Content-Disposition": 'attachment; filename="ARKON_Journal_Checkpoint.json"'})
 
     @app.post("/api/password")
     async def change_password(request: Request):
@@ -1142,7 +1321,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
     def retention_overrides(auditDays=None, evidenceDays=None):
         values = {key: value for key, value in (("auditDays", auditDays), ("evidenceDays", evidenceDays)) if value is not None}
         for value in values.values():
-            if not retention.MIN_DAYS <= value <= retention.MAX_DAYS:
+            if type(value) is not int or not retention.MIN_DAYS <= value <= retention.MAX_DAYS:
                 raise ValueError(f"Muddat {retention.MIN_DAYS}–{retention.MAX_DAYS} kun oralig‘ida bo‘lishi kerak.")
         return values
 
@@ -1160,8 +1339,7 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
         classes = retention.clean_classes(payload.get("classes"))
         if "logs" in classes:
             raise ValueError("Jurnal arxivi alohida: /api/retention/logs.")
-        overrides = {key: payload[key] for key in ("auditDays", "evidenceDays") if key in payload}
-        retention_overrides(**overrides)
+        overrides = retention_overrides(**{key: payload[key] for key in ("auditDays", "evidenceDays") if key in payload})
         blob, digest, count = await run_in_threadpool(context.store.retention_archive, classes, overrides, session.user["username"])
         return Response(blob, media_type="application/json", headers={"Content-Disposition": 'attachment; filename="ARKON_retention_archive.json"',
                                                                        "X-Content-SHA256": digest, "X-Archive-Count": str(count)})
@@ -1323,6 +1501,49 @@ def create_app(data_dir=None, root=None, *, native=False, enforce_license=False,
                 return context.knowledge.install_bundle(blob)
         result = await run_in_threadpool(install_exclusive)
         context.store.log_event(session.user["username"], "knowledge.installed", details=result)
+        return result
+
+    @app.get("/api/software-update")
+    def software_update_status(request: Request):
+        session_for(request, roles={"admin"})
+        return context.software.status()
+
+    @app.post("/api/software-update")
+    async def software_update_stage(request: Request):
+        """SEC-13: verify a signed software package and keep it for the next start. Nothing is installed while the application runs."""
+        session = session_for(request, roles={"admin"}, write=True)
+        _, blob = decode_file(await body(request), maximum=MAX_SOFTWARE_PACKAGE)
+        def stage_exclusive():
+            with context.lock:
+                if context.engine.is_busy():
+                    raise HTTPException(409, "Yangilanishni qabul qilishdan oldin auditni tugating.")
+                return context.software.stage(blob)
+        try:
+            result = await run_in_threadpool(stage_exclusive)
+        except ValueError as exc:
+            context.store.log_event(session.user["username"], "software.rejected", details={"sha256": hashlib.sha256(blob).hexdigest(), "reason": str(exc)[:200]})
+            raise
+        context.store.log_event(session.user["username"], "software.staged", details={"sha256": result["pending"]["sha256"], "version": result["pending"]["version"]})
+        return result
+
+    @app.delete("/api/software-update")
+    def software_update_discard(request: Request):
+        session = session_for(request, roles={"admin"}, write=True)
+        result = context.software.discard_staged()
+        context.store.log_event(session.user["username"], "software.discarded")
+        return result
+
+    @app.post("/api/software-update/rollback")
+    async def software_update_rollback(request: Request):
+        """SEC-14: put back the files saved before the last software update. The running process keeps the old code until it restarts."""
+        session = session_for(request, roles={"admin"}, write=True)
+        def rollback_exclusive():
+            with context.lock:
+                if context.engine.is_busy():
+                    raise HTTPException(409, "Qaytarishdan oldin auditni tugating.")
+                return context.software.rollback("Administrator " + session.user["username"] + " qaytardi.")
+        result = await run_in_threadpool(rollback_exclusive)
+        context.store.log_event(session.user["username"], "software.rolled_back")
         return result
 
     @app.get("/api/license")
