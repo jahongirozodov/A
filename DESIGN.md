@@ -1,8 +1,8 @@
 ---
 product: ARKON Desktop
-version: "4.0"
+version: "5.0"
 authority: this document and the tokens on :root in src/styles.css
-reference_status: user-requested redesign (2026-12-12) — shadcn/ui component shapes, PrimeNG Aura colours; supersedes v3 "radar"
+reference_status: user-requested redesign (2026-12-12) — shadcn/ui component shapes, PrimeNG Aura severity colours; v5 (2026-12-14) "cyber operations" palette and dashboard
 historical_reference: design/approved-reference.png (v1.3, fixed 1672 × 941 artboard; no longer the visual target)
 viewport_behavior: css-grid-shell
 themes: [dark (default), light]
@@ -18,15 +18,16 @@ font:
 spacing: [4, 8, 12, 16, 24, 32]
 radius: {base: ".5rem (8px) — buttons, inputs, menus", sm: "6px — badges, menu items", lg: "12px — cards, dialogs, tab lists"}
 tokens:
-  light: {background: "#ffffff", foreground: "#09090b", card: "#ffffff", popover: "#ffffff", muted: "#f4f4f5", muted_foreground: "#6b6b73", accent: "#f4f4f5", border: "#e4e4e7", input: "#d4d4d8", ring: "#047857", sidebar: "#fafafa", primary: "#047857", primary_hover: "#065f46", primary_foreground: "#ffffff", secondary: "#f4f4f5"}
-  dark: {background: "#09090b", foreground: "#fafafa", card: "#111113", popover: "#18181b", muted: "#18181b", muted_foreground: "#a1a1aa", accent: "#27272a", border: "#27272a", input: "#3f3f46", ring: "#34d399", sidebar: "#0f0f11", primary: "#34d399", primary_hover: "#6ee7b7", primary_foreground: "#022c22", secondary: "#27272a"}
-  severity_prime: {success: "#22c55e", info: "#0ea5e9", warn: "#f97316", danger: "#ef4444", help: "#a855f7", contrast: "zinc 950 / 0", caution: "#eab308 (medium)", limited: "#f59e0b (state, not severity)", unknown: "zinc 400/500"}
+  light: {background: "#f3f6fb", foreground: "#0b1324", card: "#ffffff", popover: "#ffffff", muted: "#eef2f8", muted_foreground: "#55627a", accent: "#e9eff7", border: "#dbe3ee", input: "#c5d0de", ring: "#0e7490", sidebar: "#ffffff", primary: "#0e7490", primary_hover: "#155e75", primary_foreground: "#ffffff", primary_soft: "#e3f6fa", highlight: "#6366f1", highlight_text: "#4f46e5", secondary: "#eaf0f7"}
+  dark: {background: "#070b14", foreground: "#e6edf7", card: "#0c1322", popover: "#0f1829", muted: "#101a2d", muted_foreground: "#8b9bb4", accent: "#16213a", border: "rgba(148,173,214,.13)", input: "rgba(148,173,214,.24)", ring: "#22d3ee", sidebar: "#09101d", primary: "#22d3ee", primary_hover: "#67e8f9", primary_foreground: "#042f3a", primary_soft: "rgba(34,211,238,.13)", highlight: "#818cf8", highlight_text: "#a5b4fc", secondary: "#152039"}
+  depth: {edge: "1px inset top highlight", sheen: "faint top-down gradient on cards", hero_edge: "cyan → indigo gradient border (map card only)", grid_line: "low-alpha primary for radar rings and the dot grid"}
+  severity_prime: {success: "#22c55e", info: "#0ea5e9", warn: "#f97316", danger: "#ef4444", help: "#a855f7", contrast: "foreground / background", caution: "#eab308 (medium)", limited: "#f59e0b (state, not severity)", unknown: "slate 500/400 (dark), slate 400/600 (light)"}
   severity_map: {critical: "danger, triangle", high: "warn (orange), diamond", medium: "caution (yellow), circle", low: "info (sky), bar", pass: "success", unknown_or_not_checked: "secondary / muted (unknown)"}
   variants: "each severity has solid (fill, dots, bars), -text (strong text) and -soft (tint behind -text, PrimeNG Tag/Message) — AA in both themes"
   motion: {fast: 140ms, normal: 200ms, slow: 260ms, easing: "cubic-bezier(.2,.7,.2,1)"}
 ---
 
-# ARKON Desktop design system v4
+# ARKON Desktop design system v5
 
 ## Source of truth
 
@@ -36,7 +37,16 @@ Unchanged: all runtime IDs, `data-real-*` hooks, permission checks, audit logic 
 
 ## Colour choices
 
-- **Primary = PrimeNG Aura emerald.** Dark: emerald 400 `#34d399` with emerald 950 text (7.9:1). Light: emerald 700 `#047857` with white text (5.5:1) — Aura's own light shades 500/600 give white text only 2.5:1 / 3.8:1, so the 700 shade of the same palette is used instead of switching hue.
+**v5 palette (2026-12-14, user request: "professional, cyber design, a good combination of background, primary and surface").** The zinc neutrals are replaced by cool blue-tinted ones and emerald by electric cyan; component shapes and severity colours are unchanged.
+
+- **Background → surface → popover** step up in lightness with the same blue hue (dark `#070b14` → `#0c1322` → `#0f1829`; light `#f3f6fb` → white). Borders are low-alpha cool slate in dark so they read as light on any surface; every card has a 1px inner top highlight (`--edge`) and a faint top-down sheen (`--sheen`).
+- **Primary = cyan.** Dark: cyan 400 `#22d3ee` — 10.9:1 on the background, 10.3:1 on cards, text on it `#042f3a` 7.9:1. Light: cyan 700 `#0e7490` — white text on it 5.4:1, 5.0:1 on the background, 4.8:1 on its own soft tint. Cyan sits apart from the sky-blue "low" severity by hue and is used for chrome (rings, focus, active navigation), never for a data mark.
+- **Highlight = indigo** (`#818cf8` dark / `#6366f1` light; text `#a5b4fc` / `#4f46e5`, ≥ 5.5:1) used sparingly: the brand mark and hero-card gradients, the compliance bar's end, the sample-data badge.
+- Muted text `#8b9bb4` (≥ 5.6:1 on every dark surface) and `#55627a` (≥ 5.3:1 on every light surface). Severity families keep their PrimeNG values; only the unknown/neutral grey moved from zinc to slate.
+- A faint cyan/indigo light sits in the corners of the workspace (and behind the sign-in card in dark); it carries no meaning.
+
+**v4 notes (still valid for severity):**
+
 - **Secondary = surface** (zinc 100 / zinc 800), the PrimeNG secondary button; an unclassed `<button>` is the shadcn *outline* variant.
 - **Severity:** critical → danger (red, triangle), high → warn (orange, diamond), medium → caution (yellow `#eab308`, circle), low → info (sky, bar); pass/ok → success; unknown / not checked → `--unknown` (zinc). Four severity levels stay apart by hue *and* shape; colour is never the only signal. `--limited` (amber) marks limited/paused/tentative *states* and is never used for a severity. Help (purple) is the camera/NVR accent in topology and the extra chart hue.
 - Soft badges use the 100 tint with the 700 text in light (≥ 4.5:1) and a 15 % tint with the 400 text in dark (≥ 5.8:1).
@@ -51,11 +61,11 @@ Unchanged: all runtime IDs, `data-real-*` hooks, permission checks, audit logic 
 - **Tabs (`.tabs`, `.audit-tabs`, `.segmented`, `.atlas-modes`):** a muted pill list; the active tab is a raised `--background` segment (accent in dark). The settings and device tab lists wrap.
 - **Dialog / Sheet:** overlay black/80 (dark) or black/50 (light), 12px radius, `shadow-lg`, sticky title row with the close button top right and a sticky footer. The device and finding panels are a right-hand sheet (760px) that slides in.
 - **Dropdown (`details.menu`), tooltip (`data-tip`, contrast colours), toast (plain popover card, bottom right), alert (`.runtime-banner` default / `.warn` / `.error` / `.ok`), skeleton (pulse), separator (1px `--border`), breadcrumb (chevron), progress (8px primary on a primary tint), empty state (icon + one line + one action).**
-- **Sidebar:** shadcn sidebar — 16rem, small muted group labels, items 32px with an accent background when active and the icon in the primary colour.
+- **Sidebar:** shadcn sidebar — 16rem, small muted group labels, items 32px; the active item has a primary-tint-to-accent background, a 3px primary bar on the left and the icon in the primary colour. The brand mark is the primary-to-highlight gradient.
 
 ## Screens
 
-- **Home (Atlas):** rendered by `src/atlas.js` from a model, shared by demo and runtime. The map card carries the page h1 "Kuzatuv markazi" with the source and date as one muted line (no kicker), and the actions sit at the top of the side column. Row 1: the "Kuzatuv markazi" map — each group (by type, /24 subnet or worst severity) owns a sector sized by the square root of its device count; every device is a dot coloured by its worst active finding and placed nearer the centre the worse it is, at a position derived from a hash of its name and address so it stays put between refreshes; up to six critical or high devices carry a name tag; above 320 devices the ones without findings are not drawn and the legend says so. The map has no sweep, halos or glow: a muted disc, three thin rings that mark the severity bands, sector lines and the dots. The selected group, chips and coverage ring sit under the radar with the note that position never means distance or cabling. Beside it: actions, the active-findings figure with a severity bar and four stat buttons, and the "Birinchi navbatda" queue. Row 2: the device heat grid (one cell per device, capped at 280 with the worst first), the process rail built from stored audit state, and "Navbatdagi ishlar" items that appear only when their condition is true. Row 3: findings by type, riskiest devices, earlier audits. Everything navigates to its filtered page or opens the device or finding. No trends, no invented coverage: import-only evidence shows live coverage as "—".
+- **Home (Atlas, v5):** rendered by `src/atlas.js` from a model, shared by demo and runtime. Order: (1) page head — h1 "Kuzatuv markazi", the source and date as one muted line, "Namunaviy ma’lumotlar" badge in the demo build, actions (Hisobot, Yangi audit) on the right; (2) KPI row of five cards — Faol topilmalar (figure, severity bar and four counts with shapes), Qurilmalar, Tekshirilgan, Qamrov (with the coverage ring), Talablarga moslik (with a percent bar); each card is a button to its page, has a tinted icon tile, a 30px tabular figure and one muted note; bars and the ring are drawn only from current real values, there are no trends; (3) a 3-column grid: the map card spans two columns, the side column holds "Birinchi navbatda" (rows with a severity edge, addresses in mono) and "Oldingi auditlar"; then Qurilma turlari / Eng xavfli qurilmalar / Ish bosqichlari; then Qurilmalar holati (two columns) / Navbatdagi ishlar. Below 1100px the map goes full width, the findings card spans the KPI row and the other rows become two columns. The map: each group owns a sector sized by the square root of its device count; every device is a dot coloured by its worst active finding and placed nearer the centre the worse it is, at a hashed stable position; up to five critical/high devices carry a mono name tag; above 320 devices those without findings are not drawn and the legend says so. Group labels sit outside the rim and their meta line wraps to a second line or is shortened so it never leaves the drawing. Decoration only (no data): a radial cyan glow, thin concentric rings, dashed severity-band rings, rim ticks, a faint dot grid on the card, a cyan-to-indigo card edge, a soft glow and halo on critical/high dots, and a faint sweep that turns once every 14 s and is removed with reduced motion or `motion-off`. Under the map: the selected group (name, severity bar, summary) and the chips; then the legend with the note that position is conventional. Empty state (no devices): the same empty radar, one line and a "Yangi audit" button; empty cards centre their one-line message.
 - **Audit workspace:** one flow. A live line names the device being checked or the running stage; on completion it becomes a summary. Devices show why coverage is limited, modules show their reason, the journal is a timeline. Imports are titled "Import natijasi" and never count as checked.
 - **Inventory:** dense single-line rows, type icons, monospace addresses, sortable headers (`th[aria-sort]`), a column chooser stored in `arkon-inventory-columns`, sticky header.
 - **Inventory card and changes (LAN-05…08):** the device drawer shows the classification as a chip with the confidence word (tasdiqlangan / ehtimol / taxminiy / noma’lum; tentative and unknown use a dashed outline) and the reasons beneath it, "Mas’ul va joylashuv" (a real form with labelled owner and location inputs and a Saqlash button; a saved value shows who wrote it and when, an imported value replaced by the operator stays visible), "Tarmoq joylashuvi" (segment with its certainty, evidenced links, VLAN names), "Interfeyslar" (only when SNMP read them) and a certificate table under the services tab (port, subject/issuer/SHA-256, validity, status). The "Inventar o‘zgarishlari" panel (a table of time, kind, device, detail, basis and evidence hash, with kind chips and 50 rows at a time) lists new, not observed, reappeared, IP-candidate and service/version changes with the reason and both sides' evidence hash; the first live audit is a starting point and produces no rows, and without two live audits the view says that comparison needs them.
@@ -95,7 +105,7 @@ A usability pass over every page added one set of form patterns. They live in `s
 
 ## Motion
 
-Micro 140ms, component 200ms, layout 260ms: sidebar collapse, menus, dialogs and the sheet, toasts, skeleton pulse, topology zoom. Nothing loops except the running-status dot and the loading line. `motion-off` and reduced motion disable all of it.
+Micro 140ms, component 200ms, layout 260ms: sidebar collapse, menus, dialogs and the sheet, toasts, skeleton pulse, topology zoom. Nothing loops except the running-status dot, the loading line and the home map's faint sweep (decorative, 14 s per turn). `motion-off` and reduced motion disable all of it.
 
 ## Fidelity checks
 

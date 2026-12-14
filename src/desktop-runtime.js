@@ -500,17 +500,17 @@
       kpi: {active: findingsUnavailable ? '—' : findings.length, sev: findingsUnavailable ? [] : riskCounts, attrs: call('navigate', critical ? 'risk' : 'findings'),
         note: findingsUnavailable ? 'Topilmalarni yuklab bo‘lmadi' : critical ? critical + ' tasi kritik' : findings.length ? 'Kritigi yo‘q' : !latest ? 'Hali audit o‘tkazilmagan' : 'Topilma qayd etilmadi',
         stats: [
-          {value: devices.length, label: 'Qurilmalar', attrs: call('showDeviceGroup', '')},
-          {value: offline ? 0 : checked, label: 'Tekshirilgan', attrs: call('navigate', 'history')},
-          {value: latest && !offline && coveragePercent != null ? coveragePercent + '%' : '—', label: 'Qamrov', attrs: call('navigate', 'history')},
-          {value: totals.percent == null ? '—' : totals.percent + '%', label: 'Talablarga moslik', attrs: call('navigate', 'compliance')}]},
+          {kind: 'devices', value: devices.length, label: 'Qurilmalar', note: devices.length ? Object.keys(typesPresent).length + ' xil tur' : 'Hali bo‘sh', attrs: call('showDeviceGroup', '')},
+          {kind: 'checked', value: offline ? 0 : checked, label: 'Tekshirilgan', note: latest && !offline && limited + unreachable > 0 ? (limited + unreachable) + ' ta qurilma to‘liq tekshirilmadi' : !latest ? 'Audit hali o‘tkazilmagan' : offline ? 'Ma’lumot faqat fayldan' : '', attrs: call('navigate', 'history')},
+          {kind: 'coverage', value: latest && !offline && coveragePercent != null ? coveragePercent + '%' : '—', percent: latest && !offline ? coveragePercent : null, label: 'Qamrov', note: !latest ? '' : offline ? 'Ma’lumot faqat fayldan' : coveragePercent == null ? 'Hali hisoblanmagan' : planned + ' ta manzildan ' + checked + ' tasi tekshirildi', attrs: call('navigate', 'history')},
+          {kind: 'compliance', value: totals.percent == null ? '—' : totals.percent + '%', percent: totals.percent, label: 'Talablarga moslik', note: totals.percent == null ? (latest ? 'Natija yo‘q' : '') : totals.passed + ' ta mos · ' + totals.failed + ' ta zid', attrs: call('navigate', 'compliance')}]},
       queue: orderedFindings(findings).slice(0, 5).map(function (f) {
-        return {title: f.title, meta: [f.device, f.ip].filter(Boolean).join(' · ') || '—', sev: rank(f), attrs: act('finding', attr('id', f.id) + attr('audit-id', f.auditId) + attr('focus-key', 'queue-' + f.id))};
+        return {title: f.title, meta: f.device && f.device !== f.ip ? f.device : '', ip: f.ip || '', sev: rank(f), attrs: act('finding', attr('id', f.id) + attr('audit-id', f.auditId) + attr('focus-key', 'queue-' + f.id))};
       }),
       queueEmpty: findingsUnavailable ? ['Topilmalar yuklanmadi', 'Qayta urinib ko‘ring.'] : ['Ochiq topilma yo‘q', latest ? 'Qamrovni audit natijasida ko‘ring.' : ''],
       heat: {devices: devices}, steps: steps, todo: todo, types: typeRows,
       risky: devices.filter(function (d) { return d.total; }).slice(0, 5).map(function (d) {
-        return {name: d.name, meta: categoryLabel(d.category) + (d.ip && d.ip !== d.name ? ' · ' + d.ip : ''), sev: d.sev, count: d.total, worst: d.worst, attrs: d.attrs};
+        return {name: d.name, meta: categoryLabel(d.category), ip: d.ip && d.ip !== d.name ? d.ip : '', sev: d.sev, count: d.total, worst: d.worst, attrs: d.attrs};
       })
     };
     if (host.ARKONAtlas) {

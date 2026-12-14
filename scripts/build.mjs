@@ -23,11 +23,11 @@ demoDevices.sort((a,b)=>a.worst-b.worst);
 const demoTotal=demoGroups.reduce((n,g)=>n+g.count,0);
 for(const g of demoGroups)g.summary=`${g.count} ta qurilma · ${g.count-g.sev[4]} tasida topilma bor`;
 const atlas=globalThis.ARKONAtlas.render({
-  eyebrow:'Namunaviy tashkilot · 192.168.0.0/24',source:{label:'Tekshiruv',count:demoTotal},groups:demoGroups,
+  eyebrow:'Namunaviy tashkilot · 192.168.0.0/24',badge:'Namunaviy ma’lumotlar',source:{label:'Tekshiruv',count:demoTotal},groups:demoGroups,
   chips:[`${demoTotal} ta qurilma`,'5 xil tur','1 ta quyi tarmoq'],coverage:{percent:93,note:'254 ta manzildan 236 tasi tekshirildi'},
   kpi:{active:167,note:'12 tasi kritik',sev:[12,36,57,62],attrs:call('navigate','risk'),stats:[
-    {value:demoTotal,label:'Qurilmalar',attrs:call('showDeviceGroup','')},{value:236,label:'Tekshirilgan',attrs:call('navigate','history')},
-    {value:'93%',label:'Qamrov',attrs:call('navigate','history')},{value:'82%',label:'Talablarga moslik',attrs:call('navigate','compliance')}]},
+    {kind:'devices',value:demoTotal,label:'Qurilmalar',note:'5 xil tur',attrs:call('showDeviceGroup','')},{kind:'checked',value:236,label:'Tekshirilgan',note:'18 ta qurilma to‘liq tekshirilmadi',attrs:call('navigate','history')},
+    {kind:'coverage',value:'93%',percent:93,label:'Qamrov',note:'254 ta manzildan 236 tasi tekshirildi',attrs:call('navigate','history')},{kind:'compliance',value:'82%',percent:82,label:'Talablarga moslik',note:'164 ta mos · 36 ta zid',attrs:call('navigate','compliance')}]},
   queue:[['Ortiqcha administrator huquqi','DC-01',0],['Antivirus faol emas','WS-118',1],['Xavfsizlik yangilanishlari eskirgan','FILE-SRV',2]].map(([title,meta,sev],i)=>({title,meta,sev,attrs:` onclick="openFinding(${i})"`})),
   heat:{devices:demoDevices},
   steps:[{label:'Qurilmalar ro‘yxati',note:`${demoTotal} ta qurilma`,state:'done'},{label:'Tarmoqni tekshirish',note:'93% qamrov bilan yakunlangan',state:'done'},
@@ -36,6 +36,9 @@ const atlas=globalThis.ARKONAtlas.render({
   types:demoGroups.map(g=>({label:g.label,count:g.count,sev:g.sev,summary:`${g.count-g.sev[4]} tasida topilma bor`,attrs:g.attrs})),
   risky:[['DC-01','Server · 4 ta topilma',[2,1,1,0],4,0],['FILE-SRV','Server · 3 ta topilma',[1,1,1,0],3,0],['WS-118','Ishchi stansiya · 3 ta topilma',[0,2,1,0],3,1],['CORE-SW1','Tarmoq qurilmasi · 2 ta topilma',[1,0,1,0],2,0],['NVR-01','Kamera / NVR · 2 ta topilma',[0,1,1,0],2,1]].map(([name,meta,sev,count,worst])=>({name,meta,sev,count,worst,attrs:call('navigate','devices')}))
 });
+// Earlier sample audits (the same records app.js lists on the Auditlar page), labelled as sample data like the rest.
+atlas.atlasRecent=[['192.168.1.0/24','06.12.2026 10:21','Yakunlangan','complete'],['192.168.0.0/24','05.12.2026 15:37','To‘xtatilgan','stopped']].map(([scope,started,label,cls])=>
+  `<button type="button" class="recent-row" onclick="navigate('history')"><span><strong class="runtime-ellipsis">${scope}</strong><small>Namunaviy audit · ${started}</small></span><span class="status-badge ${cls}">${label}</span></button>`).join('');
 const atlasTokens=Object.fromEntries(Object.entries(atlas).map(([key,value])=>[key.replace(/^atlas/,'ATLAS_').toUpperCase(),value]));
 let css=read('src/styles.css')+'\n'+read('src/audit-workspace.css')+'\n'+read('src/desktop-runtime.css');
 for(const w of [400,500,600,700])css=css.replaceAll(`{{FONT_INTER_${w}}}`,data(`assets/fonts/Inter-${w}.woff2`,'font/woff2'));

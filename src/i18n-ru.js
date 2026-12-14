@@ -3743,7 +3743,11 @@
 "— Natija noma’lum, «mos» emas.": "— Результат неизвестен, это не «соответствует».",
 "· boshlangan {0} · doira {1}. Yuqoridagi ro‘yxat boshqa auditlardagi topilmalarni ham o‘z ichiga olishi mumkin.": "· начат {0} · область {1}. Список выше может включать находки других аудитов.",
 "Import · {0} · {1} / {2} tekshirildi": "Импорт · {0} · проверено {1} из {2}",
-"— Tegishli emas deb belgilangan.": "— Отмечено как неприменимое."
+"— Tegishli emas deb belgilangan.": "— Отмечено как неприменимое.",
+"Namunaviy ma’lumotlar": "Демонстрационные данные",
+"{0} ta zid": "не соответствуют: {0}",
+"{0} ta mos · {1} ta zid": "{0} соотв. · {1} несоотв.",
+"Namunaviy audit · {0}": "Демонстрационный аудит · {0}"
 }/*CATALOG-END*/;
   if (root.ARKONI18N) root.ARKONI18N.register('ru', CATALOGUE, 'ui');
 })(typeof window !== 'undefined' ? window : globalThis);
